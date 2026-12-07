@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>萬界大富豪：大富翁4 3D立體版</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- 3D 畫布與特效層 -->
+  <div id="canvas-wrap">
+    <canvas id="game-canvas"></canvas>
+    <div id="fx-layer"></div>
+    <div id="barrage-layer"></div>
+  </div>
+
+  <!-- ========== 大廳畫面 ========== -->
+  <div id="lobby-screen" class="screen-overlay">
+    <div class="lobby-card glass-panel">
+      <div class="lobby-header">
+        <div>
+          <div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div>
+          <h1 class="lobby-title">萬界大富豪</h1>
+          <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
+        </div>
+        <div class="lobby-top-actions">
+          <button id="btn-theme-lobby" class="btn btn-outline btn-sm" title="切換深淺色">🌙 深色介面</button>
+          <button id="btn-encyclopedia-lobby" class="btn btn-outline btn-sm">📖 圖鑑</button>
+          <button id="btn-map-editor" class="btn btn-outline btn-sm">🗺️ 地圖編輯</button>
+        </div>
+      </div>
+
+      <!-- 連線模式切換 -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="local">🎮 單機／同機開局</button>
+        <button class="mode-tab" data-mode="online">🌐 Firebase 線上連線</button>
+      </div>
+
+      <!-- 線上連線區 -->
+      <div id="online-panel" class="sub-panel hidden">
+        <div id="firebase-status-banner" class="status-pill info">正在檢查 Firebase 設定...</div>
+        <div class="online-grid">
+          <div class="field-group">
+            <label>你的暱稱</label>
+            <input id="online-name" type="text" maxlength="10" placeholder="例如：南工街阿豪" value="南工街阿豪" />
+          </div>
+          <div class="field-group">
+            <label>4 碼房號（加入時填寫）</label>
+            <div class="inline-row">
+              <input id="online-room-code" type="text" maxlength="6" placeholder="例：8492" />
+              <button id="btn-join-room" class="btn btn-gold">加入房間</button>
+            </div>
+          </div>
+        </div>
+        <div class="inline-row" style="margin-top:8px; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <button id="btn-create-room" class="btn btn-primary">🏠 建立線上房間</button>
+          <button id="btn-copy-invite" class="btn btn-outline hidden">🔗 複製邀請連結</button>
+        </div>
+        <div id="online-room-info" class="room-info-box hidden"></div>
+      </div>
+
+      <!-- 玩家列表設定（單機／房主） -->
+      <div id="local-players-panel" class="sub-panel">
+        <div class="panel-title-row">
+          <span>👥 參賽玩家（2–10 人）</span>
+          <div class="inline-row">
+            <button id="btn-add-human" class="btn btn-sm btn-outline">+ 真人</button>
+            <button id="btn-add-ai" class="btn btn-sm btn-outline">+ AI</button>
+          </div>
+        </div>
+        <div id="lobby-player-list" class="player-setup-list"></div>
+      </div>
+
+      <!-- 遊戲規則與平衡設定 -->
+      <div class="sub-panel">
+        <div class="panel-title-row"><span>⚙️ 規則與經濟設定</span></div>
+        <div class="settings-grid">
+          <div class="field-group">
+            <label>🗺️ 棋盤規模</label>
+            <select id="opt-board-size">
+              <option value="32" selected>32 格標準（9×9，適合 2–5 人）</option>
+              <option value="40">40 格豪華大局（11×11，適合 6–10 人）</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>💰 初始資金</label>
+            <select id="opt-start-cash">
+              <option value="8000">$8,000（硬核緊張）</option>
+              <option value="10000" selected>$10,000（標準平衡）</option>
+              <option value="15000">$15,000（土豪爽玩）</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>🏆 勝利條件</label>
+            <select id="opt-win-mode">
+              <option value="rounds-15">15 回合總資產制（快節奏）</option>
+              <option value="rounds-20" selected>20 回合總資產制（推薦）</option>
+              <option value="rounds-30">30 回合總資產制（長局）</option>
+              <option value="elimination">經典淘汰制（最後存活勝）</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>⏱️ 操作限時</label>
+            <select id="opt-turn-timer">
+              <option value="20">20 秒</option>
+              <option value="30" selected>30 秒</option>
+              <option value="0">不限時</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="toggles-grid">
+          <label class="toggle-chip"><input type="checkbox" id="opt-privacy" /> 🕵️ 獨立視角與資訊保密</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-buyout" checked /> 🏢 允許強制收購地產</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-fast-start" /> ⚡ 快節奏開局（每人隨機發 2 地）</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-auction" checked /> 🔨 棄買開啟 8 秒拍賣</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-worldline" checked /> 🌀 每 3 回合世界線突變</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-roles" checked /> 🎭 暗黑隱藏身分</label>
+        </div>
+      </div>
+
+      <div class="lobby-footer">
+        <button id="btn-start-game" class="btn btn-gold btn-lg full-width">🚀 立即進入 3D 城鎮開局！</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 遊戲內 HUD ========== -->
+  <div id="game-hud" class="hidden">
+    <!-- 頂部列 -->
+    <div class="hud-top">
+      <div class="hud-top-left">
+        <div class="pill-badge">📅 <span id="hud-round">1/20</span></div>
+        <div class="pill-badge gold-pill" title="聚富第金庫">✨ 聚富第 <strong id="hud-vault">$1,000</strong></div>
+        <div id="hud-worldline" class="pill-badge world-pill">🌐 正常世界線</div>
+        <div id="hud-frenzy" class="pill-badge frenzy-pill hidden">🔥 終局瘋狂 ×1.5</div>
+      </div>
+      <div class="hud-top-right">
+        <button id="btn-theme-game" class="btn-icon" title="深淺色切換">🌙</button>
+        <button id="btn-sound" class="btn-icon" title="音效開關">🔊</button>
+        <button id="btn-drawer" class="btn btn-sm btn-primary">📋 面板</button>
+        <button id="btn-more" class="btn btn-sm btn-outline">⚙️ 更多</button>
+      </div>
+    </div>
+
+    <!-- 第二列：動態財富榜與當前回合 -->
+    <div class="hud-subtop">
+      <div class="wealth-dropdown">
+        <button id="btn-wealth-toggle" class="pill-badge clickable">🏆 財富榜 ▾</button>
+        <div id="wealth-list" class="wealth-popover glass-panel hidden"></div>
+      </div>
+      <div class="turn-pill">
+        <span id="hud-turn-dot" class="dot"></span>
+        <span>輪到：<strong id="hud-turn-name">-</strong></span>
+        <span id="hud-timer" class="timer-tag"></span>
+      </div>
+    </div>
+
+    <!-- 左側：快捷吐槽彈幕列 -->
+    <div id="barrage-dock">
+      <button id="btn-barrage-toggle" class="btn-float">💬 吐槽</button>
+      <div id="barrage-menu" class="barrage-menu glass-panel hidden"></div>
+    </div>
+
+    <!-- 右側：360° 鏡頭控制膠囊 -->
+    <div id="cam-orbit-pad" class="glass-panel">
+      <button id="btn-cam-left" title="逆時針轉 90°">↺</button>
+      <button id="btn-cam-right" title="順時針轉 90°">↻</button>
+      <button id="btn-cam-pitch" title="切換俯視／街道視角">🔭</button>
+      <button id="btn-cam-reset" title="重置鏡頭">🎯</button>
+    </div>
+
+    <!-- 底部操作區 -->
+    <div class="hud-bottom">
+      <!-- 目前所在格大路標 + 快訊 -->
+      <div id="tile-signpost" class="signpost clickable">📍 #0 發薪日（起點）</div>
+      <div id="news-ticker" class="news-ticker">歡迎來到萬界大富豪！點擊 3D 土地可檢視地契。</div>
+
+      <!-- 個人視角主控卡 -->
+      <div class="player-dock glass-panel">
+        <div class="dock-header">
+          <div class="dock-identity">
+            <img id="dock-avatar" class="dock-avatar" src="" alt="avatar" />
+            <div>
+              <div class="dock-name-row">
+                <strong id="dock-name">玩家</strong>
+                <span id="dock-role" class="role-tag">🎭 地產大亨</span>
+              </div>
+              <div class="dock-cash-row">
+                <span class="cash-text" id="dock-cash">$10,000</span>
+                <span id="dock-status-tags" class="status-tags"></span>
+              </div>
+            </div>
+          </div>
+          <div class="dock-mini-actions">
+            <button id="btn-peek-toggle" class="btn btn-xs btn-outline">👁️ 保密</button>
+            <button id="btn-upgrade-quick" class="btn btn-xs btn-gold">🏠 蓋房</button>
+          </div>
+        </div>
+
+        <div class="dock-controls">
+          <button id="btn-roll" class="btn btn-gold btn-roll">🎲 擲骰子！</button>
+          <div id="item-slots" class="item-slots">
+            <div class="item-slot empty">空槽</div>
+            <div class="item-slot empty">空槽</div>
+            <div class="item-slot empty">空槽</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 側邊六分頁資訊面板 ========== -->
+  <div id="drawer-overlay" class="modal-backdrop hidden">
+    <div class="drawer-panel glass-panel">
+      <div class="modal-header">
+        <h3>📋 戰局總覽面板</h3>
+        <button id="btn-close-drawer" class="btn-close">✕</button>
+      </div>
+      <div class="drawer-tabs">
+        <button class="drawer-tab active" data-tab="players">👥 玩家</button>
+        <button class="drawer-tab" data-tab="props">🏠 地產</button>
+        <button class="drawer-tab" data-tab="items">🎒 道具</button>
+        <button class="drawer-tab" data-tab="bet">🎰 賭盤</button>
+        <button class="drawer-tab" data-tab="trade">🤝 交易</button>
+        <button class="drawer-tab" data-tab="logs">📜 戰報</button>
+      </div>
+      <div id="drawer-body" class="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- ========== 通用彈窗（事件 / 買地 / 拍賣 / 破產自救 / 圖鑑 / 結算等） ========== -->
+  <div id="modal-overlay" class="modal-backdrop hidden">
+    <div id="modal-card" class="modal-card glass-panel">
+      <div class="modal-header">
+        <h3 id="modal-title">標題</h3>
+        <button id="btn-modal-close" class="btn-close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- ========== 同機交棒防偷窺遮罩（僅本地多真人＋保密模式顯示） ========== -->
+  <div id="pass-overlay" class="pass-overlay hidden">
+    <div class="pass-card glass-panel">
+      <div class="pass-icon">🔒</div>
+      <h2 id="pass-title">請交給下一位玩家</h2>
+      <p id="pass-desc">確認周圍沒有人偷看後，點擊下方按鈕解鎖你的獨立視角。</p>
+      <button id="btn-pass-confirm" class="btn btn-gold btn-lg">👁️ 我是本人，解鎖畫面</button>
+    </div>
+  </div>
+
+  <!-- 隱藏檔案上傳器（自訂頭像 / 自訂土地圖） -->
+  <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
+
+  <!-- 模組化腳本（依相依順序載入） -->
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/board3d.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

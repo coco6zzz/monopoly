@@ -1,0 +1,224 @@
+/**
+ * =========================================================
+ * 遊戲靜態資料庫：32/40 格地圖、27 事件卡、10 道具、隱藏身分與世界線
+ * =========================================================
+ */
+window.GAME_DATA = (function () {
+  const PLAYER_COLORS = [
+    '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6',
+    '#1abc9c', '#e84393', '#fd79a8', '#00cec9', '#6c5ce7'
+  ];
+
+  const GROUP_COLORS = {
+    brown: '#8d5524',
+    cyan: '#00a8cc',
+    nangong: '#e84393',
+    orange: '#e67e22',
+    red: '#d63031',
+    yellow: '#f1c40f',
+    green: '#27ae60',
+    blue: '#2980b9',
+    indigo: '#6c5ce7',
+    teal: '#00b894',
+    portal: '#5f27cd',
+    special: '#f39c12'
+  };
+
+  function makeAvatarSvg(color, emoji) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+      <defs><radialGradient id="g" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7"/>
+        <stop offset="100%" stop-color="${color}"/>
+      </radialGradient></defs>
+      <circle cx="64" cy="64" r="60" fill="url(#g)" stroke="#fff3c4" stroke-width="6"/>
+      <text x="64" y="80" text-anchor="middle" font-size="56">${emoji}</text>
+    </svg>`;
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
+  const DEFAULT_EMOJIS = ['😎', '🦊', '🐱', '🐼', '🐸', '🦄', '🐙', '🦁', '🦖', '🤖'];
+  const DEFAULT_AVATARS = DEFAULT_EMOJIS.map((em, i) => makeAvatarSvg(PLAYER_COLORS[i], em));
+
+  // 32 格標準地圖（9×9）
+  const MAP_32 = [
+    { id: 0, type: 'go', name: '發薪日（起點）', group: 'special', price: 0, icon: '💰', desc: '經過領 $1,500；剛好停在此格多領 $500 加班費。' },
+    { id: 1, type: 'prop', name: '阿嬤的廚房', group: 'brown', price: 600, icon: '🍲', desc: '永遠覺得你沒吃飽，過路費便宜但溫馨。' },
+    { id: 2, type: 'event', name: '命運（網路風向）', group: 'special', price: 0, icon: '❓', desc: '抽取一張命運事件卡。' },
+    { id: 3, type: 'prop', name: '巷口早餐店', group: 'brown', price: 600, icon: '🥪', desc: '帥哥美女早安，附贈一杯必拉大冰奶。' },
+    { id: 4, type: 'portal', name: '11號公車', group: 'portal', price: 2000, icon: '🌀', desc: '最原始的雙腳移動方式。擁有 2 座以上傳送門可瞬移！' },
+    { id: 5, type: 'prop', name: '月底吃土公園', group: 'cyan', price: 1000, icon: '🌿', desc: '附設免費飲水機，月底聚會首選。' },
+    { id: 6, type: 'prop', name: '老闆畫大餅廠', group: 'cyan', price: 1000, icon: '🫓', desc: '明年一定加薪，產值無限大。' },
+    { id: 7, type: 'prop', name: '無限輪迴會議室', group: 'cyan', price: 1200, icon: '📊', desc: '本來一封信能講完的事，開了三小時。' },
+    { id: 8, type: 'jail', name: '小黑屋', group: 'special', price: 0, icon: '⛓️', desc: '路過探監沒事；被關進去須擲豹子或繳 $500 交保。' },
+    { id: 9, type: 'prop', name: '南工街・宵夜攤', group: 'nangong', price: 1400, icon: '🍢', desc: '深夜邪惡的起點，九層塔加爆。集齊南工街成為扛壩子！' },
+    { id: 10, type: 'prop', name: '南工街・秘密基地', group: 'nangong', price: 1400, icon: '🏮', desc: '只有內行人才知道的神秘據點。' },
+    { id: 11, type: 'prop', name: '南工街・霸主總部', group: 'nangong', price: 1600, icon: '👑', desc: '稱霸南工街的終極門票。' },
+    { id: 12, type: 'portal', name: '轉生大卡車', group: 'portal', price: 2000, icon: '🚚', desc: '異世界唯一指定特快車。' },
+    { id: 13, type: 'prop', name: '已讀不回百慕達', group: 'orange', price: 1800, icon: '💬', desc: '訊息傳進去就再也沒出來過。' },
+    { id: 14, type: 'event', name: '機會（迷因爆發）', group: 'special', price: 0, icon: '❗', desc: '抽取一張機會事件卡。' },
+    { id: 15, type: 'prop', name: '流量密碼交易所', group: 'orange', price: 2000, icon: '📈', desc: '只要夠荒謬，就能變現。' },
+    { id: 16, type: 'vault', name: '✨ 聚富第', group: 'special', price: 0, icon: '🏯', desc: '超級獎勵區：抱走累積金庫＋財神附體二選一！' },
+    { id: 17, type: 'prop', name: '史萊姆牧場', group: 'red', price: 2200, icon: '💧', desc: '合法壓榨最低階魔物的血汗工廠。' },
+    { id: 18, type: 'prop', name: '魔王城收租處', group: 'red', price: 2200, icon: '🏰', desc: '勇者打完魔王後，發現房貸還是要繳。' },
+    { id: 19, type: 'prop', name: '勇者欠債酒館', group: 'red', price: 2400, icon: '🍺', desc: '專門收購勇者打怪掉的破銅爛鐵。' },
+    { id: 20, type: 'portal', name: '故障的任意門', group: 'portal', price: 2000, icon: '🚪', desc: '90% 準確，偶爾會把你送到浴室。' },
+    { id: 21, type: 'prop', name: '賽博算命攤', group: 'yellow', price: 2600, icon: '🔮', desc: '用 AI 算紫微斗數，不準退幣。' },
+    { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 1000, icon: '💸', desc: '繳交 $1,000（70% 匯入聚富第，30% 系統回收）。' },
+    { id: 23, type: 'prop', name: '渡劫渡假村', group: 'yellow', price: 2800, icon: '⚡', desc: '享受天雷洗禮，順便幫手機充飽電。' },
+    { id: 24, type: 'gotojail', name: '強制加班', group: 'special', price: 0, icon: '🚨', desc: '不經過起點、不領薪水，直接送進小黑屋！' },
+    { id: 25, type: 'prop', name: '韭菜收割農場', group: 'green', price: 3000, icon: '🌱', desc: '春風吹又生，自動化收割中。' },
+    { id: 26, type: 'prop', name: '元宇宙空氣屋', group: 'green', price: 3200, icon: '☁️', desc: '雖然看不見也摸不到，但賣超貴。' },
+    { id: 27, type: 'event', name: '機會（全服事件）', group: 'special', price: 0, icon: '🎲', desc: '抽取一張影響全場的瘋狂事件卡。' },
+    { id: 28, type: 'portal', name: '星際高鐵', group: 'portal', price: 2000, icon: '🚀', desc: '跨星系通勤，絕不誤點。' },
+    { id: 29, type: 'prop', name: '外星人停機坪', group: 'blue', price: 3500, icon: '🛸', desc: '幽浮違停拖吊費極高。' },
+    { id: 30, type: 'tax', name: '財富自由奢侈稅', group: 'special', price: 0, pct: 0.15, icon: '💎', desc: '繳交目前現金 15%（70% 進聚富第，30% 系統回收）。' },
+    { id: 31, type: 'prop', name: '宇宙中心自由塔', group: 'blue', price: 4000, icon: '🗼', desc: '全場最貴地王，蓋滿豪宅踩一次直接破產。' }
+  ];
+
+  // 40 格豪華大局地圖（11×11，專為 6–10 人打造）
+  const MAP_40 = [
+    ...MAP_32.slice(0, 8),
+    { id: 8, type: 'supply', name: '道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個專屬道具！' },
+    { id: 9, type: 'prop', name: '加班膠囊旅館', group: 'cyan', price: 1200, icon: '🛏️', desc: '躺下 5 分鐘天就亮了。' },
+    // 角位 10: 小黑屋
+    { ...MAP_32[8], id: 10 },
+    ...MAP_32.slice(9, 16).map((t, i) => ({ ...t, id: 11 + i })),
+    { id: 18, type: 'prop', name: '廢片剪輯工作室', group: 'orange', price: 2000, icon: '🎬', desc: '三秒鐘一個反轉，流量保證。' },
+    { id: 19, type: 'supply', name: '南工街黑市', group: 'special', price: 0, icon: '🛍️', desc: '免費隨機獲得 1 個專屬道具！' },
+    // 角位 20: 聚富第
+    { ...MAP_32[16], id: 20 },
+    ...MAP_32.slice(17, 24).map((t, i) => ({ ...t, id: 21 + i })),
+    { id: 28, type: 'prop', name: '飛升丹藥批發部', group: 'yellow', price: 2800, icon: '🧪', desc: '買十送一，吃壞不管。' },
+    { id: 29, type: 'event', name: '命運（八卦風暴）', group: 'special', price: 0, icon: '❓', desc: '抽取一張瘋狂事件卡。' },
+    // 角位 30: 強制加班
+    { ...MAP_32[24], id: 30 },
+    ...MAP_32.slice(25, 32).map((t, i) => ({ ...t, id: 31 + i })),
+    { id: 38, type: 'prop', name: '星際加密礦場', group: 'indigo', price: 3600, icon: '⛏️', desc: '顯卡全速運轉，電費貴到炸。' },
+    { id: 39, type: 'prop', name: '多元宇宙總部', group: 'blue', price: 4200, icon: '🌌', desc: '終極隱藏地王，收租天花板。' }
+  ];
+
+  // 10 大專屬道具（含內聯 SVG 圖示）
+  const ITEMS = [
+    {
+      id: 'pigeon', name: '蛋黃鴿', type: '干擾/防禦', target: 'any_or_self',
+      desc: '對自己用：原地躺平免事件；對別人用：放他鴿子，強制跳過他下一回合！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#ffeaa7" stroke="#d35400" stroke-width="3"/><circle cx="32" cy="24" r="10" fill="#fdcb6e"/><polygon points="40,24 52,27 40,30" fill="#e17055"/><circle cx="35" cy="22" r="2.5" fill="#2d3436"/></svg>'
+    },
+    {
+      id: 'glasses', name: '對半的眼鏡', type: '減傷', target: 'self',
+      desc: '戴上破眼鏡看什麼都剩一半！接下來 2 回合你付的過路費直接打 5 折。',
+      svg: '<svg viewBox="0 0 64 64"><rect x="6" y="22" width="22" height="18" rx="4" fill="#74b9ff" stroke="#2d3436" stroke-width="3"/><rect x="36" y="22" width="22" height="18" rx="4" fill="#dfe6e9" stroke="#2d3436" stroke-width="3" stroke-dasharray="4 3"/><line x1="28" y1="30" x2="36" y2="30" stroke="#e17055" stroke-width="4"/></svg>'
+    },
+    {
+      id: 'agenda', name: '國王議程', type: '全場改規', target: 'self',
+      desc: '強制立法 3 回合：從「蓋房半價／過路費翻倍／經過南工街繳 $300」中選一項！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="12" y="10" width="40" height="46" rx="5" fill="#fff3c4" stroke="#b7791f" stroke-width="3"/><polygon points="20,26 26,18 32,24 38,18 44,26" fill="#f1c40f" stroke="#b7791f" stroke-width="2"/><line x1="20" y1="36" x2="44" y2="36" stroke="#b7791f" stroke-width="3"/><line x1="20" y1="44" x2="38" y2="44" stroke="#b7791f" stroke-width="3"/></svg>'
+    },
+    {
+      id: 'fingers', name: '兩根中指', type: '終極反擊', target: 'self',
+      desc: '啟動霸氣護盾：下一次踩到他人地產時過路費歸零，且順手震掉該地 1 級建築！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="16" y="10" width="10" height="32" rx="5" fill="#ffbe76" stroke="#2d3436" stroke-width="3"/><rect x="38" y="10" width="10" height="32" rx="5" fill="#ffbe76" stroke="#2d3436" stroke-width="3"/><rect x="10" y="34" width="44" height="20" rx="8" fill="#f0932b" stroke="#2d3436" stroke-width="3"/></svg>'
+    },
+    {
+      id: 'iphone6', name: '消失的iphone6', type: '破壞', target: 'other',
+      desc: '指定 1 位玩家，讓他隨機 1 個道具憑空蒸發；若無道具，下次收入蒸發進聚富第！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="18" y="8" width="28" height="48" rx="5" fill="#636e72" stroke="#2d3436" stroke-width="3"/><rect x="22" y="15" width="20" height="32" fill="#74b9ff" opacity="0.5"/><circle cx="32" cy="51" r="2.5" fill="#dfe6e9"/><line x1="14" y1="50" x2="50" y2="14" stroke="#ff7675" stroke-width="4"/></svg>'
+    },
+    {
+      id: 'scooter', name: '跨殺小歐兜賣', type: '機動/搶劫', target: 'self',
+      desc: '台味飆車！自選前進 1～12 格，沿途經過的每位玩家都會嚇到掉 $200 進你口袋！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="18" cy="46" r="9" fill="#2d3436"/><circle cx="48" cy="46" r="9" fill="#2d3436"/><path d="M18 46 L28 28 L44 28 L48 46" fill="none" stroke="#e84393" stroke-width="6" stroke-linecap="round"/><line x1="42" y1="18" x2="50" y2="28" stroke="#f1c40f" stroke-width="5"/></svg>'
+    },
+    {
+      id: 'haircut', name: '國王理髮卷', type: '拆遷', target: 'other',
+      desc: '強制剃頭！指定 1 位玩家，將他最高等級建築剪掉 1 級；若無房則剪掉 15% 現金進聚富第。',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="20" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><circle cx="44" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><line x1="24" y1="38" x2="46" y2="12" stroke="#636e72" stroke-width="4"/><line x1="40" y1="38" x2="18" y2="12" stroke="#636e72" stroke-width="4"/></svg>'
+    },
+    {
+      id: 'exam', name: '爆氣英文考卷', type: '互動陷阱', target: 'other',
+      desc: '丟給指定玩家！他下回合前須答 10 秒爆笑英文題，答錯或超時罰 $800 並進小黑屋！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="12" y="8" width="40" height="48" rx="4" fill="#fff" stroke="#d63031" stroke-width="3"/><text x="32" y="34" text-anchor="middle" font-size="22" font-weight="900" fill="#d63031">F-</text><line x1="18" y1="44" x2="46" y2="44" stroke="#b2bec3" stroke-width="3"/></svg>'
+    },
+    {
+      id: 'hotpot', name: '爆辣三媽臭臭鍋', type: '衝刺/範圍', target: 'self',
+      desc: '辣到起飛！本回合擲骰點數 ×2 衝刺，停下後前後 2 格內玩家退後 3 格並付 $300 解辣！',
+      svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="22" ry="12" fill="#d63031" stroke="#2d3436" stroke-width="3"/><path d="M10 36 Q10 54 32 54 Q54 54 54 36 Z" fill="#636e72" stroke="#2d3436" stroke-width="3"/><path d="M24 22 Q26 12 22 8 M34 20 Q38 10 34 6 M42 22 Q46 14 42 10" stroke="#fdcb6e" stroke-width="3" fill="none"/></svg>'
+    },
+    {
+      id: 'bread', name: '被捶爆的麵包', type: '干擾控制', target: 'other',
+      desc: '硬塞進指定玩家嘴裡！對方被噎到下回合只能擲 1 顆骰子，且禁止使用任何道具！',
+      svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="38" rx="26" ry="11" fill="#e1b12c" stroke="#8c5a11" stroke-width="3"/><path d="M16 35 L24 41 L32 33 L42 42 L49 36" fill="none" stroke="#8c5a11" stroke-width="3"/><text x="32" y="24" text-anchor="middle" font-size="16">💥</text></svg>'
+    }
+  ];
+
+  // 27 張完整事件卡（已移除任何「【方案X】」前綴）
+  const EVENTS = [
+    { id: 1, icon: '🌟', name: '天選之人：直達聚富第', desc: '財神爺點名！立刻瞬移到【聚富第】抱走累積金庫大獎！' },
+    { id: 2, icon: '🧋', name: '大冰奶發威', desc: '早餐店大冰奶起效，肚子劇痛！立刻退後 3 格找廁所。' },
+    { id: 3, icon: '📱', name: '迷因廢片爆紅', desc: '隨手拍的梗圖破百萬點閱，全場每位玩家各打賞你 $200！' },
+    { id: 4, icon: '🍢', name: '南工街大團購', desc: '宵夜太香！全場各付 $250 團購費（有南工街扛壩子則歸他，否則進聚富第）。' },
+    { id: 5, icon: '🤖', name: 'AI 取代了你的工作', desc: '獲得資遣費 $800，但下一回合暫停行動去學怎麼下指令。' },
+    { id: 6, icon: '⚖️', name: '劫富濟貧（均富卡）', desc: '全場現金最多者分出 20% 現金，平均發給現金最少的 2 位玩家！' },
+    { id: 7, icon: '🏚️', name: '房市泡沫預警', desc: '全場玩家名下每棟房屋繳交 $150 維修稅（70% 匯入聚富第）。' },
+    { id: 8, icon: '🫓', name: '老闆畫的大餅兌現了', desc: '奇蹟發生！立刻獲得 $1,500 獎金！' },
+    { id: 9, icon: '🛒', name: '手滑按到全部清空', desc: '不小心把購物車結帳了，損失 $1,000（70% 匯入聚富第）。' },
+    { id: 10, icon: '🚚', name: '轉生卡車失控', desc: '指定場上任一位玩家，與你交換目前在棋盤上的位置！' },
+    { id: 11, icon: '❄️', name: '又是一年冬別害無恙', desc: '寒冬送暖！全場休戰 1 回合互免過路費，抽卡者領 $500 暖冬津貼。' },
+    { id: 12, icon: '🎯', name: 'bingo答對了', desc: '猜下一次單雙數！猜中爽領 $1,500＋隨機道具；猜錯繳 $300 進聚富第。' },
+    { id: 13, icon: '🎉', name: '翊起來嗨', desc: '派對開始！全場所有玩家同時隨機向前衝刺 1–6 格引爆混亂！' },
+    { id: 14, icon: '🦆', name: '翊逼翊逼鴨鴨', desc: '指定 1 位玩家陪你魔性倒退 3 格，兩人下回合過路費打 5 折。' },
+    { id: 15, icon: '⚡', name: '雅玲的威壓', desc: '強大氣場降臨！全場上繳 10% 現金進聚富第，抽卡者下回合禁用道具。' },
+    { id: 16, icon: '🌳', name: '抱樹吧你', desc: '跳到中央發財樹抱樹罰站 1 回合！冷靜期間免疫道具但也無法收租。' },
+    { id: 17, icon: '🚽', name: '廁所是你的歸宿', desc: '強制傳送進小黑屋蹲 1 回合，但出來時獲得通體舒暢（下次擲骰 +3）。' },
+    { id: 18, icon: '👨‍👦', name: '父與子', desc: '指定 1 位玩家結為父子 3 回合：兒子過路費上貢 30%，但踩爸爸地免費！' },
+    { id: 19, icon: '🤡', name: '當你的人生是個笑話誰還需要過愚人節', desc: '全場大笑並強制每人打賞你 $200 同情費，且本回合扣錢將反轉為加錢！' },
+    { id: 20, icon: '💢', name: '你啦你啦我生氣', desc: '指定 1 位玩家出氣，隨機搶走他 1 個道具（或搶 $600），並讓他下回合限擲 1 骰！' },
+    { id: 21, icon: '🎰', name: '嚕一發？', desc: '免費命運拉霸！開出大吉 +$2,000、中吉隨機 2 道具，或小凶暫停 1 回合。' },
+    { id: 22, icon: '🥊', name: '宗聖回手掏', desc: '討回你最近一次付出的過路費／罰款；若尚未付過，獲得 1 次反殺地主護盾！' },
+    { id: 23, icon: '👀', name: '你手放在下面幹什麼', desc: '當場社死！道具公開曝光 2 回合，並繳交 $500 封口費進聚富第！' },
+    { id: 24, icon: '🍞', name: '捶爆你的麵包', desc: '氣到把麵包捶扁！原地掉落 3D【被捶爆的麵包】道具，經過或停下者自動撿起。' },
+    { id: 25, icon: '👖', name: '你不該有褲子', desc: '二選一：花 $800 急買新褲進聚富第，或光腿省錢但 2 回合無法收租並掛上 🩲 沒穿褲子 標籤！' },
+    { id: 26, icon: '🍊', name: '去操場舉柑橘', desc: '指定 1 位玩家一起到中央發財樹旁頭頂 3D 巨型橘子罰站 1 回合（若點名首富，對方額外繳 $400 進聚富第）！' },
+    { id: 27, icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' }
+  ];
+
+  const ROLES = [
+    { id: 'tycoon', name: '地產大亨', desc: '結算時總資產第一名直接封王。' },
+    { id: 'nangong', name: '南工街房仲', desc: '結算時持有 ≥2 塊南工街地產，總資產 ×1.5！' },
+    { id: 'bankrupt', name: '專業破產王', desc: '成為全場第一個破產的人，直接逆轉獨贏！' },
+    { id: 'parasite', name: '寄生蟲', desc: '整場不買任何一塊地並存活至結算，直接並列奪冠！' },
+    { id: 'avenger', name: '復仇者', desc: '結算時總資產高於隨機宿敵，總資產額外 +30%！' }
+  ];
+
+  const WORLDLINES = [
+    { id: 'normal', name: '🌐 正常世界線', desc: '一切規則正常運行。' },
+    { id: 'reverse', name: '🔄 逆向行駛世界', desc: '全場改為逆時針移動！' },
+    { id: 'commune', name: '🚩 共產主義世界', desc: '所有過路費地主拿不到，全數充公匯入聚富第！' },
+    { id: 'buyout', name: '🏢 惡意併購之夜', desc: '踩到他人空地可用 1.5 倍強制買斷！' },
+    { id: 'inflation', name: '💸 雙倍通膨世界', desc: '所有過路費與起點薪水全部 ×2！' }
+  ];
+
+  const ENGLISH_QUIZ = [
+    { q: '「阿嬤覺得你餓」最傳神的英文情境是？', opts: ['Grandma thinks you are starving', 'Apple pen', 'Good morning'], ans: 0 },
+    { q: '英文單字 "Bankrupt" 在大富翁裡代表什麼？', opts: ['發大財', '破產吃土', '買豪宅'], ans: 1 },
+    { q: '「已讀不回」常見的英文說法是？', opts: ['Left on read', 'Eat on bed', 'Run on bread'], ans: 0 },
+    { q: '「強制加班」的英文是？', opts: ['Free holiday', 'Mandatory overtime', 'Happy lunch'], ans: 1 }
+  ];
+
+  const BARRAGE_PRESETS = [
+    '😂 笑死這什麼運氣',
+    '💸 謝謝老闆打賞！',
+    '🌳 抱好抱滿別跑',
+    '👖 你的褲子呢！？',
+    '🍞 誰的扁麵包掉了',
+    '🗑️ 垃圾桶戰神起飛',
+    '🔥 南工街扛壩子駕到',
+    '😱 快逃啊踩地王了'
+  ];
+
+  return {
+    PLAYER_COLORS, GROUP_COLORS, DEFAULT_AVATARS,
+    MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
+    ENGLISH_QUIZ, BARRAGE_PRESETS
+  };
+})();
