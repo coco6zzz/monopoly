@@ -21,9 +21,15 @@ window.Game = (function () {
   let turnTimeLeft = 0;
   let isBusy = false;
   let latestRoomMembers = [];
+  let latestRoomBots = [];
   let lastRemoteUpdatedAt = 0;
   let lastAppliedSeq = 0;
   let lastPlayedActionId = 0;
+  let lastPlayedFxId = 0;
+  let modalTimerId = null;
+  let myOnlineAvatarIdx = 0;
+  let myOnlineAvatar = GAME_DATA.DEFAULT_AVATARS[0];
+  let myOnlineReadyState = 'idle';
   let activeDrawerTab = 'players';
   let customTileImages = {}; // { tileId: dataUrl }
   let customMapTiles = null; // 編輯器自訂地圖
@@ -183,8 +189,66 @@ window.Game = (function () {
     $('modal-overlay').classList.remove('hidden');
   }
 
+  function clearModalTimer() {
+    if (modalTimerId) {
+      clearInterval(modalTimerId);
+      modalTimerId = null;
+    }
+  }
+
   function closeModal() {
+    clearModalTimer();
     $('modal-overlay').classList.add('hidden');
+  }
+
+  // 帶倒數進度條的決策彈窗（購買地產／升級／強制收購防掛機）
+  function openTimedModal(title, htmlBody, buttons = [], seconds = 15, onTimeout = null) {
+    clearModalTimer();
+    const timerHtml = `
+      <div class="modal-timer-wrap">
+        <div class="modal-timer-head">
+          <span>⏱️ 操作倒數（超時自動放棄）</span>
+          <strong id="modal-timer-sec" style="color:#f05a5a;">${seconds}s</strong>
+        </div>
+        <div class="modal-timer-track">
+          <div id="modal-timer-fill" class="modal-timer-fill" style="width:100%;"></div>
+        </div>
+      </div>`;
+    openModal(title, htmlBody + timerHtml, buttons, false);
+
+    let left = seconds;
+    modalTimerId = setInterval(() => {
+      left--;
+      const secEl = $('modal-timer-sec');
+      const fillEl = $('modal-timer-fill');
+      if (secEl) secEl.textContent = `${Math.max(0, left)}s`;
+      if (fillEl) fillEl.style.width = `${Math.max(0, (left / seconds) * 100)}%`;
+      if (left <= 0) {
+        clearModalTimer();
+        closeModal();
+        if (onTimeout) onTimeout();
+      }
+    }, 1000);
+  }
+
+  function playFxObj(fx) {
+    if (!fx) return;
+    if (fx.kind === 'item') {
+      Board3D.playItemFX(fx.itemId, fx.actorName, fx.targetName, fx.tileId || 0);
+    } else if (fx.kind === 'event') {
+      Board3D.playEventFX(fx.eventId, fx.actorName, fx.tileId || 0);
+    } else if (fx.kind === 'special') {
+      Board3D.playSpecialFX(fx.fxType, fx.label, fx.fromTile || 0, fx.toTile || 0);
+    }
+  }
+
+  function emitFx(fx) {
+    if (!state) return;
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    const full = { ...fx, id };
+    lastPlayedFxId = id;
+    state.lastFx = full;
+    playFxObj(full);
   }
 
   // ========== 大廳初始化與玩家清單 ==========
@@ -430,9 +494,11 @@ window.Game = (function () {
 
     state = null;
     latestRoomMembers = [];
+    latestRoomBots = [];
     lastRemoteUpdatedAt = 0;
     lastAppliedSeq = 0;
     lastPlayedActionId = 0;
+    lastPlayedFxId = 0;
 
     $('online-room-info').classList.add('hidden');
     $('online-room-info').innerHTML = '';
@@ -814,7 +880,7 @@ window.Game = (function () {
 
     if (tile.type === 'gotojail') {
       SFX.alert();
-      Board3D.showBanner(`🚨 強制加班！${p.name} 被送進小黑屋！`);
+      emitFx({ kind: 'special', fxType: 'jail', label: `🚨 強制加班！${p.name} 被送進小黑屋！`, fromTile: p.pos });
       sendToJail(p);
       endTurn();
       return;
@@ -837,7 +903,7 @@ window.Game = (function () {
       p.cash += prize;
       state.vault = 1000; // 保底 $1,000
       SFX.fanfare();
-      Board3D.showBanner(`✨ ${p.name} 踩中【聚富第】抱走 ${fmt(prize)}！`);
+      emitFx({ kind: 'special', fxType: 'vault', label: `✨ ${p.name} 抱走聚富第 ${fmt(prize)}！`, fromTile: p.pos });
       addLog(`✨ ${p.name} 踩中【聚富第】抱走全部金庫 ${fmt(prize)}，並額外獲得 1 個道具！`);
       giveRandomItem(p);
       endTurn();
@@ -865,7 +931,11 @@ window.Game = (function () {
           }
           return;
         }
-        openModal(
+        const declinePurchase = () => {
+          if (state.opts.auction) startAuction(tile.id, endTurn);
+          else endTurn();
+        };
+        openTimedModal(
           `🏠 購買地產：${tile.name}`,
           `<p>${tile.icon} <strong>${tile.name}</strong></p>
            <p>${tile.desc}</p>
@@ -878,23 +948,19 @@ window.Game = (function () {
                 if (p.cash >= tile.price) {
                   buyTile(p, tile.id, tile.price);
                   endTurn();
-                } else if (state.opts.auction) {
-                  startAuction(tile.id, endTurn);
                 } else {
-                  endTurn();
+                  declinePurchase();
                 }
               }
             },
             {
               text: state.opts.auction ? '🔨 放棄（進入 8 秒拍賣）' : '放棄購買',
               cls: 'btn-outline',
-              onClick: () => {
-                if (state.opts.auction) startAuction(tile.id, endTurn);
-                else endTurn();
-              }
+              onClick: declinePurchase
             }
           ],
-          false
+          15,
+          declinePurchase
         );
         return;
       }
@@ -907,7 +973,7 @@ window.Game = (function () {
             const btns = myPortals.map(pt => ({
               text: `🌀 瞬移至 ${pt.name}`,
               cls: 'btn-primary',
-              onClick: () => { p.pos = pt.id; Board3D.syncPlayers(state.players); addLog(`🌀 ${p.name} 透過傳送門瞬移到 ${pt.name}！`); endTurn(); }
+              onClick: () => { const fromP = p.pos; p.pos = pt.id; Board3D.syncPlayers(state.players); emitFx({ kind: 'special', fxType: 'portal', fromTile: fromP, toTile: pt.id }); addLog(`🌀 ${p.name} 透過傳送門瞬移到 ${pt.name}！`); endTurn(); }
             }));
             btns.push({ text: '留在原地', cls: 'btn-outline', onClick: endTurn });
             openModal('🌀 傳送門瞬移', '<p>你擁有複數傳送門，是否立刻瞬移？</p>', btns, false);
@@ -923,7 +989,7 @@ window.Game = (function () {
             return;
           }
           if (groupOk && p.cash >= cost) {
-            openModal(
+            openTimedModal(
               `🏗️ 升級建築：${tile.name}`,
               `<p>目前等級：Lv.${bs.level} → <strong>Lv.${nextLvl}</strong></p>
                <p>施工費用：<strong>${fmt(cost)}</strong></p>`,
@@ -931,7 +997,8 @@ window.Game = (function () {
                 { text: `🏗️ 立刻升級 (${fmt(cost)})`, cls: 'btn-gold', onClick: () => { upgradeTile(p, tile.id); endTurn(); } },
                 { text: '先不要', cls: 'btn-outline', onClick: endTurn }
               ],
-              false
+              15,
+              endTurn
             );
             return;
           }
@@ -974,6 +1041,7 @@ window.Game = (function () {
       if (p.halfRentTurns > 0) rent = Math.round(rent * 0.5);
 
       if (rent > 0) {
+        emitFx({ kind: 'special', fxType: 'rent', fromTile: tile.id, toTile: owner.pos });
         p.cash -= rent;
         p.lastPaid = rent;
         p.stats.rentPaid += rent;
@@ -1009,7 +1077,7 @@ window.Game = (function () {
         const allowBuyout = state.opts.buyout || state.worldline === 'buyout';
         const buyoutCost = Math.round((tile.price + (bs.level || 0) * tile.price * 0.5) * 1.5);
         if (!p.bankrupt && allowBuyout && !bs.mortgaged && !p.isAI && p.cash >= buyoutCost) {
-          openModal(
+          openTimedModal(
             `🏢 強制收購：${tile.name}`,
             `<p>是否花費 <strong>${fmt(buyoutCost)}</strong>（1.5 倍現值）從 ${owner.name} 手中霸氣買斷這塊地？</p>`,
             [
@@ -1023,6 +1091,7 @@ window.Game = (function () {
                   p.boughtAny = true;
                   Board3D.refreshTile(tile.id, p.color, customTileImages[tile.id] || null);
                   if (bs.level > 0) Board3D.updateHouse(tile.id, bs.level, p.color);
+                  emitFx({ kind: 'special', fxType: 'buy', fromTile: tile.id });
                   Board3D.showBanner(`🏢 ${p.name} 霸氣買斷了 ${tile.name}！`);
                   addLog(`🏢 ${p.name} 花費 ${fmt(buyoutCost)} 強制收購了 ${tile.name}！`);
                   endTurn();
@@ -1030,7 +1099,8 @@ window.Game = (function () {
               },
               { text: '算了', cls: 'btn-outline', onClick: endTurn }
             ],
-            false
+            15,
+            endTurn
           );
         } else {
           endTurn();
@@ -1045,6 +1115,7 @@ window.Game = (function () {
     state.boardState[tileId] = { owner: p.id, level: 0, mortgaged: false };
     SFX.build();
     Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null);
+    emitFx({ kind: 'special', fxType: 'buy', fromTile: tileId });
     addLog(`🏠 ${p.name} 以 ${fmt(cost)} 買下了 ${state.tiles[tileId].name}！`);
   }
 
@@ -1234,6 +1305,7 @@ window.Game = (function () {
     const ev = GAME_DATA.EVENTS[Math.floor(Math.random() * GAME_DATA.EVENTS.length)];
     p.stats.events++;
     SFX.fanfare();
+    emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
     addLog(`🎴 ${p.name} 抽中事件【${ev.icon} ${ev.name}】`);
 
     if (p.isAI) {
@@ -1436,9 +1508,16 @@ window.Game = (function () {
     const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
     if (!it) return;
 
-    const consume = () => {
+    const consume = (targetPlayer = null) => {
       p.items.splice(slotIdx, 1);
       p.stats.itemsUsed++;
+      emitFx({
+        kind: 'item',
+        itemId: it.id,
+        actorName: p.name,
+        targetName: targetPlayer ? targetPlayer.name : '',
+        tileId: targetPlayer ? targetPlayer.pos : p.pos
+      });
       renderHUD();
       syncCloud();
     };
@@ -1476,7 +1555,7 @@ window.Game = (function () {
                 text: t.id === p.id ? '對自己（原地躺平）' : `放 ${t.name} 鴿子`,
                 cls: t.id === p.id ? 'btn-outline' : 'btn-gold',
                 onClick: () => {
-                  consume();
+                  consume(t.id === p.id ? null : t);
                   if (t.id === p.id) { addLog(`🕊️ ${p.name} 原地躺平結束本回合。`); endTurn(); }
                   else if (t.trashShieldTurns <= 0) { t.skipTurns++; addLog(`🕊️ ${p.name} 放了 ${t.name} 鴿子！`); }
                 }
@@ -1485,7 +1564,7 @@ window.Game = (function () {
             else {
               pickOtherPlayer(p, `🎯 選擇【${it.name}】目標`, (t) => {
                 if (!t) return;
-                consume();
+                consume(t);
                 if (t.trashShieldTurns > 0) { Board3D.showBanner(`🗑️ ${t.name} 垃圾桶護體擋下了道具！`); return; }
                 if (it.id === 'iphone6') {
                   if (t.items.length > 0) { t.items.pop(); addLog(`📱 ${t.name} 的 1 個道具憑空蒸發了！`); }
@@ -1841,10 +1920,108 @@ window.Game = (function () {
     }
 
     Network.onBarrage((b) => Board3D.spawnBarrage(`${b.sender}：${b.text}`));
-    Network.onRoomUpdate((roomData) => {
+    function renderOnlineRoomUI(roomData) {
       const members = Object.values(roomData.members || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+      const bots = Object.values(roomData.bots || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
       latestRoomMembers = members;
+      latestRoomBots = bots;
 
+      const info = $('online-room-info');
+      info.classList.remove('hidden');
+      const totalCount = members.length + bots.length;
+      const myUid = Network.getUid();
+      const meMem = members.find(m => m.uid === myUid);
+      myOnlineReadyState = (meMem && meMem.readyState) || 'idle';
+      const hostUid = roomData.meta && roomData.meta.hostUid;
+
+      let seatsHtml = members.map((m, idx) => {
+        const av = m.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10];
+        const rs = m.readyState || 'idle';
+        const rsLabel = rs === 'ready' ? '✅ 已準備' : (rs === 'wait' ? '⏳ 等等我！' : '🕒 準備中');
+        const isRoomHost = m.uid === hostUid;
+        return `<div class="seat-card ${rs}">
+          ${isRoomHost ? '<span class="seat-host-crown" title="房主">👑</span>' : ''}
+          <div class="seat-avatar-wrap">
+            <img class="seat-avatar" src="${av}" />
+            <span class="seat-online-dot ${m.online ? '' : 'off'}"></span>
+          </div>
+          <div class="seat-name">${m.name || '旅人'}${m.uid === myUid ? ' (你)' : ''}</div>
+          <span class="seat-status-tag ${rs}">${rsLabel}</span>
+        </div>`;
+      }).join('');
+
+      seatsHtml += bots.map((b, idx) => {
+        const av = b.avatar || GAME_DATA.DEFAULT_AVATARS[(members.length + idx) % 10];
+        return `<div class="seat-card ready">
+          ${Network.isHost() ? `<button class="seat-remove-bot" data-rm-bot="${b.uid}" title="移除 AI">✕</button>` : ''}
+          <div class="seat-avatar-wrap">
+            <img class="seat-avatar" src="${av}" />
+            <span class="seat-online-dot"></span>
+          </div>
+          <div class="seat-name">${b.name}</div>
+          <span class="seat-status-tag ai">🤖 AI 電腦</span>
+        </div>`;
+      }).join('');
+
+      // 若未滿 4 人，顯示自動補位預告卡
+      for (let k = totalCount; k < 4; k++) {
+        seatsHtml += `<div class="seat-card empty-slot">
+          <div style="font-size:24px;">🤖</div>
+          <div class="seat-name" style="color:var(--text-sub);">空位 #${k + 1}</div>
+          <span class="seat-status-tag idle">開局自動補 AI</span>
+        </div>`;
+      }
+
+      info.innerHTML = `
+        <div class="room-stage-top">
+          <div class="inline-row">
+            <span class="room-code-pill">🏠 房號 ${roomData.meta.code}</span>
+            <span class="room-hint-badge">${Network.isHost() ? '👑 你是房主' : '🎮 玩家候戰中'}</span>
+          </div>
+          <span class="room-hint-badge">目前 ${totalCount}/10 人（未滿 4 人將自動補 AI）</span>
+        </div>
+        <div class="room-seats-grid">${seatsHtml}</div>
+        <div class="room-controls-bar">
+          <div class="inline-row" style="flex-wrap:wrap;">
+            <button id="btn-room-ready" class="btn btn-sm ${myOnlineReadyState === 'ready' ? 'btn-success' : 'btn-outline'}">✅ 準備好了</button>
+            <button id="btn-room-wait" class="btn btn-sm ${myOnlineReadyState === 'wait' ? 'btn-gold' : 'btn-outline'}">⏳ 等等我</button>
+          </div>
+          ${Network.isHost() ? `<button id="btn-room-add-ai" class="btn btn-sm btn-primary" ${totalCount >= 10 ? 'disabled' : ''}>🤖 + 添加 AI</button>` : ''}
+        </div>
+      `;
+
+      const readyBtn = $('btn-room-ready');
+      const waitBtn = $('btn-room-wait');
+      if (readyBtn) readyBtn.onclick = () => {
+        SFX.click();
+        const next = myOnlineReadyState === 'ready' ? 'idle' : 'ready';
+        Network.updateMyReadyState(next).catch(() => {});
+      };
+      if (waitBtn) waitBtn.onclick = () => {
+        SFX.click();
+        const next = myOnlineReadyState === 'wait' ? 'idle' : 'wait';
+        Network.updateMyReadyState(next).catch(() => {});
+        if (next === 'wait') Board3D.showBanner('⏳ 已通知房主：等等我一下！');
+      };
+      const addAiBtn = $('btn-room-add-ai');
+      if (addAiBtn) addAiBtn.onclick = () => {
+        SFX.click();
+        const aiNames = ['AI南工霸主', 'AI韭菜精', 'AI財富自由', 'AI大冰奶', 'AI魔王房東', 'AI轉生卡車'];
+        const pickIdx = (members.length + bots.length) % aiNames.length;
+        Network.addRoomBot({
+          name: aiNames[pickIdx] + (bots.length + 1),
+          avatar: GAME_DATA.DEFAULT_AVATARS[(members.length + bots.length) % 10]
+        }).catch(() => {});
+      };
+      info.querySelectorAll('button[data-rm-bot]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          Network.removeRoomBot(btn.dataset.rmBot).catch(() => {});
+        };
+      });
+    }
+
+    Network.onRoomUpdate((roomData) => {
       if (roomData.meta && roomData.meta.status === 'ended') {
         if (state) {
           Board3D.showBanner('🏁 房主已結束本局遊戲，返回大廳！');
@@ -1853,10 +2030,7 @@ window.Game = (function () {
         return;
       }
 
-      const info = $('online-room-info');
-      info.classList.remove('hidden');
-      info.innerHTML = `<strong>🏠 房號：${roomData.meta.code}</strong>（${Network.isHost() ? '你是房主，可按下方開始遊戲' : '等待房主開局'}）<br/>在線成員（${members.length}人）：` +
-        members.map(m => `${m.online ? '🟢' : '⚪'} ${m.name}`).join('、');
+      renderOnlineRoomUI(roomData);
 
       if ((roomData.meta.status === 'playing' || roomData.meta.status === 'finished') && roomData.gameState) {
         const remoteState = normalizeState(roomData.gameState);
@@ -1871,6 +2045,12 @@ window.Game = (function () {
         lastAppliedSeq = remoteSeq;
 
         const firstEnter = !state;
+        if (!firstEnter && remoteState.lastFx && remoteState.lastFx.id && remoteState.lastFx.id !== lastPlayedFxId) {
+          lastPlayedFxId = remoteState.lastFx.id;
+          playFxObj(remoteState.lastFx);
+        } else if (firstEnter && remoteState.lastFx && remoteState.lastFx.id) {
+          lastPlayedFxId = remoteState.lastFx.id;
+        }
         const prevTurn = state ? state.turnIndex : -1;
         const wasFinished = state ? Boolean(state.finished) : false;
         state = remoteState;
@@ -1960,9 +2140,25 @@ window.Game = (function () {
       renderLobbyPlayers();
     };
 
+    // 初始化線上個人頭像預覽與自訂上傳/切換
+    const onlineAvEl = $('online-my-avatar');
+    if (onlineAvEl) onlineAvEl.src = myOnlineAvatar;
+    const setOnlineAvatar = (url) => {
+      myOnlineAvatar = url;
+      if (onlineAvEl) onlineAvEl.src = url;
+      if (Network.isOnline()) Network.updateMyAvatar(url).catch(() => {});
+    };
+    if (onlineAvEl) onlineAvEl.onclick = () => triggerImageUpload(setOnlineAvatar);
+    if ($('btn-online-upload-avatar')) $('btn-online-upload-avatar').onclick = () => triggerImageUpload(setOnlineAvatar);
+    if ($('btn-online-cycle-avatar')) $('btn-online-cycle-avatar').onclick = () => {
+      SFX.click();
+      myOnlineAvatarIdx = (myOnlineAvatarIdx + 1) % GAME_DATA.DEFAULT_AVATARS.length;
+      setOnlineAvatar(GAME_DATA.DEFAULT_AVATARS[myOnlineAvatarIdx]);
+    };
+
     $('btn-create-room').onclick = async () => {
       try {
-        const code = await Network.createRoom($('online-name').value.trim(), GAME_DATA.DEFAULT_AVATARS[0], {});
+        const code = await Network.createRoom($('online-name').value.trim(), myOnlineAvatar, {});
         $('online-room-code').value = code;
         $('btn-copy-invite').classList.remove('hidden');
         Board3D.showBanner(`🏠 房間 ${code} 建立成功！`);
@@ -1970,7 +2166,7 @@ window.Game = (function () {
     };
     $('btn-join-room').onclick = async () => {
       try {
-        await Network.joinRoom($('online-room-code').value, $('online-name').value.trim(), GAME_DATA.DEFAULT_AVATARS[1]);
+        await Network.joinRoom($('online-room-code').value, $('online-name').value.trim(), myOnlineAvatar);
         Board3D.showBanner('✅ 成功加入房間！');
       } catch (e) { Board3D.showBanner('❌ ' + e.message); }
     };
@@ -1996,21 +2192,52 @@ window.Game = (function () {
           Board3D.showBanner('⏳ 請等待房主按下開始遊戲！');
           return;
         }
-        const onlineSrc = latestRoomMembers.map((m, i) => ({
-          uid: m.uid,
-          name: m.name || `玩家${i + 1}`,
-          isAI: false,
-          avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10]
-        }));
-        if (onlineSrc.length < 2) {
-          onlineSrc.push({
-            uid: 'ai_bot_1',
-            name: 'AI南工霸主',
-            isAI: true,
-            avatar: GAME_DATA.DEFAULT_AVATARS[1]
+        const launchOnline = () => {
+          const onlineSrc = latestRoomMembers.map((m, i) => ({
+            uid: m.uid,
+            name: m.name || `玩家${i + 1}`,
+            isAI: false,
+            avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10]
+          }));
+          latestRoomBots.forEach((b, i) => {
+            if (onlineSrc.length < 10) {
+              onlineSrc.push({
+                uid: b.uid,
+                name: b.name || `AI大亨${i + 1}`,
+                isAI: true,
+                avatar: b.avatar || GAME_DATA.DEFAULT_AVATARS[onlineSrc.length % 10]
+              });
+            }
           });
+          // 多人模式若總人數不到 4 人，強制透過 AI 補滿至 4 人！
+          const autoNames = ['AI南工霸主', 'AI韭菜精', 'AI財富自由', 'AI大冰奶'];
+          let padIdx = 0;
+          while (onlineSrc.length < 4) {
+            onlineSrc.push({
+              uid: 'ai_auto_' + (onlineSrc.length + 1),
+              name: autoNames[padIdx % autoNames.length],
+              isAI: true,
+              avatar: GAME_DATA.DEFAULT_AVATARS[onlineSrc.length % 10]
+            });
+            padIdx++;
+          }
+          startGame(onlineSrc);
+        };
+
+        const waiting = latestRoomMembers.filter(m => m.readyState === 'wait');
+        if (waiting.length > 0) {
+          openModal(
+            '⏳ 有人按了「等等我」！',
+            `<p>以下玩家目前標記為「等等我」：<strong>${waiting.map(w => w.name).join('、')}</strong></p><p>確定要不等他們、直接開始遊戲嗎？</p>`,
+            [
+              { text: '🚀 還是直接開局', cls: 'btn-gold', onClick: launchOnline },
+              { text: '再等一下', cls: 'btn-outline' }
+            ],
+            true
+          );
+          return;
         }
-        startGame(onlineSrc);
+        launchOnline();
       } else {
         startGame(null);
       }

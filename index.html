@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v1.5.0" />
+  <link rel="stylesheet" href="css/style.css?v=v1.6.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v1.5.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v1.6.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -41,24 +41,38 @@
       <!-- 線上連線區 -->
       <div id="online-panel" class="sub-panel hidden">
         <div id="firebase-status-banner" class="status-pill info">正在檢查 Firebase 設定...</div>
-        <div class="online-grid">
-          <div class="field-group">
-            <label>你的暱稱</label>
-            <input id="online-name" type="text" maxlength="10" placeholder="例如：南工街阿豪" value="南工街阿豪" />
+
+        <!-- 個人線上形象設定（頭像選擇 / 上傳 + 暱稱） -->
+        <div class="online-profile-bar">
+          <div class="online-avatar-pick">
+            <img id="online-my-avatar" class="avatar-lg" src="" alt="my-avatar" title="點擊上傳自訂頭像" />
+            <div class="avatar-actions">
+              <button id="btn-online-upload-avatar" class="btn btn-xs btn-outline">📷 上傳頭像</button>
+              <button id="btn-online-cycle-avatar" class="btn btn-xs btn-outline">🎲 換預設</button>
+            </div>
           </div>
-          <div class="field-group">
-            <label>4 碼房號（加入時填寫）</label>
-            <div class="inline-row">
-              <input id="online-room-code" type="text" maxlength="6" placeholder="例：8492" />
-              <button id="btn-join-room" class="btn btn-gold">加入房間</button>
+          <div class="online-grid" style="flex:1;">
+            <div class="field-group">
+              <label>你的暱稱（進房後修改會即時同步）</label>
+              <input id="online-name" type="text" maxlength="10" placeholder="例如：南工街阿豪" value="南工街阿豪" />
+            </div>
+            <div class="field-group">
+              <label>4 碼房號（加入時填寫）</label>
+              <div class="inline-row">
+                <input id="online-room-code" type="text" maxlength="6" placeholder="例：8492" />
+                <button id="btn-join-room" class="btn btn-gold">加入房間</button>
+              </div>
             </div>
           </div>
         </div>
-        <div class="inline-row" style="margin-top:8px; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+
+        <div class="inline-row" style="margin-top:10px; justify-content:space-between; flex-wrap:wrap; gap:8px;">
           <button id="btn-create-room" class="btn btn-primary">🏠 建立線上房間</button>
           <button id="btn-copy-invite" class="btn btn-outline hidden">🔗 複製邀請連結</button>
         </div>
-        <div id="online-room-info" class="room-info-box hidden"></div>
+
+        <!-- 視覺化線上候戰大廳 -->
+        <div id="online-room-info" class="room-lobby-stage hidden"></div>
       </div>
 
       <!-- 玩家列表設定（單機／房主） -->
@@ -258,11 +272,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v1.5.0"></script>
-  <script src="js/data.js?v=v1.5.0"></script>
-  <script src="js/audio.js?v=v1.5.0"></script>
-  <script src="js/board3d.js?v=v1.5.0"></script>
-  <script src="js/network.js?v=v1.5.0"></script>
-  <script src="js/game.js?v=v1.5.0"></script>
+  <script src="js/config.js?v=v1.6.0"></script>
+  <script src="js/data.js?v=v1.6.0"></script>
+  <script src="js/audio.js?v=v1.6.0"></script>
+  <script src="js/board3d.js?v=v1.6.0"></script>
+  <script src="js/network.js?v=v1.6.0"></script>
+  <script src="js/game.js?v=v1.6.0"></script>
 </body>
 </html>

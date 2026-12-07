@@ -83,6 +83,7 @@ window.Network = (function () {
           name: (hostName || '').trim() || '房主',
           avatar: avatar || '',
           online: true,
+          readyState: 'ready',
           joinedAt: Date.now()
         }
       }
@@ -116,6 +117,7 @@ window.Network = (function () {
       name: (playerName || '').trim() || (existing && existing.name) || '旅人',
       avatar: avatar || (existing && existing.avatar) || '',
       online: true,
+      readyState: (existing && existing.readyState) || 'idle',
       joinedAt: (existing && existing.joinedAt) || Date.now()
     });
     setupPresence();
@@ -228,16 +230,44 @@ window.Network = (function () {
     return p.get('room') || '';
   }
 
-  async function updateMyName(newName) {
+  async function updateMyProfile(patch) {
     if (!fb || !isOnline || !roomCode || !clientId) return;
+    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}`), patch);
+  }
+
+  async function updateMyName(newName) {
     const clean = String(newName || '').trim() || '旅人';
-    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}`), {
-      name: clean
+    return updateMyProfile({ name: clean });
+  }
+
+  async function updateMyAvatar(avatarDataUrl) {
+    return updateMyProfile({ avatar: avatarDataUrl || '' });
+  }
+
+  async function updateMyReadyState(readyState) {
+    return updateMyProfile({ readyState: readyState || 'idle' });
+  }
+
+  async function addRoomBot(botObj) {
+    if (!fb || !isOnline || !roomCode || !isHost) return;
+    const botId = botObj.uid || ('ai_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5));
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/bots/${botId}`), {
+      uid: botId,
+      name: botObj.name || 'AI大亨',
+      avatar: botObj.avatar || '',
+      isAI: true,
+      joinedAt: Date.now()
     });
   }
 
+  async function removeRoomBot(botId) {
+    if (!fb || !isOnline || !roomCode || !isHost || !botId) return;
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/bots/${botId}`), null);
+  }
+
   return {
-    init, createRoom, joinRoom, updateMyName, pushGameState, endRoom, leaveRoom, sendBarrage,
+    init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyReadyState,
+    addRoomBot, removeRoomBot, pushGameState, endRoom, leaveRoom, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

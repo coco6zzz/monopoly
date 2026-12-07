@@ -996,6 +996,222 @@ window.Board3D = (function () {
     });
   }
 
+  // ========== 全方位 3D + 2D 道具與事件動畫引擎 ==========
+  function playShockwave(tileId, colorHex = 0xffd700) {
+    const p = getTileCoords(tileId || 0);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.4, 0.72, 28),
+      new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(p.x, 0.28, p.z);
+    boardGroup.add(ring);
+    runningAnimations.push({
+      t: 0, dur: 0.75,
+      update(k) {
+        const s = 1 + k * 4.5;
+        ring.scale.set(s, s, 1);
+        ring.material.opacity = 0.9 * (1 - k);
+      },
+      done() { boardGroup.remove(ring); }
+    });
+  }
+
+  function playBeam(tileId, colorHex = 0x9b59b6) {
+    const p = getTileCoords(tileId || 0);
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.95, 11, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+    );
+    beam.position.set(p.x, 5.5, p.z);
+    boardGroup.add(beam);
+    runningAnimations.push({
+      t: 0, dur: 0.85,
+      update(k) {
+        const s = 1 - k * 0.55;
+        beam.scale.set(s, 1, s);
+        beam.rotation.y += 0.15;
+        beam.material.opacity = 0.65 * (1 - k);
+      },
+      done() { boardGroup.remove(beam); }
+    });
+  }
+
+  function playCoinArc(fromTileId, toTileId) {
+    const p1 = getTileCoords(fromTileId || 0);
+    const p2 = getTileCoords(toTileId || 0);
+    const count = powerSave ? 3 : 7;
+    const coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 12);
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2 });
+
+    for (let i = 0; i < count; i++) {
+      setTimeout(() => {
+        const coin = new THREE.Mesh(coinGeo, coinMat);
+        coin.rotation.x = Math.PI / 2;
+        coin.position.set(p1.x, 0.8, p1.z);
+        boardGroup.add(coin);
+        runningAnimations.push({
+          t: 0, dur: 0.65,
+          update(k) {
+            coin.position.lerpVectors(p1, p2, k);
+            coin.position.y = 0.8 + Math.sin(k * Math.PI) * 4.2;
+            coin.rotation.z += 0.35;
+          },
+          done() { boardGroup.remove(coin); }
+        });
+      }, i * 65);
+    }
+  }
+
+  function spawn2DFlash(rgba) {
+    const layer = document.getElementById('fx-layer');
+    if (!layer) return;
+    const el = document.createElement('div');
+    el.className = 'fx-flash';
+    el.style.background = rgba;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function spawn2DRain(emoji, count = 16) {
+    const layer = document.getElementById('fx-layer');
+    if (!layer) return;
+    const n = powerSave ? Math.min(6, count) : count;
+    for (let i = 0; i < n; i++) {
+      setTimeout(() => {
+        const el = document.createElement('div');
+        el.className = 'fx-rain-drop';
+        el.style.left = (4 + Math.random() * 92) + '%';
+        el.style.animationDuration = (1.2 + Math.random() * 0.9) + 's';
+        el.textContent = emoji;
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 2200);
+      }, i * 55);
+    }
+  }
+
+  function spawn2DBurst(emoji, count = 10) {
+    const layer = document.getElementById('fx-layer');
+    if (!layer) return;
+    const n = powerSave ? 5 : count;
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+      const dist = 110 + Math.random() * 110;
+      const el = document.createElement('div');
+      el.className = 'fx-burst-icon';
+      el.style.setProperty('--dx', Math.round(Math.cos(ang) * dist) + 'px');
+      el.style.setProperty('--dy', Math.round(Math.sin(ang) * dist) + 'px');
+      el.textContent = emoji;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }
+  }
+
+  function spawn2DCenterEmblem(innerHtml, caption, bgCss) {
+    const layer = document.getElementById('fx-layer');
+    if (!layer) return;
+    const stage = document.createElement('div');
+    stage.className = 'fx-center-stage';
+    stage.innerHTML = `<div class="fx-emblem" style="${bgCss ? 'background:' + bgCss : ''}">${innerHtml}</div><div class="fx-caption">${caption}</div>`;
+    layer.appendChild(stage);
+    setTimeout(() => stage.remove(), 1950);
+  }
+
+  function playItemFX(itemId, actorName, targetName, tileId = 0) {
+    const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
+    if (!it) return;
+    const cap = targetName ? `${actorName} 對 ${targetName} 使出【${it.name}】！` : `${actorName} 啟動【${it.name}】！`;
+    const styleMap = {
+      pigeon:   { flash: 'rgba(255,234,167,0.5)', burst: '🕊️', col: 0xffeaa7 },
+      glasses:  { flash: 'rgba(116,185,255,0.45)', burst: '👓', col: 0x74b9ff },
+      agenda:   { flash: 'rgba(241,196,15,0.5)', burst: '👑', col: 0xf1c40f },
+      fingers:  { flash: 'rgba(231,76,60,0.55)', burst: '💥', col: 0xe74c3c },
+      iphone6:  { flash: 'rgba(99,110,114,0.5)', burst: '📱', col: 0x74b9ff },
+      scooter:  { flash: 'rgba(232,67,147,0.45)', burst: '💨', col: 0xe84393 },
+      haircut:  { flash: 'rgba(225,112,85,0.5)', burst: '✂️', col: 0xe17055 },
+      exam:     { flash: 'rgba(214,48,49,0.55)', burst: '📝', col: 0xd63031 },
+      hotpot:   { flash: 'rgba(255,94,94,0.6)', burst: '🔥', col: 0xff5e5e },
+      bread:    { flash: 'rgba(225,177,44,0.55)', burst: '🍞', col: 0xe1b12c }
+    };
+    const cfg = styleMap[itemId] || { flash: 'rgba(247,201,87,0.4)', burst: '✨', col: 0xffd700 };
+    spawn2DFlash(cfg.flash);
+    spawn2DCenterEmblem(it.svg, cap);
+    spawn2DBurst(cfg.burst, 10);
+    playShockwave(tileId, cfg.col);
+    const p = getTileCoords(tileId || 0);
+    spawnParticles(new THREE.Vector3(p.x, 1.0, p.z), cfg.col, 18);
+  }
+
+  function playEventFX(eventId, actorName, tileId = 0) {
+    const ev = GAME_DATA.EVENTS.find(x => x.id === eventId);
+    if (!ev) return;
+    const cap = `${actorName} 觸發事件【${ev.name}】！`;
+    spawn2DCenterEmblem(ev.icon || '🎴', cap);
+
+    if (eventId === 11) { // 又是一年冬
+      spawn2DFlash('rgba(180,225,255,0.55)');
+      spawn2DRain('❄️', 22);
+    } else if (eventId === 15) { // 雅玲的威壓
+      spawn2DFlash('rgba(155,89,182,0.65)');
+      spawn2DBurst('⚡', 14);
+      playShockwave(tileId, 0x9b59b6);
+    } else if (eventId === 1 || eventId === 8 || eventId === 21) { // 聚富第 / 大餅兌現 / 嚕一發
+      spawn2DFlash('rgba(255,215,0,0.5)');
+      spawn2DRain('💰', 18);
+      playBeam(tileId, 0xffd700);
+    } else if (eventId === 13) { // 翊起來嗨
+      spawn2DFlash('rgba(232,67,147,0.45)');
+      spawn2DRain('🎉', 20);
+    } else if (eventId === 17) { // 廁所是你的歸宿
+      spawn2DFlash('rgba(231,76,60,0.55)');
+      spawn2DBurst('🚨', 10);
+    } else if (eventId === 19) { // 愚人節笑話
+      spawn2DRain('😂', 18);
+    } else if (eventId === 24) { // 捶爆你的麵包
+      spawn2DFlash('rgba(225,177,44,0.55)');
+      spawn2DBurst('👊', 10);
+      playShockwave(tileId, 0xe1b12c);
+    } else if (eventId === 25) { // 你不該有褲子
+      spawn2DRain('👖', 14);
+    } else if (eventId === 26) { // 去操場舉柑橘
+      spawn2DRain('🍊', 16);
+      playBeam(tileId, 0xff8c00);
+    } else if (eventId === 27) { // 抱垃圾桶跑一圈
+      spawn2DBurst('🗑️', 12);
+    } else {
+      spawn2DBurst(ev.icon || '✨', 10);
+      playShockwave(tileId, 0xf39c12);
+    }
+
+    const p = getTileCoords(tileId || 0);
+    spawnParticles(new THREE.Vector3(p.x, 1.1, p.z), 0xffd700, 18);
+  }
+
+  function playSpecialFX(fxType, label, fromTile = 0, toTile = 0) {
+    if (fxType === 'vault') {
+      spawn2DFlash('rgba(255,215,0,0.55)');
+      spawn2DRain('💰', 24);
+      spawn2DCenterEmblem('🏯', label || '✨ 聚富第大爆發！');
+      playBeam(fromTile, 0xffd700);
+    } else if (fxType === 'jail') {
+      spawn2DFlash('rgba(231,76,60,0.6)');
+      spawn2DCenterEmblem('🚨', label || '強制加班！送進小黑屋！', 'linear-gradient(135deg,#ff5e5e,#c0392b)');
+      spawn2DBurst('⛓️', 8);
+    } else if (fxType === 'portal') {
+      spawn2DFlash('rgba(155,89,182,0.5)');
+      playBeam(fromTile, 0x9b59b6);
+      playBeam(toTile, 0x9b59b6);
+      spawn2DBurst('🌀', 10);
+    } else if (fxType === 'rent') {
+      playCoinArc(fromTile, toTile);
+      playShockwave(fromTile, 0xe74c3c);
+    } else if (fxType === 'buy') {
+      playShockwave(fromTile, 0x2ecc71);
+      const p = getTileCoords(fromTile);
+      spawnParticles(new THREE.Vector3(p.x, 0.9, p.z), 0x2ecc71, 16);
+    }
+  }
+
   // 粒子特效
   function spawnParticles(pos, colorHex, count = 16) {
     if (powerSave) count = Math.min(count, 6);
@@ -1204,7 +1420,7 @@ window.Board3D = (function () {
     init, buildBoard, refreshTile, highlightTile,
     updateHouse, setDroppedBread, syncPlayers, setActiveTurnPlayer,
     animatePlayerMove, animateTrashRun, rollDiceAnim,
-    spawnParticles, showBanner, spawnBarrage,
+    spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, rotateStep, togglePitch, resetCamera
   };
 })();
