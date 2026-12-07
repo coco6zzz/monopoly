@@ -29,6 +29,12 @@ window.Board3D = (function () {
   // 動畫佇列
   let particles = [];
   let runningAnimations = [];
+  let clouds = [];
+  let portalRings = [];
+  let lampLights = [];
+  let activeTurnRing = null;
+  let treeAuraParticles = [];
+  let animClock = 0;
 
   function init(canvasEl, onTileClick) {
     onTileClickCb = onTileClick;
@@ -103,74 +109,147 @@ window.Board3D = (function () {
     return new THREE.Vector3(x, 0, z);
   }
 
-  // 512x512 高對比大字體土地貼圖
+  // 512x512 超清晰高對比土地貼圖（大字體＋色系底紋＋地主彩光框）
   function makeTileTexture(tile, ownerColor, customImg) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
+    const bandColor = GAME_DATA.GROUP_COLORS[tile.group] || '#f39c12';
 
-    // 底色
-    ctx.fillStyle = '#fffdf7';
+    // 1. 柔和漸層底色（不再死白）
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
+    bgGrad.addColorStop(0, '#fffdf6');
+    bgGrad.addColorStop(1, '#f4ebd4');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 512, 512);
 
     // 若有自訂圖片先繪製底圖
     if (customImg && customImg.complete) {
       ctx.drawImage(customImg, 0, 0, 512, 512);
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.fillRect(0, 0, 512, 512);
     }
 
-    // 頂部色帶 (38% 高度)
-    const bandColor = GAME_DATA.GROUP_COLORS[tile.group] || '#f39c12';
+    // 2. 頂部高飽和色帶 (44% 高度，讓字體空間更大)
     ctx.fillStyle = bandColor;
-    ctx.fillRect(0, 0, 512, 196);
+    ctx.fillRect(0, 0, 512, 224);
+    // 色帶下緣金線
+    ctx.fillStyle = '#fff3c4';
+    ctx.fillRect(0, 220, 512, 8);
 
-    // 外框（若有地主則用粗彩框）
-    ctx.lineWidth = ownerColor ? 26 : 12;
+    // 3. 粗外框（有地主時使用超醒目粗彩框＋內白線）
+    ctx.lineWidth = ownerColor ? 34 : 14;
     ctx.strokeStyle = ownerColor || '#d4a349';
-    ctx.strokeRect(10, 10, 492, 492);
+    ctx.strokeRect(12, 12, 488, 488);
+    if (ownerColor) {
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#ffffff';
+      ctx.strokeRect(30, 30, 452, 452);
+    }
 
-    // 頂部自動換行超大粗體白字
+    // 4. 頂部超大粗體白字＋濃黑描邊（極致易讀）
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
-    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#141824';
+    ctx.lineWidth = 14;
+    ctx.lineJoin = 'round';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const name = tile.name || '';
-    const fontSize = name.length <= 5 ? 68 : 54;
-    ctx.font = `900 ${fontSize}px "Noto Sans TC", sans-serif`;
-    if (name.length > 6) {
+    if (name.length > 5) {
       const mid = Math.ceil(name.length / 2);
       const l1 = name.slice(0, mid);
       const l2 = name.slice(mid);
-      ctx.strokeText(l1, 256, 72);
-      ctx.fillText(l1, 256, 72);
-      ctx.strokeText(l2, 256, 138);
-      ctx.fillText(l2, 256, 138);
+      const fs = Math.max(l1.length, l2.length) >= 5 ? 64 : 74;
+      ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+      ctx.strokeText(l1, 256, 78);
+      ctx.fillText(l1, 256, 78);
+      ctx.strokeText(l2, 256, 156);
+      ctx.fillText(l2, 256, 156);
     } else {
-      ctx.strokeText(name, 256, 102);
-      ctx.fillText(name, 256, 102);
+      const fs = name.length <= 3 ? 88 : 76;
+      ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+      ctx.strokeText(name, 256, 118);
+      ctx.fillText(name, 256, 118);
     }
 
-    // 中央大圖示
+    // 5. 中央大圖示（搭配柔和圓形光底）
     if (!customImg) {
-      ctx.font = '132px serif';
-      ctx.fillText(tile.icon || '🏠', 256, 305);
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(256, 316, 72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '112px serif';
+      ctx.fillText(tile.icon || '🏠', 256, 322);
     }
 
-    // 底部高對比深色圓角金字標籤
-    ctx.fillStyle = 'rgba(20, 28, 48, 0.90)';
+    // 6. 底部高對比深藍金邊價格膠囊
+    ctx.fillStyle = '#151e36';
     ctx.beginPath();
-    ctx.roundRect(46, 404, 420, 82, 24);
+    ctx.roundRect(36, 398, 440, 88, 28);
     ctx.fill();
-    ctx.fillStyle = '#ffe394';
-    ctx.font = '900 48px "Noto Sans TC", sans-serif';
-    const label = tile.price > 0 ? `$${tile.price.toLocaleString()}` : (tile.type === 'vault' ? '超級獎池' : '特殊格');
-    ctx.fillText(label, 256, 448);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#ffd766';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe58f';
+    ctx.font = '900 54px "Noto Sans TC", sans-serif';
+    const label = tile.price > 0
+      ? `$${tile.price.toLocaleString()}`
+      : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : '⚡ 特殊事件'));
+    ctx.fillText(label, 256, 444);
 
     const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
+    tex.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
     return tex;
+  }
+
+  // 中庭暖金羅盤紋路貼圖（告別空白地板）
+  function makeCenterBoardTexture() {
+    const c = document.createElement('canvas');
+    c.width = 1024; c.height = 1024;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(512, 512, 80, 512, 512, 650);
+    grad.addColorStop(0, '#fffbf0');
+    grad.addColorStop(0.6, '#f6ebd4');
+    grad.addColorStop(1, '#e6d3ad');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 1024);
+
+    // 裝飾雙金框
+    ctx.strokeStyle = 'rgba(212, 163, 73, 0.55)';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(36, 36, 952, 952);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(58, 58, 908, 908);
+
+    // 羅盤放射細線
+    ctx.save();
+    ctx.translate(512, 512);
+    ctx.strokeStyle = 'rgba(212, 163, 73, 0.25)';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 16; i++) {
+      ctx.rotate(Math.PI / 8);
+      ctx.beginPath();
+      ctx.moveTo(140, 0);
+      ctx.lineTo(430, 0);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 320, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 420, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 浮水印字樣
+    ctx.fillStyle = 'rgba(181, 124, 22, 0.22)';
+    ctx.font = '900 72px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('萬 界 大 富 豪', 512, 200);
+    ctx.fillText('MONOPOLY 3D', 512, 860);
+
+    return new THREE.CanvasTexture(c);
   }
 
   function buildBoard(tiles) {
@@ -196,29 +275,65 @@ window.Board3D = (function () {
     ground.receiveShadow = true;
     boardGroup.add(ground);
 
-    // 棋盤中央暖象牙底板
+    clouds = [];
+    portalRings = [];
+    lampLights = [];
+    treeAuraParticles = [];
+
+    // 棋盤中央暖金羅盤中庭底板
     const innerSize = (perSide - 1) * tileSize;
-    const centerGeo = new THREE.BoxGeometry(innerSize, 0.25, innerSize);
-    const centerMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.8 });
+    const centerGeo = new THREE.BoxGeometry(innerSize, 0.26, innerSize);
+    const centerMat = new THREE.MeshStandardMaterial({ map: makeCenterBoardTexture(), roughness: 0.75 });
     const centerBoard = new THREE.Mesh(centerGeo, centerMat);
     centerBoard.position.y = -0.1;
     centerBoard.receiveShadow = true;
     boardGroup.add(centerBoard);
 
-    // 建立每塊土地
+    // 建立每塊土地（依所在邊自動旋轉朝外，四條街轉過去都正面好讀！）
     tiles.forEach((tile, idx) => {
       const pos = getTileCoords(idx);
-      const geo = new THREE.BoxGeometry(tileSize - 0.08, 0.32, tileSize - 0.08);
+      const geo = new THREE.BoxGeometry(tileSize - 0.06, 0.36, tileSize - 0.06);
       const tex = makeTileTexture(tile, null, null);
-      const sideMat = new THREE.MeshStandardMaterial({ color: 0xe6d5b8 });
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0xdcc59b });
       const topMat = new THREE.MeshStandardMaterial({ map: tex });
       const mesh = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
-      mesh.position.set(pos.x, 0, pos.z);
+      mesh.position.set(pos.x, 0.02, pos.z);
+
+      // 依四邊方向自動旋轉
+      if (idx > 0 && idx < perSide) mesh.rotation.y = 0;
+      else if (idx > perSide && idx < perSide * 2) mesh.rotation.y = -Math.PI / 2;
+      else if (idx > perSide * 2 && idx < perSide * 3) mesh.rotation.y = Math.PI;
+      else if (idx > perSide * 3) mesh.rotation.y = Math.PI / 2;
+
       mesh.receiveShadow = true;
       mesh.userData = { tileId: idx };
       boardGroup.add(mesh);
       tileMeshes.push(mesh);
+
+      // 傳送門加上旋轉發光魔法環
+      if (tile.type === 'portal') {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(tileSize * 0.42, 0.06, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0x9b59b6, transparent: true, opacity: 0.78 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(pos.x, 0.24, pos.z);
+        boardGroup.add(ring);
+        portalRings.push(ring);
+      }
     });
+
+    // 當前回合角色腳下動態發光光圈
+    activeTurnRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.86, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffd700, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    activeTurnRing.rotation.x = -Math.PI / 2;
+    activeTurnRing.position.y = 0.24;
+    activeTurnRing.visible = false;
+    boardGroup.add(activeTurnRing);
+
+    buildDynamicScenery(totalSpan);
 
     // 3D 聚焦金框
     const frameGeo = new THREE.RingGeometry(tileSize * 0.45, tileSize * 0.54, 4);
@@ -258,6 +373,77 @@ window.Board3D = (function () {
     if (!focusFrame || !mapTiles[tileId]) return;
     const p = getTileCoords(tileId);
     focusFrame.position.set(p.x, 0.22, p.z);
+  }
+
+  // 動態環境元素：飄動白雲、周圍景觀樹叢、暖金路燈、發財樹飄升金光
+  function buildDynamicScenery(totalSpan) {
+    const half = totalSpan / 2 + 2.2;
+
+    // 1. 飄動 Low-Poly 白雲
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.88 });
+    for (let i = 0; i < 6; i++) {
+      const cg = new THREE.Group();
+      for (let b = 0; b < 3; b++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.9 + (b === 1 ? 0.4 : 0), 10, 10), cloudMat);
+        puff.position.set((b - 1) * 1.0, b === 1 ? 0.3 : 0, 0);
+        cg.add(puff);
+      }
+      cg.position.set((Math.random() - 0.5) * (totalSpan + 16), 9 + Math.random() * 4, (Math.random() - 0.5) * (totalSpan + 16));
+      cg.userData.speed = 0.35 + Math.random() * 0.45;
+      cg.userData.limit = totalSpan / 2 + 12;
+      boardGroup.add(cg);
+      clouds.push(cg);
+    }
+
+    // 2. 周圍景觀小樹與暖金路燈
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a4b24 });
+    const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x2ecc71 });
+    const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x249c64 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.6 });
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.9 });
+
+    const decoSpots = [
+      [-half, -half + 4], [-half, 0], [-half, half - 4],
+      [half, -half + 4], [half, 0], [half, half - 4],
+      [-half + 4, half], [0, half], [half - 4, half],
+      [-half + 4, -half], [0, -half], [half - 4, -half]
+    ];
+    decoSpots.forEach(([x, z], idx) => {
+      if (idx % 2 === 0) {
+        const tree = new THREE.Group();
+        const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.9, 8), trunkMat);
+        tr.position.y = 0.45;
+        const lf = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.8, 8), idx % 4 === 0 ? leafMat1 : leafMat2);
+        lf.position.y = 1.5;
+        lf.castShadow = true;
+        tree.add(tr, lf);
+        tree.position.set(x, -0.2, z);
+        boardGroup.add(tree);
+      } else {
+        const lamp = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 8), poleMat);
+        pole.position.y = 1.1;
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), bulbMat);
+        bulb.position.y = 2.25;
+        lamp.add(pole, bulb);
+        lamp.position.set(x, -0.2, z);
+        boardGroup.add(lamp);
+        lampLights.push(bulb);
+      }
+    });
+
+    // 3. 中央發財樹飄升金光粒子
+    const auraGeo = new THREE.SphereGeometry(0.11, 6, 6);
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0xffd766, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(auraGeo, auraMat);
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 1.6 + Math.random() * 1.4;
+      m.position.set(Math.cos(ang) * rad, 0.4 + Math.random() * 4.5, Math.sin(ang) * rad);
+      m.userData = { ang, rad, speed: 0.6 + Math.random() * 0.6 };
+      boardGroup.add(m);
+      treeAuraParticles.push(m);
+    }
   }
 
   // 中央 3D 發財樹
@@ -542,6 +728,17 @@ window.Board3D = (function () {
   }
 
   // 玩家 3D 立牌棋子
+  function setActiveTurnPlayer(playerId) {
+    if (!activeTurnRing) return;
+    const obj = playerMeshes[playerId];
+    if (obj && obj.visible) {
+      activeTurnRing.visible = true;
+      activeTurnRing.position.set(obj.position.x, 0.24, obj.position.z);
+    } else {
+      activeTurnRing.visible = false;
+    }
+  }
+
   function syncPlayers(players) {
     players.forEach((pl, idx) => {
       let obj = playerMeshes[pl.id];
@@ -961,8 +1158,36 @@ window.Board3D = (function () {
       }
     }
 
-    // 發財樹微旋轉
-    if (treeGroup) treeGroup.rotation.y += dt * 0.25;
+    animClock += dt;
+
+    // 發財樹微旋轉與金光飄升
+    if (treeGroup) treeGroup.rotation.y += dt * 0.3;
+    if (!powerSave) {
+      treeAuraParticles.forEach(p => {
+        p.position.y += dt * p.userData.speed;
+        p.userData.ang += dt * 0.5;
+        p.position.x = Math.cos(p.userData.ang) * p.userData.rad;
+        p.position.z = Math.sin(p.userData.ang) * p.userData.rad;
+        if (p.position.y > 5.8) p.position.y = 0.5;
+      });
+      clouds.forEach(c => {
+        c.position.x += dt * c.userData.speed;
+        if (c.position.x > c.userData.limit) c.position.x = -c.userData.limit;
+      });
+      portalRings.forEach(r => {
+        r.rotation.z += dt * 1.4;
+        const s = 1 + Math.sin(animClock * 3) * 0.08;
+        r.scale.set(s, s, 1);
+      });
+    }
+    if (focusFrame) {
+      const fs = 1 + Math.sin(animClock * 4) * 0.06;
+      focusFrame.scale.set(fs, fs, 1);
+    }
+    if (activeTurnRing && activeTurnRing.visible) {
+      const rs = 1 + Math.sin(animClock * 5) * 0.14;
+      activeTurnRing.scale.set(rs, rs, 1);
+    }
 
     // 球面攝影機平滑更新
     camTarget.lerp(targetGoal, 0.08);
@@ -977,7 +1202,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile,
-    updateHouse, setDroppedBread, syncPlayers,
+    updateHouse, setDroppedBread, syncPlayers, setActiveTurnPlayer,
     animatePlayerMove, animateTrashRun, rollDiceAnim,
     spawnParticles, showBanner, spawnBarrage,
     setTheme, setPowerSave, rotateStep, togglePitch, resetCamera

@@ -23,6 +23,7 @@ window.Game = (function () {
   let latestRoomMembers = [];
   let lastRemoteUpdatedAt = 0;
   let lastAppliedSeq = 0;
+  let lastPlayedActionId = 0;
   let activeDrawerTab = 'players';
   let customTileImages = {}; // { tileId: dataUrl }
   let customMapTiles = null; // 編輯器自訂地圖
@@ -387,6 +388,7 @@ window.Game = (function () {
       Board3D.setDroppedBread(i, Boolean(state.droppedBreads[i]));
     });
     Board3D.syncPlayers(state.players);
+    if (cur) Board3D.setActiveTurnPlayer(cur.id);
   }
 
   function canControlCurrentTurn() {
@@ -430,6 +432,7 @@ window.Game = (function () {
     latestRoomMembers = [];
     lastRemoteUpdatedAt = 0;
     lastAppliedSeq = 0;
+    lastPlayedActionId = 0;
 
     $('online-room-info').classList.add('hidden');
     $('online-room-info').innerHTML = '';
@@ -549,6 +552,7 @@ window.Game = (function () {
     }
 
     Board3D.syncPlayers(state.players);
+    if (cur) Board3D.setActiveTurnPlayer(cur.id);
   }
 
   // ========== 回合流轉 ==========
@@ -737,6 +741,23 @@ window.Game = (function () {
         addLog(`🍞 ${p.name} 路過撿起了地上的【被捶爆的麵包】！`);
       }
     }
+
+    // 記錄本次擲骰與移動演出，讓所有線上玩家同步看到 3D 骰子與逐格跳躍！
+    const actId = Date.now() + Math.floor(Math.random() * 1000);
+    lastPlayedActionId = actId;
+    state.lastAction = {
+      id: actId,
+      type: 'move',
+      playerId: p.id,
+      playerName: p.name,
+      d1: fixedSteps != null ? 0 : d1,
+      d2: fixedSteps != null ? 0 : d2,
+      fixedSteps: fixedSteps,
+      fromPos: oldPos,
+      toPos: newPos,
+      dir: dir,
+      msg: diceMsg
+    };
 
     p.pos = newPos;
     await Board3D.animatePlayerMove(p.id, oldPos, newPos, N, dir);
@@ -1045,6 +1066,7 @@ window.Game = (function () {
     p.pos = jailIdx;
     p.inJail = 2;
     Board3D.syncPlayers(state.players);
+    if (cur) Board3D.setActiveTurnPlayer(cur.id);
   }
 
   // ========== 8 秒拍賣 ==========
@@ -1305,12 +1327,14 @@ window.Game = (function () {
       }
       case 13: // 翊起來嗨
         state.players.forEach(o => { if (!o.bankrupt) o.pos = (o.pos + Math.floor(Math.random() * 6) + 1) % N; });
-        Board3D.syncPlayers(state.players); done(); return;
+        Board3D.syncPlayers(state.players);
+    if (cur) Board3D.setActiveTurnPlayer(cur.id); done(); return;
       case 14: // 翊逼翊逼鴨鴨
         pickOtherPlayer(p, '🦆 選 1 人陪你倒退 3 格', (t) => {
           p.pos = (p.pos - 3 + N) % N; p.halfRentTurns = Math.max(p.halfRentTurns, 1);
           if (t) { t.pos = (t.pos - 3 + N) % N; t.halfRentTurns = Math.max(t.halfRentTurns, 1); }
-          Board3D.syncPlayers(state.players); done();
+          Board3D.syncPlayers(state.players);
+    if (cur) Board3D.setActiveTurnPlayer(cur.id); done();
         });
         return;
       case 15: // 雅玲的威壓
@@ -1380,7 +1404,8 @@ window.Game = (function () {
               addLog(`🍊 首富 ${t.name} 被點名舉柑橘，額外繳 $400 柑橘採購費！`);
             }
           }
-          Board3D.syncPlayers(state.players); done();
+          Board3D.syncPlayers(state.players);
+    if (cur) Board3D.setActiveTurnPlayer(cur.id); done();
         });
         return;
       case 27: { // 抱垃圾桶跑一圈
@@ -1398,6 +1423,7 @@ window.Game = (function () {
         }
         p.trashShieldTurns = 1;
         Board3D.syncPlayers(state.players);
+    if (cur) Board3D.setActiveTurnPlayer(cur.id);
         done(); return;
       }
       default: done();
@@ -1861,15 +1887,43 @@ window.Game = (function () {
 
         if (firstEnter) {
           isBusy = false;
+          if (state.lastAction && state.lastAction.id) lastPlayedActionId = state.lastAction.id;
           enterGameScreen();
           startTurn();
         } else {
-          rebuildAll3DState();
-          if (state.turnIndex !== prevTurn || canControlCurrentTurn()) {
-            isBusy = false;
-            startTurn();
+          const act = state.lastAction;
+          if (act && act.id && act.id !== lastPlayedActionId && act.type === 'move') {
+            lastPlayedActionId = act.id;
+            isBusy = true;
+            // 先暫時把移動中的角色放回起點，完整重播他的 3D 骰子與逐格跳躍動畫！
+            const savedPos = state.players[act.playerId] ? state.players[act.playerId].pos : act.toPos;
+            if (state.players[act.playerId]) state.players[act.playerId].pos = act.fromPos;
+            Board3D.syncPlayers(state.players);
+            Board3D.setActiveTurnPlayer(act.playerId);
+            Board3D.showBanner(act.msg || `🎲 ${act.playerName} 擲骰移動中！`);
+
+            (async () => {
+              if (act.d1 > 0) {
+                await Board3D.rollDiceAnim(act.d1, act.d2 || 0);
+              }
+              await Board3D.animatePlayerMove(act.playerId, act.fromPos, act.toPos, state.tiles.length, act.dir || 1);
+              if (state.players[act.playerId]) state.players[act.playerId].pos = savedPos;
+              rebuildAll3DState();
+              isBusy = false;
+              if (state.turnIndex !== prevTurn || canControlCurrentTurn()) {
+                startTurn();
+              } else {
+                renderHUD();
+              }
+            })();
           } else {
-            renderHUD();
+            rebuildAll3DState();
+            if (state.turnIndex !== prevTurn || canControlCurrentTurn()) {
+              isBusy = false;
+              startTurn();
+            } else {
+              renderHUD();
+            }
           }
         }
       }
