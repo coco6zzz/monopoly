@@ -20,6 +20,8 @@ window.Game = (function () {
   let turnTimerId = null;
   let turnTimeLeft = 0;
   let isBusy = false;
+  let latestRoomMembers = [];
+  let lastRemoteUpdatedAt = 0;
   let activeDrawerTab = 'players';
   let customTileImages = {}; // { tileId: dataUrl }
   let customMapTiles = null; // 編輯器自訂地圖
@@ -325,7 +327,7 @@ window.Game = (function () {
       src = onlineMembers.map((m, i) => ({
         uid: m.uid,
         name: m.name,
-        isAI: false,
+        isAI: Boolean(m.isAI),
         avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10]
       }));
     }
@@ -1710,19 +1712,41 @@ window.Game = (function () {
 
     Network.onBarrage((b) => Board3D.spawnBarrage(`${b.sender}：${b.text}`));
     Network.onRoomUpdate((roomData) => {
-      const members = Object.values(roomData.members || {});
+      const members = Object.values(roomData.members || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+      latestRoomMembers = members;
       const info = $('online-room-info');
       info.classList.remove('hidden');
-      info.innerHTML = `<strong>🏠 房號：${roomData.meta.code}</strong>（${Network.isHost() ? '你是房主' : '等待房主開局'}）<br/>在線成員（${members.length}人）：` +
+      info.innerHTML = `<strong>🏠 房號：${roomData.meta.code}</strong>（${Network.isHost() ? '你是房主，可按下方開始遊戲' : '等待房主開局'}）<br/>在線成員（${members.length}人）：` +
         members.map(m => `${m.online ? '🟢' : '⚪'} ${m.name}`).join('、');
 
       if (roomData.meta.status === 'playing' && roomData.gameState) {
+        const upd = roomData.updatedAt || 0;
+        if (upd && upd === lastRemoteUpdatedAt) return;
+        lastRemoteUpdatedAt = upd;
+
         const firstEnter = !state;
+        const prevTurn = state ? state.turnIndex : -1;
         state = roomData.gameState;
         const myIdx = state.players.findIndex(p => p.uid === Network.getUid());
         if (myIdx >= 0) viewerId = myIdx;
-        if (firstEnter) enterGameScreen();
-        else { rebuildAll3DState(); renderHUD(); }
+
+        if (firstEnter) {
+          isBusy = false;
+          enterGameScreen();
+          if (state.turnIndex === viewerId || (Network.isHost() && state.players[state.turnIndex].isAI)) {
+            startTurn();
+          }
+        } else {
+          rebuildAll3DState();
+          if (state.turnIndex !== prevTurn) {
+            isBusy = false;
+            if (state.turnIndex === viewerId || (Network.isHost() && state.players[state.turnIndex].isAI)) {
+              startTurn();
+              return;
+            }
+          }
+          renderHUD();
+        }
       }
     });
 
@@ -1776,7 +1800,31 @@ window.Game = (function () {
       Board3D.showBanner('🔗 已複製專屬邀請連結！');
     };
 
-    $('btn-start-game').onclick = () => startGame(null);
+    $('btn-start-game').onclick = () => {
+      if (Network.isOnline()) {
+        if (!Network.isHost()) {
+          Board3D.showBanner('⏳ 請等待房主按下開始遊戲！');
+          return;
+        }
+        const onlineSrc = latestRoomMembers.map((m, i) => ({
+          uid: m.uid,
+          name: m.name || `玩家${i + 1}`,
+          isAI: false,
+          avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10]
+        }));
+        if (onlineSrc.length < 2) {
+          onlineSrc.push({
+            uid: 'ai_bot_1',
+            name: 'AI南工霸主',
+            isAI: true,
+            avatar: GAME_DATA.DEFAULT_AVATARS[1]
+          });
+        }
+        startGame(onlineSrc);
+      } else {
+        startGame(null);
+      }
+    };
 
     // 遊戲內 HUD 按鈕
     $('btn-roll').onclick = () => doRollDice();

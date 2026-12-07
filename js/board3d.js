@@ -311,33 +311,110 @@ window.Board3D = (function () {
     boardGroup.add(treeGroup);
   }
 
-  // 第 16 格（或 40 格版的第 20 格）後方：聚富第豪門莊園
+  // 第 16 格（或 40 格版的第 20 格）後方：聚富第豪門莊園（豪華多層版）
   function buildMansion() {
     const vaultIdx = mapTiles.length === 40 ? 20 : 16;
     const corner = getTileCoords(vaultIdx);
     mansionGroup = new THREE.Group();
-    mansionGroup.position.set(corner.x - 2.6, 0, corner.z - 2.6);
+    mansionGroup.position.set(corner.x - 3.0, 0, corner.z - 3.0);
 
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(3.4, 2.0, 2.6),
-      new THREE.MeshStandardMaterial({ color: 0xfff3d6 })
-    );
-    body.position.y = 1.0;
-    body.castShadow = true;
-    mansionGroup.add(body);
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xfff7e2, roughness: 0.45 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe8b538, metalness: 0.65, roughness: 0.25 });
+    const darkGoldMat = new THREE.MeshStandardMaterial({ color: 0xb57c16, metalness: 0.55, roughness: 0.35 });
+    const glowWinMat = new THREE.MeshStandardMaterial({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.65 });
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x7a3e10, roughness: 0.6 });
 
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(2.7, 1.4, 4),
-      new THREE.MeshStandardMaterial({ color: 0xd49b27, metalness: 0.5, roughness: 0.3 })
-    );
+    // 1. 大理石階梯廣場底座 + 鎏金邊框
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.3, 4.4), ivoryMat);
+    plaza.position.y = 0.15;
+    plaza.receiveShadow = true;
+    mansionGroup.add(plaza);
+
+    const plazaTrim = new THREE.Mesh(new THREE.BoxGeometry(5.36, 0.14, 4.56), goldMat);
+    plazaTrim.position.y = 0.08;
+    mansionGroup.add(plazaTrim);
+
+    // 2. 一樓主體大廳 + 左右側翼
+    const floor1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.6, 2.8), ivoryMat);
+    floor1.position.y = 1.1;
+    floor1.castShadow = true;
+    mansionGroup.add(floor1);
+
+    [-2.1, 2.1].forEach(wx => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.25, 2.2), ivoryMat);
+      wing.position.set(wx, 0.92, 0);
+      wing.castShadow = true;
+      mansionGroup.add(wing);
+      const wingRoof = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.16, 2.35), goldMat);
+      wingRoof.position.set(wx, 1.6, 0);
+      mansionGroup.add(wingRoof);
+    });
+
+    // 3. 豪門金門與四根羅馬金柱
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.18), doorMat);
+    door.position.set(0, 0.9, 1.42);
+    mansionGroup.add(door);
+
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.32, 0.12), goldMat);
+    doorFrame.position.set(0, 0.95, 1.39);
+    mansionGroup.add(doorFrame);
+
+    [-1.4, -0.75, 0.75, 1.4].forEach(px => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.6, 12), goldMat);
+      pillar.position.set(px, 1.1, 1.55);
+      pillar.castShadow = true;
+      mansionGroup.add(pillar);
+    });
+
+    // 4. 暖金發光窗戶
+    [-1.2, 1.2].forEach(wx => {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.08), glowWinMat);
+      win.position.set(wx, 1.15, 1.42);
+      mansionGroup.add(win);
+    });
+
+    // 5. 二樓閣樓與雙層飛簷金頂
+    const floor2 = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.15, 2.0), ivoryMat);
+    floor2.position.y = 2.45;
+    floor2.castShadow = true;
+    mansionGroup.add(floor2);
+
+    [-0.7, 0, 0.7].forEach(wx => {
+      const win2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.48, 0.08), glowWinMat);
+      win2.position.set(wx, 2.48, 1.02);
+      mansionGroup.add(win2);
+    });
+
+    const eave1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 3.2), darkGoldMat);
+    eave1.position.y = 1.95;
+    mansionGroup.add(eave1);
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.25, 4), goldMat);
     roof.rotation.y = Math.PI / 4;
-    roof.position.y = 2.7;
+    roof.position.y = 3.65;
+    roof.castShadow = true;
     mansionGroup.add(roof);
 
-    // 360° 正面朝向鏡頭的「✨ 聚富第 ✨」招牌
+    const spire = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), goldMat);
+    spire.position.y = 4.35;
+    mansionGroup.add(spire);
+
+    // 6. 庭院兩側景觀小樹
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x27ae60 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a4b24 });
+    [-2.2, 2.2].forEach(tx => {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 8), trunkMat);
+      tr.position.set(tx, 0.55, 1.75);
+      mansionGroup.add(tr);
+      const lf = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 10), leafMat);
+      lf.position.set(tx, 1.15, 1.75);
+      mansionGroup.add(lf);
+    });
+
+    // 7. 360° 正面朝向鏡頭的「✨ 聚富第 ✨」招牌
     const sprite = makeTextSprite('✨ 聚富第 ✨', '#2b1a04', '#ffd766');
-    sprite.position.set(0, 4.1, 0);
-    sprite.scale.set(3.8, 1.1, 1);
+    sprite.position.set(0, 5.25, 0);
+    sprite.scale.set(4.0, 1.15, 1);
     mansionGroup.add(sprite);
 
     boardGroup.add(mansionGroup);
