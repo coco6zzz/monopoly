@@ -361,15 +361,47 @@ window.Board3D = (function () {
     cliff.position.y = -2.0;
     boardGroup.add(cliff);
 
-    // 3. 👑 富豪區與 🔥 地獄區專屬 3D 領域招牌（懸浮不重疊）
+    // 3. 外環西側「👑 富豪區黃金衛星島」與東側「🔥 地獄區熔岩衛星島」
+    const outerR = (sideCount === 11 ? 15.8 : 13.4) + 9.2;
+
+    // 👑 西側：富豪區黃金浮空島
+    const richIsland = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.6, 4.4, 1.6, 8),
+      new THREE.MeshStandardMaterial({ color: 0xe8b538, metalness: 0.35, roughness: 0.5 })
+    );
+    richIsland.position.set(-outerR, -0.85, 0);
+    boardGroup.add(richIsland);
+
+    const richTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.3, 5.3, 0.2, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfff3d1, roughness: 0.7 })
+    );
+    richTop.position.set(-outerR, 0.0, 0);
+    boardGroup.add(richTop);
+
     const richSign = makeTextSprite('👑 富豪區・天價稅進聚富第', '#241302', '#ffd766');
-    richSign.position.set(-7.6, 3.2, -0.8);
-    richSign.scale.set(4.8, 1.0, 1);
+    richSign.position.set(-outerR, 4.2, 0);
+    richSign.scale.set(7.2, 1.35, 1);
     boardGroup.add(richSign);
 
+    // 🔥 東側：地獄區熔岩浮空島
+    const hellIsland = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.6, 4.4, 1.6, 8),
+      new THREE.MeshStandardMaterial({ color: 0x2c161c, roughness: 0.9 })
+    );
+    hellIsland.position.set(outerR, -0.85, 0);
+    boardGroup.add(hellIsland);
+
+    const hellTop = new THREE.Mesh(
+      new THREE.CylinderGeometry(5.3, 5.3, 0.2, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6b1818, emissive: 0x4a0c0c, emissiveIntensity: 0.5 })
+    );
+    hellTop.position.set(outerR, 0.0, 0);
+    boardGroup.add(hellTop);
+
     const hellSign = makeTextSprite('🔥 地獄區・厄運＆隨機害人', '#ffffff', '#c0392b');
-    hellSign.position.set(7.6, 3.2, 0.8);
-    hellSign.scale.set(4.8, 1.0, 1);
+    hellSign.position.set(outerR, 4.2, 0);
+    hellSign.scale.set(7.2, 1.35, 1);
     boardGroup.add(hellSign);
 
     clouds = [];
@@ -408,7 +440,7 @@ window.Board3D = (function () {
     // 6. 中庭 3D 即時 LED 動態看板（顯示聚富第獎金與目前首富）
     billboardSprite = makeTextSprite('✨ 聚富第 $1,000｜🏆 首富爭奪中', '#ffe58f', '#141e38');
     billboardSprite.position.set(0, 6.2, 0);
-    billboardSprite.scale.set(6.4, 1.25, 1);
+    billboardSprite.scale.set(8.2, 1.5, 1);
     boardGroup.add(billboardSprite);
 
     // 建立每塊土地（依所在邊自動旋轉朝外，四條街轉過去都正面好讀！）
@@ -565,7 +597,7 @@ window.Board3D = (function () {
     const half = totalSpan / 2 + 5.9;
 
     // 1. 飄動 Low-Poly 白雲
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.88 });
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.55 });
     for (let i = 0; i < 6; i++) {
       const cg = new THREE.Group();
       for (let b = 0; b < 3; b++) {
@@ -573,7 +605,7 @@ window.Board3D = (function () {
         puff.position.set((b - 1) * 1.0, b === 1 ? 0.3 : 0, 0);
         cg.add(puff);
       }
-      cg.position.set((Math.random() - 0.5) * (totalSpan + 16), 9 + Math.random() * 4, (Math.random() - 0.5) * (totalSpan + 16));
+      cg.position.set((Math.random() - 0.5) * (totalSpan + 28), 18 + Math.random() * 5, (Math.random() - 0.5) * (totalSpan + 24));
       cg.userData.speed = 0.35 + Math.random() * 0.45;
       cg.userData.limit = totalSpan / 2 + 12;
       boardGroup.add(cg);
@@ -1202,22 +1234,48 @@ window.Board3D = (function () {
 
   function makeTextSprite(text, fg, bg) {
     const c = document.createElement('canvas');
-    c.width = 512; c.height = 128;
+    c.width = 1024; c.height = 192;
     const ctx = c.getContext('2d');
+    const str = String(text || '');
+
+    // 自動計算字體大小，確保再長的文字也絕對不會被左右截斷！
+    let fontSize = 72;
+    ctx.font = `900 ${fontSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+    let textW = ctx.measureText(str).width;
+    while (textW > 880 && fontSize > 34) {
+      fontSize -= 4;
+      ctx.font = `900 ${fontSize}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+      textW = ctx.measureText(str).width;
+    }
+
+    // 依文字實際寬度繪製圓角膠囊底框（居中，不浪費空間）
+    const padX = 56;
+    const pillW = Math.min(984, Math.max(360, textW + padX * 2));
+    const pillX = (1024 - pillW) / 2;
+
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.roundRect(10, 14, 492, 100, 40);
+    ctx.roundRect(pillX, 22, pillW, 148, 52);
     ctx.fill();
-    ctx.lineWidth = 8;
+
+    ctx.lineWidth = 10;
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
-    ctx.fillStyle = fg;
-    ctx.font = '900 56px "Noto Sans TC", sans-serif';
+
+    // 清晰高對比文字＋微陰影
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 66);
-    const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true });
-    return new THREE.Sprite(mat);
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = fg;
+    ctx.fillText(str, 512, 98);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sp = new THREE.Sprite(mat);
+    sp.renderOrder = 20;
+    return sp;
   }
 
   // 真正的 3D 漸進式房屋（Lv.1 平房 -> Lv.5 黃金大豪宅）
@@ -2234,7 +2292,7 @@ window.Board3D = (function () {
     // 螢幕右方向量: (cosA, 0, -sinA), 螢幕前方向量: (-sinA, 0, -cosA)
     const moveX = (-dx * cosA - dy * sinA) * panSpeed;
     const moveZ = (dx * sinA - dy * cosA) * panSpeed;
-    const panLimit = (sideCount * tileSize) / 2 + 5.5;
+    const panLimit = (sideCount * tileSize) / 2 + 18.0;
     targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + moveX));
     targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + moveZ));
   }

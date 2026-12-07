@@ -232,8 +232,18 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束扣 $300，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v2.3.0';
+  const APP_VERSION = 'v2.4.0';
   const CHANGELOG = [
+    {
+      version: 'v2.4.0',
+      date: '2026-12-07',
+      title: '富豪區＆地獄區移至外環獨立衛星島・3D文字氣泡高解析防截斷・雲層高度優化',
+      items: [
+        '🏝️ 將「👑 富豪區」與「🔥 地獄區」全面移出中庭，改建於棋盤東西兩側的「外環獨立浮空衛星島」（黃金島／熔岩島），還給中央發財樹與中庭寬敞乾淨的視野！',
+        '💬 重製 3D 文字氣泡渲染（1024px 高解析＋自動縮放字體＋粗外框），徹底解決「富豪區、地獄區、聚富第首富看板」文字被截斷或模糊看不清的問題。',
+        '☁️ 調高天空雲朵高度並降低遮擋，不再飄過地塊與招牌正前方。'
+      ]
+    },
     {
       version: 'v2.3.0',
       date: '2026-12-07',
@@ -391,13 +401,15 @@ window.GAME_DATA = (function () {
     // 2. 額外領域 A：👑 富豪區（5 格，系統高額過路費進聚富第＋對應高回報賺錢格）
     const jRich = 4; // 11號公車入口
     const richExitTarget = baseSize === 40 ? 20 : 16; // 回到聚富第
-    const richCenter = { x: -6.2, z: -0.8 };
+    // 外環西側：👑 富豪區獨立浮空衛星島（完全不佔用中庭！）
+    const outerOffset = radius + 9.2;
+    const richCenter = { x: -outerOffset, z: 0 };
     const richOffsets = [
-      [-1.4,  4.0],
-      [-2.8,  1.6],
-      [-2.8, -1.2],
-      [-1.2, -3.6],
-      [ 1.4, -4.2]
+      [ 1.6,  4.2],
+      [-1.6,  2.6],
+      [-2.4,  0.0],
+      [-1.6, -2.6],
+      [ 1.6, -4.2]
     ];
     const richTiles = [
       {
@@ -435,13 +447,14 @@ window.GAME_DATA = (function () {
     // 3. 額外領域 B：🔥 地獄區（5 格，多數對自己壞事件，少數隨機害人絕不指定）
     const jHell = baseSize === 40 ? 25 : 20; // 故障任意門入口
     const hellExitTarget = 0; // 回到發薪日起點
-    const hellCenter = { x: 6.2, z: 0.8 };
+    // 外環東側：🔥 地獄區獨立浮空衛星島（完全不佔用中庭！）
+    const hellCenter = { x: outerOffset, z: 0 };
     const hellOffsets = [
-      [ 1.4, -4.0],
-      [ 2.8, -1.6],
-      [ 2.8,  1.2],
-      [ 1.2,  3.6],
-      [-1.4,  4.2]
+      [-1.6, -4.2],
+      [ 1.6, -2.6],
+      [ 2.4,  0.0],
+      [ 1.6,  2.6],
+      [-1.6,  4.2]
     ];
     const hellTiles = [
       {
