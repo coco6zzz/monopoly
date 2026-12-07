@@ -120,24 +120,19 @@ window.Board3D = (function () {
     renderer.shadowMap.enabled = !powerSave;
   }
 
-  // 計算格號 (0..N-1) 的 3D 座標（順時針：右下為 0 -> 左下 -> 左上 -> 右上）
+  // 計算格號的 3D 座標（優先使用非四方格星環岔路地圖的精準 x/z 座標）
   function getTileCoords(index) {
-    const perSide = sideCount - 1; // 8 for 32, 10 for 40
+    const t = mapTiles[index];
+    if (t && typeof t.x === 'number' && typeof t.z === 'number') {
+      return new THREE.Vector3(t.x, t.isBranch ? 0.25 : 0, t.z);
+    }
+    const perSide = sideCount - 1;
     const half = (perSide * tileSize) / 2;
     let x = 0, z = 0;
-    if (index <= perSide) {
-      x = half - index * tileSize;
-      z = half;
-    } else if (index <= perSide * 2) {
-      x = -half;
-      z = half - (index - perSide) * tileSize;
-    } else if (index <= perSide * 3) {
-      x = -half + (index - perSide * 2) * tileSize;
-      z = -half;
-    } else {
-      x = half;
-      z = -half + (index - perSide * 3) * tileSize;
-    }
+    if (index <= perSide) { x = half - index * tileSize; z = half; }
+    else if (index <= perSide * 2) { x = -half; z = half - (index - perSide) * tileSize; }
+    else if (index <= perSide * 3) { x = -half + (index - perSide * 2) * tileSize; z = -half; }
+    else { x = half; z = -half + (index - perSide * 3) * tileSize; }
     return new THREE.Vector3(x, 0, z);
   }
 
@@ -334,20 +329,22 @@ window.Board3D = (function () {
     oceanMesh.position.y = -2.2;
     boardGroup.add(oceanMesh);
 
-    // 2. 3D 浮空島主體（草地/沙灘頂層＋岩壁底層＋鎏金島緣）
-    const islandSpan = totalSpan + 17;
-    const groundGeo = new THREE.BoxGeometry(islandSpan, 0.65, islandSpan);
+    // 2. 非四方格「八角星環 3D 浮空群島」主體（草地頂層＋錐形岩壁底層＋鎏金島緣）
+    const islandRadius = (sideCount === 11 ? 22.5 : 19.8);
+    const groundGeo = new THREE.CylinderGeometry(islandRadius, islandRadius * 0.96, 0.7, 8);
     const groundMat = new THREE.MeshStandardMaterial({ color: tc.grass, roughness: 0.88 });
     const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.position.y = -0.5;
+    ground.rotation.y = Math.PI / 8;
+    ground.position.y = -0.52;
     ground.receiveShadow = true;
     boardGroup.add(ground);
 
     const cliff = new THREE.Mesh(
-      new THREE.BoxGeometry(islandSpan - 1.2, 2.2, islandSpan - 1.2),
+      new THREE.CylinderGeometry(islandRadius * 0.94, islandRadius * 0.68, 2.5, 8),
       new THREE.MeshStandardMaterial({ color: tc.cliff, roughness: 0.95 })
     );
-    cliff.position.y = -1.9;
+    cliff.rotation.y = Math.PI / 8;
+    cliff.position.y = -2.0;
     boardGroup.add(cliff);
 
     // 3. 四條街專屬生態走廊（南：柏油馬路 / 西：南工街紅燈籠串 / 北：異世界紫光符文 / 東：宇宙霓虹電路）
@@ -425,11 +422,36 @@ window.Board3D = (function () {
       const mesh = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
       mesh.position.set(pos.x, 0.02, pos.z);
 
-      // 依四邊方向自動旋轉
-      if (idx > 0 && idx < perSide) mesh.rotation.y = 0;
-      else if (idx > perSide && idx < perSide * 2) mesh.rotation.y = -Math.PI / 2;
-      else if (idx > perSide * 2 && idx < perSide * 3) mesh.rotation.y = Math.PI;
-      else if (idx > perSide * 3) mesh.rotation.y = Math.PI / 2;
+      // 依星環角度自動朝外旋轉（高風險捷徑格加高並配發光金框）
+      if (typeof tile.rotY === 'number') {
+        mesh.rotation.y = tile.rotY;
+      }
+      if (tile.isBranch) {
+        mesh.position.y = 0.28;
+        const glowRim = new THREE.Mesh(
+          new THREE.BoxGeometry(tileSize + 0.14, 0.12, tileSize + 0.14),
+          new THREE.MeshBasicMaterial({ color: 0xff5e5e })
+        );
+        glowRim.position.set(pos.x, 0.12, pos.z);
+        boardGroup.add(glowRim);
+      }
+      // 繪製連通道路／發光跨島岔路橋樑
+      if (Array.isArray(tile.next)) {
+        tile.next.forEach(nid => {
+          const np = getTileCoords(nid);
+          const dist = pos.distanceTo(np);
+          if (dist > 0.1 && dist < 14) {
+            const isHighRiskEdge = Boolean(tile.isBranch || (mapTiles[nid] && mapTiles[nid].isBranch));
+            const bridge = new THREE.Mesh(
+              new THREE.BoxGeometry(isHighRiskEdge ? 0.55 : 0.42, 0.12, dist),
+              new THREE.MeshBasicMaterial({ color: isHighRiskEdge ? 0xff9f1a : 0xd4a349 })
+            );
+            bridge.position.set((pos.x + np.x) / 2, isHighRiskEdge ? 0.14 : -0.05, (pos.z + np.z) / 2);
+            bridge.lookAt(np.x, isHighRiskEdge ? 0.14 : -0.05, np.z);
+            boardGroup.add(bridge);
+          }
+        });
+      }
 
       mesh.receiveShadow = true;
       mesh.userData = { tileId: idx };
@@ -1125,34 +1147,20 @@ window.Board3D = (function () {
     return g;
   }
 
-  // 在每個非轉角地塊的正後方放置專屬 3D 主題地標模型
+  // 在每個外圈地塊的正後方沿放射方向放置專屬 3D 主題地標模型
   function buildAllTileLandmarks(tiles) {
     const perSide = sideCount - 1;
-    const offset = 2.55;
+    const offset = 2.65;
     tiles.forEach((tile, idx) => {
-      // 四大轉角已經在斜角更後方放了專屬大型建築（發薪銀行／小黑屋／聚富第／加班大樓）
+      if (tile.isBranch) return;
       if (idx === 0 || idx === perSide || idx === perSide * 2 || idx === perSide * 3) return;
       const pos = getTileCoords(idx);
       const model = createTileLandmarkModel(tile);
-
-      if (idx > 0 && idx < perSide) {
-        // 下排：往 +Z 方向放，面向 -Z (棋盤內側)
-        model.position.set(pos.x, 0, pos.z + offset);
-        model.rotation.y = Math.PI;
-      } else if (idx > perSide && idx < perSide * 2) {
-        // 左排：往 -X 方向放，面向 +X
-        model.position.set(pos.x - offset, 0, pos.z);
-        model.rotation.y = Math.PI / 2;
-      } else if (idx > perSide * 2 && idx < perSide * 3) {
-        // 上排：往 -Z 方向放，面向 +Z
-        model.position.set(pos.x, 0, pos.z - offset);
-        model.rotation.y = 0;
-      } else {
-        // 右排：往 +X 方向放，面向 -X
-        model.position.set(pos.x + offset, 0, pos.z);
-        model.rotation.y = -Math.PI / 2;
-      }
-
+      const len = Math.hypot(pos.x, pos.z) || 1;
+      const nx = pos.x / len;
+      const nz = pos.z / len;
+      model.position.set(pos.x + nx * offset, 0, pos.z + nz * offset);
+      model.lookAt(0, 0, 0);
       boardGroup.add(model);
     });
   }
@@ -1335,29 +1343,82 @@ window.Board3D = (function () {
     landmineMeshes[tileId] = g;
   }
 
-  // 3D 漫遊神明（財神 / 窮神 / 衰神）同步顯示
+  // 真 3D 立體神明模型工廠（財神／窮神／衰神＋超顯眼發光光環）
+  function createDeity3DModel(type) {
+    const g = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.75, roughness: 0.2 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: 0.6 });
+
+    if (type === 'wealth') {
+      // 🧧 財神爺：紅金官袍＋烏紗翅帽＋手捧大金元寶＋腳下發光金環
+      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 1.25, 12), new THREE.MeshStandardMaterial({ color: 0xd63031, roughness: 0.45 }));
+      robe.position.y = 0.75; g.add(robe);
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.47, 0.16, 12), goldMat);
+      belt.position.y = 0.7; g.add(belt);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 14), skinMat);
+      head.position.y = 1.62; g.add(head);
+      const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.28, 12), new THREE.MeshStandardMaterial({ color: 0xc0392b }));
+      hatBase.position.y = 1.98; g.add(hatBase);
+      const hatWings = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.14, 0.16), goldMat);
+      hatWings.position.y = 1.96; g.add(hatWings);
+      const ingot = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), goldMat);
+      ingot.scale.set(1.4, 0.7, 0.9); ingot.position.set(0, 0.95, 0.52); g.add(ingot);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 10, 24), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.18; g.add(halo);
+    } else if (type === 'poor') {
+      // 💀 窮神：破舊暗灰斗篷＋骷髏兜帽＋發光青眼＋暗色光環
+      const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.45, 10), new THREE.MeshStandardMaterial({ color: 0x3d4852, roughness: 0.9 }));
+      cloak.position.y = 0.8; g.add(cloak);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), new THREE.MeshStandardMaterial({ color: 0xdce4ec }));
+      head.position.y = 1.65; g.add(head);
+      [-0.12, 0.12].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), new THREE.MeshBasicMaterial({ color: 0x00cec9 }));
+        eye.position.set(ex, 1.68, 0.3); g.add(eye);
+      });
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.08, 10, 24), new THREE.MeshBasicMaterial({ color: 0x00cec9 }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.18; g.add(halo);
+    } else {
+      // 🌧️ 衰神：深紫身軀＋頭頂立體打雷烏雲＋發光黃色閃電＋紫色光環
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 1.2, 10), new THREE.MeshStandardMaterial({ color: 0x5f27cd }));
+      body.position.y = 0.72; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), new THREE.MeshStandardMaterial({ color: 0xc8d6e5 }));
+      head.position.y = 1.58; g.add(head);
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.9 });
+      [[-0.35, 2.35, 0], [0, 2.48, 0], [0.35, 2.35, 0]].forEach(([cx, cy, cz]) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), cloudMat);
+        puff.position.set(cx, cy, cz); g.add(puff);
+      });
+      const bolt = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 4), new THREE.MeshBasicMaterial({ color: 0xffeaa7 }));
+      bolt.rotation.x = Math.PI; bolt.position.set(0, 2.02, 0.2); g.add(bolt);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 10, 24), new THREE.MeshBasicMaterial({ color: 0xa29bfe }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.18; g.add(halo);
+    }
+
+    const def = GAME_DATA.DEITIES.find(x => x.id === type);
+    const sp = makeTextSprite(`${def.icon} ${def.name}`, '#fff', type === 'wealth' ? '#c98a12' : (type === 'poor' ? '#2c3e50' : '#5f27cd'));
+    sp.position.y = 3.05;
+    sp.scale.set(2.35, 0.72, 1);
+    g.add(sp);
+    return g;
+  }
+
+  // 3D 漫遊神明（真 3D 模型）同步顯示
   function syncDeities(deities, players) {
-    // 清除舊神明模型
     Object.values(deityMeshes).forEach(m => boardGroup.remove(m));
     deityMeshes = {};
     if (!Array.isArray(deities)) return;
 
     deities.forEach((d, idx) => {
-      const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
-      if (!def) return;
-      const g = new THREE.Group();
-      const sp = makeTextSprite(`${def.icon} ${def.name}`, '#fff', def.color === '#ffd700' ? '#c98a12' : '#2c3e50');
-      sp.scale.set(2.0, 0.62, 1);
-      g.add(sp);
-
+      const g = createDeity3DModel(d.type);
       if (d.ownerId != null && players[d.ownerId] && !players[d.ownerId].bankrupt) {
         const pObj = playerMeshes[d.ownerId];
         if (pObj) {
-          g.position.set(pObj.position.x + 0.65, 2.35, pObj.position.z - 0.35);
+          g.scale.setScalar(0.75);
+          g.position.set(pObj.position.x + 0.95, 0.55, pObj.position.z - 0.45);
         }
       } else if (d.tileId != null) {
         const pos = getTileCoords(d.tileId);
-        g.position.set(pos.x, 1.55, pos.z);
+        g.position.set(pos.x, 0.25, pos.z);
       }
       boardGroup.add(g);
       deityMeshes[idx] = g;
@@ -1466,6 +1527,45 @@ window.Board3D = (function () {
         const r = players.length > 1 ? 0.45 : 0;
         obj.position.set(p.x + Math.cos(offsetAng) * r, 0.16, p.z + Math.sin(offsetAng) * r);
       }
+    });
+  }
+
+
+  // 依指定格號路徑逐格跳躍（支援岔路捷徑）
+  function animatePlayerPath(playerId, pathIds) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj || !Array.isArray(pathIds) || pathIds.length === 0) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      let i = 0;
+      function nextHop() {
+        if (i >= pathIds.length) {
+          obj.userData.isAnimating = false;
+          resolve();
+          return;
+        }
+        const tid = pathIds[i];
+        const start = obj.position.clone();
+        const end = getTileCoords(tid);
+        end.y = (mapTiles[tid] && mapTiles[tid].isBranch) ? 0.44 : 0.16;
+        highlightTile(tid);
+        if (cameraMode === 'fixed') targetGoal.set(end.x * 0.35, 0, end.z * 0.35);
+        SFX.step();
+
+        runningAnimations.push({
+          t: 0, dur: 0.36 * animSpeedMul,
+          update(k) {
+            obj.position.lerpVectors(start, end, k);
+            obj.position.y = end.y + Math.sin(k * Math.PI) * 1.15;
+          },
+          done() {
+            obj.position.copy(end);
+            i++;
+            nextHop();
+          }
+        });
+      }
+      nextHop();
     });
   }
 
@@ -2360,7 +2460,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile,
     updateHouse, setDroppedBread, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer,
-    animatePlayerMove, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
+    animatePlayerMove, animatePlayerPath, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };

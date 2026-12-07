@@ -173,7 +173,7 @@ window.GAME_DATA = (function () {
     { id: 8, icon: '🫓', name: '老闆畫的大餅兌現了', desc: '奇蹟發生！立刻獲得 $1,500 獎金！' },
     { id: 9, icon: '🛒', name: '手滑按到全部清空', desc: '不小心把購物車結帳了，損失 $1,000（70% 匯入聚富第）。' },
     { id: 10, icon: '🚚', name: '轉生卡車失控', desc: '指定場上任一位玩家，與你交換目前在棋盤上的位置！' },
-    { id: 11, icon: '❄️', name: '又是一年冬別害無恙', desc: '寒冬送暖！全場休戰 1 回合互免過路費，抽卡者領 $500 暖冬津貼。' },
+    { id: 11, icon: '❄️', name: '又是一年冬別來無恙', desc: '寒冬送暖！全場休戰 1 回合互免過路費，抽卡者領 $500 暖冬津貼。' },
     { id: 12, icon: '🎯', name: 'bingo答對了', desc: '猜下一次單雙數！猜中爽領 $1,500＋隨機道具；猜錯繳 $300 進聚富第。' },
     { id: 13, icon: '🎉', name: '翊起來嗨', desc: '派對開始！全場所有玩家同時隨機向前衝刺 1–6 格引爆混亂！' },
     { id: 14, icon: '🦆', name: '翊逼翊逼鴨鴨', desc: '指定 1 位玩家陪你魔性倒退 3 格，兩人下回合過路費打 5 折。' },
@@ -232,8 +232,19 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束扣 $300，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v2.1.0';
+  const APP_VERSION = 'v2.2.0';
   const CHANGELOG = [
+    {
+      version: 'v2.2.0',
+      date: '2026-12-07',
+      title: '非四方格星環岔路冒險地圖・高風險高回報捷徑・真3D神明模型・卡片圖鑑・修復破產操作',
+      items: [
+        '🗺️ 徹底告別傳統四方格！全新「星環岔路群島」3D 特殊地圖，外圈為立體八角星環，並內建兩條「高風險高回報跨島岔路捷徑」（暴富輪盤、禁地藏寶庫、雙倍豪賭橋、地下黑市等），經過路口可自由選擇走安全主線或賭命捷徑！',
+        '🧧 三大神明（財神／窮神／衰神）全面升級為「真 3D 立體模型」（財神官帽與金元寶、窮神暗黑斗篷與碎幣、衰神頭頂打雷烏雲）＋腳下發光大光環，全場超顯眼！',
+        '📖 圖鑑全面改版為「收藏卡片畫廊」，支援 27 事件／12 道具／3 大神明分頁與關鍵字即時搜尋。',
+        '💀 修復破產玩家仍可操作或擲骰的 Bug，破產後將鎖定操作並進入觀戰模式；同時修正事件 11 名稱為「又是一年冬別來無恙」。'
+      ]
+    },
     {
       version: 'v2.1.0',
       date: '2026-12-07',
@@ -343,8 +354,93 @@ window.GAME_DATA = (function () {
     }
   ];
 
+
+  // 建立「非四方格星環岔路群島」地圖（含 explicit 3D x/z 座標、next 岔路連結與高風險高回報捷徑）
+  function buildBranchingMap(baseSize) {
+    const base = JSON.parse(JSON.stringify(baseSize === 40 ? MAP_40 : MAP_32));
+    const N = base.length;
+    const radius = baseSize === 40 ? 15.8 : 13.4;
+
+    // 1. 外圈改為「星環八角弧線」佈局（非傳統四方格！）
+    base.forEach((t, i) => {
+      // 順時針從右下方 (+X, +Z) 開始
+      const ang = Math.PI * 0.25 + (i / N) * Math.PI * 2;
+      // 8 角星形起伏半徑，讓輪廓充滿立體冒險感
+      const wave = 1 + 0.11 * Math.cos(ang * 4);
+      const r = radius * wave;
+      t.x = Number((Math.cos(ang) * r).toFixed(2));
+      t.z = Number((Math.sin(ang) * r).toFixed(2));
+      t.rotY = Number((-ang + Math.PI / 2).toFixed(3));
+      t.next = [(i + 1) % N];
+      t.prev = [(i - 1 + N) % N];
+      t.isBranch = false;
+    });
+
+    // 2. 新增 6 格「高風險高回報」跨島岔路捷徑格
+    // 岔路 A：從第 4 格（11號公車）切進「黃金賭命捷徑」直達聚富第（16 或 20）
+    const jA_start = 4;
+    const jA_end = baseSize === 40 ? 20 : 16;
+    // 岔路 B：從第 20/25 格切進「黑市狂飆捷徑」直達起點 0
+    const jB_start = baseSize === 40 ? 25 : 20;
+    const jB_end = 0;
+
+    const lerpXZ = (a, b, f, bendX = 0, bendZ = 0) => ({
+      x: Number((a.x + (b.x - a.x) * f + bendX).toFixed(2)),
+      z: Number((a.z + (b.z - a.z) * f + bendZ).toFixed(2))
+    });
+
+    const pA1 = lerpXZ(base[jA_start], base[jA_end], 0.28, -2.6, 1.4);
+    const pA2 = lerpXZ(base[jA_start], base[jA_end], 0.52, -3.4, -0.4);
+    const pA3 = lerpXZ(base[jA_start], base[jA_end], 0.76, -2.0, -2.2);
+
+    const pB1 = lerpXZ(base[jB_start], base[jB_end], 0.28, 2.6, -1.4);
+    const pB2 = lerpXZ(base[jB_start], base[jB_end], 0.52, 3.4, 0.4);
+    const pB3 = lerpXZ(base[jB_start], base[jB_end], 0.76, 2.0, 2.2);
+
+    const branchTiles = [
+      {
+        id: N, type: 'jackpot', name: '🎰 暴富輪盤橋', group: 'special', price: 0, icon: '🎰',
+        desc: '【高風險捷徑】50% 暴賺 $2,500，50% 慘賠 $1,200 進聚富第！',
+        x: pA1.x, z: pA1.z, rotY: 0, isBranch: true, next: [N + 1], prev: [jA_start]
+      },
+      {
+        id: N + 1, type: 'risk_vault', name: '💎 禁地藏寶庫', group: 'special', price: 0, icon: '💎',
+        desc: '【高風險捷徑】60% 抱走 $3,000＋隨機道具；40% 觸發警報罰 $800 進小黑屋！',
+        x: pA2.x, z: pA2.z, rotY: 0, isBranch: true, next: [N + 2], prev: [N]
+      },
+      {
+        id: N + 2, type: 'double_or_nothing', name: '🔥 雙倍豪賭橋', group: 'special', price: 0, icon: '🔥',
+        desc: '【高風險捷徑】猜大小對決！猜中爽領 $2,000，猜錯痛失 $1,500！',
+        x: pA3.x, z: pA3.z, rotY: 0, isBranch: true, next: [jA_end], prev: [N + 1]
+      },
+      {
+        id: N + 3, type: 'black_market', name: '🕶️ 地下黑市', group: 'special', price: 0, icon: '🕶️',
+        desc: '【高風險捷徑】可花 $500 直接抽 2 個強力道具（含路障／地雷）！',
+        x: pB1.x, z: pB1.z, rotY: 0, isBranch: true, next: [N + 4], prev: [jB_start]
+      },
+      {
+        id: N + 4, type: 'jackpot', name: '⚡ 雷霆暴賺區', group: 'special', price: 0, icon: '⚡',
+        desc: '【高風險捷徑】50% 暴賺 $2,500，50% 遭雷劈賠 $1,200！',
+        x: pB2.x, z: pB2.z, rotY: 0, isBranch: true, next: [N + 5], prev: [N + 3]
+      },
+      {
+        id: N + 5, type: 'risk_vault', name: '🌋 火山高危礦場', group: 'special', price: 0, icon: '🌋',
+        desc: '【高風險捷徑】60% 挖出 $3,000 金礦＋道具；40% 火山噴發進小黑屋！',
+        x: pB3.x, z: pB3.z, rotY: 0, isBranch: true, next: [jB_end], prev: [N + 4]
+      }
+    ];
+
+    // 掛載岔路出口
+    base[jA_start].next = [(jA_start + 1) % N, N];
+    base[jA_start].branchLabel = '🔥 黃金賭命捷徑（直通聚富第・高風險高回報！）';
+    base[jB_start].next = [(jB_start + 1) % N, N + 3];
+    base[jB_start].branchLabel = '🕶️ 黑市狂飆捷徑（直通發薪日・高風險高回報！）';
+
+    return [...base, ...branchTiles];
+  }
+
   return {
-    APP_VERSION, CHANGELOG,
+    APP_VERSION, buildBranchingMap, CHANGELOG,
     PLAYER_COLORS, GROUP_COLORS, DEFAULT_AVATARS,
     MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
     ENGLISH_QUIZ, BARRAGE_PRESETS, DEITIES

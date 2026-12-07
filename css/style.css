@@ -979,3 +979,61 @@ html.ui-scale-130 #game-hud, html.ui-scale-130 #modal-overlay, html.ui-scale-130
   from { opacity: 1; transform: translateY(0) scale(1); }
   to { opacity: 0; transform: translateY(-10px) scale(0.96); }
 }
+
+/* =========================================================
+   v2.2.0 收藏卡片式圖鑑・岔路選擇・破產觀戰狀態
+   ========================================================= */
+.enc-toolbar {
+  display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px;
+}
+.enc-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+}
+.enc-tab {
+  padding: 8px 6px; border-radius: 10px; border: 1.5px solid var(--glass-border);
+  background: var(--panel-item); color: var(--text-main);
+  font-size: 12px; font-weight: 900; cursor: pointer;
+}
+.enc-tab.active {
+  background: linear-gradient(135deg, var(--gold-1), var(--gold-2));
+  color: #241302; border-color: transparent;
+}
+.enc-search {
+  width: 100%; padding: 8px 12px; border-radius: 10px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--input-bg); color: var(--text-main);
+  font-size: 13px; font-weight: 700;
+}
+.enc-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px;
+}
+.enc-card {
+  border-radius: 14px; overflow: hidden;
+  background: var(--input-bg); border: 1.5px solid var(--glass-border);
+  display: flex; flex-direction: column;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.enc-card-head {
+  padding: 9px 11px; color: #fff;
+  display: flex; align-items: center; gap: 10px;
+}
+.enc-card-icon {
+  width: 40px; height: 40px; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2); border: 1.5px solid rgba(255, 255, 255, 0.45);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; flex-shrink: 0;
+}
+.enc-card-icon svg { width: 28px; height: 28px; }
+.enc-card-title { font-size: 13px; font-weight: 900; line-height: 1.25; }
+.enc-card-badge {
+  display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 800; background: rgba(0, 0, 0, 0.28); color: #ffe58f;
+}
+.enc-card-body {
+  padding: 9px 11px; font-size: 12px; line-height: 1.5; color: var(--text-main); flex: 1;
+}
+
+.player-dock.is-bankrupt {
+  border-color: #95a5a6;
+  filter: grayscale(0.45);
+}

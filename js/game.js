@@ -635,9 +635,9 @@ window.Game = (function () {
       roles: $('opt-roles').checked
     };
 
-    const baseMap = customMapTiles && customMapTiles.length === boardSize
+    const baseMap = customMapTiles && customMapTiles.length >= boardSize
       ? JSON.parse(JSON.stringify(customMapTiles))
-      : JSON.parse(JSON.stringify(boardSize === 40 ? GAME_DATA.MAP_40 : GAME_DATA.MAP_32));
+      : GAME_DATA.buildBranchingMap(boardSize);
 
     const players = playersSrc.map((p, idx) => {
       const role = GAME_DATA.ROLES[Math.floor(Math.random() * GAME_DATA.ROLES.length)];
@@ -785,7 +785,7 @@ window.Game = (function () {
   function canControlCurrentTurn() {
     if (!state || state.finished) return false;
     const cur = state.players[state.turnIndex];
-    if (!cur) return false;
+    if (!cur || cur.bankrupt) return false;
     if (!Network.isOnline()) return true;
     if (cur.isAI) return Network.isHost();
     return cur.id === viewerId;
@@ -922,11 +922,18 @@ window.Game = (function () {
     if (me.oneDieTurns > 0) tags.push('🍞限單骰');
     $('dock-status-tags').textContent = tags.join(' ');
 
+    // 破產觀戰鎖定：破產玩家完全無法操作擲骰、蓋房與道具
+    const dockEl = document.querySelector('.player-dock');
+    if (dockEl) dockEl.classList.toggle('is-bankrupt', Boolean(me.bankrupt));
+    if ($('btn-upgrade-quick')) $('btn-upgrade-quick').disabled = Boolean(me.bankrupt || state.finished);
+
     // 擲骰鈕狀態
-    const isMyTurn = !state.finished && !isBusy && cur && cur.id === viewerId && !cur.isAI;
+    const isMyTurn = !state.finished && !isBusy && !me.bankrupt && cur && cur.id === viewerId && !cur.isAI;
     const rollBtn = $('btn-roll');
     rollBtn.disabled = !isMyTurn;
-    rollBtn.textContent = isMyTurn ? '🎲 擲骰子！' : (cur ? `⏳ 等待 ${cur.name}...` : '🏁 已結束');
+    rollBtn.textContent = me.bankrupt
+      ? '💀 已破產（觀戰中）'
+      : (isMyTurn ? '🎲 擲骰子！' : (cur ? `⏳ 等待 ${cur.name}...` : '🏁 已結束'));
 
     // 3 個道具槽
     const slotsEl = $('item-slots');
@@ -1129,6 +1136,38 @@ window.Game = (function () {
     renderPick();
   }
 
+  function askBranchChoice(p, junctionTile) {
+    return new Promise((resolve) => {
+      const mainId = junctionTile.next[0];
+      const branchId = junctionTile.next[1];
+      if (p.isAI) {
+        resolve(Math.random() < 0.45 ? branchId : mainId);
+        return;
+      }
+      openTimedModal(
+        '🔀 發現星環岔路！請選擇前進路線',
+        `<div class="deed-card">
+          <div class="deed-banner" style="background:linear-gradient(135deg,#e67e22,#8e44ad);">
+            <div class="deed-banner-icon">🔀</div>
+            <div>
+              <div class="deed-banner-title">抵達路口：${junctionTile.name}</div>
+              <div class="deed-banner-sub">你可以走安全主幹道，或切入高風險高回報捷徑！</div>
+            </div>
+          </div>
+          <div class="deed-body">
+            <p class="deed-quote">${junctionTile.branchLabel || '🔥 高風險高回報跨島捷徑！'}</p>
+          </div>
+        </div>`,
+        [
+          { text: `🔥 走高風險捷徑 (${state.tiles[branchId].name})`, cls: 'btn-danger', onClick: () => resolve(branchId) },
+          { text: `🛣️ 走安全主線 (${state.tiles[mainId].name})`, cls: 'btn-primary', onClick: () => resolve(mainId) }
+        ],
+        12,
+        () => resolve(mainId)
+      );
+    });
+  }
+
   // ========== 擲骰與移動 ==========
   async function doRollDice(fixedSteps = null) {
     if (isBusy || !state || state.finished) return;
@@ -1181,13 +1220,36 @@ window.Game = (function () {
     const N = state.tiles.length;
     const dir = state.worldline === 'reverse' ? -1 : 1;
     const oldPos = p.pos;
-    let newPos = (oldPos + dir * total + N * 4) % N;
+    let curTileId = oldPos;
     let hitLandmine = false;
+    const fullPath = [];
+    let segmentPath = [];
 
-    // 檢查沿途經過起點、扁麵包、3D路障、3D地雷、漫遊神明與神明傳染
+    // 支援星環岔路圖形的逐格移動（遇到岔路路口可自由選擇安全主線或高風險捷徑！）
     for (let s = 1; s <= total; s++) {
-      const stepIdx = (oldPos + dir * s + N * 4) % N;
-      if (stepIdx === 0 && s < total) {
+      const curTile = state.tiles[curTileId];
+      let nextId = (curTileId + dir + N) % N;
+
+      if (dir === 1 && curTile && Array.isArray(curTile.next) && curTile.next.length > 0) {
+        if (curTile.next.length > 1) {
+          // 先把前半段跳到岔路路口
+          if (segmentPath.length > 0) {
+            await Board3D.animatePlayerPath(p.id, segmentPath);
+            segmentPath = [];
+          }
+          nextId = await askBranchChoice(p, curTile);
+        } else {
+          nextId = curTile.next[0];
+        }
+      } else if (dir === -1 && curTile && Array.isArray(curTile.prev) && curTile.prev.length > 0) {
+        nextId = curTile.prev[0];
+      }
+
+      curTileId = nextId;
+      fullPath.push(curTileId);
+      segmentPath.push(curTileId);
+
+      if (curTileId === 0 && s < total) {
         const salary = (state.worldline === 'inflation' || state.isFrenzy) ? 3000 : 1500;
         if (p.loseNextIncome) {
           p.loseNextIncome = false;
@@ -1200,30 +1262,29 @@ window.Game = (function () {
           pushBroadcast('💰', `${p.name} 經過發薪日！`, '領取基本薪水', 'gain', salary);
         }
       }
-      if (state.droppedBreads[stepIdx]) {
-        delete state.droppedBreads[stepIdx];
-        Board3D.setDroppedBread(stepIdx, false);
+      if (state.droppedBreads[curTileId]) {
+        delete state.droppedBreads[curTileId];
+        Board3D.setDroppedBread(curTileId, false);
         addItemToPlayer(p, 'bread');
         addLog(`🍞 ${p.name} 路過撿起了地上的【被捶爆的麵包】！`);
       }
-      // 漫遊神明附身判定
       if (Array.isArray(state.deities)) {
         state.deities.forEach(d => {
-          if (d.ownerId == null && d.tileId === stepIdx) {
+          if (d.ownerId == null && d.tileId === curTileId) {
             d.ownerId = p.id;
             d.tileId = null;
             d.turns = 3;
             const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
             if (def) {
               Board3D.showBanner(`${def.icon} ${def.name}附身 ${p.name}！${def.desc}`);
+              pushBroadcast(def.icon, `${def.name}附身 ${p.name}！`, def.desc, 'event');
               addLog(`${def.icon} ${p.name} 遇見【${def.name}】，附身 3 回合！`);
             }
           }
         });
-        // 窮神／衰神擦身傳染給其他玩家！
         const myBadDeity = state.deities.find(d => d.ownerId === p.id && d.turns > 0 && (d.type === 'poor' || d.type === 'unlucky'));
         if (myBadDeity) {
-          const victim = state.players.find(o => o.id !== p.id && !o.bankrupt && o.pos === stepIdx);
+          const victim = state.players.find(o => o.id !== p.id && !o.bankrupt && o.pos === curTileId);
           if (victim) {
             myBadDeity.ownerId = victim.id;
             const def = GAME_DATA.DEITIES.find(x => x.id === myBadDeity.type);
@@ -1232,26 +1293,25 @@ window.Game = (function () {
           }
         }
       }
-      // 3D 三角錐路障：強制停在此格！
-      if (state.roadblocks && state.roadblocks[stepIdx]) {
-        delete state.roadblocks[stepIdx];
-        Board3D.setRoadblock(stepIdx, false);
-        newPos = stepIdx;
-        Board3D.showBanner(`🚧 ${p.name} 撞上三角錐路障，強制停在 #${stepIdx}！`);
-        addLog(`🚧 ${p.name} 撞上路障，被迫停在 ${state.tiles[stepIdx].name}！`);
+      if (state.roadblocks && state.roadblocks[curTileId]) {
+        delete state.roadblocks[curTileId];
+        Board3D.setRoadblock(curTileId, false);
+        Board3D.showBanner(`🚧 ${p.name} 撞上三角錐路障，強制停在 #${curTileId}！`);
+        addLog(`🚧 ${p.name} 撞上路障，被迫停在 ${state.tiles[curTileId].name}！`);
         break;
       }
-      // 3D 實體地雷：原地炸飛進小黑屋！
-      if (state.landmines && state.landmines[stepIdx]) {
-        delete state.landmines[stepIdx];
-        Board3D.setLandmine(stepIdx, false);
-        newPos = stepIdx;
+      if (state.landmines && state.landmines[curTileId]) {
+        delete state.landmines[curTileId];
+        Board3D.setLandmine(curTileId, false);
         hitLandmine = true;
         break;
       }
     }
 
-    // 記錄本次擲骰與移動演出，讓所有線上玩家同步看到 3D 骰子與逐格跳躍！
+    if (segmentPath.length > 0) {
+      await Board3D.animatePlayerPath(p.id, segmentPath);
+    }
+
     const actId = Date.now() + Math.floor(Math.random() * 1000);
     lastPlayedActionId = actId;
     state.lastAction = {
@@ -1263,13 +1323,13 @@ window.Game = (function () {
       d2: fixedSteps != null ? 0 : d2,
       fixedSteps: fixedSteps,
       fromPos: oldPos,
-      toPos: newPos,
+      toPos: curTileId,
+      path: fullPath,
       dir: dir,
       msg: diceMsg
     };
 
-    p.pos = newPos;
-    await Board3D.animatePlayerMove(p.id, oldPos, newPos, N, dir);
+    p.pos = curTileId;
 
     // 爆辣三媽臭臭鍋停下衝擊波
     if (p.hotpotExplode) {
@@ -1314,6 +1374,90 @@ window.Game = (function () {
       addLog(`💰 ${p.name} 剛好停在發薪日，領取薪水＋加班費 ${fmt(bonus)}！`);
       pushBroadcast('💰', `${p.name} 精準停在起點！`, '領取薪水＋加班費', 'gain', bonus);
       endTurn();
+      return;
+    }
+
+    if (tile.type === 'jackpot') {
+      const win = Math.random() < 0.5;
+      if (win) {
+        p.cash += 2500; SFX.fanfare();
+        pushBroadcast('🎰', `${p.name} 在 ${tile.name} 暴富中獎！`, '高風險捷徑大回報！', 'gain', 2500);
+        addLog(`🎰 ${p.name} 在 ${tile.name} 抽中頭獎 +$2,500！`);
+        endTurn();
+      } else {
+        p.cash -= 1200; addToVault(1200, true); SFX.pay();
+        pushBroadcast('💥', `${p.name} 在 ${tile.name} 翻車大虧！`, '高風險代價！', 'loss', -1200);
+        addLog(`💥 ${p.name} 在 ${tile.name} 慘賠 $1,200 進聚富第！`);
+        checkBankruptcy(p, endTurn);
+      }
+      return;
+    }
+
+    if (tile.type === 'risk_vault') {
+      const win = Math.random() < 0.6;
+      if (win) {
+        p.cash += 3000; const it = giveRandomItem(p); SFX.fanfare();
+        pushBroadcast('💎', `${p.name} 勇闖 ${tile.name} 成功！`, `抱走 $3,000＋道具【${it.name}】`, 'gain', 3000);
+        addLog(`💎 ${p.name} 勇闖 ${tile.name} 抱走 $3,000 與道具【${it.name}】！`);
+        endTurn();
+      } else {
+        p.cash -= 800; addToVault(800, true); SFX.alert();
+        pushBroadcast('🚨', `${p.name} 在 ${tile.name} 觸發警報！`, '罰 $800 並送進小黑屋！', 'loss', -800);
+        addLog(`🚨 ${p.name} 在 ${tile.name} 觸發機關，罰 $800 並進小黑屋！`);
+        sendToJail(p).then(() => checkBankruptcy(p, endTurn));
+      }
+      return;
+    }
+
+    if (tile.type === 'double_or_nothing') {
+      const resolveBet = (pickBig) => {
+        const roll = Math.floor(Math.random() * 6) + 1;
+        const ok = (roll >= 4) === pickBig;
+        if (ok) {
+          p.cash += 2000; SFX.fanfare();
+          pushBroadcast('🔥', `${p.name} 豪賭橋擲出 ${roll} 點猜中！`, '爽領 $2,000！', 'gain', 2000);
+          endTurn();
+        } else {
+          p.cash -= 1500; addToVault(1500, true); SFX.pay();
+          pushBroadcast('🔥', `${p.name} 豪賭橋擲出 ${roll} 點猜錯！`, '痛失 $1,500！', 'loss', -1500);
+          checkBankruptcy(p, endTurn);
+        }
+      };
+      if (p.isAI) { resolveBet(Math.random() < 0.5); return; }
+      openTimedModal(
+        '🔥 雙倍豪賭橋：猜大小！',
+        '<p>單骰 1–3 為小、4–6 為大。猜中 <strong>+$2,000</strong>，猜錯 <strong>-$1,500</strong>！</p>',
+        [
+          { text: '🔥 押大 (4–6)', cls: 'btn-danger', onClick: () => resolveBet(true) },
+          { text: '❄️ 押小 (1–3)', cls: 'btn-primary', onClick: () => resolveBet(false) }
+        ],
+        12,
+        () => resolveBet(true)
+      );
+      return;
+    }
+
+    if (tile.type === 'black_market') {
+      const buyTwo = () => {
+        if (p.cash >= 500) {
+          p.cash -= 500; addToVault(500, true);
+          const i1 = giveRandomItem(p); const i2 = giveRandomItem(p);
+          SFX.coin();
+          pushBroadcast('🕶️', `${p.name} 光顧地下黑市！`, `獲得【${i1.name}】＋【${i2.name}】`, 'event', -500);
+        }
+        endTurn();
+      };
+      if (p.isAI) { if (p.cash >= 1500) buyTwo(); else endTurn(); return; }
+      openTimedModal(
+        '🕶️ 地下黑市道具商',
+        `<p>是否花費 <strong>$500</strong> 直接打包帶走 <strong>2 個強力隨機道具</strong>（含路障／地雷）？</p>`,
+        [
+          { text: '🕶️ 花 $500 抽 2 道具', cls: 'btn-gold', onClick: buyTwo },
+          { text: '先路過', cls: 'btn-outline', onClick: endTurn }
+        ],
+        12,
+        endTurn
+      );
       return;
     }
 
@@ -2304,6 +2448,7 @@ window.Game = (function () {
       body.querySelectorAll('button[data-bet]').forEach(btn => {
         btn.onclick = () => {
           const me = state.players[viewerId];
+          if (me.bankrupt) { Board3D.showBanner('💀 已破產無法下注！'); return; }
           if (me.cash < 300) { Board3D.showBanner('現金不足 $300！'); return; }
           me.cash -= 300;
           state.bets.push({ bettorId: me.id, targetId: parseInt(btn.dataset.bet, 10), amount: 300 });
@@ -2326,6 +2471,7 @@ window.Game = (function () {
           const bs = state.boardState[tid];
           const t = state.tiles[tid];
           const offer = Math.round(t.price * 1.4);
+          if (me.bankrupt) { Board3D.showBanner('💀 已破產無法交易！'); return; }
           if (me.cash < offer) { Board3D.showBanner('現金不足！'); return; }
           me.cash -= offer;
           state.players[bs.owner].cash += offer;
@@ -2340,22 +2486,74 @@ window.Game = (function () {
     }
   }
 
-  // ========== 圖鑑、土地地契與地圖編輯器 ==========
+  // ========== 收藏卡片式豪華圖鑑（事件 / 道具 / 三大神明 + 即時搜尋） ==========
   function openEncyclopedia() {
     let tab = 'events';
+    let keyword = '';
+
+    const buildGridHtml = () => {
+      const kw = keyword.trim().toLowerCase();
+      if (tab === 'events') {
+        const list = GAME_DATA.EVENTS.filter(e => !kw || e.name.toLowerCase().includes(kw) || e.desc.toLowerCase().includes(kw));
+        return list.map(e => `
+          <div class="enc-card">
+            <div class="enc-card-head" style="background:linear-gradient(135deg,#6a5acd,#d98e1e);">
+              <div class="enc-card-icon">${e.icon || '🎴'}</div>
+              <div>
+                <div class="enc-card-title">${e.name}</div>
+                <span class="enc-card-badge">事件卡 #${e.id}</span>
+              </div>
+            </div>
+            <div class="enc-card-body">${e.desc}</div>
+          </div>`).join('') || '<p>找不到符合的事件卡。</p>';
+      }
+      if (tab === 'items') {
+        const list = GAME_DATA.ITEMS.filter(it => !kw || it.name.toLowerCase().includes(kw) || it.desc.toLowerCase().includes(kw) || it.type.toLowerCase().includes(kw));
+        return list.map(it => `
+          <div class="enc-card">
+            <div class="enc-card-head" style="background:linear-gradient(135deg,#0984e3,#6c5ce7);">
+              <div class="enc-card-icon">${it.svg}</div>
+              <div>
+                <div class="enc-card-title">${it.name}</div>
+                <span class="enc-card-badge">${it.type}</span>
+              </div>
+            </div>
+            <div class="enc-card-body">${it.desc}</div>
+          </div>`).join('') || '<p>找不到符合的道具。</p>';
+      }
+      const list = GAME_DATA.DEITIES.filter(d => !kw || d.name.toLowerCase().includes(kw) || d.desc.toLowerCase().includes(kw));
+      return list.map(d => `
+        <div class="enc-card">
+          <div class="enc-card-head" style="background:linear-gradient(135deg,${d.color},#16203a);">
+            <div class="enc-card-icon">${d.icon}</div>
+            <div>
+              <div class="enc-card-title">${d.name}</div>
+              <span class="enc-card-badge">3D 漫遊神明</span>
+            </div>
+          </div>
+          <div class="enc-card-body">${d.desc}</div>
+        </div>`).join('');
+    };
+
     const render = () => {
       const html = `
-        <div class="mode-tabs" style="margin-bottom:10px;">
-          <button class="mode-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 27 張事件卡</button>
-          <button class="mode-tab ${tab === 'items' ? 'active' : ''}" id="enc-it">🎒 10 大專屬道具</button>
+        <div class="enc-toolbar">
+          <div class="enc-tabs">
+            <button class="enc-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 事件 (${GAME_DATA.EVENTS.length})</button>
+            <button class="enc-tab ${tab === 'items' ? 'active' : ''}" id="enc-it">🎒 道具 (${GAME_DATA.ITEMS.length})</button>
+            <button class="enc-tab ${tab === 'deities' ? 'active' : ''}" id="enc-de">🧧 神明 (${GAME_DATA.DEITIES.length})</button>
+          </div>
+          <input id="enc-search-inp" class="enc-search" type="text" placeholder="🔍 搜尋事件、道具或關鍵字..." value="${keyword}" />
         </div>
-        ${tab === 'events'
-          ? GAME_DATA.EVENTS.map(e => `<div class="list-card"><strong>${e.id}. ${e.icon} ${e.name}</strong><div style="font-size:12px;color:var(--text-sub);">${e.desc}</div></div>`).join('')
-          : GAME_DATA.ITEMS.map(it => `<div class="list-card" style="display:flex;gap:10px;align-items:center;"><div style="width:42px;height:42px;flex-shrink:0;">${it.svg}</div><div><strong>${it.name}</strong>（${it.type}）<div style="font-size:12px;color:var(--text-sub);">${it.desc}</div></div></div>`).join('')
-        }`;
-      openModal('📖 萬界大富豪・完整圖鑑', html, [{ text: '關閉', cls: 'btn-gold' }], true);
+        <div id="enc-grid-box" class="enc-grid">${buildGridHtml()}</div>`;
+      openModal('📖 萬界大富豪・收藏圖鑑畫廊', html, [{ text: '關閉', cls: 'btn-gold' }], true);
       $('enc-ev').onclick = () => { tab = 'events'; render(); };
       $('enc-it').onclick = () => { tab = 'items'; render(); };
+      $('enc-de').onclick = () => { tab = 'deities'; render(); };
+      $('enc-search-inp').oninput = (e) => {
+        keyword = e.target.value;
+        $('enc-grid-box').innerHTML = buildGridHtml();
+      };
     };
     render();
   }
@@ -2456,7 +2654,7 @@ window.Game = (function () {
     const savedScale = parseInt(localStorage.getItem('monopoly_ui_scale') || '0', 10);
     applyUiScale(savedScale || (window.innerWidth >= 1024 ? 115 : 100));
     Board3D.init($('game-canvas'), (tid) => openTileDeed(tid));
-    Board3D.buildBoard(GAME_DATA.MAP_32);
+    Board3D.buildBoard(GAME_DATA.buildBranchingMap(32));
     renderLobbyPlayers();
 
     // 快捷吐槽彈幕選單（防連點冷卻＋雲端去重，絕不重複發送）
@@ -2664,7 +2862,8 @@ window.Game = (function () {
               if (act.d1 > 0) {
                 await Board3D.rollDiceAnim(act.d1, act.d2 || 0);
               }
-              await Board3D.animatePlayerMove(act.playerId, act.fromPos, act.toPos, state.tiles.length, act.dir || 1);
+              if (Array.isArray(act.path) && act.path.length > 0) await Board3D.animatePlayerPath(act.playerId, act.path);
+              else await Board3D.animatePlayerMove(act.playerId, act.fromPos, act.toPos, state.tiles.length, act.dir || 1);
               if (state.players[act.playerId]) state.players[act.playerId].pos = savedPos;
               rebuildAll3DState();
               isBusy = false;
