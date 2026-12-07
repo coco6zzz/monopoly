@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v1.8.0" />
+  <link rel="stylesheet" href="css/style.css?v=v1.9.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,11 +20,12 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v1.8.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v1.9.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
         <div class="lobby-top-actions">
+          <button id="btn-audio-lobby" class="btn btn-outline btn-sm" title="背景音樂與音效音量">🎵 音樂</button>
           <button id="btn-scale-lobby" class="btn btn-outline btn-sm" title="切換字體與UI大小">🔍 字體</button>
           <button id="btn-changelog-lobby" class="btn btn-outline btn-sm" title="查看更新公告">📢 公告</button>
           <button id="btn-theme-lobby" class="btn btn-outline btn-sm" title="切換深淺色">🌙 深色介面</button>
@@ -155,7 +156,23 @@
       <div class="hud-top-right">
         <button id="btn-scale-game" class="btn btn-sm btn-outline" title="切換字體與UI大小">🔍 115%</button>
         <button id="btn-theme-game" class="btn-icon" title="深淺色切換">🌙</button>
-        <button id="btn-sound" class="btn-icon" title="音效開關">🔊</button>
+        <div class="audio-menu-wrap">
+          <button id="btn-bgm-toggle" class="btn-icon" title="背景音樂開關">🎵</button>
+          <button id="btn-sound" class="btn-icon" title="音量控制面板">🔊</button>
+          <div id="audio-mixer-popover" class="audio-mixer-popover glass-panel hidden">
+            <div class="mixer-title">🎵 派對混音台</div>
+            <div class="mixer-row">
+              <label class="mixer-check"><input type="checkbox" id="mix-bgm-on" checked /> 🎶 背景音樂</label>
+              <span id="mix-bgm-val" class="mixer-pct">35%</span>
+            </div>
+            <input type="range" id="mix-bgm-vol" class="mixer-slider" min="0" max="100" value="35" />
+            <div class="mixer-row" style="margin-top:8px;">
+              <label class="mixer-check"><input type="checkbox" id="mix-sfx-on" checked /> 🔊 遊戲音效</label>
+              <span id="mix-sfx-val" class="mixer-pct">75%</span>
+            </div>
+            <input type="range" id="mix-sfx-vol" class="mixer-slider" min="0" max="100" value="75" />
+          </div>
+        </div>
         <button id="btn-drawer" class="btn btn-sm btn-primary">📋 面板</button>
         <button id="btn-host-end" class="btn btn-sm btn-danger hidden" title="房主直接結束遊戲並結算">🏁 結束遊戲</button>
         <button id="btn-more" class="btn btn-sm btn-outline">⚙️ 更多</button>
@@ -185,12 +202,13 @@
       <div id="barrage-menu" class="barrage-menu glass-panel hidden"></div>
     </div>
 
-    <!-- 右側：360° 鏡頭控制膠囊 -->
+    <!-- 右側：自由滑動／固定視角控制膠囊 -->
     <div id="cam-orbit-pad" class="glass-panel">
+      <button id="btn-cam-mode" class="cam-mode-btn" title="切換固定視角／自由滑動視角">🔒<span class="cam-mini-lbl">固定</span></button>
       <button id="btn-cam-left" title="逆時針轉 90°">↺</button>
       <button id="btn-cam-right" title="順時針轉 90°">↻</button>
       <button id="btn-cam-pitch" title="切換俯視／街道視角">🔭</button>
-      <button id="btn-cam-reset" title="重置鏡頭">🎯</button>
+      <button id="btn-cam-reset" title="重新定位完整棋盤視角">🎯<span class="cam-mini-lbl">定位</span></button>
     </div>
 
     <!-- 底部操作區 -->
@@ -281,11 +299,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v1.8.0"></script>
-  <script src="js/data.js?v=v1.8.0"></script>
-  <script src="js/audio.js?v=v1.8.0"></script>
-  <script src="js/board3d.js?v=v1.8.0"></script>
-  <script src="js/network.js?v=v1.8.0"></script>
-  <script src="js/game.js?v=v1.8.0"></script>
+  <script src="js/config.js?v=v1.9.0"></script>
+  <script src="js/data.js?v=v1.9.0"></script>
+  <script src="js/audio.js?v=v1.9.0"></script>
+  <script src="js/board3d.js?v=v1.9.0"></script>
+  <script src="js/network.js?v=v1.9.0"></script>
+  <script src="js/game.js?v=v1.9.0"></script>
 </body>
 </html>

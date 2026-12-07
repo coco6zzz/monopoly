@@ -799,3 +799,92 @@ html.ui-scale-130 #game-hud, html.ui-scale-130 #modal-overlay, html.ui-scale-130
 .podium-col.rank-1 .podium-block { height: 74px; background: linear-gradient(180deg, #ffe58f, #d98e1e); }
 .podium-col.rank-2 .podium-block { height: 54px; background: linear-gradient(180deg, #e8edf2, #9aa8b8); }
 .podium-col.rank-3 .podium-block { height: 40px; background: linear-gradient(180deg, #f0b88a, #b86b35); color: #fff; }
+
+/* =========================================================
+   v1.9.0 派對混音台・自由/固定視角開關・手機直立式完整棋盤優化
+   ========================================================= */
+.audio-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.audio-mixer-popover {
+  position: absolute;
+  top: 42px;
+  right: 0;
+  width: 226px;
+  padding: 12px;
+  z-index: 45;
+  pointer-events: auto;
+}
+.mixer-title {
+  font-size: 13px;
+  font-weight: 900;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--glass-border);
+}
+.mixer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.mixer-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.mixer-pct {
+  color: var(--gold-2);
+  font-weight: 900;
+}
+.mixer-slider {
+  width: 100%;
+  accent-color: #f39c12;
+  cursor: pointer;
+}
+#btn-bgm-toggle.bgm-off {
+  opacity: 0.5;
+  filter: grayscale(0.8);
+}
+
+/* 右側鏡頭模式按鈕 */
+#cam-orbit-pad button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  line-height: 1.05;
+}
+.cam-mini-lbl {
+  font-size: 9px;
+  font-weight: 900;
+  margin-top: 1px;
+}
+#btn-cam-mode.free-active {
+  background: linear-gradient(135deg, var(--gold-1), var(--gold-2));
+  color: #2b1a04;
+  border-color: #fff3c4;
+  box-shadow: 0 0 12px rgba(247, 201, 87, 0.65);
+}
+
+/* 手機直立式精簡 HUD，保留更大視野完整顯示 3D 棋盤 */
+@media (max-width: 520px) and (orientation: portrait) {
+  .hud-top { gap: 4px; }
+  .pill-badge { padding: 4px 8px; font-size: 11px; }
+  .hud-subtop { top: calc(max(8px, env(safe-area-inset-top)) + 38px); }
+  .player-dock { padding: 8px 10px; gap: 6px; }
+  .dock-avatar { width: 38px; height: 38px; }
+  .player-dock .btn-roll { min-height: 42px; font-size: 15px; }
+  .player-dock .item-slot { min-height: 42px; }
+  .signpost { font-size: 12px; padding: 4px 10px; }
+  .news-ticker { font-size: 11px; padding: 3px 8px; }
+  #cam-orbit-pad button { width: 38px; height: 38px; font-size: 14px; }
+}

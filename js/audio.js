@@ -1,14 +1,47 @@
 /**
  * =========================================================
- * Web Audio API 合成音效引擎（含 iOS Safari 首次點擊解鎖）
+ * Web Audio API 合成音效 + 獨立派對背景音樂 (BGM) 引擎 (v1.9.0)
+ * 支援：獨立 BGM 開關與音量滑桿、獨立 SFX 音效開關與音量滑桿、
+ *       localStorage 持久化、iOS Safari 首次互動自動解鎖
  * =========================================================
  */
 window.SFX = (function () {
   let ctx = null;
-  let muted = false;
+  let bgmTimer = null;
+  let bgmStep = 0;
+  let bgmStarted = false;
+
+  // 從 localStorage 載入設定
+  let bgmEnabled = localStorage.getItem('monopoly_bgm_on') !== '0'; // 預設開啟（首次互動後播放）
+  let sfxEnabled = localStorage.getItem('monopoly_sfx_on') !== '0';
+  let bgmVol = parseFloat(localStorage.getItem('monopoly_bgm_vol'));
+  let sfxVol = parseFloat(localStorage.getItem('monopoly_sfx_vol'));
+  if (Number.isNaN(bgmVol)) bgmVol = 0.35;
+  if (Number.isNaN(sfxVol)) sfxVol = 0.75;
+
+  // 歡樂派對爵士風合成旋律（C大調 16 拍循環，輕快不吵耳）
+  const MELODY_NOTES = [
+    523.25, 659.25, 783.99, 659.25,  // C5 E5 G5 E5
+    880.00, 783.99, 659.25, 587.33,  // A5 G5 E5 D5
+    698.46, 880.00, 783.99, 659.25,  // F5 A5 G5 E5
+    587.33, 659.25, 783.99, 0,       // D5 E5 G5 rest
+    523.25, 659.25, 783.99, 1046.50, // C5 E5 G5 C6
+    880.00, 783.99, 698.46, 659.25,  // A5 G5 F5 E5
+    587.33, 698.46, 659.25, 587.33,  // D5 F5 E5 D5
+    523.25, 0,      392.00, 0        // C5 rest G4 rest
+  ];
+  const BASS_NOTES = [
+    130.81, 0, 196.00, 0,  // C3 - G3 -
+    110.00, 0, 164.81, 0,  // A2 - E3 -
+    174.61, 0, 130.81, 0,  // F3 - C3 -
+    196.00, 0, 146.83, 0,  // G3 - D3 -
+    130.81, 0, 196.00, 0,  // C3 - G3 -
+    174.61, 0, 164.81, 0,  // F3 - E3 -
+    146.83, 0, 196.00, 0,  // D3 - G3 -
+    130.81, 0, 196.00, 0   // C3 - G3 -
+  ];
 
   function ensureCtx() {
-    if (muted) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) ctx = new AC();
@@ -19,61 +52,144 @@ window.SFX = (function () {
     return ctx;
   }
 
-  function unlock() {
-    ensureCtx();
-  }
-  window.addEventListener('pointerdown', unlock, { once: true });
-  window.addEventListener('touchstart', unlock, { once: true });
-
-  function tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+  function playNote(freq, dur, type, vol, delay = 0) {
     const c = ensureCtx();
-    if (!c) return;
+    if (!c || !freq || vol <= 0.0005) return;
     const now = c.currentTime + delay;
     const osc = c.createOscillator();
     const gain = c.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.setValueAtTime(0.0008, now);
     gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
     osc.connect(gain);
     gain.connect(c.destination);
     osc.start(now);
-    osc.stop(now + dur + 0.02);
+    osc.stop(now + dur + 0.025);
   }
 
+  function tone(freq, dur, type = 'sine', baseVol = 0.14, delay = 0) {
+    if (!sfxEnabled || sfxVol <= 0.001) return;
+    playNote(freq, dur, type, baseVol * sfxVol, delay);
+  }
+
+  function tickBgm() {
+    if (!bgmEnabled || bgmVol <= 0.001) return;
+    if (!ctx || ctx.state !== 'running') return;
+    const idx = bgmStep % MELODY_NOTES.length;
+    const mFreq = MELODY_NOTES[idx];
+    const bFreq = BASS_NOTES[idx];
+
+    if (mFreq > 0) {
+      // 柔和木琴主旋律
+      playNote(mFreq, 0.21, 'triangle', 0.11 * bgmVol, 0);
+      playNote(mFreq * 2, 0.10, 'sine', 0.025 * bgmVol, 0);
+    }
+    if (bFreq > 0) {
+      // 暖色低音伴奏
+      playNote(bFreq, 0.28, 'sine', 0.13 * bgmVol, 0);
+    }
+    if (idx % 2 === 1) {
+      // 輕快反拍節奏點
+      playNote(1480, 0.03, 'triangle', 0.018 * bgmVol, 0);
+    }
+    bgmStep++;
+  }
+
+  function startBgm() {
+    ensureCtx();
+    if (bgmTimer) return;
+    bgmStarted = true;
+    bgmTimer = setInterval(tickBgm, 250); // 120 BPM 八分音符
+  }
+
+  function stopBgm() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+  }
+
+  function unlock() {
+    const c = ensureCtx();
+    if (c && bgmEnabled && !bgmTimer) {
+      startBgm();
+    }
+  }
+  window.addEventListener('pointerdown', unlock, { once: true });
+  window.addEventListener('touchstart', unlock, { once: true });
+
   return {
+    // 保留舊介面相容
     toggleMute() {
-      muted = !muted;
-      return muted;
+      sfxEnabled = !sfxEnabled;
+      localStorage.setItem('monopoly_sfx_on', sfxEnabled ? '1' : '0');
+      return !sfxEnabled;
     },
-    isMuted() { return muted; },
-    click() { tone(580, 0.07, 'triangle', 0.1); },
+    isMuted() { return !sfxEnabled; },
+
+    // 新版獨立 BGM 與 SFX 控制
+    toggleBgm() {
+      bgmEnabled = !bgmEnabled;
+      localStorage.setItem('monopoly_bgm_on', bgmEnabled ? '1' : '0');
+      if (bgmEnabled) startBgm();
+      else stopBgm();
+      return bgmEnabled;
+    },
+    setBgmEnabled(on) {
+      bgmEnabled = Boolean(on);
+      localStorage.setItem('monopoly_bgm_on', bgmEnabled ? '1' : '0');
+      if (bgmEnabled) startBgm();
+      else stopBgm();
+    },
+    setBgmVolume(v) {
+      bgmVol = Math.max(0, Math.min(1, Number(v) || 0));
+      localStorage.setItem('monopoly_bgm_vol', String(bgmVol));
+      if (bgmVol > 0 && bgmEnabled && !bgmTimer) startBgm();
+    },
+    setSfxEnabled(on) {
+      sfxEnabled = Boolean(on);
+      localStorage.setItem('monopoly_sfx_on', sfxEnabled ? '1' : '0');
+    },
+    setSfxVolume(v) {
+      sfxVol = Math.max(0, Math.min(1, Number(v) || 0));
+      localStorage.setItem('monopoly_sfx_vol', String(sfxVol));
+    },
+    getSettings() {
+      return { bgmEnabled, bgmVol, sfxEnabled, sfxVol };
+    },
+    ensureBgmStarted() {
+      if (bgmEnabled && !bgmTimer) startBgm();
+    },
+
+    // 各類遊戲音效
+    click() { tone(580, 0.07, 'triangle', 0.12); },
     dice() {
       for (let i = 0; i < 6; i++) {
-        tone(220 + Math.random() * 260, 0.05, 'square', 0.06, i * 0.07);
+        tone(220 + Math.random() * 260, 0.05, 'square', 0.07, i * 0.07);
       }
     },
-    step() { tone(420, 0.06, 'sine', 0.08); },
+    step() { tone(420, 0.06, 'sine', 0.10); },
     coin() {
-      tone(880, 0.12, 'triangle', 0.14, 0);
-      tone(1320, 0.18, 'triangle', 0.14, 0.09);
+      tone(880, 0.12, 'triangle', 0.16, 0);
+      tone(1320, 0.18, 'triangle', 0.16, 0.09);
     },
     pay() {
-      tone(340, 0.14, 'sawtooth', 0.09, 0);
-      tone(240, 0.2, 'sawtooth', 0.09, 0.12);
+      tone(340, 0.14, 'sawtooth', 0.10, 0);
+      tone(240, 0.2, 'sawtooth', 0.10, 0.12);
     },
     build() {
-      tone(280, 0.09, 'square', 0.1, 0);
-      tone(440, 0.12, 'triangle', 0.12, 0.09);
-      tone(660, 0.18, 'triangle', 0.12, 0.18);
+      tone(280, 0.09, 'square', 0.11, 0);
+      tone(440, 0.12, 'triangle', 0.14, 0.09);
+      tone(660, 0.18, 'triangle', 0.14, 0.18);
     },
     alert() {
-      tone(660, 0.15, 'sawtooth', 0.12, 0);
-      tone(520, 0.18, 'sawtooth', 0.12, 0.16);
+      tone(660, 0.15, 'sawtooth', 0.13, 0);
+      tone(520, 0.18, 'sawtooth', 0.13, 0.16);
     },
     fanfare() {
-      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.14, i * 0.1));
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.16, i * 0.1));
     }
   };
 })();

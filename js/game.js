@@ -76,6 +76,66 @@ window.Game = (function () {
     applyUiScale(next);
     Board3D.showBanner(`🔍 介面與字體已調整為 ${next}%`);
   }
+  // ========== 派對 BGM 與音效音量控制 ==========
+  function syncAudioUI() {
+    const s = SFX.getSettings();
+    const bgmBtn = $('btn-bgm-toggle');
+    if (bgmBtn) {
+      bgmBtn.textContent = s.bgmEnabled ? '🎵' : '🔇';
+      bgmBtn.classList.toggle('bgm-off', !s.bgmEnabled);
+    }
+    const sfxBtn = $('btn-sound');
+    if (sfxBtn) {
+      sfxBtn.textContent = (s.sfxEnabled && s.sfxVol > 0) ? '🔊' : '🔈';
+    }
+    if ($('mix-bgm-on')) $('mix-bgm-on').checked = s.bgmEnabled;
+    if ($('mix-bgm-vol')) $('mix-bgm-vol').value = String(Math.round(s.bgmVol * 100));
+    if ($('mix-bgm-val')) $('mix-bgm-val').textContent = `${Math.round(s.bgmVol * 100)}%`;
+    if ($('mix-sfx-on')) $('mix-sfx-on').checked = s.sfxEnabled;
+    if ($('mix-sfx-vol')) $('mix-sfx-vol').value = String(Math.round(s.sfxVol * 100));
+    if ($('mix-sfx-val')) $('mix-sfx-val').textContent = `${Math.round(s.sfxVol * 100)}%`;
+  }
+
+  function openAudioSettingsModal() {
+    const s = SFX.getSettings();
+    const bgmPct = Math.round(s.bgmVol * 100);
+    const sfxPct = Math.round(s.sfxVol * 100);
+    const html = `
+      <div class="list-card">
+        <div class="mixer-row">
+          <label class="mixer-check"><input type="checkbox" id="modal-bgm-on" ${s.bgmEnabled ? 'checked' : ''} /> 🎶 派對背景音樂 (BGM 合成旋律)</label>
+          <strong id="modal-bgm-val" class="mixer-pct">${bgmPct}%</strong>
+        </div>
+        <input type="range" id="modal-bgm-vol" class="mixer-slider" min="0" max="100" value="${bgmPct}" />
+      </div>
+      <div class="list-card">
+        <div class="mixer-row">
+          <label class="mixer-check"><input type="checkbox" id="modal-sfx-on" ${s.sfxEnabled ? 'checked' : ''} /> 🔊 遊戲互動音效 (擲骰／金幣／事件)</label>
+          <strong id="modal-sfx-val" class="mixer-pct">${sfxPct}%</strong>
+        </div>
+        <input type="range" id="modal-sfx-vol" class="mixer-slider" min="0" max="100" value="${sfxPct}" />
+      </div>`;
+    openModal('🎵 背景音樂與音效設定', html, [
+      { text: '🧪 試聽音效', cls: 'btn-outline', close: false, onClick: () => SFX.fanfare() },
+      { text: '完成', cls: 'btn-gold' }
+    ], true);
+
+    $('modal-bgm-on').onchange = (e) => { SFX.setBgmEnabled(e.target.checked); syncAudioUI(); };
+    $('modal-bgm-vol').oninput = (e) => {
+      const v = parseInt(e.target.value, 10) || 0;
+      SFX.setBgmVolume(v / 100);
+      $('modal-bgm-val').textContent = `${v}%`;
+      syncAudioUI();
+    };
+    $('modal-sfx-on').onchange = (e) => { SFX.setSfxEnabled(e.target.checked); syncAudioUI(); };
+    $('modal-sfx-vol').oninput = (e) => {
+      const v = parseInt(e.target.value, 10) || 0;
+      SFX.setSfxVolume(v / 100);
+      $('modal-sfx-val').textContent = `${v}%`;
+      syncAudioUI();
+    };
+  }
+
 
   let rollCalloutTimer = null;
   function showRollCallout(msg) {
@@ -484,6 +544,7 @@ window.Game = (function () {
   }
 
   function startGame(onlineMembers) {
+    SFX.ensureBgmStarted();
     SFX.fanfare();
     let src = lobbyPlayers;
     if (onlineMembers && onlineMembers.length >= 2) {
@@ -563,6 +624,7 @@ window.Game = (function () {
     $('pass-overlay').classList.add('hidden');
     $('wealth-list').classList.add('hidden');
     $('barrage-menu').classList.add('hidden');
+    if ($('audio-mixer-popover')) $('audio-mixer-popover').classList.add('hidden');
 
     if (Network.isOnline()) {
       if (broadcastEnd && Network.isHost()) {
@@ -2232,6 +2294,7 @@ window.Game = (function () {
 
     // 大廳按鈕
     $('btn-theme-lobby').onclick = toggleTheme;
+    if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
     if ($('btn-scale-lobby')) $('btn-scale-lobby').onclick = cycleUiScale;
     if ($('btn-scale-game')) $('btn-scale-game').onclick = cycleUiScale;
     if ($('btn-changelog-lobby')) $('btn-changelog-lobby').onclick = () => openChangelog(true);
@@ -2366,16 +2429,50 @@ window.Game = (function () {
 
     // 遊戲內 HUD 按鈕
     $('btn-roll').onclick = () => doRollDice();
+    syncAudioUI();
+    if ($('btn-bgm-toggle')) {
+      $('btn-bgm-toggle').onclick = () => {
+        const on = SFX.toggleBgm();
+        syncAudioUI();
+        Board3D.showBanner(on ? '🎵 派對背景音樂已開啟' : '🔇 背景音樂已靜音');
+      };
+    }
     $('btn-sound').onclick = () => {
-      const m = SFX.toggleMute();
-      $('btn-sound').textContent = m ? '🔇' : '🔊';
+      SFX.click();
+      if ($('audio-mixer-popover')) $('audio-mixer-popover').classList.toggle('hidden');
     };
+    if ($('mix-bgm-on')) $('mix-bgm-on').onchange = (e) => { SFX.setBgmEnabled(e.target.checked); syncAudioUI(); };
+    if ($('mix-bgm-vol')) $('mix-bgm-vol').oninput = (e) => { SFX.setBgmVolume((parseInt(e.target.value, 10) || 0) / 100); syncAudioUI(); };
+    if ($('mix-sfx-on')) $('mix-sfx-on').onchange = (e) => { SFX.setSfxEnabled(e.target.checked); syncAudioUI(); };
+    if ($('mix-sfx-vol')) $('mix-sfx-vol').oninput = (e) => { SFX.setSfxVolume((parseInt(e.target.value, 10) || 0) / 100); syncAudioUI(); };
+
     $('btn-wealth-toggle').onclick = () => $('wealth-list').classList.toggle('hidden');
     $('btn-barrage-toggle').onclick = () => $('barrage-menu').classList.toggle('hidden');
+
+    const updateCamModeBtn = () => {
+      const btn = $('btn-cam-mode');
+      if (!btn) return;
+      const isFree = Board3D.getCameraMode() === 'free';
+      btn.classList.toggle('free-active', isFree);
+      btn.innerHTML = isFree ? '✋<span class="cam-mini-lbl">自由</span>' : '🔒<span class="cam-mini-lbl">固定</span>';
+    };
+    updateCamModeBtn();
+    if ($('btn-cam-mode')) {
+      $('btn-cam-mode').onclick = () => {
+        SFX.click();
+        const mode = Board3D.toggleCameraMode();
+        updateCamModeBtn();
+        Board3D.showBanner(mode === 'free' ? '✋ 自由視角：單指／左鍵可自由滑動瀏覽全城！' : '🔒 固定視角：360° 旋轉並自動跟隨角色');
+      };
+    }
     $('btn-cam-left').onclick = () => Board3D.rotateStep(-90);
     $('btn-cam-right').onclick = () => Board3D.rotateStep(90);
     $('btn-cam-pitch').onclick = () => Board3D.togglePitch();
-    $('btn-cam-reset').onclick = () => Board3D.resetCamera();
+    $('btn-cam-reset').onclick = () => {
+      SFX.click();
+      Board3D.resetCamera();
+      Board3D.showBanner('🎯 已重新定位至完整棋盤視角');
+    };
     $('tile-signpost').onclick = () => { if (state) openTileDeed(state.players[state.turnIndex].pos); };
     $('btn-peek-toggle').onclick = () => {
       hideMyInfo = !hideMyInfo;
@@ -2428,6 +2525,7 @@ window.Game = (function () {
 
     $('btn-more').onclick = () => {
       openModal(`⚙️ 更多選項（${GAME_DATA.APP_VERSION}）`, `<p>目前版本：<strong>${GAME_DATA.APP_VERSION}</strong>｜隨時調整效能、查圖鑑或結束本局。</p>`, [
+        { text: '🎵 音樂與音效音量', cls: 'btn-outline', onClick: openAudioSettingsModal },
         { text: '📢 查看更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
         { text: '📖 完整圖鑑 (27事件/10道具)', cls: 'btn-primary', onClick: openEncyclopedia },
         {

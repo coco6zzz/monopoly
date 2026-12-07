@@ -27,6 +27,7 @@ window.Board3D = (function () {
   let targetGoal = new THREE.Vector3(0, 0, 0);
   let camGoals = null;
   let lowPitch = false;
+  let cameraMode = 'fixed'; // 'fixed' (鎖定繞轉/跟隨) | 'free' (自由滑動平移)
 
   // 動畫佇列
   let particles = [];
@@ -36,6 +37,7 @@ window.Board3D = (function () {
   let lampLights = [];
   let activeTurnRing = null;
   let treeAuraParticles = [];
+  let landmarkAnimItems = [];
   let animClock = 0;
 
   function init(canvasEl, onTileClick) {
@@ -43,7 +45,7 @@ window.Board3D = (function () {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf6efe0);
 
-    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 260);
     renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -72,9 +74,32 @@ window.Board3D = (function () {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      if (mapTiles.length > 0 && cameraMode === 'fixed') {
+        camDist = computeFitDist();
+        camPolar = getDefaultPolar();
+      }
     });
 
     animate();
+  }
+
+  function isPortraitMobile() {
+    return window.innerWidth < window.innerHeight && window.innerWidth <= 768;
+  }
+
+  function getDefaultPolar() {
+    return isPortraitMobile() ? 0.68 : 0.86;
+  }
+
+  // 依螢幕寬高比精算完整顯示整張棋盤＋後方地標模型的最佳距離（解決手機直立裁切）
+  function computeFitDist() {
+    const aspect = Math.max(0.35, window.innerWidth / Math.max(1, window.innerHeight));
+    const vFov = (camera ? camera.fov : 45) * Math.PI / 180;
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const halfSpan = (sideCount * tileSize) / 2 + 4.6;
+    const distH = (halfSpan / Math.tan(hFov / 2)) * (aspect < 0.75 ? 1.14 : 1.06);
+    const distV = (halfSpan / Math.tan(vFov / 2)) * (aspect < 0.75 ? 1.24 : 1.04);
+    return Math.max(24, Math.min(82, Math.max(distH, distV)));
   }
 
   function setTheme(isDark) {
@@ -251,7 +276,8 @@ window.Board3D = (function () {
   function buildBoard(tiles) {
     mapTiles = tiles;
     sideCount = tiles.length === 40 ? 11 : 9;
-    camDist = tiles.length === 40 ? 32 : 26;
+    camDist = computeFitDist();
+    camPolar = getDefaultPolar();
 
     // 清除舊棋盤
     while (boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
@@ -259,12 +285,13 @@ window.Board3D = (function () {
     houseMeshes = {};
     breadMeshes = {};
     playerMeshes = {};
+    landmarkAnimItems = [];
 
     const perSide = sideCount - 1;
     const totalSpan = sideCount * tileSize;
 
-    // 綠色大草地底板
-    const groundGeo = new THREE.BoxGeometry(totalSpan + 14, 0.6, totalSpan + 14);
+    // 綠色大草地底板（加大以容納所有後方地標與四大斜角建築）
+    const groundGeo = new THREE.BoxGeometry(totalSpan + 24, 0.6, totalSpan + 24);
     const groundMat = new THREE.MeshStandardMaterial({ color: 0x3b8c52, roughness: 0.9 });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.position.y = -0.5;
@@ -343,6 +370,9 @@ window.Board3D = (function () {
     buildCenterTree();
     buildMansion();
     buildJailhouse();
+    buildPaydayBank();
+    buildOvertimeTower();
+    buildAllTileLandmarks(tiles);
     highlightTile(0);
   }
 
@@ -374,7 +404,7 @@ window.Board3D = (function () {
 
   // 動態環境元素：飄動白雲、周圍景觀樹叢、暖金路燈、發財樹飄升金光
   function buildDynamicScenery(totalSpan) {
-    const half = totalSpan / 2 + 2.2;
+    const half = totalSpan / 2 + 5.9;
 
     // 1. 飄動 Low-Poly 白雲
     const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.88 });
@@ -499,7 +529,8 @@ window.Board3D = (function () {
     const vaultIdx = mapTiles.length === 40 ? 20 : 16;
     const corner = getTileCoords(vaultIdx);
     mansionGroup = new THREE.Group();
-    mansionGroup.position.set(corner.x - 3.0, 0, corner.z - 3.0);
+    mansionGroup.position.set(corner.x - 3.9, 0, corner.z - 3.9);
+    mansionGroup.rotation.y = Math.PI * 0.25;
 
     const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xfff7e2, roughness: 0.45 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xe8b538, metalness: 0.65, roughness: 0.25 });
@@ -605,7 +636,7 @@ window.Board3D = (function () {
   function getJailCellPos() {
     const jailIdx = mapTiles.length === 40 ? 10 : 8;
     const corner = getTileCoords(jailIdx);
-    return new THREE.Vector3(corner.x - 2.9, 0.3, corner.z + 2.9);
+    return new THREE.Vector3(corner.x - 3.85, 0.3, corner.z + 3.85);
   }
 
   // 第 8 格（或 40 格版的第 10 格）後方：3D 小黑屋實體監獄建築
@@ -613,6 +644,7 @@ window.Board3D = (function () {
     const cellPos = getJailCellPos();
     jailhouseGroup = new THREE.Group();
     jailhouseGroup.position.set(cellPos.x, 0, cellPos.z);
+    jailhouseGroup.rotation.y = Math.PI * 0.75;
 
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.85 });
     const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x242936, roughness: 0.9 });
@@ -675,6 +707,353 @@ window.Board3D = (function () {
 
     boardGroup.add(jailhouseGroup);
   }
+  // 第 0 格（發薪日起點）斜角更後方：發薪日黃金銀行總部
+  function buildPaydayBank() {
+    const corner = getTileCoords(0);
+    const g = new THREE.Group();
+    g.position.set(corner.x + 3.85, 0, corner.z + 3.85);
+    g.rotation.y = -Math.PI * 0.75;
+
+    const marble = new THREE.MeshStandardMaterial({ color: 0xfff8e8, roughness: 0.4 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xf1c40f, metalness: 0.7, roughness: 0.2 });
+    const darkBlue = new THREE.MeshStandardMaterial({ color: 0x1e2c4f, roughness: 0.5 });
+
+    const steps = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 3.4), marble);
+    steps.position.y = 0.175; g.add(steps);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.0, 2.4), marble);
+    body.position.y = 1.35; body.castShadow = true; g.add(body);
+
+    [-1.2, -0.45, 0.45, 1.2].forEach(px => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.9, 10), gold);
+      col.position.set(px, 1.3, 1.32); g.add(col);
+    });
+    const pediment = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.0, 4), gold);
+    pediment.rotation.y = Math.PI / 4; pediment.position.y = 2.85; g.add(pediment);
+
+    // 屋頂旋轉巨型金幣
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.16, 18), gold);
+    coin.rotation.x = Math.PI / 2;
+    coin.position.set(0, 3.75, 0);
+    g.add(coin);
+    landmarkAnimItems.push({ mesh: coin, kind: 'spinY', speed: 1.8 });
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.2, 0.12), darkBlue);
+    door.position.set(0, 0.95, 1.22); g.add(door);
+
+    const sp = makeTextSprite('💰 發薪銀行 💰', '#2b1a04', '#ffe58f');
+    sp.position.set(0, 4.9, 0); sp.scale.set(3.6, 1.0, 1); g.add(sp);
+
+    boardGroup.add(g);
+  }
+
+  // 第 24 格（或 40 格第 30 格，強制加班）斜角更後方：血汗加班摩天大樓
+  function buildOvertimeTower() {
+    const idx = mapTiles.length === 40 ? 30 : 24;
+    const corner = getTileCoords(idx);
+    const g = new THREE.Group();
+    g.position.set(corner.x + 3.85, 0, corner.z - 3.85);
+    g.rotation.y = -Math.PI * 0.25;
+
+    const steel = new THREE.MeshStandardMaterial({ color: 0x2c3a57, metalness: 0.4, roughness: 0.4 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x182236, roughness: 0.7 });
+    const glow = new THREE.MeshStandardMaterial({ color: 0xffeaa7, emissive: 0xfdcb6e, emissiveIntensity: 0.75 });
+    const redBeaconMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 3.4), dark);
+    base.position.y = 0.175; g.add(base);
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.8, 2.4), steel);
+    tower.position.y = 2.2; tower.castShadow = true; g.add(tower);
+
+    // 亮燈加班窗戶陣列
+    for (let r = 0; r < 4; r++) {
+      for (let c = -1; c <= 1; c++) {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.08), glow);
+        w.position.set(c * 0.72, 1.1 + r * 0.75, 1.22);
+        g.add(w);
+      }
+    }
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 1.0, 8), dark);
+    spire.position.y = 4.6; g.add(spire);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), redBeaconMat);
+    beacon.position.y = 5.15; g.add(beacon);
+    landmarkAnimItems.push({ mesh: beacon, kind: 'pulse', speed: 6.0 });
+
+    const sp = makeTextSprite('🚨 強制加班 🚨', '#ffffff', '#c0392b');
+    sp.position.set(0, 6.0, 0); sp.scale.set(3.5, 0.98, 1); g.add(sp);
+
+    boardGroup.add(g);
+  }
+
+  // 依據每塊地的名稱／類型建立專屬 Low-Poly 3D 微縮地標模型
+  function createTileLandmarkModel(tile) {
+    const g = new THREE.Group();
+    const n = tile.name || '';
+    const col = new THREE.Color(GAME_DATA.GROUP_COLORS[tile.group] || '#f39c12');
+    const mainMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff6e3, roughness: 0.65 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.75 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x263248, roughness: 0.5 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.65, roughness: 0.25 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.6 });
+
+    // 小底座
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 1.55), new THREE.MeshStandardMaterial({ color: 0xdfe6d5, roughness: 0.85 }));
+    pad.position.y = 0.08; pad.receiveShadow = true; g.add(pad);
+
+    if (n.includes('阿嬤')) {
+      // 溫馨紅磚灶腳小屋＋冒煙煙囪
+      const house = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.95, 1.05), new THREE.MeshStandardMaterial({ color: 0xd98a5b }));
+      house.position.y = 0.62; g.add(house);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.65, 4), woodMat);
+      roof.rotation.y = Math.PI / 4; roof.position.y = 1.4; g.add(roof);
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.55, 0.24), darkMat);
+      chim.position.set(0.38, 1.5, -0.2); g.add(chim);
+    } else if (n.includes('早餐')) {
+      // 早餐店紅白遮陽棚＋屋頂大冰奶杯
+      const shop = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.9, 1.0), creamMat);
+      shop.position.y = 0.6; g.add(shop);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.45), new THREE.MeshStandardMaterial({ color: 0xe74c3c }));
+      awning.position.set(0, 1.0, 0.55); awning.rotation.x = 0.3; g.add(awning);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.65, 12), new THREE.MeshStandardMaterial({ color: 0xd4a373 }));
+      cup.position.set(0, 1.42, 0); g.add(cup);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      straw.position.set(0.08, 1.85, 0); straw.rotation.z = -0.25; g.add(straw);
+    } else if (n.includes('吃土公園')) {
+      // 公園樹＋木長椅＋飲水機
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.6, 8), woodMat);
+      tr.position.set(-0.45, 0.45, -0.2); g.add(tr);
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 10), new THREE.MeshStandardMaterial({ color: 0x2ecc71 }));
+      lf.position.set(-0.45, 1.05, -0.2); g.add(lf);
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.35), woodMat);
+      bench.position.set(0.35, 0.28, 0.25); g.add(bench);
+      const fountain = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x74b9ff }));
+      fountain.position.set(0.45, 0.44, -0.3); g.add(fountain);
+    } else if (n.includes('大餅')) {
+      // 畫大餅工廠＋屋頂巨大金黃大餅
+      const fac = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.05), new THREE.MeshStandardMaterial({ color: 0x95a5a6 }));
+      fac.position.y = 0.65; g.add(fac);
+      const pie = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.16, 18), new THREE.MeshStandardMaterial({ color: 0xf4c430 }));
+      pie.position.set(0, 1.38, 0); g.add(pie);
+      landmarkAnimItems.push({ mesh: pie, kind: 'spinY', speed: 1.2 });
+    } else if (n.includes('會議室')) {
+      // 玻璃會議室＋旋轉時鐘
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.1, 1.05), new THREE.MeshStandardMaterial({ color: 0x74b9ff, transparent: true, opacity: 0.78 }));
+      box.position.y = 0.7; g.add(box);
+      const clock = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.08, 8, 18), goldMat);
+      clock.position.set(0, 1.65, 0); g.add(clock);
+      landmarkAnimItems.push({ mesh: clock, kind: 'spinY', speed: 1.6 });
+    } else if (n.includes('南工街・宵夜')) {
+      // 夜市攤位＋兩顆發光紅燈籠
+      const stall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 0.95), woodMat);
+      stall.position.y = 0.52; g.add(stall);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 1.15), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      roof.position.y = 1.38; g.add(roof);
+      [-0.6, 0.6].forEach(lx => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.85, 6), woodMat);
+        post.position.set(lx, 0.95, 0.42); g.add(post);
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 0.7 }));
+        lantern.position.set(lx, 1.12, 0.52); g.add(lantern);
+      });
+    } else if (n.includes('秘密基地')) {
+      // 霓虹粉秘密基地＋拱門
+      const baseB = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.05), darkMat);
+      baseB.position.y = 0.7; g.add(baseB);
+      const neon = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 16, Math.PI), new THREE.MeshBasicMaterial({ color: 0xff4da6 }));
+      neon.position.set(0, 0.65, 0.56); g.add(neon);
+    } else if (n.includes('霸主總部')) {
+      // 南工街霸主總部＋屋頂旋轉黃金皇冠
+      const hq = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.45, 1.1), darkMat);
+      hq.position.y = 0.88; g.add(hq);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.18, 1.16), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      band.position.y = 1.3; g.add(band);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.42, 6), goldMat);
+      crown.position.y = 1.92; g.add(crown);
+      landmarkAnimItems.push({ mesh: crown, kind: 'spinY', speed: 1.5 });
+    } else if (n.includes('已讀不回')) {
+      // 百慕達藍金字塔＋懸浮「...」氣泡
+      const pyr = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.45, 4), new THREE.MeshStandardMaterial({ color: 0x0984e3, roughness: 0.3 }));
+      pyr.rotation.y = Math.PI / 4; pyr.position.y = 0.88; g.add(pyr);
+      [-0.28, 0, 0.28].forEach(dx => {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), glowMat);
+        dot.position.set(dx, 1.85, 0); g.add(dot);
+      });
+    } else if (n.includes('流量密碼')) {
+      // 交易所＋三根上漲長條圖
+      const bld = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.0), darkMat);
+      bld.position.y = 0.62; g.add(bld);
+      [0.45, 0.78, 1.15].forEach((h, idx) => {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.28, h, 0.28), new THREE.MeshStandardMaterial({ color: idx === 2 ? 0x2ecc71 : 0xf39c12 }));
+        bar.position.set((idx - 1) * 0.42, 1.1 + h / 2, 0); g.add(bar);
+      });
+    } else if (n.includes('史萊姆')) {
+      // 木柵欄牧場＋三隻 Q 彈果凍史萊姆
+      const fenceMat = woodMat;
+      [-0.75, 0.75].forEach(fx => {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 1.3), fenceMat);
+        f.position.set(fx, 0.35, 0); g.add(f);
+      });
+      const slimeMat = new THREE.MeshStandardMaterial({ color: 0x48dbfb, transparent: true, opacity: 0.85, roughness: 0.2 });
+      [[-0.3, 0.2], [0.32, -0.15], [0, 0.35]].forEach(([sx, sz], i) => {
+        const sl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), slimeMat);
+        sl.scale.set(1.1, 0.82, 1.1);
+        sl.position.set(sx, 0.42, sz); g.add(sl);
+        landmarkAnimItems.push({ mesh: sl, kind: 'bob', baseY: 0.42, amp: 0.16, speed: 3.2 + i * 0.6 });
+      });
+    } else if (n.includes('魔王城')) {
+      // 暗紫哥德魔王城堡＋雙角＋發光紅眼
+      const cas = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.45, 1.1), new THREE.MeshStandardMaterial({ color: 0x3c1e5a }));
+      cas.position.y = 0.88; g.add(cas);
+      [-0.5, 0.5].forEach(hx => {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.9, 6), darkMat);
+        horn.position.set(hx, 2.0, 0); g.add(horn);
+      });
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+      eye.position.set(0, 1.05, 0.56); g.add(eye);
+    } else if (n.includes('酒館')) {
+      // 木屋酒館＋屋頂大啤酒桶
+      const tav = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.0, 1.05), woodMat);
+      tav.position.y = 0.65; g.add(tav);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0xc87f28 }));
+      barrel.rotation.z = Math.PI / 2; barrel.position.set(0, 1.5, 0); g.add(barrel);
+    } else if (n.includes('算命')) {
+      // 賽博算命亭＋懸浮水晶球
+      const pav = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.85, 6), darkMat);
+      pav.position.y = 0.58; g.add(pav);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), new THREE.MeshStandardMaterial({ color: 0xa29bfe, emissive: 0x6c5ce7, emissiveIntensity: 0.7 }));
+      orb.position.set(0, 1.55, 0); g.add(orb);
+      landmarkAnimItems.push({ mesh: orb, kind: 'bob', baseY: 1.55, amp: 0.18, speed: 2.8 });
+    } else if (n.includes('渡劫')) {
+      // 修仙寶塔＋避雷金針
+      const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 0.75, 8), creamMat);
+      p1.position.y = 0.52; g.add(p1);
+      const r1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.5, 8), goldMat);
+      r1.position.y = 1.12; g.add(r1);
+      const bolt = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 4), new THREE.MeshBasicMaterial({ color: 0xffeaa7 }));
+      bolt.position.y = 1.85; g.add(bolt);
+      landmarkAnimItems.push({ mesh: bolt, kind: 'pulse', speed: 5.0 });
+    } else if (n.includes('韭菜')) {
+      // 韭菜農田＋一整排翠綠高聳韭菜！
+      const soil = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.22, 1.25), woodMat);
+      soil.position.y = 0.25; g.add(soil);
+      const leekMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71 });
+      for (let rx = -0.5; rx <= 0.51; rx += 0.33) {
+        for (let rz = -0.35; rz <= 0.36; rz += 0.35) {
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.95, 6), leekMat);
+          leaf.position.set(rx, 0.82, rz); g.add(leaf);
+        }
+      }
+    } else if (n.includes('元宇宙')) {
+      // 懸浮半透明發光全息方塊（空氣屋）
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), new THREE.MeshStandardMaterial({ color: 0x00cec9, transparent: true, opacity: 0.45, emissive: 0x00cec9, emissiveIntensity: 0.45 }));
+      cube.position.y = 1.25; g.add(cube);
+      landmarkAnimItems.push({ mesh: cube, kind: 'spinY', speed: 1.1 });
+      landmarkAnimItems.push({ mesh: cube, kind: 'bob', baseY: 1.25, amp: 0.2, speed: 2.2 });
+    } else if (n.includes('外星人')) {
+      // 停機坪＋懸浮旋轉幽浮 UFO
+      const ufo = new THREE.Group();
+      const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0xdfe6e9, metalness: 0.7, roughness: 0.2 }));
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x55efc4, emissive: 0x00b894, emissiveIntensity: 0.6 }));
+      dome.position.y = 0.08;
+      ufo.add(saucer, dome);
+      ufo.position.y = 1.45; g.add(ufo);
+      landmarkAnimItems.push({ mesh: ufo, kind: 'bob', baseY: 1.45, amp: 0.22, speed: 2.6 });
+    } else if (n.includes('自由塔') || n.includes('多元宇宙')) {
+      // 超高摩天地王塔＋發光觀景環
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 2.4, 8), creamMat);
+      body.position.y = 1.35; g.add(body);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.1, 8, 18), goldMat);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 1.95; g.add(ring);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 8), goldMat);
+      tip.position.y = 2.95; g.add(tip);
+      landmarkAnimItems.push({ mesh: ring, kind: 'spinZ', speed: 1.4 });
+    } else if (tile.type === 'portal') {
+      if (n.includes('卡車')) {
+        // 轉生大卡車
+        const cargo = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 0.8), creamMat);
+        cargo.position.set(-0.18, 0.65, 0); g.add(cargo);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.62, 0.78), new THREE.MeshStandardMaterial({ color: 0x0984e3 }));
+        cab.position.set(0.62, 0.56, 0); g.add(cab);
+      } else if (n.includes('任意門')) {
+        // 經典粉紅任意門框＋紫色漩渦
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.55, 0.18), new THREE.MeshStandardMaterial({ color: 0xff76a8 }));
+        frame.position.y = 0.92; g.add(frame);
+        const inner = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.28, 0.22), new THREE.MeshStandardMaterial({ color: 0x6c5ce7, emissive: 0x6c5ce7, emissiveIntensity: 0.55 }));
+        inner.position.y = 0.92; g.add(inner);
+      } else {
+        // 公車站牌／星際高鐵拱門
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.14, 10, 18, Math.PI), new THREE.MeshStandardMaterial({ color: 0x6c5ce7, metalness: 0.5 }));
+        arch.position.y = 0.25; g.add(arch);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), glowMat);
+        orb.position.y = 0.9; g.add(orb);
+        landmarkAnimItems.push({ mesh: orb, kind: 'bob', baseY: 0.9, amp: 0.15, speed: 3.0 });
+      }
+    } else if (tile.type === 'event') {
+      // 命運／機會金色浮空奇觀柱
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.5, 10), darkMat);
+      ped.position.y = 0.4; g.add(ped);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.48), goldMat);
+      gem.position.y = 1.38; g.add(gem);
+      landmarkAnimItems.push({ mesh: gem, kind: 'spinY', speed: 1.8 });
+      landmarkAnimItems.push({ mesh: gem, kind: 'bob', baseY: 1.38, amp: 0.18, speed: 2.5 });
+    } else if (tile.type === 'tax') {
+      // 稅務金庫＋懸浮鑽石
+      const vault = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.0), darkMat);
+      vault.position.y = 0.65; g.add(vault);
+      const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshStandardMaterial({ color: 0x74b9ff, emissive: 0x0984e3, emissiveIntensity: 0.5 }));
+      dia.position.y = 1.65; g.add(dia);
+      landmarkAnimItems.push({ mesh: dia, kind: 'spinY', speed: 2.0 });
+    } else if (tile.type === 'supply') {
+      // 巨型緞帶禮物盒
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.05, 1.1), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      box.position.y = 0.68; g.add(box);
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.08, 0.22), goldMat);
+      rib1.position.y = 0.68; g.add(rib1);
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.08, 1.16), goldMat);
+      rib2.position.y = 0.68; g.add(rib2);
+    } else {
+      // 通用精緻主題小洋房（含 40 格擴充格）
+      const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 1.0), mainMat);
+      b.position.y = 0.72; g.add(b);
+      const r = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.65, 4), goldMat);
+      r.rotation.y = Math.PI / 4; r.position.y = 1.62; g.add(r);
+    }
+
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+
+  // 在每個非轉角地塊的正後方放置專屬 3D 主題地標模型
+  function buildAllTileLandmarks(tiles) {
+    const perSide = sideCount - 1;
+    const offset = 2.55;
+    tiles.forEach((tile, idx) => {
+      // 四大轉角已經在斜角更後方放了專屬大型建築（發薪銀行／小黑屋／聚富第／加班大樓）
+      if (idx === 0 || idx === perSide || idx === perSide * 2 || idx === perSide * 3) return;
+      const pos = getTileCoords(idx);
+      const model = createTileLandmarkModel(tile);
+
+      if (idx > 0 && idx < perSide) {
+        // 下排：往 +Z 方向放，面向 -Z (棋盤內側)
+        model.position.set(pos.x, 0, pos.z + offset);
+        model.rotation.y = Math.PI;
+      } else if (idx > perSide && idx < perSide * 2) {
+        // 左排：往 -X 方向放，面向 +X
+        model.position.set(pos.x - offset, 0, pos.z);
+        model.rotation.y = Math.PI / 2;
+      } else if (idx > perSide * 2 && idx < perSide * 3) {
+        // 上排：往 -Z 方向放，面向 +Z
+        model.position.set(pos.x, 0, pos.z - offset);
+        model.rotation.y = 0;
+      } else {
+        // 右排：往 +X 方向放，面向 -X
+        model.position.set(pos.x + offset, 0, pos.z);
+        model.rotation.y = -Math.PI / 2;
+      }
+
+      boardGroup.add(model);
+    });
+  }
+
 
 
   function makeTextSprite(text, fg, bg) {
@@ -929,7 +1308,7 @@ window.Board3D = (function () {
         const end = getTileCoords(steps[i]);
         end.y = 0.16;
         highlightTile(steps[i]);
-        targetGoal.set(end.x * 0.35, 0, end.z * 0.35);
+        if (cameraMode === 'fixed') targetGoal.set(end.x * 0.35, 0, end.z * 0.35);
         SFX.step();
 
         runningAnimations.push({
@@ -1526,25 +1905,56 @@ window.Board3D = (function () {
     setTimeout(() => el.remove(), 6600);
   }
 
-  // ========== 360° 球面軌道攝影機觸控與滑鼠控制 ==========
+  // ========== 自由滑動平移 / 固定 360° 軌道攝影機控制 ==========
+  function panByScreenDelta(dx, dy) {
+    const panSpeed = camDist * 0.0018;
+    const sinA = Math.sin(camAzimuth);
+    const cosA = Math.cos(camAzimuth);
+    // 螢幕右方向量: (cosA, 0, -sinA), 螢幕前方向量: (-sinA, 0, -cosA)
+    const moveX = (-dx * cosA - dy * sinA) * panSpeed;
+    const moveZ = (dx * sinA - dy * cosA) * panSpeed;
+    const panLimit = (sideCount * tileSize) / 2 + 5.5;
+    targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + moveX));
+    targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + moveZ));
+  }
+
   function setupControls(canvas) {
     let dragging = false;
+    let dragAction = 'orbit'; // 'orbit' | 'pan'
     let moved = false;
     let lastX = 0, lastY = 0;
     let pinchDist = 0;
+    let lastMidX = 0, lastMidY = 0;
 
-    function onDown(x, y) {
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+    function onDown(x, y, isSecondary = false) {
       camGoals = null;
-      dragging = true; moved = false; lastX = x; lastY = y;
+      dragging = true;
+      moved = false;
+      lastX = x;
+      lastY = y;
+      // 自由模式：左鍵/單指直接自由滑動平移，右鍵旋轉；固定模式：左鍵/單指旋轉，右鍵平移
+      if (cameraMode === 'free') {
+        dragAction = isSecondary ? 'orbit' : 'pan';
+      } else {
+        dragAction = isSecondary ? 'pan' : 'orbit';
+      }
     }
+
     function onMove(x, y) {
       if (!dragging) return;
       const dx = x - lastX, dy = y - lastY;
       if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
-      camAzimuth -= dx * 0.007;
-      camPolar = Math.max(0.32, Math.min(1.32, camPolar - dy * 0.006));
+      if (dragAction === 'pan') {
+        panByScreenDelta(dx, dy);
+      } else {
+        camAzimuth -= dx * 0.007;
+        camPolar = Math.max(0.32, Math.min(1.32, camPolar - dy * 0.006));
+      }
       lastX = x; lastY = y;
     }
+
     function onUp(x, y) {
       if (dragging && !moved && onTileClickCb) {
         const rect = canvas.getBoundingClientRect();
@@ -1563,22 +1973,27 @@ window.Board3D = (function () {
       dragging = false;
     }
 
-    canvas.addEventListener('mousedown', e => onDown(e.clientX, e.clientY));
+    canvas.addEventListener('mousedown', e => onDown(e.clientX, e.clientY, e.button === 2 || e.button === 1 || e.shiftKey));
     window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
     window.addEventListener('mouseup', e => onUp(e.clientX, e.clientY));
     canvas.addEventListener('wheel', e => {
-      camDist = Math.max(12, Math.min(46, camDist + e.deltaY * 0.02));
+      camGoals = null;
+      const maxD = Math.max(68, computeFitDist() * 1.35);
+      camDist = Math.max(10, Math.min(maxD, camDist + e.deltaY * 0.025));
     }, { passive: true });
 
     canvas.addEventListener('touchstart', e => {
       if (e.touches.length === 1) {
-        onDown(e.touches[0].clientX, e.touches[0].clientY);
+        onDown(e.touches[0].clientX, e.touches[0].clientY, false);
       } else if (e.touches.length === 2) {
+        camGoals = null;
         dragging = false;
         pinchDist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
+        lastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        lastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
       }
     }, { passive: true });
 
@@ -1590,8 +2005,22 @@ window.Board3D = (function () {
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        camDist = Math.max(12, Math.min(46, camDist - (d - pinchDist) * 0.06));
+        const maxD = Math.max(68, computeFitDist() * 1.35);
+        camDist = Math.max(10, Math.min(maxD, camDist - (d - pinchDist) * 0.07));
         pinchDist = d;
+
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const mdx = midX - lastMidX;
+        const mdy = midY - lastMidY;
+        if (cameraMode === 'free') {
+          camAzimuth -= mdx * 0.006;
+          camPolar = Math.max(0.32, Math.min(1.32, camPolar - mdy * 0.005));
+        } else {
+          panByScreenDelta(mdx, mdy);
+        }
+        lastMidX = midX;
+        lastMidY = midY;
       }
     }, { passive: true });
 
@@ -1603,18 +2032,29 @@ window.Board3D = (function () {
     }, { passive: true });
   }
 
+  function setCameraMode(mode) {
+    cameraMode = mode === 'free' ? 'free' : 'fixed';
+    return cameraMode;
+  }
+  function toggleCameraMode() {
+    cameraMode = cameraMode === 'free' ? 'fixed' : 'free';
+    return cameraMode;
+  }
+  function getCameraMode() { return cameraMode; }
+
   function rotateStep(deg) {
+    camGoals = null;
     camAzimuth += (deg * Math.PI) / 180;
   }
   function togglePitch() {
+    camGoals = null;
     lowPitch = !lowPitch;
-    camPolar = lowPitch ? 1.18 : 0.72;
+    camPolar = lowPitch ? 1.18 : getDefaultPolar();
   }
   function resetCamera() {
-    camAzimuth = 0;
-    camPolar = 0.88;
-    camDist = mapTiles.length === 40 ? 32 : 26;
+    lowPitch = false;
     targetGoal.set(0, 0, 0);
+    camGoals = { azimuth: 0, polar: getDefaultPolar(), dist: computeFitDist() };
   }
 
   // 主渲染迴圈
@@ -1666,6 +2106,12 @@ window.Board3D = (function () {
         c.position.x += dt * c.userData.speed;
         if (c.position.x > c.userData.limit) c.position.x = -c.userData.limit;
       });
+      landmarkAnimItems.forEach(it => {
+        if (it.kind === 'spinY') it.mesh.rotation.y += dt * it.speed;
+        else if (it.kind === 'spinZ') it.mesh.rotation.z += dt * it.speed;
+        else if (it.kind === 'bob') it.mesh.position.y = it.baseY + Math.sin(animClock * it.speed) * it.amp;
+        else if (it.kind === 'pulse') it.mesh.scale.setScalar(1 + Math.sin(animClock * it.speed) * 0.22);
+      });
       portalRings.forEach(r => {
         r.rotation.z += dt * 1.4;
         const s = 1 + Math.sin(animClock * 3) * 0.08;
@@ -1715,6 +2161,6 @@ window.Board3D = (function () {
     updateHouse, setDroppedBread, syncPlayers, setActiveTurnPlayer,
     animatePlayerMove, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
-    setTheme, setPowerSave, rotateStep, togglePitch, resetCamera
+    setTheme, setPowerSave, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };
 })();
