@@ -6,10 +6,10 @@
 window.Game = (function () {
   // 大廳暫存玩家列表
   let lobbyPlayers = [
-    { name: '南工街阿豪', isAI: false, avatar: GAME_DATA.DEFAULT_AVATARS[0] },
-    { name: 'AI南工霸主', isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[1] },
-    { name: 'AI韭菜精', isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[2] },
-    { name: 'AI財富自由', isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[3] }
+    { name: '玩家1', isAI: false, avatar: GAME_DATA.DEFAULT_AVATARS[0] },
+    { name: '玩家2', isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[1] },
+    { name: '玩家3', isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[2] },
+    { name: '玩家4', isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[3] }
   ];
 
   // 核心可同步狀態
@@ -514,6 +514,7 @@ window.Game = (function () {
   function enterGameScreen() {
     $('lobby-screen').classList.add('hidden');
     $('game-hud').classList.remove('hidden');
+    Board3D.clearVictoryPodium();
     Board3D.buildBoard(state.tiles);
     rebuildAll3DState();
     renderHUD();
@@ -582,6 +583,7 @@ window.Game = (function () {
     $('online-room-info').innerHTML = '';
     $('btn-copy-invite').classList.add('hidden');
     $('game-hud').classList.add('hidden');
+    Board3D.clearVictoryPodium();
     $('lobby-screen').classList.remove('hidden');
     Board3D.showBanner('🏠 已結束遊戲並返回大廳');
   }
@@ -1770,17 +1772,48 @@ window.Game = (function () {
       return { p, score, bonusNote };
     }).sort((a, b) => b.score - a.score);
 
+    const podiumOrder = [1, 0, 2].filter(i => scored[i]);
+    const podiumHtml = `<div class="podium-stage-ui">${podiumOrder.map(rankIdx => {
+      const it = scored[rankIdx];
+      const medal = rankIdx === 0 ? '🥇' : (rankIdx === 1 ? '🥈' : '🥉');
+      const valStr = it.p.bankrupt && forceWinnerId !== it.p.id ? '💀 破產' : fmt(it.score);
+      return `<div class="podium-col rank-${rankIdx + 1}">
+        <div class="podium-av-wrap">
+          ${rankIdx === 0 ? '<span class="podium-crown">👑</span>' : ''}
+          <img class="podium-av" src="${it.p.avatar}" />
+        </div>
+        <div class="podium-pname">${it.p.name}</div>
+        <div class="podium-score">${valStr}</div>
+        <div class="podium-block">${medal}</div>
+      </div>`;
+    }).join('')}</div>`;
+
     const rows = scored.map((item, idx) => {
       const r = GAME_DATA.ROLES.find(x => x.id === item.p.roleId);
+      const roleHtml = state.opts.roles ? `<span class="role-tag">${r ? r.name : ''}</span>` : '';
       return `<div class="list-card list-card-row">
-        <div><strong>#${idx + 1} ${item.p.name}</strong> <span class="role-tag">${r ? r.name : ''}</span><div style="font-size:11px;color:var(--text-sub);">${item.bonusNote}</div></div>
+        <div><strong>#${idx + 1} ${item.p.name}</strong> ${roleHtml}<div style="font-size:11px;color:var(--text-sub);">${item.bonusNote}</div></div>
         <strong>${item.p.bankrupt && forceWinnerId !== item.p.id ? '💀 破產' : fmt(item.score)}</strong>
       </div>`;
     }).join('');
 
-    openModal('🏆 萬界大富豪・最終結算稱號牆', rows, [
-      { text: '🔄 結束並返回大廳', cls: 'btn-gold', onClick: () => returnToLobby(true) }
-    ], true);
+    const openSettlementModal = () => {
+      openModal('🏆 頒獎典禮・最終結算稱號牆', podiumHtml + rows, [
+        {
+          text: '👀 欣賞 3D 頒獎台',
+          cls: 'btn-outline',
+          onClick: () => {
+            Board3D.showBanner('🎥 可自由拖曳旋轉欣賞 3D 頒獎台！點右上角「⚙️ 更多 → 立即結算」可重開榜單');
+          }
+        },
+        { text: '🔄 結束並返回大廳', cls: 'btn-gold', onClick: () => returnToLobby(true) }
+      ], true);
+    };
+
+    // 先播放 3D 中心發財樹頒獎台動畫（約 2.6 秒），再彈出最終獎台結算視窗
+    Board3D.playVictoryCeremony(scored.map(s => s.p)).then(() => {
+      if (state && state.finished) openSettlementModal();
+    });
   }
 
   // ========== 6 分頁抽屜面板 ==========
@@ -1970,13 +2003,17 @@ window.Game = (function () {
     Board3D.buildBoard(GAME_DATA.MAP_32);
     renderLobbyPlayers();
 
-    // 快捷吐槽彈幕選單
+    // 快捷吐槽彈幕選單（防連點冷卻＋雲端去重，絕不重複發送）
     const bMenu = $('barrage-menu');
+    let lastBarrageClick = 0;
     GAME_DATA.BARRAGE_PRESETS.forEach(txt => {
       const btn = document.createElement('button');
       btn.textContent = txt;
       btn.onclick = () => {
-        const sender = state ? state.players[viewerId].name : '旅人';
+        const now = Date.now();
+        if (now - lastBarrageClick < 600) return;
+        lastBarrageClick = now;
+        const sender = state ? state.players[viewerId].name : '玩家1';
         const line = `${sender}：${txt}`;
         Board3D.spawnBarrage(line);
         if (Network.isOnline()) Network.sendBarrage(sender, txt);
@@ -2090,10 +2127,9 @@ window.Game = (function () {
       const addAiBtn = $('btn-room-add-ai');
       if (addAiBtn) addAiBtn.onclick = () => {
         SFX.click();
-        const aiNames = ['AI南工霸主', 'AI韭菜精', 'AI財富自由', 'AI大冰奶', 'AI魔王房東', 'AI轉生卡車'];
-        const pickIdx = (members.length + bots.length) % aiNames.length;
+        const nextNum = members.length + bots.length + 1;
         Network.addRoomBot({
-          name: aiNames[pickIdx] + (bots.length + 1),
+          name: `玩家${nextNum}`,
           avatar: GAME_DATA.DEFAULT_AVATARS[(members.length + bots.length) % 10]
         }).catch(() => {});
       };
@@ -2223,7 +2259,7 @@ window.Game = (function () {
     $('btn-add-ai').onclick = () => {
       if (lobbyPlayers.length >= 10) return;
       const i = lobbyPlayers.length;
-      lobbyPlayers.push({ name: `AI大亨${i + 1}`, isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[i % 10] });
+      lobbyPlayers.push({ name: `玩家${i + 1}`, isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[i % 10] });
       renderLobbyPlayers();
     };
 
@@ -2297,16 +2333,14 @@ window.Game = (function () {
             }
           });
           // 多人模式若總人數不到 4 人，強制透過 AI 補滿至 4 人！
-          const autoNames = ['AI南工霸主', 'AI韭菜精', 'AI財富自由', 'AI大冰奶'];
-          let padIdx = 0;
           while (onlineSrc.length < 4) {
+            const nextIdx = onlineSrc.length + 1;
             onlineSrc.push({
-              uid: 'ai_auto_' + (onlineSrc.length + 1),
-              name: autoNames[padIdx % autoNames.length],
+              uid: 'ai_auto_' + nextIdx,
+              name: `玩家${nextIdx}`,
               isAI: true,
               avatar: GAME_DATA.DEFAULT_AVATARS[onlineSrc.length % 10]
             });
-            padIdx++;
           }
           startGame(onlineSrc);
         };

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v1.7.0" />
+  <link rel="stylesheet" href="css/style.css?v=v1.8.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v1.7.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v1.8.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -55,7 +55,7 @@
           <div class="online-grid" style="flex:1;">
             <div class="field-group">
               <label>你的暱稱（進房後修改會即時同步）</label>
-              <input id="online-name" type="text" maxlength="10" placeholder="例如：南工街阿豪" value="南工街阿豪" />
+              <input id="online-name" type="text" maxlength="10" placeholder="例如：玩家1" value="玩家1" />
             </div>
             <div class="field-group">
               <label>4 碼房號（加入時填寫）</label>
@@ -127,12 +127,12 @@
         </div>
 
         <div class="toggles-grid">
-          <label class="toggle-chip"><input type="checkbox" id="opt-privacy" /> 🕵️ 獨立視角與資訊保密</label>
-          <label class="toggle-chip"><input type="checkbox" id="opt-buyout" checked /> 🏢 允許強制收購地產</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-privacy" checked /> 🕵️ 獨立視角與資訊保密</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-buyout" /> 🏢 允許強制收購地產</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-fast-start" /> ⚡ 快節奏開局（每人隨機發 2 地）</label>
-          <label class="toggle-chip"><input type="checkbox" id="opt-auction" checked /> 🔨 棄買開啟 8 秒拍賣</label>
-          <label class="toggle-chip"><input type="checkbox" id="opt-worldline" checked /> 🌀 每 3 回合世界線突變</label>
-          <label class="toggle-chip"><input type="checkbox" id="opt-roles" checked /> 🎭 暗黑隱藏身分</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-auction" /> 🔨 棄買開啟 8 秒拍賣</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-worldline" /> 🌀 每 3 回合世界線突變</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-roles" /> 🎭 暗黑隱藏身分</label>
         </div>
       </div>
 
@@ -281,11 +281,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v1.7.0"></script>
-  <script src="js/data.js?v=v1.7.0"></script>
-  <script src="js/audio.js?v=v1.7.0"></script>
-  <script src="js/board3d.js?v=v1.7.0"></script>
-  <script src="js/network.js?v=v1.7.0"></script>
-  <script src="js/game.js?v=v1.7.0"></script>
+  <script src="js/config.js?v=v1.8.0"></script>
+  <script src="js/data.js?v=v1.8.0"></script>
+  <script src="js/audio.js?v=v1.8.0"></script>
+  <script src="js/board3d.js?v=v1.8.0"></script>
+  <script src="js/network.js?v=v1.8.0"></script>
+  <script src="js/game.js?v=v1.8.0"></script>
 </body>
 </html>

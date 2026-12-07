@@ -10,6 +10,7 @@ window.Board3D = (function () {
   let boardGroup, tileMeshes = [], houseMeshes = {}, breadMeshes = {};
   let playerMeshes = {};
   let treeGroup, treeCoins = [], mansionGroup, jailhouseGroup, jailSirenRed, jailSirenBlue;
+  let podiumGroup = null, victoryCelebrators = [], victoryTimer = null;
   let dice1, dice2, focusFrame;
   let mapTiles = [];
   let sideCount = 9; // 9 for 32 tiles, 11 for 40 tiles
@@ -24,6 +25,7 @@ window.Board3D = (function () {
   let camDist = 26;
   let camTarget = new THREE.Vector3(0, 0, 0);
   let targetGoal = new THREE.Vector3(0, 0, 0);
+  let camGoals = null;
   let lowPitch = false;
 
   // 動畫佇列
@@ -1036,6 +1038,150 @@ window.Board3D = (function () {
     });
   }
 
+
+  // ========== 結束動畫：移到中心發財樹旁的 3D 頒獎台與得名加冕動畫 ==========
+  function clearVictoryPodium() {
+    if (victoryTimer) { clearInterval(victoryTimer); victoryTimer = null; }
+    victoryCelebrators = [];
+    camGoals = null;
+    if (podiumGroup) {
+      boardGroup.remove(podiumGroup);
+      podiumGroup = null;
+    }
+    if (dice1) dice1.visible = true;
+    if (dice2) dice2.visible = true;
+  }
+
+  function playVictoryCeremony(rankedPlayers) {
+    return new Promise((resolve) => {
+      clearVictoryPodium();
+      if (dice1) dice1.visible = false;
+      if (dice2) dice2.visible = false;
+
+      podiumGroup = new THREE.Group();
+      // 放在中央發財樹正前方（緊鄰發財樹）
+      const pz = 3.55;
+      podiumGroup.position.set(0, 0, pz);
+
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.65, roughness: 0.22 });
+      const silverMat = new THREE.MeshStandardMaterial({ color: 0xdce4ec, metalness: 0.6, roughness: 0.25 });
+      const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xd68a4c, metalness: 0.55, roughness: 0.3 });
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x16203a, roughness: 0.5 });
+
+      // 頒獎台紅毯底座
+      const stageBase = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.25, 2.8), baseMat);
+      stageBase.position.y = 0.125;
+      stageBase.receiveShadow = true;
+      podiumGroup.add(stageBase);
+
+      // 頒獎台金邊
+      const stageTrim = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.12, 3.0), goldMat);
+      stageTrim.position.y = 0.06;
+      podiumGroup.add(stageTrim);
+
+      // 3 個名次台座配置：[rankIndex, xOffset, height, material, label, bgHex]
+      const steps = [
+        { rank: 0, x: 0,    h: 2.0, mat: goldMat,   label: '🥇 1st', bg: '#ffd700' },
+        { rank: 1, x: -2.0, h: 1.3, mat: silverMat, label: '🥈 2nd', bg: '#dce4ec' },
+        { rank: 2, x: 2.0,  h: 0.85, mat: bronzeMat, label: '🥉 3rd', bg: '#e59c62' }
+      ];
+
+      steps.forEach(st => {
+        const block = new THREE.Mesh(new THREE.BoxGeometry(1.75, st.h, 1.85), st.mat);
+        block.position.set(st.x, 0.25 + st.h / 2, 0);
+        block.castShadow = true;
+        block.receiveShadow = true;
+        podiumGroup.add(block);
+
+        const badge = makeTextSprite(st.label, '#1c1204', st.bg);
+        badge.position.set(st.x, 0.25 + st.h * 0.55, 1.05);
+        badge.scale.set(1.55, 0.45, 1);
+        podiumGroup.add(badge);
+      });
+
+      // 冠軍光柱與頂部祝賀橫幅
+      const bannerSp = makeTextSprite('🏆 頒獎典禮・萬界大富豪 🏆', '#241302', '#ffe58f');
+      bannerSp.position.set(0, 5.2, -0.4);
+      bannerSp.scale.set(5.6, 1.25, 1);
+      podiumGroup.add(bannerSp);
+
+      // 頒獎台由地下升起
+      podiumGroup.position.y = -2.8;
+      boardGroup.add(podiumGroup);
+      runningAnimations.push({
+        t: 0, dur: 0.7,
+        update(k) {
+          const ease = 1 - Math.pow(1 - k, 3);
+          podiumGroup.position.y = -2.8 + ease * 2.8;
+        },
+        done() { podiumGroup.position.y = 0; }
+      });
+
+      // 鏡頭平滑移動並拉近至中心發財樹與頒獎台
+      targetGoal.set(0, 1.4, 1.6);
+      camGoals = { azimuth: 0, polar: 1.05, dist: 14.5 };
+
+      spawn2DFlash('rgba(255, 215, 0, 0.48)');
+      spawn2DRain('🎉', 22);
+      spawn2DRain('💰', 14);
+      showBanner('🏆 遊戲結束！前往中心發財樹頒獎台！');
+
+      // 讓前三名依序（第3名 -> 第2名 -> 第1名）飛躍登上頒獎台
+      const top3 = (rankedPlayers || []).slice(0, 3);
+      const revealOrder = [2, 1, 0].filter(r => top3[r]);
+
+      revealOrder.forEach((rankIdx, orderPos) => {
+        const pl = top3[rankIdx];
+        const st = steps[rankIdx];
+        const obj = playerMeshes[pl.id];
+        if (!obj) return;
+        obj.visible = true;
+        obj.userData.isAnimating = true;
+
+        setTimeout(() => {
+          const startPos = obj.position.clone();
+          const endPos = new THREE.Vector3(st.x, 0.25 + st.h + 0.05, pz);
+
+          runningAnimations.push({
+            t: 0, dur: 0.72,
+            update(k) {
+              obj.position.lerpVectors(startPos, endPos, k);
+              obj.position.y = THREE.MathUtils.lerp(startPos.y, endPos.y, k) + Math.sin(k * Math.PI) * 3.8;
+              obj.rotation.y = k * Math.PI * 2;
+            },
+            done() {
+              obj.position.copy(endPos);
+              obj.rotation.y = 0;
+              // 換上名次加冕頭頂牌
+              const medal = rankIdx === 0 ? '👑 第1名 冠軍' : (rankIdx === 1 ? '🥈 第2名 亞軍' : '🥉 第3名 季軍');
+              const spTag = makeTextSprite(`${medal} ${pl.name}`, '#fff', rankIdx === 0 ? '#d98e1e' : '#34495e');
+              obj.userData.statusSprite.material.map = spTag.material.map;
+              obj.userData.statusSprite.material.needsUpdate = true;
+              obj.userData.statusSprite.visible = true;
+
+              victoryCelebrators.push({ obj, baseY: endPos.y, phase: rankIdx * 1.3 });
+              spawnParticles(new THREE.Vector3(endPos.x, endPos.y + 1.5, endPos.z), rankIdx === 0 ? 0xffd700 : 0x74b9ff, 22);
+              if (rankIdx === 0) {
+                playBeam(0, 0xffd700);
+                showBanner(`👑 冠軍誕生：${pl.name}！`);
+              }
+            }
+          });
+        }, 450 + orderPos * 520);
+      });
+
+      // 持續慶祝煙火粒子
+      victoryTimer = setInterval(() => {
+        if (!podiumGroup) return;
+        const rx = (Math.random() - 0.5) * 6;
+        const cols = [0xffd700, 0xff5e5e, 0x2ecc71, 0x74b9ff, 0xe84393];
+        spawnParticles(new THREE.Vector3(rx, 3.5 + Math.random() * 1.8, pz), cols[Math.floor(Math.random() * cols.length)], 12);
+      }, 900);
+
+      setTimeout(resolve, 2600);
+    });
+  }
+
   // ========== 精準校準 3D 雙骰 ==========
   function makeDieFace(num) {
     const c = document.createElement('canvas');
@@ -1388,6 +1534,7 @@ window.Board3D = (function () {
     let pinchDist = 0;
 
     function onDown(x, y) {
+      camGoals = null;
       dragging = true; moved = false; lastX = x; lastY = y;
     }
     function onMove(x, y) {
@@ -1539,8 +1686,21 @@ window.Board3D = (function () {
       activeTurnRing.scale.set(rs, rs, 1);
     }
 
+    // 頒獎台得獎角色歡呼彈跳
+    victoryCelebrators.forEach(v => {
+      v.obj.position.y = v.baseY + Math.abs(Math.sin(animClock * 4.5 + v.phase)) * 0.42;
+    });
+
     // 球面攝影機平滑更新
     camTarget.lerp(targetGoal, 0.08);
+    if (camGoals) {
+      camAzimuth += (camGoals.azimuth - camAzimuth) * 0.07;
+      camPolar += (camGoals.polar - camPolar) * 0.07;
+      camDist += (camGoals.dist - camDist) * 0.07;
+      if (Math.abs(camGoals.dist - camDist) < 0.08 && Math.abs(camGoals.azimuth - camAzimuth) < 0.02) {
+        camGoals = null;
+      }
+    }
     const cx = camTarget.x + camDist * Math.sin(camPolar) * Math.sin(camAzimuth);
     const cy = camTarget.y + camDist * Math.cos(camPolar);
     const cz = camTarget.z + camDist * Math.sin(camPolar) * Math.cos(camAzimuth);
@@ -1553,7 +1713,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile,
     updateHouse, setDroppedBread, syncPlayers, setActiveTurnPlayer,
-    animatePlayerMove, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim,
+    animatePlayerMove, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, rotateStep, togglePitch, resetCamera
   };

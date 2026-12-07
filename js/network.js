@@ -20,6 +20,7 @@ window.Network = (function () {
   let hostCheckTimer = null;
   let onStateCb = null;
   let onBarrageCb = null;
+  const seenBarrageIds = new Set();
 
   function getOrCreateClientId() {
     let cid = sessionStorage.getItem('monopoly_client_id');
@@ -167,9 +168,13 @@ window.Network = (function () {
     unsubBarrage = fb.onValue(barRef, (snap) => {
       const val = snap.val();
       if (!val || !onBarrageCb) return;
-      const list = Object.values(val);
-      const latest = list[list.length - 1];
-      if (latest && Date.now() - latest.ts < 5000) {
+      const entries = Object.entries(val);
+      const [key, latest] = entries[entries.length - 1];
+      if (!latest) return;
+      const bid = latest.id || key;
+      if (seenBarrageIds.has(bid)) return;
+      seenBarrageIds.add(bid);
+      if (Date.now() - (latest.ts || 0) < 6000) {
         onBarrageCb(latest);
       }
     });
@@ -206,6 +211,7 @@ window.Network = (function () {
         await fb.set(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}/online`), false);
       } catch (e) {}
     }
+    seenBarrageIds.clear();
     roomCode = null;
     isOnline = false;
     isHost = false;
@@ -213,8 +219,10 @@ window.Network = (function () {
 
   async function sendBarrage(sender, text) {
     if (!fb || !isOnline || !roomCode) return;
+    const bid = `${clientId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    seenBarrageIds.add(bid);
     await fb.push(fb.ref(fb.db, `rooms/${roomCode}/barrage`), {
-      sender, text, ts: Date.now()
+      id: bid, sender, text, ts: Date.now()
     });
   }
 
