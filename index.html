@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v2.7.0" />
+  <link rel="stylesheet" href="css/style.css?v=v2.8.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v2.7.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v2.8.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -95,13 +95,18 @@
 
       <!-- 遊戲規則與平衡設定 -->
       <div class="sub-panel">
-        <div class="panel-title-row"><span>⚙️ 規則與經濟設定</span></div>
+        <div class="panel-title-row">
+          <span>⚙️ 規則與經濟設定</span>
+          <span id="host-only-badge" class="room-hint-badge hidden">🔒 僅房主可調整</span>
+        </div>
+        <div id="host-only-settings-banner" class="status-pill warn hidden" style="margin-bottom:8px;">🔒 你目前為房間成員，僅房主可調整遊戲規則與按下開局（規則已即時同步）。</div>
         <div class="settings-grid">
           <div class="field-group">
             <label>🗺️ 棋盤規模</label>
             <select id="opt-board-size">
-              <option value="32" selected>🌟 星環冒險群島（含👑富豪區＋🔥地獄區・推薦）</option>
-              <option value="40">🔥 豪華冒險群島（40主格＋👑富豪區＋🔥地獄區・6–10人）</option>
+              <option value="60" selected>👑 萬界帝國超大星環（60主格・含26塊全新普通/高級/傳奇地產・推薦）</option>
+              <option value="40">🔥 豪華冒險群島（40主格＋👼天使聖域＋😈地獄域）</option>
+              <option value="32">🌟 標準冒險群島（32主格＋👼天使聖域＋😈地獄域）</option>
             </select>
           </div>
           <div class="field-group">
@@ -132,8 +137,9 @@
           <div class="field-group">
             <label>⏱️ 操作限時</label>
             <select id="opt-turn-timer">
-              <option value="20">20 秒</option>
-              <option value="30" selected>30 秒</option>
+              <option value="30">30 秒</option>
+              <option value="45" selected>45 秒（寬裕推薦）</option>
+              <option value="60">60 秒（悠閒）</option>
               <option value="0">不限時</option>
             </select>
           </div>
@@ -323,11 +329,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v2.7.0"></script>
-  <script src="js/data.js?v=v2.7.0"></script>
-  <script src="js/audio.js?v=v2.7.0"></script>
-  <script src="js/board3d.js?v=v2.7.0"></script>
-  <script src="js/network.js?v=v2.7.0"></script>
-  <script src="js/game.js?v=v2.7.0"></script>
+  <script src="js/config.js?v=v2.8.0"></script>
+  <script src="js/data.js?v=v2.8.0"></script>
+  <script src="js/audio.js?v=v2.8.0"></script>
+  <script src="js/board3d.js?v=v2.8.0"></script>
+  <script src="js/network.js?v=v2.8.0"></script>
+  <script src="js/game.js?v=v2.8.0"></script>
 </body>
 </html>

@@ -243,6 +243,13 @@ window.Network = (function () {
     await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}`), patch);
   }
 
+  async function updateRoomSettings(settingsObj) {
+    if (!fb || !isOnline || !roomCode || !isHost) return;
+    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/meta`), {
+      settings: settingsObj || {}
+    });
+  }
+
   async function updateMyName(newName) {
     const clean = String(newName || '').trim() || '旅人';
     return updateMyProfile({ name: clean });
@@ -275,7 +282,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyReadyState,
-    addRoomBot, removeRoomBot, pushGameState, endRoom, leaveRoom, sendBarrage,
+    addRoomBot, removeRoomBot, updateRoomSettings, pushGameState, endRoom, leaveRoom, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

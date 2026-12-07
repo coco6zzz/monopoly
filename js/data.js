@@ -97,80 +97,152 @@ window.GAME_DATA = (function () {
     { id: 39, type: 'prop', name: '多元宇宙總部', group: 'blue', price: 4200, icon: '🌌', desc: '終極隱藏地王，收租天花板。' }
   ];
 
-  // 10 大專屬道具（含內聯 SVG 圖示）
+
+  // 稀有度與觸發權重設定
+  const RARITIES = {
+    common:    { id: 'common',    name: '普通', weight: 55, color: '#74b9ff' },
+    rare:      { id: 'rare',      name: '稀有', weight: 28, color: '#a29bfe' },
+    epic:      { id: 'epic',      name: '史詩', weight: 12, color: '#fd79a8' },
+    legendary: { id: 'legendary', name: '傳說', weight: 5,  color: '#ffd700' }
+  };
+
+  // 地產階級設定（普通 / 高級 / 傳奇）
+  const PROPERTY_TIERS = {
+    normal:    { id: 'normal',    name: '普通地產', short: '普通', color: '#74b9ff', rentMul: 1.0 },
+    premium:   { id: 'premium',   name: '高級地產', short: '高級', color: '#a29bfe', rentMul: 1.18 },
+    legendary: { id: 'legendary', name: '傳奇地產', short: '傳奇', color: '#ffd700', rentMul: 1.38 }
+  };
+
+  // 自動依地價補上既有地產的 tier 階級
+  function attachTiers(list) {
+    return list.map(t => {
+      if (t.type !== 'prop' || t.tier) return t;
+      const tier = t.price >= 3400 ? 'legendary' : (t.price >= 2000 ? 'premium' : 'normal');
+      return { ...t, tier };
+    });
+  }
+
+  // 全新 26 塊「普通 / 高級 / 傳奇」可買賣蓋房地產
+  const EXTRA_26_PROPS = [
+    // 普通地產 (10塊)
+    { type: 'prop', tier: 'normal', group: 'brown',   name: '巷口豆漿店',     price: 700,  icon: '🥛', desc: '【普通地產】凌晨四點還在營業，燒餅油條配冰豆漿。' },
+    { type: 'prop', tier: 'normal', group: 'brown',   name: '自助洗衣坊',     price: 800,  icon: '🧺', desc: '【普通地產】雨天必爆滿，烘衣機永遠少一台。' },
+    { type: 'prop', tier: 'normal', group: 'cyan',    name: '社畜便利商店',   price: 950,  icon: '🏪', desc: '【普通地產】珍食 65 折戰場，八點準時開搶。' },
+    { type: 'prop', tier: 'normal', group: 'cyan',    name: '平價夾娃娃機店', price: 1100, icon: '🧸', desc: '【普通地產】保夾金額比買新的還貴。' },
+    { type: 'prop', tier: 'normal', group: 'nangong', name: '南工街・鹽酥雞', price: 1300, icon: '🍗', desc: '【普通地產】蒜片九層塔免費加爆，整條街都聞得到。' },
+    { type: 'prop', tier: 'normal', group: 'nangong', name: '南工街・手搖飲', price: 1450, icon: '🧋', desc: '【普通地產】微糖微冰是底線，珍珠永遠 Q 彈。' },
+    { type: 'prop', tier: 'normal', group: 'orange',  name: '網咖包台聖地',   price: 1500, icon: '🖥️', desc: '【普通地產】泡麵加蛋比電競椅還讓人上癮。' },
+    { type: 'prop', tier: 'normal', group: 'orange',  name: '深夜拉麵屋台',   price: 1650, icon: '🍜', desc: '【普通地產】加班完唯一能撫慰靈魂的豚骨湯頭。' },
+    { type: 'prop', tier: 'normal', group: 'teal',    name: '夜市套圈圈攤',   price: 1200, icon: '⭕', desc: '【普通地產】一百元一桶，卻永遠只套中塑膠小鴨。' },
+    { type: 'prop', tier: 'normal', group: 'teal',    name: '貓咪中途咖啡廳', price: 1550, icon: '🐈', desc: '【普通地產】主子心情好才讓你摸一下。' },
+    // 高級地產 (10塊)
+    { type: 'prop', tier: 'premium', group: 'red',    name: '妖精水晶工坊',   price: 2100, icon: '🔮', desc: '【高級地產】手工打磨高階魔晶，回本速度驚人。' },
+    { type: 'prop', tier: 'premium', group: 'red',    name: '龍族溫泉會館',   price: 2350, icon: '♨️', desc: '【高級地產】龍息加熱天然硫磺泉，泡完精神百倍。' },
+    { type: 'prop', tier: 'premium', group: 'yellow', name: '御劍飛行駕訓班', price: 2500, icon: '⚔️', desc: '【高級地產】保證考取仙界飛劍駕照，絕不墜機。' },
+    { type: 'prop', tier: 'premium', group: 'yellow', name: '靈石期貨交易所', price: 2700, icon: '💹', desc: '【高級地產】修仙界華爾街，漲停板天天見。' },
+    { type: 'prop', tier: 'premium', group: 'green',  name: '雲端算力中心',   price: 2900, icon: '🖧', desc: '【高級地產】上萬張顯卡日夜轟鳴印鈔中。' },
+    { type: 'prop', tier: 'premium', group: 'green',  name: '量子股票大廳',   price: 3100, icon: '📊', desc: '【高級地產】在打開 App 前，你的股票同時處於漲停與跌停。' },
+    { type: 'prop', tier: 'premium', group: 'indigo', name: '賽博霓虹夜總會', price: 3200, icon: '🌃', desc: '【高級地產】全息 DJ 徹夜狂歡，消費驚人。' },
+    { type: 'prop', tier: 'premium', group: 'indigo', name: '浮空遊艇俱樂部', price: 3350, icon: '🛥️', desc: '【高級地產】停泊在雲層之上的富豪專屬碼頭。' },
+    { type: 'prop', tier: 'premium', group: 'teal',   name: '秘境熱氣球莊園', price: 2400, icon: '🎈', desc: '【高級地產】俯瞰整座星環群島的網美打卡勝地。' },
+    { type: 'prop', tier: 'premium', group: 'orange', name: '黃金盲盒旗艦店', price: 2250, icon: '🎁', desc: '【高級地產】抽到隱藏版立刻翻十倍身價。' },
+    // 傳奇地產 (6塊)
+    { type: 'prop', tier: 'legendary', group: 'blue',   name: '🌌 銀河星環賭場',   price: 4200, icon: '🎰', desc: '【傳奇地產】全星系最奢華不夜城，踩中過路費直衝天際！' },
+    { type: 'prop', tier: 'legendary', group: 'blue',   name: '👑 黃金帝王歌劇院', price: 4600, icon: '🎭', desc: '【傳奇地產】純金穹頂打造，門票一張抵半年薪水！' },
+    { type: 'prop', tier: 'legendary', group: 'indigo', name: '⚡ 雷神亞特蘭提斯', price: 4800, icon: '🔱', desc: '【傳奇地產】沉沒千年的黃金海底帝國，收租威力驚人！' },
+    { type: 'prop', tier: 'legendary', group: 'yellow', name: '🐉 九天真龍天宮',   price: 5200, icon: '🐉', desc: '【傳奇地產】雲端仙界至高聖地，蓋滿豪宅無人能敵！' },
+    { type: 'prop', tier: 'legendary', group: 'nangong',name: '🔥 南工街・傳奇總壇',price: 5500, icon: '🏮', desc: '【傳奇地產】南工街終極地王，集齊整條街直接制霸全服！' },
+    { type: 'prop', tier: 'legendary', group: 'blue',   name: '💎 萬界創世神殿',   price: 6000, icon: '💎', desc: '【傳奇地產】宇宙最高價終極奇觀，踏入者非富即破產！' }
+  ];
+
+  // 60 格「萬界帝國超大星環」主圈地圖（融合原本 34 格核心格＋26 塊全新普通/高級/傳奇地產）
+  function buildMap60() {
+    const base = attachTiers(JSON.parse(JSON.stringify(MAP_32)));
+    // 分成 4 段（每段原 8 格），把 26 塊新地產均勻穿插進 4 條街道，且不增加額外事件格（大幅降低事件比例！）
+    const seg0 = [...base.slice(0, 8),  ...EXTRA_26_PROPS.slice(0, 7)];  // 15 格 (0..14)
+    const seg1 = [...base.slice(8, 16), ...EXTRA_26_PROPS.slice(7, 14)]; // 15 格 (15..29)
+    const seg2 = [...base.slice(16, 24),...EXTRA_26_PROPS.slice(14, 20)];// 14 格 (30..43)
+    const seg3 = [...base.slice(24, 32),...EXTRA_26_PROPS.slice(20, 26)];// 14 格 (44..57)
+    // 補 2 格補給站湊滿整齊 60 格
+    seg2.push({ type: 'supply', name: '星環道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費依稀有度抽取 1 個專屬道具！' });
+    seg3.push({ type: 'supply', name: '傳奇黑市補給站', group: 'special', price: 0, icon: '🛍️', desc: '免費依稀有度抽取 1 個專屬道具！' });
+    return [...seg0, ...seg1, ...seg2, ...seg3].map((t, idx) => ({ ...t, id: idx }));
+  }
+
+  // 15 大專屬道具（含內聯 SVG 圖示）
   const ITEMS = [
     {
-      id: 'pigeon', name: '蛋黃鴿', type: '干擾/防禦', target: 'any_or_self',
+      id: 'pigeon', rarity: 'common', name: '蛋黃鴿', type: '干擾/防禦', target: 'any_or_self',
       desc: '對自己用：原地躺平免事件；對敵人用：隨機放 1 位其他玩家鴿子，強制跳過他下一回合！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#ffeaa7" stroke="#d35400" stroke-width="3"/><circle cx="32" cy="24" r="10" fill="#fdcb6e"/><polygon points="40,24 52,27 40,30" fill="#e17055"/><circle cx="35" cy="22" r="2.5" fill="#2d3436"/></svg>'
     },
     {
-      id: 'glasses', name: '對半的眼鏡', type: '減傷', target: 'self',
+      id: 'glasses', rarity: 'common', name: '對半的眼鏡', type: '減傷', target: 'self',
       desc: '戴上破眼鏡看什麼都剩一半！接下來 2 回合你付的過路費直接打 5 折。',
       svg: '<svg viewBox="0 0 64 64"><rect x="6" y="22" width="22" height="18" rx="4" fill="#74b9ff" stroke="#2d3436" stroke-width="3"/><rect x="36" y="22" width="22" height="18" rx="4" fill="#dfe6e9" stroke="#2d3436" stroke-width="3" stroke-dasharray="4 3"/><line x1="28" y1="30" x2="36" y2="30" stroke="#e17055" stroke-width="4"/></svg>'
     },
     {
-      id: 'agenda', name: '國王議程', type: '全場改規', target: 'self',
+      id: 'agenda', rarity: 'legendary', name: '國王議程', type: '全場改規', target: 'self',
       desc: '強制立法 3 回合：從「蓋房半價／過路費翻倍／經過南工街繳 $300」中選一項！',
       svg: '<svg viewBox="0 0 64 64"><rect x="12" y="10" width="40" height="46" rx="5" fill="#fff3c4" stroke="#b7791f" stroke-width="3"/><polygon points="20,26 26,18 32,24 38,18 44,26" fill="#f1c40f" stroke="#b7791f" stroke-width="2"/><line x1="20" y1="36" x2="44" y2="36" stroke="#b7791f" stroke-width="3"/><line x1="20" y1="44" x2="38" y2="44" stroke="#b7791f" stroke-width="3"/></svg>'
     },
     {
-      id: 'fingers', name: '兩根中指', type: '終極反擊', target: 'self',
+      id: 'fingers', rarity: 'legendary', name: '兩根中指', type: '終極反擊', target: 'self',
       desc: '啟動霸氣護盾：下一次踩到他人地產時過路費歸零，且順手震掉該地 1 級建築！',
       svg: '<svg viewBox="0 0 64 64"><rect x="16" y="10" width="10" height="32" rx="5" fill="#ffbe76" stroke="#2d3436" stroke-width="3"/><rect x="38" y="10" width="10" height="32" rx="5" fill="#ffbe76" stroke="#2d3436" stroke-width="3"/><rect x="10" y="34" width="44" height="20" rx="8" fill="#f0932b" stroke="#2d3436" stroke-width="3"/></svg>'
     },
     {
-      id: 'iphone6', name: '消失的iphone6', type: '破壞', target: 'other',
+      id: 'iphone6', rarity: 'rare', name: '消失的iphone6', type: '破壞', target: 'other',
       desc: '隨機挑選 1 位其他玩家，讓他隨機 1 個道具憑空蒸發；若無道具，下次收入蒸發進聚富第！',
       svg: '<svg viewBox="0 0 64 64"><rect x="18" y="8" width="28" height="48" rx="5" fill="#636e72" stroke="#2d3436" stroke-width="3"/><rect x="22" y="15" width="20" height="32" fill="#74b9ff" opacity="0.5"/><circle cx="32" cy="51" r="2.5" fill="#dfe6e9"/><line x1="14" y1="50" x2="50" y2="14" stroke="#ff7675" stroke-width="4"/></svg>'
     },
     {
-      id: 'scooter', name: '跨殺小歐兜賣', type: '機動/搶劫', target: 'self',
+      id: 'scooter', rarity: 'epic', name: '跨殺小歐兜賣', type: '機動/搶劫', target: 'self',
       desc: '台味飆車！自選前進 1～12 格，沿途經過的每位玩家都會嚇到掉 $200 進你口袋！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="18" cy="46" r="9" fill="#2d3436"/><circle cx="48" cy="46" r="9" fill="#2d3436"/><path d="M18 46 L28 28 L44 28 L48 46" fill="none" stroke="#e84393" stroke-width="6" stroke-linecap="round"/><line x1="42" y1="18" x2="50" y2="28" stroke="#f1c40f" stroke-width="5"/></svg>'
     },
     {
-      id: 'haircut', name: '國王理髮卷', type: '拆遷', target: 'other',
+      id: 'haircut', rarity: 'rare', name: '國王理髮卷', type: '拆遷', target: 'other',
       desc: '強制剃頭！隨機挑選 1 位其他玩家，將他最高等級建築剪掉 1 級；若無房則剪掉 15% 現金進聚富第。',
       svg: '<svg viewBox="0 0 64 64"><circle cx="20" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><circle cx="44" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><line x1="24" y1="38" x2="46" y2="12" stroke="#636e72" stroke-width="4"/><line x1="40" y1="38" x2="18" y2="12" stroke="#636e72" stroke-width="4"/></svg>'
     },
     {
-      id: 'exam', name: '爆氣英文考卷', type: '互動陷阱', target: 'other',
+      id: 'exam', rarity: 'rare', name: '爆氣英文考卷', type: '互動陷阱', target: 'other',
       desc: '隨機丟給 1 位其他玩家！他下回合前須答爆笑英文題，答錯罰 $800 並進小黑屋！',
       svg: '<svg viewBox="0 0 64 64"><rect x="12" y="8" width="40" height="48" rx="4" fill="#fff" stroke="#d63031" stroke-width="3"/><text x="32" y="34" text-anchor="middle" font-size="22" font-weight="900" fill="#d63031">F-</text><line x1="18" y1="44" x2="46" y2="44" stroke="#b2bec3" stroke-width="3"/></svg>'
     },
     {
-      id: 'hotpot', name: '爆辣三媽臭臭鍋', type: '衝刺/範圍', target: 'self',
+      id: 'hotpot', rarity: 'epic', name: '爆辣三媽臭臭鍋', type: '衝刺/範圍', target: 'self',
       desc: '辣到起飛！本回合擲骰點數 ×2 衝刺，停下後前後 2 格內玩家退後 3 格並付 $300 解辣！',
       svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="22" ry="12" fill="#d63031" stroke="#2d3436" stroke-width="3"/><path d="M10 36 Q10 54 32 54 Q54 54 54 36 Z" fill="#636e72" stroke="#2d3436" stroke-width="3"/><path d="M24 22 Q26 12 22 8 M34 20 Q38 10 34 6 M42 22 Q46 14 42 10" stroke="#fdcb6e" stroke-width="3" fill="none"/></svg>'
     },
     {
-      id: 'bread', name: '被捶爆的麵包', type: '干擾控制', target: 'other',
+      id: 'bread', rarity: 'common', name: '被捶爆的麵包', type: '干擾控制', target: 'other',
       desc: '隨機硬塞進 1 位其他玩家嘴裡！對方被噎到下回合只能擲 1 顆骰子，且禁止使用道具！',
       svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="38" rx="26" ry="11" fill="#e1b12c" stroke="#8c5a11" stroke-width="3"/><path d="M16 35 L24 41 L32 33 L42 42 L49 36" fill="none" stroke="#8c5a11" stroke-width="3"/><text x="32" y="24" text-anchor="middle" font-size="16">💥</text></svg>'
     },
     {
-      id: 'roadblock', name: '三角錐路障', type: '地圖陷阱', target: 'self',
+      id: 'roadblock', rarity: 'rare', name: '三角錐路障', type: '地圖陷阱', target: 'self',
       desc: '經典神技！在前方 1–8 格任選一格擺放 3D 路障，下一個經過的玩家會強制停在該格！',
       svg: '<svg viewBox="0 0 64 64"><polygon points="32,8 52,54 12,54" fill="#ff7626" stroke="#2d3436" stroke-width="3"/><rect x="18" y="30" width="28" height="8" fill="#ffffff"/><rect x="8" y="52" width="48" height="6" rx="2" fill="#2d3436"/></svg>'
     },
     {
-      id: 'landmine', name: '實體地雷', type: '地圖陷阱', target: 'self',
+      id: 'landmine', rarity: 'epic', name: '實體地雷', type: '地圖陷阱', target: 'self',
       desc: '在前方 1–8 格埋下 3D 閃爍地雷！下一個踩到或經過的玩家會被炸飛，罰 $600 進聚富第並關進小黑屋！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="18" fill="#2d3436" stroke="#636e72" stroke-width="3"/><circle cx="32" cy="36" r="6" fill="#ff3b30"/><line x1="32" y1="10" x2="32" y2="18" stroke="#ff3b30" stroke-width="4"/><line x1="12" y1="36" x2="18" y2="36" stroke="#ff3b30" stroke-width="4"/><line x1="46" y1="36" x2="52" y2="36" stroke="#ff3b30" stroke-width="4"/></svg>'
     },
     {
-      id: 'zhewei_fist', name: '喆威鐵拳', type: '強力破壞', target: 'other',
+      id: 'zhewei_fist', rarity: 'legendary', name: '喆威鐵拳', type: '強力破壞', target: 'other',
       desc: '隨機對 1 位其他玩家揮出霸氣鐵拳！震掉對方最高等級建築 1 級並罰 $500 進聚富第（無房則直接罰 $800）！',
       svg: '<svg viewBox="0 0 64 64"><rect x="14" y="20" width="36" height="28" rx="8" fill="#e17055" stroke="#2d3436" stroke-width="3"/><rect x="14" y="14" width="9" height="14" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><rect x="23" y="12" width="9" height="16" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><rect x="32" y="12" width="9" height="16" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><rect x="41" y="14" width="9" height="14" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><path d="M8 10 L16 18 M56 10 L48 18" stroke="#ffd700" stroke-width="4" stroke-linecap="round"/></svg>'
     },
     {
-      id: 'chali_shield', name: '茶哩王盾牌', type: '絕對防禦', target: 'self',
+      id: 'chali_shield', rarity: 'legendary', name: '茶哩王盾牌', type: '絕對防禦', target: 'self',
       desc: '回甘就像現泡！啟動 2 回合茶香金盾，期間免疫下一次過路費與所有道具／地獄隨機攻擊！',
       svg: '<svg viewBox="0 0 64 64"><path d="M32 6 L54 16 V34 C54 47 44 55 32 59 C20 55 10 47 10 34 V16 Z" fill="#2ecc71" stroke="#ffd700" stroke-width="4"/><path d="M24 34 Q32 18 42 26 Q38 42 24 34 Z" fill="#ffeaa7" stroke="#1e8449" stroke-width="2"/></svg>'
     },
     {
-      id: 'curry_bat', name: '咖哩大棒', type: '擊飛控制', target: 'other',
+      id: 'curry_bat', rarity: 'epic', name: '咖哩大棒', type: '擊飛控制', target: 'other',
       desc: '濃郁咖哩重擊！隨機將 1 位其他玩家一棒打飛 5 格，並讓對方沾滿咖哩下回合只能擲 1 顆骰子！',
       svg: '<svg viewBox="0 0 64 64"><line x1="14" y1="50" x2="48" y2="16" stroke="#d35400" stroke-width="11" stroke-linecap="round"/><line x1="14" y1="50" x2="22" y2="42" stroke="#2d3436" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="16" r="7" fill="#f39c12" stroke="#b7791f" stroke-width="2.5"/></svg>'
     }
@@ -178,36 +250,36 @@ window.GAME_DATA = (function () {
 
   // 30 張完整事件卡（已移除任何「【方案X】」前綴）
   const EVENTS = [
-    { id: 1, icon: '🌟', name: '天選之人：直達聚富第', desc: '財神爺點名！立刻瞬移到【聚富第】抱走累積金庫大獎！' },
-    { id: 2, icon: '🧋', name: '大冰奶發威', desc: '早餐店大冰奶起效，肚子劇痛！立刻退後 3 格找廁所。' },
-    { id: 3, icon: '📱', name: '迷因廢片爆紅', desc: '隨手拍的梗圖破百萬點閱，全場每位玩家各打賞你 $200！' },
-    { id: 4, icon: '🍢', name: '南工街大團購', desc: '宵夜太香！全場各付 $250 團購費（有南工街扛壩子則歸他，否則進聚富第）。' },
-    { id: 5, icon: '🤖', name: 'AI 取代了你的工作', desc: '獲得資遣費 $800，但下一回合暫停行動去學怎麼下指令。' },
-    { id: 6, icon: '⚖️', name: '劫富濟貧（均富卡）', desc: '全場現金最多者分出 20% 現金，平均發給現金最少的 2 位玩家！' },
-    { id: 7, icon: '🏚️', name: '房市泡沫預警', desc: '全場玩家名下每棟房屋繳交 $350 維修稅（70% 匯入聚富第）。' },
-    { id: 8, icon: '🫓', name: '老闆畫的大餅兌現了', desc: '奇蹟發生！立刻獲得 $1,000 獎金！' },
-    { id: 9, icon: '🛒', name: '手滑按到全部清空', desc: '不小心把購物車結帳了，痛失 $1,800（70% 匯入聚富第）！' },
-    { id: 10, icon: '🚚', name: '轉生卡車失控', desc: '指定場上任一位玩家，與你交換目前在棋盤上的位置！' },
-    { id: 11, icon: '❄️', name: '又是一年冬別來無恙', desc: '寒冬送暖！全場休戰 1 回合互免過路費，抽卡者領 $500 暖冬津貼。' },
-    { id: 12, icon: '🎯', name: 'bingo答對了', desc: '猜下一次單雙數！猜中爽領 $1,000＋隨機道具；猜錯重罰 $900 進聚富第！' },
-    { id: 13, icon: '🎉', name: '翊起來嗨', desc: '派對開始！全場所有玩家同時隨機向前衝刺 1–6 格引爆混亂！' },
-    { id: 14, icon: '🦆', name: '翊逼翊逼鴨鴨', desc: '指定 1 位玩家陪你魔性倒退 3 格，兩人下回合過路費打 5 折。' },
-    { id: 15, icon: '⚡', name: '雅玲的威壓', desc: '強大氣場降臨！全場上繳 20% 現金（最低 $600）進聚富第，抽卡者下回合禁用道具！' },
-    { id: 16, icon: '🌳', name: '抱樹吧你', desc: '跳到中央發財樹抱樹罰站 1 回合！冷靜期間免疫道具但也無法收租。' },
-    { id: 17, icon: '🚽', name: '廁所是你的歸宿', desc: '強制傳送進小黑屋蹲 1 回合，但出來時獲得通體舒暢（下次擲骰 +3）。' },
-    { id: 18, icon: '👨‍👦', name: '父與子', desc: '指定 1 位玩家結為父子 3 回合：兒子過路費上貢 30%，但踩爸爸地免費！' },
-    { id: 19, icon: '🤡', name: '當你的人生是個笑話誰還需要過愚人節', desc: '全場大笑並強制每人打賞你 $200 同情費，且本回合扣錢將反轉為加錢！' },
-    { id: 20, icon: '💢', name: '你啦你啦我生氣', desc: '指定 1 位玩家出氣，隨機搶走他 1 個道具（或搶 $600），並讓他下回合限擲 1 骰！' },
-    { id: 21, icon: '🎰', name: '嚕一發？', desc: '免費命運拉霸！開出大吉 +$1,400、中吉隨機 2 道具，或小凶罰 $800 並暫停 1 回合。' },
-    { id: 22, icon: '🥊', name: '宗聖回手掏', desc: '討回你最近一次付出的過路費／罰款；若尚未付過，獲得 1 次反殺地主護盾！' },
-    { id: 23, icon: '👀', name: '你手放在下面幹什麼', desc: '當場社死！道具公開曝光 2 回合，並重繳 $1,200 封口費進聚富第！' },
-    { id: 24, icon: '🍞', name: '捶爆你的麵包', desc: '氣到把麵包捶扁！原地掉落 3D【被捶爆的麵包】道具，經過或停下者自動撿起。' },
-    { id: 25, icon: '👖', name: '你不該有褲子', desc: '二選一：花 $1,500 急買新褲進聚富第，或光腿省錢但 2 回合無法收租並掛上 🩲 沒穿褲子 標籤！' },
-    { id: 26, icon: '🍊', name: '去操場舉柑橘', desc: '指定 1 位玩家一起到中央發財樹旁頭頂 3D 巨型橘子罰站 1 回合（若點名首富，對方額外繳 $400 進聚富第）！' },
-    { id: 27, icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' },
-    { id: 28, icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
-    { id: 29, icon: '🙇', name: '不要打我大哥', desc: '滑跪求饒！繳交 $300 保護費進聚富第，換取 1 層求饒護盾（下次踩他人地產過路費直接打 3 折）！' },
-    { id: 30, icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' }
+    { id: 1, rarity: 'legendary', icon: '🌟', name: '天選之人：直達聚富第', desc: '財神爺點名！立刻瞬移到【聚富第】抱走累積金庫大獎！' },
+    { id: 2, rarity: 'common', icon: '🧋', name: '大冰奶發威', desc: '早餐店大冰奶起效，肚子劇痛！立刻退後 3 格找廁所。' },
+    { id: 3, rarity: 'common', icon: '📱', name: '迷因廢片爆紅', desc: '隨手拍的梗圖破百萬點閱，全場每位玩家各打賞你 $200！' },
+    { id: 4, rarity: 'common', icon: '🍢', name: '南工街大團購', desc: '宵夜太香！全場各付 $250 團購費（有南工街扛壩子則歸他，否則進聚富第）。' },
+    { id: 5, rarity: 'common', icon: '🤖', name: 'AI 取代了你的工作', desc: '獲得資遣費 $800，但下一回合暫停行動去學怎麼下指令。' },
+    { id: 6, rarity: 'legendary', icon: '⚖️', name: '劫富濟貧（均富卡）', desc: '全場現金最多者分出 20% 現金，平均發給現金最少的 2 位玩家！' },
+    { id: 7, rarity: 'rare', icon: '🏚️', name: '房市泡沫預警', desc: '全場玩家名下每棟房屋繳交 $350 維修稅（70% 匯入聚富第）。' },
+    { id: 8, rarity: 'rare', icon: '🫓', name: '老闆畫的大餅兌現了', desc: '奇蹟發生！立刻獲得 $1,000 獎金！' },
+    { id: 9, rarity: 'common', icon: '🛒', name: '手滑按到全部清空', desc: '不小心把購物車結帳了，痛失 $1,800（70% 匯入聚富第）！' },
+    { id: 10, rarity: 'rare', icon: '🚚', name: '轉生卡車失控', desc: '指定場上任一位玩家，與你交換目前在棋盤上的位置！' },
+    { id: 11, rarity: 'rare', icon: '❄️', name: '又是一年冬別來無恙', desc: '寒冬送暖！全場休戰 1 回合互免過路費，抽卡者領 $500 暖冬津貼。' },
+    { id: 12, rarity: 'common', icon: '🎯', name: 'bingo答對了', desc: '猜下一次單雙數！猜中爽領 $1,000＋隨機道具；猜錯重罰 $900 進聚富第！' },
+    { id: 13, rarity: 'epic', icon: '🎉', name: '翊起來嗨', desc: '派對開始！全場所有玩家同時隨機向前衝刺 1–6 格引爆混亂！' },
+    { id: 14, rarity: 'common', icon: '🦆', name: '翊逼翊逼鴨鴨', desc: '指定 1 位玩家陪你魔性倒退 3 格，兩人下回合過路費打 5 折。' },
+    { id: 15, rarity: 'legendary', icon: '⚡', name: '雅玲的威壓', desc: '強大氣場降臨！全場上繳 20% 現金（最低 $600）進聚富第，抽卡者下回合禁用道具！' },
+    { id: 16, rarity: 'common', icon: '🌳', name: '抱樹吧你', desc: '跳到中央發財樹抱樹罰站 1 回合！冷靜期間免疫道具但也無法收租。' },
+    { id: 17, rarity: 'rare', icon: '🚽', name: '廁所是你的歸宿', desc: '強制傳送進小黑屋蹲 1 回合，但出來時獲得通體舒暢（下次擲骰 +3）。' },
+    { id: 18, rarity: 'epic', icon: '👨‍👦', name: '父與子', desc: '指定 1 位玩家結為父子 3 回合：兒子過路費上貢 30%，但踩爸爸地免費！' },
+    { id: 19, rarity: 'common', icon: '🤡', name: '當你的人生是個笑話誰還需要過愚人節', desc: '全場大笑並強制每人打賞你 $200 同情費，且本回合扣錢將反轉為加錢！' },
+    { id: 20, rarity: 'rare', icon: '💢', name: '你啦你啦我生氣', desc: '指定 1 位玩家出氣，隨機搶走他 1 個道具（或搶 $600），並讓他下回合限擲 1 骰！' },
+    { id: 21, rarity: 'rare', icon: '🎰', name: '嚕一發？', desc: '免費命運拉霸！開出大吉 +$1,400、中吉隨機 2 道具，或小凶罰 $800 並暫停 1 回合。' },
+    { id: 22, rarity: 'epic', icon: '🥊', name: '宗聖回手掏', desc: '討回你最近一次付出的過路費／罰款；若尚未付過，獲得 1 次反殺地主護盾！' },
+    { id: 23, rarity: 'common', icon: '👀', name: '你手放在下面幹什麼', desc: '當場社死！道具公開曝光 2 回合，並重繳 $1,200 封口費進聚富第！' },
+    { id: 24, rarity: 'common', icon: '🍞', name: '捶爆你的麵包', desc: '氣到把麵包捶扁！原地掉落 3D【被捶爆的麵包】道具，經過或停下者自動撿起。' },
+    { id: 25, rarity: 'rare', icon: '👖', name: '你不該有褲子', desc: '二選一：花 $1,500 急買新褲進聚富第，或光腿省錢但 2 回合無法收租並掛上 🩲 沒穿褲子 標籤！' },
+    { id: 26, rarity: 'epic', icon: '🍊', name: '去操場舉柑橘', desc: '指定 1 位玩家一起到中央發財樹旁頭頂 3D 巨型橘子罰站 1 回合（若點名首富，對方額外繳 $400 進聚富第）！' },
+    { id: 27, rarity: 'epic', icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' },
+    { id: 28, rarity: 'epic', icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
+    { id: 29, rarity: 'rare', icon: '🙇', name: '不要打我大哥', desc: '滑跪求饒！繳交 $300 保護費進聚富第，換取 1 層求饒護盾（下次踩他人地產過路費直接打 3 折）！' },
+    { id: 30, rarity: 'common', icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' }
   ];
 
   const ROLES = [
@@ -245,13 +317,25 @@ window.GAME_DATA = (function () {
   ];
 
   const DEITIES = [
-    { id: 'wealth', name: '財神', icon: '🧧', color: '#ffd700', desc: '過路費全免、買地打 8 折！' },
-    { id: 'poor', name: '窮神', icon: '💀', color: '#7f8c8d', desc: '每回合重摔掉 $600 進聚富第，擦身可傳染給別人！' },
-    { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
+    { id: 'wealth', rarity: 'legendary', weight: 15, name: '財神', icon: '🧧', color: '#ffd700', desc: '過路費全免、買地打 8 折！' },
+    { id: 'poor', rarity: 'common', weight: 50, name: '窮神', icon: '💀', color: '#7f8c8d', desc: '每回合重摔掉 $600 進聚富第，擦身可傳染給別人！' },
+    { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v2.7.0';
+  const APP_VERSION = 'v2.8.0';
   const CHANGELOG = [
+    {
+      version: 'v2.8.0',
+      date: '2026-12-08',
+      title: '60格超大萬界帝國星環(+26塊階級地產)・稀有度分級機率・動態硬幣/比大小對決・手機端全面重整',
+      items: [
+        '🏙️ 全新「60格萬界帝國超大星環」：一口氣新增 26 塊全新可買賣蓋房地產，全面區分為【普通／高級／傳奇】三階級地產（附專屬地塊徽章與收租倍率）！',
+        '🎲 稀有度分級機率系統：全部 30 張事件卡、15 種道具與 3 大神明全面劃分為【普通 55%／稀有 28%／史詩 12%／傳說 5%】，並大幅降低踩事件格觸發率 (45%) 與天堂地獄領域喚醒率 (35%)！',
+        '🪙 互動對決全面多元化：不再只有猜拳！新增「🪙 動態 3D 硬幣正反面翻轉」與「🎲 與系統骰子比大小」華麗互動舞台，於高額過路費對決與領域門神考驗隨機輪番上陣！',
+        '😈 修復神明無限傳染：每尊厄運神明每次降臨最多傳染 1 次，且剛擺脫神明者獲得 2 回合免疫期，杜絕互相反彈！',
+        '📱 手機端介面全面清爽重整＋拉長操作時間（預設 45 秒、決策彈窗 25 秒、回合交棒 2.2 秒）＋全面放慢演出節奏；大廳規則改為「🔒 僅房主可調整並即時同步給全房」；所有事件與收支播報同步全場可見！'
+      ]
+    },
     {
       version: 'v2.7.0',
       date: '2026-12-07',
@@ -430,11 +514,13 @@ window.GAME_DATA = (function () {
   ];
 
 
-  // 建立「非四方格星環冒險群島＋👑富豪區＋🔥地獄區」雙額外領域地圖
+  // 建立「非四方格星環冒險群島＋👼天使聖域＋😈地獄熔岩域」雙額外領域地圖（支援 32 / 40 / 60 主格）
   function buildBranchingMap(baseSize) {
-    const base = JSON.parse(JSON.stringify(baseSize === 40 ? MAP_40 : MAP_32));
+    const base = baseSize === 60
+      ? buildMap60()
+      : attachTiers(JSON.parse(JSON.stringify(baseSize === 40 ? MAP_40 : MAP_32)));
     const N = base.length;
-    const radius = baseSize === 40 ? 15.8 : 13.4;
+    const radius = Math.max(13.4, Number(((N * 2.46) / (Math.PI * 2)).toFixed(2)));
 
     // 1. 主圈：立體八角星環
     base.forEach((t, i) => {
@@ -452,9 +538,9 @@ window.GAME_DATA = (function () {
 
     // 2. 額外領域 A：👑 富豪區（5 格，系統高額過路費進聚富第＋對應高回報賺錢格）
     const jRich = 4; // 11號公車入口
-    const richExitTarget = baseSize === 40 ? 20 : 16; // 回到聚富第
+    const richExitTarget = base.findIndex(t => t.type === 'vault'); // 回到聚富第
     // 外環西側：👑 富豪區獨立浮空衛星島（完全不佔用中庭！）
-    const outerOffset = radius + 9.2;
+    const outerOffset = radius + 10.2;
     const richCenter = { x: -outerOffset, z: 0 };
     const richOffsets = [
       [ 1.6,  4.2],
@@ -497,7 +583,7 @@ window.GAME_DATA = (function () {
     }));
 
     // 3. 額外領域 B：🔥 地獄區（5 格，多數對自己壞事件，少數隨機害人絕不指定）
-    const jHell = baseSize === 40 ? 25 : 20; // 故障任意門入口
+    const jHell = Math.floor(N * 0.62); // 東側惡魔領域入口
     const hellExitTarget = 0; // 回到發薪日起點
     // 外環東側：🔥 地獄區獨立浮空衛星島（完全不佔用中庭！）
     const hellCenter = { x: outerOffset, z: 0 };
@@ -559,7 +645,7 @@ window.GAME_DATA = (function () {
   }
 
   return {
-    APP_VERSION, buildBranchingMap, CHANGELOG,
+    APP_VERSION, RARITIES, PROPERTY_TIERS, buildBranchingMap, CHANGELOG,
     PLAYER_COLORS, GROUP_COLORS, DEFAULT_AVATARS,
     MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
     ENGLISH_QUIZ, BARRAGE_PRESETS, DEITIES

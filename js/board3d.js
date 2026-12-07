@@ -13,11 +13,13 @@ window.Board3D = (function () {
   let podiumGroup = null, victoryCelebrators = [], victoryTimer = null;
   let dice1, dice2, focusFrame;
   let mapTiles = [];
-  let sideCount = 9; // 9 for 32 tiles, 11 for 40 tiles
+  let sideCount = 9;
+  let mainRingCount = 32;
+  let ringRadius = 13.4;
   let tileSize = 2.2;
   let darkMode = false;
   let powerSave = false;
-  let animSpeedMul = 1.0; // 1.0 = 標準舒適慢速, 1.35 = 慢速清晰, 0.65 = 快速
+  let animSpeedMul = 1.25; // 1.25 = 舒適慢速清晰, 1.6 = 超慢清晰, 0.75 = 快速
   let onTileClickCb = null;
 
   // 360° 球面軌道攝影機參數
@@ -51,7 +53,7 @@ window.Board3D = (function () {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf6efe0);
 
-    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 260);
+    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 380);
     renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -110,10 +112,10 @@ window.Board3D = (function () {
     const aspect = Math.max(0.35, window.innerWidth / Math.max(1, window.innerHeight));
     const vFov = (camera ? camera.fov : 45) * Math.PI / 180;
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
-    const halfSpan = (sideCount * tileSize) / 2 + 4.6;
-    const distH = (halfSpan / Math.tan(hFov / 2)) * (aspect < 0.75 ? 1.14 : 1.06);
-    const distV = (halfSpan / Math.tan(vFov / 2)) * (aspect < 0.75 ? 1.24 : 1.04);
-    return Math.max(24, Math.min(82, Math.max(distH, distV)));
+    const halfSpan = ringRadius + 6.2;
+    const distH = (halfSpan / Math.tan(hFov / 2)) * (aspect < 0.75 ? 1.16 : 1.06);
+    const distV = (halfSpan / Math.tan(vFov / 2)) * (aspect < 0.75 ? 1.26 : 1.04);
+    return Math.max(26, Math.min(125, Math.max(distH, distV)));
   }
 
   function setTheme(isDark) {
@@ -238,9 +240,11 @@ window.Board3D = (function () {
     ctx.stroke();
 
     ctx.fillStyle = '#ffe58f';
-    ctx.font = '900 54px "Noto Sans TC", sans-serif';
+    ctx.font = '900 50px "Noto Sans TC", sans-serif';
+    const tierObj = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
+    const tierPrefix = tierObj ? `[${tierObj.short}] ` : '';
     const label = tile.price > 0
-      ? `$${tile.price.toLocaleString()}`
+      ? `${tierPrefix}$${tile.price.toLocaleString()}`
       : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : (tile.type === 'jail' ? '⛓️ 小黑屋' : '⚡ 特殊格')));
     ctx.fillText(label, 256, 445);
 
@@ -317,7 +321,9 @@ window.Board3D = (function () {
 
   function buildBoard(tiles) {
     mapTiles = tiles;
-    sideCount = tiles.length === 40 ? 11 : 9;
+    mainRingCount = tiles.filter(t => !t.isBranch).length || tiles.length;
+    sideCount = mainRingCount >= 50 ? 15 : (mainRingCount >= 40 ? 11 : 9);
+    ringRadius = Math.max(13.4, (mainRingCount * 2.46) / (Math.PI * 2));
     camDist = computeFitDist();
     camPolar = getDefaultPolar();
 
@@ -346,7 +352,7 @@ window.Board3D = (function () {
     if (scene) scene.background = new THREE.Color(darkMode ? tc.skyNight : tc.skyDay);
 
     // 1. 動態波浪 3D 大海（取代無聊單色背景）
-    const oceanGeo = new THREE.PlaneGeometry(totalSpan + 110, totalSpan + 110, 18, 18);
+    const oceanGeo = new THREE.PlaneGeometry(ringRadius * 2 + 130, ringRadius * 2 + 130, 18, 18);
     const oceanMat = new THREE.MeshStandardMaterial({
       color: tc.sea, roughness: 0.25, metalness: 0.2, transparent: true, opacity: 0.92
     });
@@ -356,7 +362,7 @@ window.Board3D = (function () {
     boardGroup.add(oceanMesh);
 
     // 2. 非四方格「八角星環 3D 浮空群島」主體（草地頂層＋錐形岩壁底層＋鎏金島緣）
-    const islandRadius = (sideCount === 11 ? 22.5 : 19.8);
+    const islandRadius = ringRadius + 6.4;
     const groundGeo = new THREE.CylinderGeometry(islandRadius, islandRadius * 0.96, 0.7, 8);
     const groundMat = new THREE.MeshStandardMaterial({ color: tc.grass, roughness: 0.88 });
     const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -374,7 +380,7 @@ window.Board3D = (function () {
     boardGroup.add(cliff);
 
     // 3. 外環西側「👼 天使富豪聖殿」與東側「😈 惡魔地獄熔岩殿」（完整實體場底＋建築模型＋動態 3D 天使惡魔角色！）
-    const outerR = (sideCount === 11 ? 15.8 : 13.4) + 9.2;
+    const outerR = ringRadius + 10.2;
     angelGuardian = null;
     demonGuardian = null;
 
@@ -743,7 +749,7 @@ window.Board3D = (function () {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.6 });
     const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.9 });
 
-    const outerDecoR = (sideCount === 11 ? 21.0 : 18.4);
+    const outerDecoR = ringRadius + 5.1;
     const decoSpots = [];
     for (let di = 0; di < 12; di++) {
       const a = (di / 12) * Math.PI * 2 + 0.18;
@@ -840,7 +846,7 @@ window.Board3D = (function () {
 
   // 第 16 格（或 40 格版的第 20 格）後方：聚富第豪門莊園（豪華多層版）
   function buildMansion() {
-    const vaultIdx = mapTiles.length === 40 ? 20 : 16;
+    const vaultIdx = Math.max(0, mapTiles.findIndex(t => t.type === 'vault'));
     const corner = getTileCoords(vaultIdx);
     mansionGroup = new THREE.Group();
     mansionGroup.position.set(corner.x - 3.9, 0, corner.z - 3.9);
@@ -953,7 +959,7 @@ window.Board3D = (function () {
     boardGroup.add(mansionGroup);
   }
   function getJailCellPos() {
-    const jailIdx = mapTiles.length === 40 ? 10 : 8;
+    const jailIdx = Math.max(0, mapTiles.findIndex(t => t.type === 'jail'));
     const corner = getTileCoords(jailIdx);
     return new THREE.Vector3(corner.x - 3.85, 0.3, corner.z + 3.85);
   }
@@ -1027,7 +1033,7 @@ window.Board3D = (function () {
     boardGroup.add(jailhouseGroup);
   }
   function getOfficePos() {
-    const r = (sideCount === 11 ? 15.8 : 13.4) + 5.6;
+    const r = ringRadius + 5.6;
     return new THREE.Vector3(0, 0.3, -r);
   }
 
@@ -1170,7 +1176,7 @@ window.Board3D = (function () {
 
   // 第 24 格（或 40 格第 30 格，強制加班）斜角更後方：血汗加班摩天大樓
   function buildOvertimeTower() {
-    const idx = mapTiles.length === 40 ? 30 : 24;
+    const idx = Math.max(0, mapTiles.findIndex(t => t.type === 'gotojail'));
     const corner = getTileCoords(idx);
     const g = new THREE.Group();
     g.position.set(corner.x + 3.85, 0, corner.z - 3.85);
@@ -1450,7 +1456,7 @@ window.Board3D = (function () {
     const offset = 2.65;
     tiles.forEach((tile, idx) => {
       if (tile.isBranch) return;
-      if (idx === 0 || idx === perSide || idx === perSide * 2 || idx === perSide * 3) return;
+      if (tile.type === 'go' || tile.type === 'jail' || tile.type === 'vault' || tile.type === 'gotojail') return;
       const pos = getTileCoords(idx);
       const model = createTileLandmarkModel(tile);
       const len = Math.hypot(pos.x, pos.z) || 1;
@@ -1885,7 +1891,7 @@ window.Board3D = (function () {
         SFX.step();
 
         runningAnimations.push({
-          t: 0, dur: 0.36 * animSpeedMul,
+          t: 0, dur: 0.48 * animSpeedMul,
           update(k) {
             obj.position.lerpVectors(start, end, k);
             obj.position.y = end.y + Math.sin(k * Math.PI) * 1.15;
@@ -1932,7 +1938,7 @@ window.Board3D = (function () {
         SFX.step();
 
         runningAnimations.push({
-          t: 0, dur: 0.36 * animSpeedMul,
+          t: 0, dur: 0.48 * animSpeedMul,
           update(k) {
             obj.position.lerpVectors(start, end, k);
             obj.position.y = 0.16 + Math.sin(k * Math.PI) * 1.1;
@@ -1999,7 +2005,7 @@ window.Board3D = (function () {
       setTimeout(() => {
         wrap.remove();
         resolve();
-      }, Math.round(1800 * animSpeedMul));
+      }, Math.round(2300 * animSpeedMul));
     });
   }
 
@@ -2015,7 +2021,7 @@ window.Board3D = (function () {
       if (shouldAutoFollow()) targetGoal.set(end.x * 0.5, 0.5, end.z * 0.5);
       spawn2DFlash('rgba(231,76,60,0.5)');
       runningAnimations.push({
-        t: 0, dur: 0.85 * animSpeedMul,
+        t: 0, dur: 1.1 * animSpeedMul,
         update(k) {
           obj.position.lerpVectors(start, end, k);
           obj.position.y = 0.35 + Math.sin(k * Math.PI) * 5.6;
@@ -2057,7 +2063,7 @@ window.Board3D = (function () {
         if (step % 2 === 0) SFX.step();
 
         runningAnimations.push({
-          t: 0, dur: 0.105 * animSpeedMul,
+          t: 0, dur: 0.15 * animSpeedMul,
           update(k) {
             obj.position.lerpVectors(start, end, k);
             obj.position.y = 0.16 + Math.sin(k * Math.PI) * 0.85;
@@ -2285,7 +2291,7 @@ window.Board3D = (function () {
       const e2 = getDiceEuler(d2 || 1);
 
       runningAnimations.push({
-        t: 0, dur: 1.15 * animSpeedMul,
+        t: 0, dur: 1.45 * animSpeedMul,
         update(k) {
           const spin = (1 - k) * Math.PI * 6;
           const bounce = Math.abs(Math.sin(k * Math.PI * 2.5)) * (1 - k) * 3.4;
@@ -2303,7 +2309,7 @@ window.Board3D = (function () {
             dice2.position.y = 0.8;
             dice2.rotation.copy(e2);
           }
-          setTimeout(resolve, Math.round(520 * animSpeedMul));
+          setTimeout(resolve, Math.round(850 * animSpeedMul));
         }
       });
     });
@@ -2652,7 +2658,7 @@ window.Board3D = (function () {
     div.className = 'fx-banner';
     div.textContent = text;
     layer.appendChild(div);
-    setTimeout(() => div.remove(), 3400);
+    setTimeout(() => div.remove(), 4200);
   }
 
   function spawnBarrage(text) {
@@ -2674,7 +2680,7 @@ window.Board3D = (function () {
     // 螢幕右方向量: (cosA, 0, -sinA), 螢幕前方向量: (-sinA, 0, -cosA)
     const moveX = (-dx * cosA - dy * sinA) * panSpeed;
     const moveZ = (dx * sinA - dy * cosA) * panSpeed;
-    const panLimit = (sideCount * tileSize) / 2 + 18.0;
+    const panLimit = ringRadius + 20.0;
     targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + moveX));
     targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + moveZ));
   }

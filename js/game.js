@@ -35,6 +35,7 @@ window.Game = (function () {
   let lastAppliedSeq = 0;
   let lastPlayedActionId = 0;
   let lastPlayedFxId = 0;
+  let lastBroadcastId = 0;
   let modalTimerId = null;
   let myOnlineAvatarIdx = 0;
   let myOnlineAvatar = GAME_DATA.DEFAULT_AVATARS[0];
@@ -141,12 +142,11 @@ window.Game = (function () {
       syncAudioUI();
     };
   }
-  // ========== 醒目事件與收支播報牆 ==========
-  function pushBroadcast(icon, title, detail = '', tone = 'info', amount = null) {
+  // ========== 醒目全場事件與收支播報牆（支援多人全場同步顯示） ==========
+  function renderBroadcastCard(icon, title, detail = '', tone = 'info', amount = null) {
     const box = $('broadcast-feed');
     if (!box) return;
-    // 最多同時顯示 3 則，避免擋住棋盤
-    while (box.children.length >= 3) {
+    while (box.children.length >= 2) {
       box.removeChild(box.firstChild);
     }
     const card = document.createElement('div');
@@ -165,11 +165,20 @@ window.Game = (function () {
       ${amtHtml}
     `;
     box.appendChild(card);
-    const stayMs = Math.round(4000 * Board3D.getAnimSpeed());
+    const stayMs = Math.round(5500 * Board3D.getAnimSpeed());
     setTimeout(() => {
       card.classList.add('fade-out');
       setTimeout(() => card.remove(), 450);
     }, stayMs);
+  }
+
+  function pushBroadcast(icon, title, detail = '', tone = 'info', amount = null, localOnly = false) {
+    renderBroadcastCard(icon, title, detail, tone, amount);
+    if (!localOnly && state) {
+      const bid = Date.now() + Math.floor(Math.random() * 1000);
+      lastBroadcastId = bid;
+      state.lastBroadcast = { id: bid, icon, title, detail, tone, amount };
+    }
   }
 
   function updateDevFloatBtn() {
@@ -443,13 +452,15 @@ window.Game = (function () {
     const col = GAME_DATA.GROUP_COLORS[tile.group] || '#d98e1e';
     const baseRent = tile.type === 'portal' ? 250 : Math.round(tile.price * 0.14);
     const maxRent = tile.type === 'portal' ? 2000 : Math.round(baseRent * 14);
+    const tierMeta = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
+    const tierBadge = tierMeta ? `<span class="tier-tag tier-${tierMeta.id}">${tierMeta.name}</span>` : '';
     const tagTxt = tile.type === 'portal' ? '🌀 傳送門交通樞紐' : '🏠 尊榮地產權狀';
     return `
       <div class="deed-card">
         <div class="deed-banner" style="background:linear-gradient(135deg, ${col}, #16203a);">
           <div class="deed-banner-icon">${tile.icon || '🏠'}</div>
           <div>
-            <div class="deed-banner-title">${tile.name}</div>
+            <div class="deed-banner-title">${tile.name} ${tierBadge}</div>
             <div class="deed-banner-sub">${tagTxt}・#${tile.id} 號地塊</div>
           </div>
         </div>
@@ -474,7 +485,7 @@ window.Game = (function () {
           <div class="deed-banner-icon">${ev.icon || '🎴'}</div>
           <div>
             <div class="deed-banner-title">${ev.name}</div>
-            <div class="deed-banner-sub">🎴 萬界命運事件卡 #${ev.id}</div>
+            <div class="deed-banner-sub">🎴 萬界命運事件卡 #${ev.id} ${makeRarityBadge(ev.rarity)}</div>
           </div>
         </div>
         <div class="deed-body">
@@ -553,9 +564,33 @@ window.Game = (function () {
     return p && p.exposedTurns > 0;
   }
 
+  function getRarityMeta(rarityId) {
+    return (GAME_DATA.RARITIES && GAME_DATA.RARITIES[rarityId]) || { id: 'common', name: '普通', weight: 55, color: '#74b9ff' };
+  }
+
+  function makeRarityBadge(rarityId) {
+    const rm = getRarityMeta(rarityId);
+    return `<span class="rarity-tag rarity-${rm.id}">${rm.name}</span>`;
+  }
+
+  function pickWeighted(list) {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const weights = list.map(item => {
+      if (typeof item.weight === 'number') return item.weight;
+      return getRarityMeta(item.rarity).weight;
+    });
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    let r = Math.random() * totalW;
+    for (let i = 0; i < list.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return list[i];
+    }
+    return list[list.length - 1];
+  }
+
   function giveRandomItem(player) {
     const pool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread');
-    const item = pool[Math.floor(Math.random() * pool.length)];
+    const item = pickWeighted(pool);
     addItemToPlayer(player, item.id);
     return item;
   }
@@ -601,7 +636,8 @@ window.Game = (function () {
     } else {
       const base = Math.round(tile.price * 0.20);
       const lvlMult = [1, 2.5, 4.5, 7.5, 11.0, 16.0][bs.level || 0];
-      rent = Math.round(base * lvlMult);
+      const tierMul = (tile.tier && GAME_DATA.PROPERTY_TIERS && GAME_DATA.PROPERTY_TIERS[tile.tier]) ? GAME_DATA.PROPERTY_TIERS[tile.tier].rentMul : 1.0;
+      rent = Math.round(base * lvlMult * tierMul);
       if (isGroupMonopoly(bs.owner, tile.group)) rent = Math.round(rent * 1.5);
     }
 
@@ -656,7 +692,7 @@ window.Game = (function () {
   }
 
   // 帶倒數進度條的決策彈窗（開發者模式可暫停時間動態；2x除錯機器人會自動決策）
-  function openTimedModal(title, htmlBody, buttons = [], seconds = 15, onTimeout = null) {
+  function openTimedModal(title, htmlBody, buttons = [], seconds = 25, onTimeout = null) {
     clearModalTimer();
     if (devBotEnabled && buttons.length > 0) {
       openModal(title, htmlBody, buttons, false);
@@ -780,7 +816,7 @@ window.Game = (function () {
 
   // ========== 開局建構 ==========
   function buildInitialState(playersSrc) {
-    const boardSize = parseInt($('opt-board-size').value, 10) || 32;
+    const boardSize = parseInt($('opt-board-size').value, 10) || 60;
     const startCash = parseInt($('opt-start-cash').value, 10) || 6000;
     const winMode = $('opt-win-mode').value;
     const maxRounds = winMode.startsWith('rounds-') ? parseInt(winMode.split('-')[1], 10) : 0;
@@ -816,6 +852,7 @@ window.Game = (function () {
         inJail: 0,
         officeTurns: 0,
         postOfficeOneDie: false,
+        deityImmuneTurns: 0,
         chaliShieldTurns: 0,
         begMercyShield: false,
         skipTurns: 0,
@@ -868,9 +905,9 @@ window.Game = (function () {
       roadblocks: {},    // { tileId: true }
       landmines: {},     // { tileId: true }
       deities: [
-        { type: 'wealth', tileId: Math.floor(boardSize * 0.22), ownerId: null, turns: 0 },
-        { type: 'poor', tileId: Math.floor(boardSize * 0.56), ownerId: null, turns: 0 },
-        { type: 'unlucky', tileId: Math.floor(boardSize * 0.81), ownerId: null, turns: 0 }
+        { type: 'wealth',  tileId: Math.floor(boardSize * 0.22), ownerId: null, turns: 0, spreadCount: 0 },
+        { type: 'poor',    tileId: Math.floor(boardSize * 0.56), ownerId: null, turns: 0, spreadCount: 0 },
+        { type: 'unlucky', tileId: Math.floor(boardSize * 0.81), ownerId: null, turns: 0, spreadCount: 0 }
       ],
       vault: 1000,
       round: 1,
@@ -924,7 +961,7 @@ window.Game = (function () {
     clearTimeout(endTurnTimerId);
     endTurnTimerId = setTimeout(() => {
       if (state && !state.finished && sId === gameSessionId) startTurn();
-    }, Math.round(1050 * Board3D.getAnimSpeed()));
+    }, Math.round(2200 * Board3D.getAnimSpeed()));
   }
 
   function enterGameScreen() {
@@ -1003,6 +1040,7 @@ window.Game = (function () {
     lastAppliedSeq = 0;
     lastPlayedActionId = 0;
     lastPlayedFxId = 0;
+    lastBroadcastId = 0;
 
     $('online-room-info').classList.add('hidden');
     $('online-room-info').innerHTML = '';
@@ -1012,6 +1050,7 @@ window.Game = (function () {
     if ($('broadcast-feed')) $('broadcast-feed').innerHTML = '';
     Board3D.clearVictoryPodium();
     $('lobby-screen').classList.remove('hidden');
+    updateHostLobbyPermissions();
     Board3D.showBanner('🏠 已結束遊戲並返回大廳');
   }
 
@@ -1251,7 +1290,7 @@ window.Game = (function () {
       pushBroadcast('🏫', `${p.name} 在教務處關禁閉中`, `剩餘 ${p.officeTurns} 回合${extraNote}`, 'loss');
       Board3D.showBanner(`🏫 ${p.name} 教務處關禁閉中！`);
       const sId = gameSessionId;
-      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, Math.round(1200 * Board3D.getAnimSpeed()));
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, Math.round(2000 * Board3D.getAnimSpeed()));
       return;
     }
     if (p.hugTreeTurns > 0) {
@@ -1259,7 +1298,7 @@ window.Game = (function () {
       addLog(`🌳 ${p.name} 正在抱樹冷靜，跳過本回合。`);
       Board3D.showBanner(`🌳 ${p.name} 抱樹冷靜中！`);
       const sId = gameSessionId;
-      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, 1100);
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, Math.round(1900 * Board3D.getAnimSpeed()));
       return;
     }
     if (p.orangeTurns > 0) {
@@ -1267,14 +1306,14 @@ window.Game = (function () {
       addLog(`🍊 ${p.name} 正在操場舉大柑橘罰站，跳過本回合。`);
       Board3D.showBanner(`🍊 ${p.name} 舉柑橘罰站中！`);
       const sId = gameSessionId;
-      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, 1100);
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, Math.round(1900 * Board3D.getAnimSpeed()));
       return;
     }
     if (p.skipTurns > 0) {
       p.skipTurns--;
       addLog(`⏭️ ${p.name} 本回合暫停行動！`);
       const sId = gameSessionId;
-      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, 900);
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, Math.round(1700 * Board3D.getAnimSpeed()));
       return;
     }
 
@@ -1307,7 +1346,7 @@ window.Game = (function () {
       aiTurnTimerId = setTimeout(() => {
         if (!state || state.finished || sId !== gameSessionId) return;
         doRollDice();
-      }, Math.round(1600 * Board3D.getAnimSpeed()));
+      }, Math.round(2200 * Board3D.getAnimSpeed()));
     }
   }
 
@@ -1316,188 +1355,26 @@ window.Game = (function () {
     return state.deities.find(d => d.ownerId === playerId && d.turns > 0) || null;
   }
 
-  // ✊✌️🖐️ 高額過路費「跟他拚了！極速猜拳」對決視窗
+  // ⚔️ 高額過路費「跟他拚了！」多元動態對決（隨機：硬幣翻轉 / 系統比大小 / 極速猜拳）
   function openRpsDuelModal(p, owner, baseRent, onResult) {
-    const choices = [
-      { id: 'rock', icon: '✊', name: '石頭' },
-      { id: 'scissors', icon: '✌️', name: '剪刀' },
-      { id: 'paper', icon: '🖐️', name: '布' }
-    ];
-    const renderPick = (noteHtml = '') => {
-      openModal(
-        `✊✌️🖐️ 高額過路費對決：${p.name} VS ${owner.name}`,
-        `<div class="deed-card">
-          <div class="deed-banner" style="background:linear-gradient(135deg,#e74c3c,#8e44ad);">
-            <div class="deed-banner-icon">⚔️</div>
-            <div>
-              <div class="deed-banner-title">原過路費 ${fmt(baseRent)}！</div>
-              <div class="deed-banner-sub">贏了直接打 5 折 (${fmt(Math.round(baseRent * 0.5))})｜輸了變 1.2 倍 (${fmt(Math.round(baseRent * 1.2))})</div>
-            </div>
-          </div>
-          <div class="deed-body">
-            ${noteHtml || '<p class="deed-quote">選擇你要出的拳！平手立刻重賽！</p>'}
-          </div>
-        </div>`,
-        choices.map(ch => ({
-          text: `${ch.icon} 出${ch.name}`,
-          cls: 'btn-gold',
-          close: false,
-          onClick: () => {
-            const opp = choices[Math.floor(Math.random() * 3)];
-            if (ch.id === opp.id) {
-              SFX.click();
-              renderPick(`<p class="deed-quote" style="color:#f39c12;">🤝 你出 ${ch.icon}${ch.name}、地主出 ${opp.icon}${opp.name} — 平手！再拚一次！</p>`);
-              return;
-            }
-            const win = (ch.id === 'rock' && opp.id === 'scissors') ||
-                        (ch.id === 'scissors' && opp.id === 'paper') ||
-                        (ch.id === 'paper' && opp.id === 'rock');
-            closeModal();
-            if (win) {
-              SFX.fanfare();
-              const finalRent = Math.round(baseRent * 0.5);
-              Board3D.showBanner(`🎉 猜拳獲勝 (${ch.icon} 勝 ${opp.icon})！過路費打 5 折變 ${fmt(finalRent)}！`);
-              addLog(`✊ ${p.name} 猜拳擊敗 ${owner.name}（${ch.icon} 勝 ${opp.icon}），過路費砍半為 ${fmt(finalRent)}！`);
-              onResult(finalRent);
-            } else {
-              SFX.alert();
-              const finalRent = Math.round(baseRent * 1.2);
-              Board3D.showBanner(`😱 猜拳落敗 (${ch.icon} 負 ${opp.icon})！過路費暴漲為 ${fmt(finalRent)}！`);
-              addLog(`✊ ${p.name} 猜拳輸給 ${owner.name}（${ch.icon} 負 ${opp.icon}），過路費變成 ${fmt(finalRent)}！`);
-              onResult(finalRent);
-            }
-          }
-        })),
-        false
-      );
-    };
-    renderPick();
-  }
-
-  function pickRandomOtherPlayer(p) {
-    const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
-    if (others.length === 0) return null;
-    return others[Math.floor(Math.random() * others.length)];
-  }
-
-  // 頒發天使／惡魔領域專屬稱號
-  function grantRealmTitle(p, realm) {
-    if (!p.stats) p.stats = { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0, angelVisits: 0, demonVisits: 0 };
-    if (realm === 'rich') p.stats.angelVisits = (p.stats.angelVisits || 0) + 1;
-    else if (realm === 'hell') p.stats.demonVisits = (p.stats.demonVisits || 0) + 1;
-
-    const a = p.stats.angelVisits || 0;
-    const d = p.stats.demonVisits || 0;
-    let title = '';
-    if (a > 0 && d > 0) {
-      title = (a + d >= 4) ? '⚖️ 神魔雙修霸主' : '⚖️ 神魔雙域行者';
-    } else if (realm === 'rich') {
-      title = a >= 2 ? '👼 天使聖域貴賓' : '👼 聖光眷顧者';
-    } else if (realm === 'hell') {
-      title = d >= 2 ? '😈 煉獄不死鳥' : '😈 熔岩踏足者';
-    }
-    p.realmTitle = title;
-    return title;
-  }
-
-  // 進入「👑 富豪區」或「🔥 地獄區」強制與系統猜拳決定（不可自行選擇！）
-  function askRealmPortalChoice(p, portalTile) {
-    return new Promise((resolve) => {
-      const rp = portalTile.realmPortal;
-      if (!rp || !Array.isArray(rp.tileIds)) { resolve(false); return; }
-      if (p.isAI || devBotEnabled) {
-        const aiWin = Math.random() < 0.5;
-        pushBroadcast('✊', `${p.name} 與門神猜拳${aiWin ? '獲勝' : '落敗'}！`, aiWin ? `成功進入 ${rp.name}` : '留在主圈繼續前進', 'event');
-        resolve(aiWin);
-        return;
+    runInteractiveChallenge({
+      title: `高額過路費對決：${p.name} VS ${owner.name}`,
+      subtitle: `贏了打 5 折 (${fmt(Math.round(baseRent * 0.5))})｜輸了變 1.2 倍 (${fmt(Math.round(baseRent * 1.2))})`,
+      gradient: 'linear-gradient(135deg,#e74c3c,#8e44ad)',
+      winLabel: `過路費砍半為 ${fmt(Math.round(baseRent * 0.5))}！`,
+      loseLabel: `過路費暴漲為 ${fmt(Math.round(baseRent * 1.2))}！`
+    }, (win, summary) => {
+      if (win) {
+        const finalRent = Math.round(baseRent * 0.5);
+        pushBroadcast('🎉', `${p.name} 過路費對決獲勝！`, `${summary}，過路費直接打 5 折！`, 'gain');
+        addLog(`⚔️ ${p.name} 對決擊敗 ${owner.name}（${summary}），過路費砍半為 ${fmt(finalRent)}！`);
+        onResult(finalRent);
+      } else {
+        const finalRent = Math.round(baseRent * 1.2);
+        pushBroadcast('😱', `${p.name} 過路費對決落敗！`, `${summary}，過路費暴漲為 1.2 倍！`, 'loss');
+        addLog(`⚔️ ${p.name} 對決輸給 ${owner.name}（${summary}），過路費變成 ${fmt(finalRent)}！`);
+        onResult(finalRent);
       }
-      const choices = [
-        { id: 'rock', icon: '✊', name: '石頭' },
-        { id: 'scissors', icon: '✌️', name: '剪刀' },
-        { id: 'paper', icon: '🖐️', name: '布' }
-      ];
-      const grad = rp.realm === 'rich'
-        ? 'linear-gradient(135deg,#d98e1e,#16203a)'
-        : 'linear-gradient(135deg,#c0392b,#1a1026)';
-
-      const renderRps = (noteHtml = '') => {
-        openTimedModal(
-          `✊ 領域門神猜拳：${rp.name}`,
-          `<div class="deed-card">
-            <div class="deed-banner" style="background:${grad};">
-              <div class="deed-banner-icon">${rp.realm === 'rich' ? '👑' : '🔥'}</div>
-              <div>
-                <div class="deed-banner-title">與系統猜拳決定命運！</div>
-                <div class="deed-banner-sub">不可自由選擇：猜贏進入【${rp.name}】隨機空降，猜輸留在主圈！</div>
-              </div>
-            </div>
-            <div class="deed-body">
-              ${noteHtml || `<p class="deed-quote">${rp.desc}</p>`}
-            </div>
-          </div>`,
-          choices.map(ch => ({
-            text: `${ch.icon} 出${ch.name}`,
-            cls: 'btn-gold',
-            close: false,
-            onClick: () => {
-              const sys = choices[Math.floor(Math.random() * 3)];
-              if (ch.id === sys.id) {
-                SFX.click();
-                renderRps(`<p class="deed-quote" style="color:#f39c12;">🤝 你出 ${ch.icon}、系統出 ${sys.icon} — 平手！立刻再猜一次！</p>`);
-                return;
-              }
-              const win = (ch.id === 'rock' && sys.id === 'scissors') ||
-                          (ch.id === 'scissors' && sys.id === 'paper') ||
-                          (ch.id === 'paper' && sys.id === 'rock');
-              closeModal();
-              if (win) {
-                SFX.fanfare();
-                Board3D.showBanner(`🎉 猜拳獲勝 (${ch.icon} 勝 ${sys.icon})！傳送進入 ${rp.name}！`);
-                resolve(true);
-              } else {
-                SFX.pay();
-                Board3D.showBanner(`😅 猜拳落敗 (${ch.icon} 負 ${sys.icon})！門神放行留在主圈！`);
-                resolve(false);
-              }
-            }
-          })),
-          12,
-          () => resolve(false)
-        );
-      };
-      renderRps();
-    });
-  }
-
-  function askBranchChoice(p, junctionTile) {
-    return new Promise((resolve) => {
-      const mainId = junctionTile.next[0];
-      const branchId = junctionTile.next[1];
-      if (p.isAI) {
-        resolve(Math.random() < 0.45 ? branchId : mainId);
-        return;
-      }
-      openTimedModal(
-        '🔀 發現星環岔路！請選擇前進路線',
-        `<div class="deed-card">
-          <div class="deed-banner" style="background:linear-gradient(135deg,#e67e22,#8e44ad);">
-            <div class="deed-banner-icon">🔀</div>
-            <div>
-              <div class="deed-banner-title">抵達路口：${junctionTile.name}</div>
-              <div class="deed-banner-sub">你可以走安全主幹道，或切入高風險高回報捷徑！</div>
-            </div>
-          </div>
-          <div class="deed-body">
-            <p class="deed-quote">${junctionTile.branchLabel || '🔥 高風險高回報跨島捷徑！'}</p>
-          </div>
-        </div>`,
-        [
-          { text: `🔥 走高風險捷徑 (${state.tiles[branchId].name})`, cls: 'btn-danger', onClick: () => resolve(branchId) },
-          { text: `🛣️ 走安全主線 (${state.tiles[mainId].name})`, cls: 'btn-primary', onClick: () => resolve(mainId) }
-        ],
-        12,
-        () => resolve(mainId)
-      );
     });
   }
 
@@ -1566,7 +1443,8 @@ window.Game = (function () {
       let nextId = (curTileId + dir + N) % N;
 
       // 檢查是否抵達「👑 富豪區 / 🔥 地獄區」入口（防心算：進入後清空剩餘步數並隨機空降！）
-      if (dir === 1 && curTile && curTile.realmPortal) {
+      // 降低天堂／地獄喚醒機率：僅 35% 機率喚醒領域門神，其餘平順通過！
+      if (dir === 1 && curTile && curTile.realmPortal && Math.random() < 0.35) {
         if (segmentPath.length > 0) {
           await Board3D.animatePlayerPath(p.id, segmentPath);
           segmentPath = [];
@@ -1637,25 +1515,34 @@ window.Game = (function () {
       if (Array.isArray(state.deities)) {
         state.deities.forEach(d => {
           if (d.ownerId == null && d.tileId === curTileId) {
+            // 若玩家正處於壞神免疫期，不會重複撿到窮神／衰神
+            if ((d.type === 'poor' || d.type === 'unlucky') && (p.deityImmuneTurns || 0) > 0) return;
             d.ownerId = p.id;
             d.tileId = null;
             d.turns = 3;
+            d.spreadCount = 0;
             const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
             if (def) {
               Board3D.showBanner(`${def.icon} ${def.name}附身 ${p.name}！${def.desc}`);
-              pushBroadcast(def.icon, `${def.name}附身 ${p.name}！`, def.desc, 'event');
+              pushBroadcast(def.icon, `${def.name}附身 ${p.name}！`, `${def.desc}（稀有度：${getRarityMeta(def.rarity).name}）`, 'event');
               addLog(`${def.icon} ${p.name} 遇見【${def.name}】，附身 3 回合！`);
             }
           }
         });
-        const myBadDeity = state.deities.find(d => d.ownerId === p.id && d.turns > 0 && (d.type === 'poor' || d.type === 'unlucky'));
+        // 窮神／衰神傳染改善：每尊神最多只能傳染 1 次，且剛擺脫或免疫者不可被傳染！
+        const myBadDeity = state.deities.find(d =>
+          d.ownerId === p.id && d.turns > 0 && (d.type === 'poor' || d.type === 'unlucky') && (d.spreadCount || 0) < 1
+        );
         if (myBadDeity) {
-          const victim = state.players.find(o => o.id !== p.id && !o.bankrupt && o.pos === curTileId);
+          const victim = state.players.find(o => o.id !== p.id && !o.bankrupt && o.pos === curTileId && (o.deityImmuneTurns || 0) <= 0);
           if (victim) {
             myBadDeity.ownerId = victim.id;
+            myBadDeity.spreadCount = (myBadDeity.spreadCount || 0) + 1;
+            p.deityImmuneTurns = 2; // 傳出去後獲得 2 回合免疫，絕不互相反彈！
             const def = GAME_DATA.DEITIES.find(x => x.id === myBadDeity.type);
-            Board3D.showBanner(`😈 ${p.name} 擦身把【${def.icon}${def.name}】傳染給了 ${victim.name}！`);
-            addLog(`😈 ${p.name} 把【${def.name}】成功傳染給 ${victim.name}！`);
+            Board3D.showBanner(`😈 ${p.name} 擦身把【${def.icon}${def.name}】傳染給了 ${victim.name}（限傳1次）！`);
+            pushBroadcast('😈', `${p.name} 把【${def.name}】傳染給 ${victim.name}！`, '該神明已鎖定目標不可再傳染，原宿主獲 2 回合免疫！', 'event');
+            addLog(`😈 ${p.name} 把【${def.name}】傳染給 ${victim.name}！`);
           }
         }
       }
@@ -1908,7 +1795,7 @@ window.Game = (function () {
           { text: '🔥 押大 (4–6)', cls: 'btn-danger', onClick: () => resolveBet(true) },
           { text: '❄️ 押小 (1–3)', cls: 'btn-primary', onClick: () => resolveBet(false) }
         ],
-        12,
+        25,
         () => resolveBet(true)
       );
       return;
@@ -1932,7 +1819,7 @@ window.Game = (function () {
           { text: '🕶️ 花 $500 抽 2 道具', cls: 'btn-gold', onClick: buyTwo },
           { text: '先路過', cls: 'btn-outline', onClick: endTurn }
         ],
-        12,
+        25,
         endTurn
       );
       return;
@@ -1989,7 +1876,17 @@ window.Game = (function () {
     }
 
     if (tile.type === 'event') {
-      triggerRandomEvent(p);
+      // 大幅降低進入事件機率：45% 觸發命運事件卡，55% 風平浪靜小確幸！
+      if (Math.random() < 0.45) {
+        triggerRandomEvent(p);
+      } else {
+        const calmBonus = 150 + Math.floor(Math.random() * 3) * 50;
+        p.cash += calmBonus;
+        SFX.coin();
+        pushBroadcast('🍃', `${p.name} 路過 ${tile.name}：風平浪靜！`, `沒觸發突發事件，順手撿到小確幸！`, 'gain', calmBonus);
+        addLog(`🍃 ${p.name} 在 ${tile.name} 風平浪靜，安穩獲得小確幸 ${fmt(calmBonus)}！`);
+        endTurn();
+      }
       return;
     }
 
@@ -2040,7 +1937,7 @@ window.Game = (function () {
               onClick: declinePurchase
             }
           ],
-          15,
+          25,
           declinePurchase
         );
         return;
@@ -2078,7 +1975,7 @@ window.Game = (function () {
                 { text: `🏗️ 立刻升級 (${fmt(cost)})`, cls: 'btn-gold', onClick: () => { upgradeTile(p, tile.id); endTurn(); } },
                 { text: '先不要', cls: 'btn-outline', onClick: endTurn }
               ],
-              15,
+              25,
               endTurn
             );
             return;
@@ -2196,7 +2093,7 @@ window.Game = (function () {
               },
               { text: '算了', cls: 'btn-outline', onClick: endTurn }
             ],
-            15,
+            25,
             endTurn
           );
         } else {
@@ -2225,7 +2122,7 @@ window.Game = (function () {
             { text: `✊✌️🖐️ 跟他拚了！（猜拳）`, cls: 'btn-danger', onClick: () => openRpsDuelModal(p, owner, rent, finalizeRentPayment) },
             { text: `💸 認命付錢 (${fmt(rent)})`, cls: 'btn-outline', onClick: () => finalizeRentPayment(rent) }
           ],
-          15,
+          25,
           () => finalizeRentPayment(rent)
         );
       } else {
@@ -2261,7 +2158,7 @@ window.Game = (function () {
   }
 
   async function sendToJail(p) {
-    const jailIdx = state.tiles.length === 40 ? 10 : 8;
+    const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
     p.pos = jailIdx;
     p.inJail = 2;
     await Board3D.animateEnterJail(p.id);
@@ -2439,13 +2336,13 @@ window.Game = (function () {
 
   // ========== 27 張事件卡系統（含 3D 抽卡翻牌動畫＋收藏卡展示） ==========
   async function triggerRandomEvent(p) {
-    const ev = GAME_DATA.EVENTS[Math.floor(Math.random() * GAME_DATA.EVENTS.length)];
+    const ev = pickWeighted(GAME_DATA.EVENTS) || GAME_DATA.EVENTS[0];
     p.stats.events++;
     SFX.fanfare();
-    await Board3D.playDrawCardAnim('event', ev.icon || '🎴', ev.name);
+    await Board3D.playDrawCardAnim('event', ev.icon || '🎴', `[${getRarityMeta(ev.rarity).name}] ${ev.name}`);
     emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
     addLog(`🎴 ${p.name} 抽中事件【${ev.icon} ${ev.name}】`);
-    pushBroadcast(ev.icon || '🎴', `${p.name} 觸發事件：${ev.name}`, ev.desc, 'event');
+    pushBroadcast(ev.icon || '🎴', `[${getRarityMeta(ev.rarity).name}] ${p.name} 觸發：${ev.name}`, ev.desc, 'event');
 
     if (p.isAI) {
       Board3D.showBanner(`${ev.icon} ${p.name}：${ev.name}`);
@@ -2474,7 +2371,7 @@ window.Game = (function () {
 
   async function executeEvent(ev, p, done) {
     const N = state.tiles.length;
-    const vaultIdx = N === 40 ? 20 : 16;
+    const vaultIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'vault'));
 
     switch (ev.id) {
       case 1: // 直達聚富第
@@ -2869,6 +2766,7 @@ window.Game = (function () {
     if (p.noPantsTurns > 0) p.noPantsTurns--;
     if (p.trashShieldTurns > 0) p.trashShieldTurns--;
     if (p.chaliShieldTurns > 0) p.chaliShieldTurns--;
+    if (p.deityImmuneTurns > 0) p.deityImmuneTurns--;
     if (p.halfRentTurns > 0) p.halfRentTurns--;
     if (p.banItemTurns > 0) p.banItemTurns--;
     if (p.exposedTurns > 0) p.exposedTurns--;
@@ -2889,8 +2787,14 @@ window.Game = (function () {
           d.turns--;
           if (d.turns <= 0) {
             d.ownerId = null;
-            d.tileId = Math.floor(Math.random() * state.tiles.length);
-            addLog(`✨ 神明離開了 ${p.name}，重新降臨在棋盤上！`);
+            d.spreadCount = 0;
+            p.deityImmuneTurns = Math.max(p.deityImmuneTurns || 0, 2);
+            // 依稀有度權重重新降臨於主圈地塊
+            const nextDef = pickWeighted(GAME_DATA.DEITIES) || GAME_DATA.DEITIES[0];
+            d.type = nextDef.id;
+            const mainN = state.tiles.filter(t => !t.isBranch).length || 32;
+            d.tileId = Math.floor(Math.random() * mainN);
+            addLog(`✨ 神明離開了 ${p.name}，新的【${nextDef.icon}${nextDef.name}】降臨在棋盤上！`);
           }
         }
       });
@@ -3098,7 +3002,7 @@ window.Game = (function () {
               <div class="enc-card-icon">${e.icon || '🎴'}</div>
               <div>
                 <div class="enc-card-title">${e.name}</div>
-                <span class="enc-card-badge">事件卡 #${e.id}</span>
+                <span class="enc-card-badge">事件 #${e.id}</span> ${makeRarityBadge(e.rarity)}
               </div>
             </div>
             <div class="enc-card-body">${e.desc}</div>
@@ -3112,7 +3016,7 @@ window.Game = (function () {
               <div class="enc-card-icon">${it.svg}</div>
               <div>
                 <div class="enc-card-title">${it.name}</div>
-                <span class="enc-card-badge">${it.type}</span>
+                <span class="enc-card-badge">${it.type}</span> ${makeRarityBadge(it.rarity)}
               </div>
             </div>
             <div class="enc-card-body">${it.desc}</div>
@@ -3125,7 +3029,7 @@ window.Game = (function () {
             <div class="enc-card-icon">${d.icon}</div>
             <div>
               <div class="enc-card-title">${d.name}</div>
-              <span class="enc-card-badge">3D 漫遊神明</span>
+              <span class="enc-card-badge">3D 漫遊神明</span> ${makeRarityBadge(d.rarity)}
             </div>
           </div>
           <div class="enc-card-body">${d.desc}</div>
@@ -3245,13 +3149,59 @@ window.Game = (function () {
     ], true);
   }
 
+
+  // ========== 主頁房主專屬設定權限與即時同步 ==========
+  const SETTING_IDS = [
+    'opt-board-size', 'opt-map-theme', 'opt-start-cash', 'opt-win-mode', 'opt-turn-timer',
+    'opt-independent-view', 'opt-privacy', 'opt-buyout', 'opt-fast-start',
+    'opt-auction', 'opt-worldline', 'opt-roles', 'opt-dev-mode'
+  ];
+
+  function collectLobbySettings() {
+    const res = {};
+    SETTING_IDS.forEach(id => {
+      const el = $(id);
+      if (!el) return;
+      res[id] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    return res;
+  }
+
+  function applyLobbySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    SETTING_IDS.forEach(id => {
+      const el = $(id);
+      if (!el || s[id] === undefined) return;
+      if (el.type === 'checkbox') el.checked = Boolean(s[id]);
+      else el.value = String(s[id]);
+    });
+  }
+
+  function updateHostLobbyPermissions() {
+    const locked = Network.isOnline() && !Network.isHost();
+    const banner = $('host-only-settings-banner');
+    const badge = $('host-only-badge');
+    if (banner) banner.classList.toggle('hidden', !locked);
+    if (badge) badge.classList.toggle('hidden', !locked);
+
+    SETTING_IDS.forEach(id => {
+      const el = $(id);
+      if (el) el.disabled = locked;
+    });
+    const startBtn = $('btn-start-game');
+    if (startBtn) {
+      startBtn.disabled = locked;
+      startBtn.textContent = locked ? '⏳ 等待房主開始遊戲...' : '🚀 立即進入 3D 城鎮開局！';
+    }
+  }
+
   // ========== 綁定事件與啟動 ==========
   async function initApp() {
     applyTheme(localStorage.getItem('monopoly_dark') === '1');
     const savedScale = parseInt(localStorage.getItem('monopoly_ui_scale') || '0', 10);
     applyUiScale(savedScale || (window.innerWidth >= 1024 ? 110 : 100));
     Board3D.init($('game-canvas'), (tid) => openTileDeed(tid));
-    Board3D.buildBoard(GAME_DATA.buildBranchingMap(32));
+    Board3D.buildBoard(GAME_DATA.buildBranchingMap(60));
     renderLobbyPlayers();
 
     // 快捷吐槽彈幕選單（防連點冷卻＋雲端去重，絕不重複發送）
@@ -3401,6 +3351,10 @@ window.Game = (function () {
         return;
       }
 
+      if (roomData.meta && roomData.meta.settings && !Network.isHost()) {
+        applyLobbySettings(roomData.meta.settings);
+      }
+      updateHostLobbyPermissions();
       renderOnlineRoomUI(roomData);
 
       if ((roomData.meta.status === 'playing' || roomData.meta.status === 'finished') && roomData.gameState) {
@@ -3416,6 +3370,13 @@ window.Game = (function () {
         lastAppliedSeq = remoteSeq;
 
         const firstEnter = !state;
+        if (!firstEnter && remoteState.lastBroadcast && remoteState.lastBroadcast.id && remoteState.lastBroadcast.id !== lastBroadcastId) {
+          lastBroadcastId = remoteState.lastBroadcast.id;
+          const b = remoteState.lastBroadcast;
+          renderBroadcastCard(b.icon, b.title, b.detail, b.tone, b.amount);
+        } else if (firstEnter && remoteState.lastBroadcast && remoteState.lastBroadcast.id) {
+          lastBroadcastId = remoteState.lastBroadcast.id;
+        }
         if (!firstEnter && remoteState.lastFx && remoteState.lastFx.id && remoteState.lastFx.id !== lastPlayedFxId) {
           lastPlayedFxId = remoteState.lastFx.id;
           playFxObj(remoteState.lastFx);
@@ -3547,7 +3508,8 @@ window.Game = (function () {
 
     $('btn-create-room').onclick = async () => {
       try {
-        const code = await Network.createRoom($('online-name').value.trim(), myOnlineAvatar, {});
+        const code = await Network.createRoom($('online-name').value.trim(), myOnlineAvatar, collectLobbySettings());
+        updateHostLobbyPermissions();
         $('online-room-code').value = code;
         $('btn-copy-invite').classList.remove('hidden');
         Board3D.showBanner(`🏠 房間 ${code} 建立成功！`);
@@ -3556,6 +3518,7 @@ window.Game = (function () {
     $('btn-join-room').onclick = async () => {
       try {
         await Network.joinRoom($('online-room-code').value, $('online-name').value.trim(), myOnlineAvatar);
+        updateHostLobbyPermissions();
         Board3D.showBanner('✅ 成功加入房間！');
       } catch (e) { Board3D.showBanner('❌ ' + e.message); }
     };
@@ -3574,6 +3537,16 @@ window.Game = (function () {
         Network.updateMyName($('online-name').value).catch(() => {});
       }, 300);
     };
+
+    SETTING_IDS.forEach(id => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('change', () => {
+        if (Network.isOnline() && Network.isHost()) {
+          Network.updateRoomSettings(collectLobbySettings()).catch(() => {});
+        }
+      });
+    });
 
     $('btn-start-game').onclick = () => {
       if (Network.isOnline()) {

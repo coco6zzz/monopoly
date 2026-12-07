@@ -1068,3 +1068,133 @@ html.ui-scale-130 #game-hud, html.ui-scale-130 #modal-overlay, html.ui-scale-130
 .vault-jackpot-pill.bump {
   animation: pulse 0.55s ease 2;
 }
+
+/* =========================================================
+   v2.8.0 手機端排版徹底優化・稀有度與地產階級徽章・硬幣/比大小/猜拳互動舞台
+   ========================================================= */
+.rarity-tag, .tier-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 10px; font-weight: 900; letter-spacing: 0.4px; vertical-align: middle;
+}
+.rarity-common, .tier-normal { background: rgba(116, 185, 255, 0.24); color: #74b9ff; border: 1px solid rgba(116, 185, 255, 0.5); }
+.rarity-rare, .tier-premium { background: rgba(162, 155, 254, 0.26); color: #b8b0ff; border: 1px solid rgba(162, 155, 254, 0.55); }
+.rarity-epic { background: rgba(253, 121, 168, 0.26); color: #ff85b3; border: 1px solid rgba(253, 121, 168, 0.6); }
+.rarity-legendary, .tier-legendary {
+  background: linear-gradient(135deg, rgba(255, 215, 0, 0.32), rgba(217, 142, 30, 0.32));
+  color: #ffe07d; border: 1px solid #ffd700; box-shadow: 0 0 8px rgba(255, 215, 0, 0.35);
+}
+
+/* 互動小遊戲視覺舞台（硬幣翻轉 / 骰子比大小 / 猜拳對決） */
+.minigame-arena {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 14px 10px; border-radius: 14px;
+  background: radial-gradient(circle at center, rgba(247, 201, 87, 0.16), rgba(16, 25, 48, 0.22));
+  border: 1.5px solid var(--glass-border);
+}
+.coin-3d-wrap {
+  perspective: 600px; width: 96px; height: 96px;
+}
+.coin-3d {
+  width: 96px; height: 96px; border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff6cc, #f7c957 55%, #b7791f);
+  border: 4px solid #fff3c4;
+  box-shadow: 0 8px 22px rgba(217, 142, 30, 0.55);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 38px; font-weight: 900; color: #2b1a04;
+}
+.coin-3d.spinning {
+  animation: coinFlipSpin 1.15s cubic-bezier(0.25, 0.85, 0.35, 1) forwards;
+}
+.coin-3d-sub { font-size: 11px; font-weight: 900; margin-top: -2px; }
+
+.duel-versus-row {
+  display: flex; align-items: center; justify-content: center; gap: 18px; width: 100%;
+}
+.duel-side-box {
+  flex: 1; max-width: 140px; padding: 10px 8px; border-radius: 12px;
+  background: var(--input-bg); border: 1.5px solid var(--glass-border);
+  text-align: center;
+}
+.duel-side-box .duel-big {
+  font-size: 42px; line-height: 1.15; margin: 4px 0;
+}
+.duel-side-box.shaking .duel-big {
+  animation: duelShake 0.45s ease-in-out infinite;
+}
+.duel-vs-badge {
+  font-size: 18px; font-weight: 900; color: var(--gold-2);
+  padding: 6px 10px; border-radius: 999px; background: rgba(247, 201, 87, 0.16);
+}
+
+@keyframes coinFlipSpin {
+  0% { transform: rotateY(0deg) translateY(0) scale(1); }
+  45% { transform: rotateY(720deg) translateY(-34px) scale(1.18); }
+  100% { transform: rotateY(1440deg) translateY(0) scale(1); }
+}
+@keyframes duelShake {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-8px) rotate(6deg); }
+}
+
+/* 鎖定規則時的非房主視覺 */
+.settings-locked select, .settings-locked input {
+  opacity: 0.6; pointer-events: none;
+}
+
+/* ========== 手機端 HUD 全面清爽防重疊佈局 ========== */
+@media (max-width: 640px) {
+  .hud-top {
+    top: max(6px, env(safe-area-inset-top));
+    left: 6px; right: 6px; gap: 4px;
+  }
+  .hud-top-left, .hud-top-right { gap: 4px; }
+  .pill-badge { padding: 4px 7px; font-size: 11px; }
+  .vault-jackpot-pill { font-size: 11px !important; padding: 4px 8px !important; }
+  .vault-jackpot-pill strong { font-size: 12px; }
+  .scale-ctrl-group { display: none; } /* 手機端自動最佳比例，隱藏頂部縮放組釋放空間 */
+  .btn-icon { width: 30px; height: 30px; font-size: 14px; }
+  #btn-drawer, #btn-more, #btn-host-end { padding: 5px 8px; font-size: 11px; }
+
+  .hud-subtop {
+    top: calc(max(6px, env(safe-area-inset-top)) + 44px);
+    left: 6px; right: 6px; align-items: center;
+  }
+  .turn-pill-lg { padding: 4px 11px; font-size: 12px; gap: 5px; }
+  .dot-lg { width: 9px; height: 9px; }
+  .timer-tag-lg { font-size: 11px; padding: 1px 6px; }
+  .roll-callout { font-size: 12px; padding: 4px 12px; }
+
+  .broadcast-feed {
+    top: calc(max(6px, env(safe-area-inset-top)) + 92px);
+    width: 92vw; gap: 5px;
+  }
+  .bc-card { padding: 7px 10px; gap: 8px; border-radius: 12px; }
+  .bc-icon { font-size: 20px; }
+  .bc-title { font-size: 12px; }
+  .bc-detail { font-size: 11px; }
+  .bc-amount { font-size: 13px; padding: 2px 7px; }
+
+  #barrage-dock { left: 6px; top: auto; bottom: 204px; transform: none; }
+  .btn-float { padding: 5px 9px; font-size: 11px; }
+  .btn-dev-float { left: 6px; top: auto; bottom: 242px; padding: 5px 9px; font-size: 11px; }
+
+  #cam-orbit-pad {
+    right: 6px; top: auto; bottom: 204px; transform: none;
+    padding: 3px; gap: 3px;
+  }
+  #cam-orbit-pad button { width: 34px; height: 34px; font-size: 13px; }
+  .cam-mini-lbl { font-size: 8px; }
+
+  .hud-bottom { left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); gap: 4px; }
+  .signpost { font-size: 11px; padding: 3px 10px; }
+  .news-ticker { font-size: 11px; padding: 3px 8px; }
+  .player-dock { padding: 8px 10px; gap: 6px; border-radius: 16px; }
+  .dock-avatar { width: 36px; height: 36px; }
+  .dock-name-row strong { font-size: 14px; }
+  .cash-pill { font-size: 13px; padding: 2px 8px; }
+  .networth-pill { font-size: 10px; padding: 2px 6px; }
+  .dock-controls { grid-template-columns: 1fr 1.65fr; gap: 6px; }
+  .player-dock .btn-roll { min-height: 42px; font-size: 14px; }
+  .player-dock .item-slot { min-height: 42px; font-size: 10px; }
+  .modal-card { max-height: 82vh; }
+}
