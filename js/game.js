@@ -22,6 +22,7 @@ window.Game = (function () {
   let isBusy = false;
   let latestRoomMembers = [];
   let lastRemoteUpdatedAt = 0;
+  let lastAppliedSeq = 0;
   let activeDrawerTab = 'players';
   let customTileImages = {}; // { tileId: dataUrl }
   let customMapTiles = null; // 編輯器自訂地圖
@@ -326,6 +327,7 @@ window.Game = (function () {
       vault: 1000,
       round: 1,
       turnIndex: 0,
+      turnSeq: 1,
       worldline: 'normal',
       truceTurns: 0,
       kingLaw: null,
@@ -387,10 +389,81 @@ window.Game = (function () {
     Board3D.syncPlayers(state.players);
   }
 
+  function canControlCurrentTurn() {
+    if (!state || state.finished) return false;
+    const cur = state.players[state.turnIndex];
+    if (!cur) return false;
+    if (!Network.isOnline()) return true;
+    if (cur.isAI) return Network.isHost();
+    return cur.id === viewerId;
+  }
+
   function syncCloud() {
-    if (Network.isOnline()) {
-      Network.pushGameState(state).catch(() => {});
+    if (Network.isOnline() && state) {
+      state.turnSeq = (state.turnSeq || 0) + 1;
+      lastAppliedSeq = state.turnSeq;
+      Network.pushGameState(state).catch((err) => {
+        console.error('Firebase 同步失敗:', err);
+        Board3D.showBanner('⚠️ 雲端同步失敗，請檢查網路或 Firebase 規則');
+      });
     }
+  }
+
+  async function returnToLobby(broadcastEnd = true) {
+    clearInterval(turnTimerId);
+    turnTimerId = null;
+    isBusy = false;
+    closeModal();
+    $('drawer-overlay').classList.add('hidden');
+    $('pass-overlay').classList.add('hidden');
+    $('wealth-list').classList.add('hidden');
+    $('barrage-menu').classList.add('hidden');
+
+    if (Network.isOnline()) {
+      if (broadcastEnd && Network.isHost()) {
+        await Network.endRoom();
+      }
+      await Network.leaveRoom(true);
+    }
+
+    state = null;
+    latestRoomMembers = [];
+    lastRemoteUpdatedAt = 0;
+    lastAppliedSeq = 0;
+
+    $('online-room-info').classList.add('hidden');
+    $('online-room-info').innerHTML = '';
+    $('btn-copy-invite').classList.add('hidden');
+    $('game-hud').classList.add('hidden');
+    $('lobby-screen').classList.remove('hidden');
+    Board3D.showBanner('🏠 已結束遊戲並返回大廳');
+  }
+
+  function openChangelog(markSeen = true) {
+    const html = GAME_DATA.CHANGELOG.map((rel, idx) => `
+      <div class="list-card">
+        <div class="list-card-row" style="margin-bottom:6px;">
+          <strong>${idx === 0 ? '🆕 ' : ''}${rel.version}｜${rel.title}</strong>
+          <span style="font-size:11px;color:var(--text-sub);">${rel.date}</span>
+        </div>
+        <ul style="margin:0;padding-left:18px;font-size:12px;line-height:1.6;">
+          ${rel.items.map(it => `<li>${it}</li>`).join('')}
+        </ul>
+      </div>
+    `).join('');
+    openModal(
+      `📢 版本更新公告（目前版本 ${GAME_DATA.APP_VERSION}）`,
+      html,
+      [{
+        text: '👍 知道了！',
+        cls: 'btn-gold',
+        onClick: () => {
+          if (markSeen) localStorage.setItem('monopoly_seen_version', GAME_DATA.APP_VERSION);
+        }
+      }],
+      true
+    );
+    if (markSeen) localStorage.setItem('monopoly_seen_version', GAME_DATA.APP_VERSION);
   }
 
   // ========== HUD 渲染 ==========
@@ -512,6 +585,13 @@ window.Game = (function () {
       viewerId = p.id;
     }
 
+    // 線上模式：只有「當前回合玩家本人」或「房主代打 AI」才會啟動計時與行動
+    if (Network.isOnline() && !canControlCurrentTurn()) {
+      $('hud-timer').textContent = '';
+      renderHUD();
+      return;
+    }
+
     proceedActiveTurn();
   }
 
@@ -585,6 +665,7 @@ window.Game = (function () {
   // ========== 擲骰與移動 ==========
   async function doRollDice(fixedSteps = null) {
     if (isBusy || !state || state.finished) return;
+    if (!canControlCurrentTurn()) return;
     isBusy = true;
     clearInterval(turnTimerId);
     renderHUD();
@@ -1512,7 +1593,7 @@ window.Game = (function () {
     }).join('');
 
     openModal('🏆 萬界大富豪・最終結算稱號牆', rows, [
-      { text: '🔄 返回大廳開新局', cls: 'btn-gold', onClick: () => { $('game-hud').classList.add('hidden'); $('lobby-screen').classList.remove('hidden'); } }
+      { text: '🔄 結束並返回大廳', cls: 'btn-gold', onClick: () => returnToLobby(true) }
     ], true);
   }
 
@@ -1737,20 +1818,37 @@ window.Game = (function () {
     Network.onRoomUpdate((roomData) => {
       const members = Object.values(roomData.members || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
       latestRoomMembers = members;
+
+      if (roomData.meta && roomData.meta.status === 'ended') {
+        if (state) {
+          Board3D.showBanner('🏁 房主已結束本局遊戲，返回大廳！');
+          returnToLobby(false);
+        }
+        return;
+      }
+
       const info = $('online-room-info');
       info.classList.remove('hidden');
       info.innerHTML = `<strong>🏠 房號：${roomData.meta.code}</strong>（${Network.isHost() ? '你是房主，可按下方開始遊戲' : '等待房主開局'}）<br/>在線成員（${members.length}人）：` +
         members.map(m => `${m.online ? '🟢' : '⚪'} ${m.name}`).join('、');
 
       if ((roomData.meta.status === 'playing' || roomData.meta.status === 'finished') && roomData.gameState) {
+        const remoteState = normalizeState(roomData.gameState);
+        const remoteSeq = remoteState.turnSeq || 0;
         const upd = roomData.updatedAt || 0;
-        if (upd && upd === lastRemoteUpdatedAt) return;
+
+        // 忽略自己剛剛送出的重複回波
+        if (state && remoteSeq > 0 && remoteSeq <= lastAppliedSeq) return;
+        if (state && remoteSeq === 0 && upd && upd === lastRemoteUpdatedAt) return;
+
         lastRemoteUpdatedAt = upd;
+        lastAppliedSeq = remoteSeq;
 
         const firstEnter = !state;
         const prevTurn = state ? state.turnIndex : -1;
         const wasFinished = state ? Boolean(state.finished) : false;
-        state = normalizeState(roomData.gameState);
+        state = remoteState;
+
         const myIdx = state.players.findIndex(p => p.uid === Network.getUid());
         if (myIdx >= 0) viewerId = myIdx;
 
@@ -1764,25 +1862,22 @@ window.Game = (function () {
         if (firstEnter) {
           isBusy = false;
           enterGameScreen();
-          if (state.turnIndex === viewerId || (Network.isHost() && state.players[state.turnIndex].isAI)) {
-            startTurn();
-          }
+          startTurn();
         } else {
           rebuildAll3DState();
-          if (state.turnIndex !== prevTurn) {
+          if (state.turnIndex !== prevTurn || canControlCurrentTurn()) {
             isBusy = false;
-            if (state.turnIndex === viewerId || (Network.isHost() && state.players[state.turnIndex].isAI)) {
-              startTurn();
-              return;
-            }
+            startTurn();
+          } else {
+            renderHUD();
           }
-          renderHUD();
         }
       }
     });
 
     // 大廳按鈕
     $('btn-theme-lobby').onclick = toggleTheme;
+    if ($('btn-changelog-lobby')) $('btn-changelog-lobby').onclick = () => openChangelog(true);
     $('btn-theme-game').onclick = toggleTheme;
     $('btn-encyclopedia-lobby').onclick = openEncyclopedia;
     $('btn-map-editor').onclick = openMapEditor;
@@ -1930,7 +2025,8 @@ window.Game = (function () {
     };
 
     $('btn-more').onclick = () => {
-      openModal('⚙️ 更多選項', '<p>隨時調整效能、查圖鑑或提前結算本局。</p>', [
+      openModal(`⚙️ 更多選項（${GAME_DATA.APP_VERSION}）`, `<p>目前版本：<strong>${GAME_DATA.APP_VERSION}</strong>｜隨時調整效能、查圖鑑或結束本局。</p>`, [
+        { text: '📢 查看更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
         { text: '📖 完整圖鑑 (27事件/10道具)', cls: 'btn-primary', onClick: openEncyclopedia },
         {
           text: powerSave ? '⚡ 省電模式：已開啟（點擊關閉）' : '⚡ 省電模式：關閉（點擊開啟）',
@@ -1938,7 +2034,7 @@ window.Game = (function () {
           onClick: () => { powerSave = !powerSave; Board3D.setPowerSave(powerSave); Board3D.showBanner(powerSave ? '⚡ 已開啟省電模式' : '✨ 已恢復高畫質模式'); }
         },
         { text: '🏁 立即結算稱號牆', cls: 'btn-gold', onClick: () => finishGame() },
-        { text: '🏠 返回大廳', cls: 'btn-danger', onClick: () => { $('game-hud').classList.add('hidden'); $('lobby-screen').classList.remove('hidden'); } }
+        { text: '🏠 結束遊戲並返回大廳', cls: 'btn-danger', onClick: () => returnToLobby(true) }
       ], true);
     };
 
@@ -1947,6 +2043,11 @@ window.Game = (function () {
       $('pass-overlay').classList.add('hidden');
       proceedActiveTurn();
     };
+
+    // 若版本更新，自動彈出更新公告提示本次修改內容
+    if (localStorage.getItem('monopoly_seen_version') !== GAME_DATA.APP_VERSION) {
+      setTimeout(() => openChangelog(true), 350);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', () => {

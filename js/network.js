@@ -1,13 +1,17 @@
 /**
  * =========================================================
- * Firebase Realtime Database 連線同步模組
- * 支援：匿名登入、建立/加入房間、?room= 邀請連結、
- *       onDisconnect 斷線偵測、10 秒自動託管、房主自動移交
+ * Firebase Realtime Database 連線同步模組 (v1.4.0)
+ * 修正重點：
+ * 1. 使用 sessionStorage 獨立分頁 clientId，解決同瀏覽器雙分頁測試互蓋 UID 的問題，
+ *    同時保留單分頁重整斷線重連能力。
+ * 2. 新增 leaveRoom() 與 endRoom()，返回大廳時徹底解除監聽並結束對局。
+ * 3. 強化寫入錯誤回報，方便快速確認 Firebase 安全規則狀態。
  * =========================================================
  */
 window.Network = (function () {
-  let fb = null; // { auth, db, ref, set, get, update, onValue, onDisconnect, push }
-  let myUid = null;
+  let fb = null;
+  let authUid = null;
+  let clientId = null;
   let roomCode = null;
   let isOnline = false;
   let isHost = false;
@@ -16,9 +20,18 @@ window.Network = (function () {
   let hostCheckTimer = null;
   let onStateCb = null;
   let onBarrageCb = null;
-  let lastPushAt = 0;
+
+  function getOrCreateClientId() {
+    let cid = sessionStorage.getItem('monopoly_client_id');
+    if (!cid) {
+      cid = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      sessionStorage.setItem('monopoly_client_id', cid);
+    }
+    return cid;
+  }
 
   async function init() {
+    clientId = getOrCreateClientId();
     if (!window.isFirebaseConfigured()) {
       return { ok: false, reason: '尚未填入 js/config.js 的 Firebase 金鑰，目前可使用單機／同機模式。' };
     }
@@ -32,13 +45,13 @@ window.Network = (function () {
       const db = dbMod.getDatabase(app);
 
       const cred = await authMod.signInAnonymously(auth);
-      myUid = cred.user.uid;
+      authUid = cred.user.uid;
       fb = {
         auth, db,
         ref: dbMod.ref, set: dbMod.set, get: dbMod.get, update: dbMod.update,
         onValue: dbMod.onValue, onDisconnect: dbMod.onDisconnect, push: dbMod.push
       };
-      return { ok: true, uid: myUid };
+      return { ok: true, uid: clientId, authUid };
     } catch (err) {
       console.error('Firebase init failed:', err);
       return { ok: false, reason: 'Firebase 連線失敗：' + (err.message || err) };
@@ -51,6 +64,7 @@ window.Network = (function () {
 
   async function createRoom(hostName, avatar, settings) {
     if (!fb) throw new Error('Firebase 尚未初始化');
+    await leaveRoom(false);
     roomCode = genCode();
     isOnline = true;
     isHost = true;
@@ -58,15 +72,15 @@ window.Network = (function () {
     const payload = {
       meta: {
         code: roomCode,
-        hostUid: myUid,
+        hostUid: clientId,
         status: 'lobby',
         createdAt: Date.now(),
-        settings
+        settings: settings || {}
       },
       members: {
-        [myUid]: {
-          uid: myUid,
-          name: hostName || '房主',
+        [clientId]: {
+          uid: clientId,
+          name: (hostName || '').trim() || '房主',
           avatar: avatar || '',
           online: true,
           joinedAt: Date.now()
@@ -82,20 +96,27 @@ window.Network = (function () {
   async function joinRoom(code, playerName, avatar) {
     if (!fb) throw new Error('Firebase 尚未初始化');
     const clean = String(code || '').trim();
+    if (!clean) throw new Error('請輸入房號');
+    await leaveRoom(false);
     const roomRef = fb.ref(fb.db, `rooms/${clean}`);
     const snap = await fb.get(roomRef);
     if (!snap.exists()) throw new Error(`找不到房號 ${clean}`);
+    const data = snap.val();
+    if (data.meta && data.meta.status === 'ended') {
+      throw new Error(`房間 ${clean} 已經結束了，請建立新房間`);
+    }
+
     roomCode = clean;
     isOnline = true;
-    const data = snap.val();
-    isHost = data.meta && data.meta.hostUid === myUid;
+    isHost = Boolean(data.meta && data.meta.hostUid === clientId);
 
-    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${myUid}`), {
-      uid: myUid,
-      name: playerName || '旅人',
-      avatar: avatar || '',
+    const existing = data.members && data.members[clientId];
+    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}`), {
+      uid: clientId,
+      name: (playerName || '').trim() || (existing && existing.name) || '旅人',
+      avatar: avatar || (existing && existing.avatar) || '',
       online: true,
-      joinedAt: Date.now()
+      joinedAt: (existing && existing.joinedAt) || Date.now()
     });
     setupPresence();
     listenRoom();
@@ -103,33 +124,32 @@ window.Network = (function () {
   }
 
   function setupPresence() {
-    if (!fb || !roomCode || !myUid) return;
-    const myOnlineRef = fb.ref(fb.db, `rooms/${roomCode}/members/${myUid}/online`);
+    if (!fb || !roomCode || !clientId) return;
+    const myOnlineRef = fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}/online`);
     fb.set(myOnlineRef, true);
     fb.onDisconnect(myOnlineRef).set(false);
   }
 
   function listenRoom() {
     if (!fb || !roomCode) return;
-    if (unsubRoom) unsubRoom();
-    if (unsubBarrage) unsubBarrage();
+    if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+    if (unsubBarrage) { unsubBarrage(); unsubBarrage = null; }
 
     const roomRef = fb.ref(fb.db, `rooms/${roomCode}`);
     unsubRoom = fb.onValue(roomRef, (snap) => {
       const data = snap.val();
       if (!data) return;
-      // 房主自動移交偵測
       const hostUid = data.meta && data.meta.hostUid;
       const members = data.members || {};
-      isHost = (hostUid === myUid);
+      isHost = (hostUid === clientId);
 
       if (hostUid && members[hostUid] && members[hostUid].online === false) {
         if (!hostCheckTimer) {
           hostCheckTimer = setTimeout(() => {
             hostCheckTimer = null;
             const onlineUids = Object.keys(members).filter(u => members[u].online).sort();
-            if (onlineUids[0] === myUid) {
-              fb.update(fb.ref(fb.db, `rooms/${roomCode}/meta`), { hostUid: myUid });
+            if (onlineUids[0] === clientId && roomCode) {
+              fb.update(fb.ref(fb.db, `rooms/${roomCode}/meta`), { hostUid: clientId }).catch(() => {});
             }
           }, 5000);
         }
@@ -156,12 +176,37 @@ window.Network = (function () {
   async function pushGameState(stateObj) {
     if (!fb || !isOnline || !roomCode) return;
     const now = Date.now();
-    lastPushAt = now;
     await fb.update(fb.ref(fb.db, `rooms/${roomCode}`), {
       'meta/status': stateObj.finished ? 'finished' : 'playing',
       gameState: JSON.parse(JSON.stringify(stateObj)),
       updatedAt: now
     });
+  }
+
+  async function endRoom() {
+    if (!fb || !isOnline || !roomCode) return;
+    try {
+      await fb.update(fb.ref(fb.db, `rooms/${roomCode}/meta`), {
+        status: 'ended',
+        endedAt: Date.now()
+      });
+    } catch (e) {
+      console.warn('endRoom failed:', e);
+    }
+  }
+
+  async function leaveRoom(markOffline = true) {
+    if (hostCheckTimer) { clearTimeout(hostCheckTimer); hostCheckTimer = null; }
+    if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+    if (unsubBarrage) { unsubBarrage(); unsubBarrage = null; }
+    if (markOffline && fb && roomCode && clientId) {
+      try {
+        await fb.set(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}/online`), false);
+      } catch (e) {}
+    }
+    roomCode = null;
+    isOnline = false;
+    isHost = false;
   }
 
   async function sendBarrage(sender, text) {
@@ -184,21 +229,21 @@ window.Network = (function () {
   }
 
   async function updateMyName(newName) {
-    if (!fb || !isOnline || !roomCode || !myUid) return;
+    if (!fb || !isOnline || !roomCode || !clientId) return;
     const clean = String(newName || '').trim() || '旅人';
-    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${myUid}`), {
+    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}`), {
       name: clean
     });
   }
 
   return {
-    init, createRoom, joinRoom, updateMyName, pushGameState, sendBarrage,
+    init, createRoom, joinRoom, updateMyName, pushGameState, endRoom, leaveRoom, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },
     isOnline() { return isOnline; },
     isHost() { return isHost; },
-    getUid() { return myUid; },
+    getUid() { return clientId; },
     getRoomCode() { return roomCode; }
   };
 })();
