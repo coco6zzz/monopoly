@@ -250,6 +250,56 @@ window.Network = (function () {
     });
   }
 
+  async function saveAvatarToLibrary(dataUrl, uploaderName) {
+    if (!dataUrl || typeof dataUrl !== 'string') return;
+    // 1. 本機備份
+    try {
+      const localList = JSON.parse(localStorage.getItem('monopoly_avatar_lib') || '[]');
+      if (!localList.some(x => x.url === dataUrl)) {
+        localList.unshift({ url: dataUrl, uploader: uploaderName || '玩家', ts: Date.now() });
+        localStorage.setItem('monopoly_avatar_lib', JSON.stringify(localList.slice(0, 30)));
+      }
+    } catch (e) {}
+    // 2. 雲端同步至 Firebase 共享頭像庫（全體玩家下次皆可直接選用！）
+    if (!fb) return;
+    try {
+      await fb.push(fb.ref(fb.db, 'avatarLibrary'), {
+        url: dataUrl,
+        uploader: (uploaderName || '玩家').slice(0, 10),
+        ts: Date.now()
+      });
+    } catch (e) {
+      console.warn('saveAvatarToLibrary failed:', e);
+    }
+  }
+
+  async function fetchAvatarLibrary() {
+    const merged = [];
+    const seen = new Set();
+    const pushItem = (item) => {
+      if (!item || !item.url || seen.has(item.url)) return;
+      seen.add(item.url);
+      merged.push(item);
+    };
+    if (fb) {
+      try {
+        const snap = await fb.get(fb.ref(fb.db, 'avatarLibrary'));
+        if (snap.exists()) {
+          Object.values(snap.val() || {})
+            .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+            .forEach(pushItem);
+        }
+      } catch (e) {
+        console.warn('fetchAvatarLibrary failed:', e);
+      }
+    }
+    try {
+      const localList = JSON.parse(localStorage.getItem('monopoly_avatar_lib') || '[]');
+      localList.forEach(pushItem);
+    } catch (e) {}
+    return merged.slice(0, 48);
+  }
+
   async function updateMyName(newName) {
     const clean = String(newName || '').trim() || '旅人';
     return updateMyProfile({ name: clean });
@@ -282,7 +332,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyReadyState,
-    addRoomBot, removeRoomBot, updateRoomSettings, pushGameState, endRoom, leaveRoom, sendBarrage,
+    addRoomBot, removeRoomBot, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, pushGameState, endRoom, leaveRoom, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

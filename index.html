@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v3.1.0" />
+  <link rel="stylesheet" href="css/style.css?v=v3.3.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v3.1.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v3.3.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -35,6 +35,16 @@
           <button id="btn-theme-lobby" class="btn btn-outline btn-sm" title="切換深淺色">🌙 深色介面</button>
           <button id="btn-encyclopedia-lobby" class="btn btn-outline btn-sm">📖 圖鑑</button>
           <button id="btn-map-editor" class="btn btn-outline btn-sm">🗺️ 地圖編輯</button>
+        </div>
+      </div>
+
+      <!-- 遊玩裝置選擇（一鍵切換對應設備專屬介面） -->
+      <div class="device-selector-bar">
+        <span class="device-sel-label">📱 遊玩裝置介面：</span>
+        <div class="device-tabs">
+          <button class="device-tab" data-device="mobile-portrait">📱 手機豎屏</button>
+          <button class="device-tab" data-device="mobile-landscape">📲 手機橫屏</button>
+          <button class="device-tab" data-device="pc">🖥️ PC 電腦</button>
         </div>
       </div>
 
@@ -53,8 +63,9 @@
           <div class="online-avatar-pick">
             <img id="online-my-avatar" class="avatar-lg" src="" alt="my-avatar" title="點擊上傳自訂頭像" />
             <div class="avatar-actions">
-              <button id="btn-online-upload-avatar" class="btn btn-xs btn-outline">📷 上傳頭像</button>
-              <button id="btn-online-cycle-avatar" class="btn btn-xs btn-outline">🎲 換預設</button>
+              <button id="btn-online-upload-avatar" class="btn btn-xs btn-outline">📷 上傳</button>
+              <button id="btn-online-avatar-lib" class="btn btn-xs btn-gold">🖼️ 頭像庫</button>
+              <button id="btn-online-cycle-avatar" class="btn btn-xs btn-outline">🎲 預設</button>
             </div>
           </div>
           <div class="online-grid" style="flex:1;">
@@ -86,6 +97,7 @@
         <div class="panel-title-row">
           <span>👥 參賽玩家（2–10 人）</span>
           <div class="inline-row">
+            <button id="btn-local-avatar-lib" class="btn btn-sm btn-gold">🖼️ 頭像庫</button>
             <button id="btn-add-human" class="btn btn-sm btn-outline">+ 真人</button>
             <button id="btn-add-ai" class="btn btn-sm btn-outline">+ AI</button>
           </div>
@@ -269,7 +281,7 @@
           </div>
           <div class="dock-mini-actions">
             <button id="btn-peek-toggle" class="btn btn-xs dock-btn-ghost">👁️ 保密</button>
-            <button id="btn-upgrade-quick" class="btn btn-xs btn-gold">🏠 蓋房</button>
+            <button id="btn-upgrade-quick" class="btn btn-xs btn-gold" title="查看目前所在格地契">📜 地契</button>
           </div>
         </div>
 
@@ -330,11 +342,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v3.1.0"></script>
-  <script src="js/data.js?v=v3.1.0"></script>
-  <script src="js/audio.js?v=v3.1.0"></script>
-  <script src="js/board3d.js?v=v3.1.0"></script>
-  <script src="js/network.js?v=v3.1.0"></script>
-  <script src="js/game.js?v=v3.1.0"></script>
+  <script src="js/config.js?v=v3.3.0"></script>
+  <script src="js/data.js?v=v3.3.0"></script>
+  <script src="js/audio.js?v=v3.3.0"></script>
+  <script src="js/board3d.js?v=v3.3.0"></script>
+  <script src="js/network.js?v=v3.3.0"></script>
+  <script src="js/game.js?v=v3.3.0"></script>
 </body>
 </html>

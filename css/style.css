@@ -1441,3 +1441,282 @@ html.dark-theme .screen-overlay, body.dark-theme .screen-overlay {
   .bc-amount { font-size: 16px; padding: 3px 9px; }
   .news-ticker { font-size: 12px; padding: 5px 10px; }
 }
+
+/* =========================================================
+   v3.2.0 超醒目大字播報條 (#news-ticker) 與全場焦點播報卡 (#broadcast-feed)
+   ========================================================= */
+.news-ticker {
+  background: linear-gradient(90deg, #0f172a 0%, #1e293b 50%, #0f172a 100%) !important;
+  color: #fde047 !important;
+  border: 2.5px solid #fbbf24 !important;
+  border-radius: 14px !important;
+  padding: 11px 20px !important;
+  font-size: 18px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.4px;
+  max-width: 780px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 14px rgba(251, 191, 36, 0.35) !important;
+  white-space: normal !important;
+  line-height: 1.35 !important;
+}
+.news-ticker.ticker-pop {
+  animation: tickerFlash 0.5s ease;
+}
+@keyframes tickerFlash {
+  0% { transform: scale(0.97); box-shadow: 0 0 28px rgba(251, 191, 36, 0.95); }
+  50% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+.broadcast-feed {
+  width: min(700px, 95vw) !important;
+}
+.bc-card {
+  padding: 16px 22px !important;
+  border-width: 3.5px !important;
+}
+.bc-icon {
+  font-size: 46px !important;
+  width: 62px !important;
+  height: 62px !important;
+}
+.bc-title {
+  font-size: 22px !important;
+}
+.bc-detail {
+  font-size: 16px !important;
+}
+.bc-amount {
+  font-size: 25px !important;
+}
+
+@media (max-width: 640px) {
+  .news-ticker {
+    font-size: 14px !important;
+    padding: 8px 12px !important;
+  }
+  .bc-title { font-size: 16px !important; }
+  .bc-detail { font-size: 13px !important; }
+  .bc-amount { font-size: 18px !important; }
+}
+
+/* =========================================================
+   v3.3.0 遊玩裝置專屬介面系統（手機豎屏 / 手機橫屏 / PC）＋ 線上頭像庫
+   ========================================================= */
+.device-selector-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: 14px;
+  background: var(--panel-item); border: 2px solid var(--glass-border);
+}
+.device-sel-label {
+  font-size: 12px; font-weight: 900; color: var(--text-main);
+}
+.device-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; min-width: 240px;
+}
+.device-tab {
+  padding: 7px 6px; border-radius: 10px;
+  border: 2px solid var(--glass-border);
+  background: var(--input-bg); color: var(--text-main);
+  font-size: 12px; font-weight: 900; cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.device-tab.active {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff; border-color: #1d4ed8;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+}
+
+/* 線上頭像庫畫廊 */
+.avatar-lib-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px;
+  margin-top: 10px;
+}
+.avatar-lib-item {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px 4px; border-radius: 12px;
+  background: var(--panel-item); border: 2px solid var(--glass-border);
+  cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease;
+}
+.avatar-lib-item:hover {
+  transform: translateY(-2px); border-color: var(--gold-2);
+}
+.avatar-lib-item img {
+  width: 54px; height: 54px; border-radius: 50%; object-fit: cover;
+  border: 2.5px solid var(--gold-1); background: #fff;
+}
+.avatar-lib-item span {
+  font-size: 10px; font-weight: 800; color: var(--text-sub);
+  max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* =========================================================
+   模式 1：📱 手機豎屏專屬介面 (body.device-mobile-portrait)
+   目標：徹底解決頂部重疊、不擋 3D 棋盤、單手好按
+   ========================================================= */
+body.device-mobile-portrait .hud-top {
+  position: fixed;
+  top: max(4px, env(safe-area-inset-top));
+  left: 6px; right: 6px;
+  display: flex; flex-wrap: nowrap; justify-content: space-between; align-items: center;
+  gap: 4px; height: 34px;
+}
+body.device-mobile-portrait .hud-top-left,
+body.device-mobile-portrait .hud-top-right {
+  flex-wrap: nowrap; gap: 4px; align-items: center;
+}
+/* 豎屏頂部只保留最關鍵資訊，避免換行遮擋；世界線與音效主題可於「⚙️」中操作 */
+body.device-mobile-portrait #hud-worldline,
+body.device-mobile-portrait .scale-ctrl-group,
+body.device-mobile-portrait #btn-theme-game,
+body.device-mobile-portrait #btn-bgm-toggle,
+body.device-mobile-portrait #btn-sound,
+body.device-mobile-portrait #btn-host-end {
+  display: none !important;
+}
+body.device-mobile-portrait .pill-badge {
+  padding: 3px 7px; font-size: 11px; white-space: nowrap;
+}
+body.device-mobile-portrait .vault-jackpot-pill {
+  padding: 3px 8px !important; font-size: 11px !important;
+}
+body.device-mobile-portrait .vault-jackpot-pill strong { font-size: 11px; }
+body.device-mobile-portrait #btn-drawer,
+body.device-mobile-portrait #btn-more {
+  padding: 4px 8px; font-size: 11px; border-radius: 9px;
+}
+
+/* 第二列：穩穩排在頂部列下方，絕不重疊！ */
+body.device-mobile-portrait .hud-subtop {
+  position: fixed;
+  top: calc(max(4px, env(safe-area-inset-top)) + 40px);
+  left: 6px; right: 6px;
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+}
+body.device-mobile-portrait .desktop-spacer { display: none; }
+body.device-mobile-portrait .turn-broadcast-stage { align-items: flex-end; }
+body.device-mobile-portrait .turn-pill-lg {
+  padding: 4px 10px; font-size: 12px; gap: 5px; border-width: 2px;
+}
+body.device-mobile-portrait .dot-lg { width: 9px; height: 9px; }
+body.device-mobile-portrait .timer-tag-lg { font-size: 11px; padding: 1px 6px; }
+body.device-mobile-portrait .roll-callout { font-size: 12px; padding: 3px 10px; }
+
+/* 播報牆位於第二列下方，不擋頂部 */
+body.device-mobile-portrait .broadcast-feed {
+  top: calc(max(4px, env(safe-area-inset-top)) + 80px);
+  width: 94vw !important; gap: 4px;
+}
+body.device-mobile-portrait .bc-card { padding: 8px 10px !important; gap: 8px; border-width: 2px !important; }
+body.device-mobile-portrait .bc-icon { width: 34px !important; height: 34px !important; font-size: 22px !important; }
+body.device-mobile-portrait .bc-title { font-size: 13px !important; }
+body.device-mobile-portrait .bc-detail { font-size: 11px !important; }
+body.device-mobile-portrait .bc-amount { font-size: 14px !important; padding: 2px 6px; }
+
+/* 右側鏡頭列縮小靠邊，不擋棋盤 */
+body.device-mobile-portrait #cam-orbit-pad {
+  right: 4px; top: auto; bottom: 158px; transform: none;
+  padding: 3px; gap: 3px; border-radius: 14px;
+}
+body.device-mobile-portrait #cam-orbit-pad button {
+  width: 30px; height: 30px; font-size: 12px;
+}
+body.device-mobile-portrait .cam-mini-lbl { display: none; }
+
+body.device-mobile-portrait #barrage-dock {
+  left: 4px; top: auto; bottom: 158px; transform: none;
+}
+body.device-mobile-portrait .btn-float { padding: 4px 8px; font-size: 11px; }
+body.device-mobile-portrait .btn-dev-float {
+  left: 4px; top: auto; bottom: 192px; padding: 4px 8px; font-size: 11px;
+}
+
+/* 底部極致精簡主控台，把 70% 畫面還給 3D 棋盤！ */
+body.device-mobile-portrait .hud-bottom {
+  left: 6px; right: 6px; bottom: max(4px, env(safe-area-inset-bottom)); gap: 3px;
+}
+body.device-mobile-portrait .signpost {
+  font-size: 11px; padding: 2px 9px;
+}
+body.device-mobile-portrait .news-ticker {
+  font-size: 12px !important; padding: 4px 10px !important;
+  white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;
+}
+body.device-mobile-portrait .player-dock {
+  padding: 6px 8px; gap: 5px; border-radius: 14px;
+}
+body.device-mobile-portrait .dock-avatar { width: 32px; height: 32px; }
+body.device-mobile-portrait .dock-name-row strong { font-size: 13px; }
+body.device-mobile-portrait .dock-name-row .role-tag { font-size: 10px; padding: 1px 5px; }
+body.device-mobile-portrait .cash-pill { font-size: 13px; padding: 1px 7px; }
+body.device-mobile-portrait .networth-pill { display: none; }
+body.device-mobile-portrait .dock-controls {
+  grid-template-columns: 1fr 1.6fr; gap: 5px;
+}
+body.device-mobile-portrait .player-dock .btn-roll {
+  min-height: 38px; font-size: 14px; border-radius: 12px; padding: 6px 8px;
+}
+body.device-mobile-portrait .player-dock .item-slot {
+  min-height: 38px; font-size: 10px; padding: 2px;
+}
+body.device-mobile-portrait .item-slot svg { width: 18px; height: 18px; }
+
+/* =========================================================
+   模式 2：📲 手機橫屏專屬介面 (body.device-mobile-landscape)
+   目標：掌機式左右分佈，中央完全淨空欣賞 3D 棋盤
+   ========================================================= */
+body.device-mobile-landscape .hud-top {
+  top: 4px; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+  height: 30px; flex-wrap: nowrap;
+}
+body.device-mobile-landscape .scale-ctrl-group { display: none !important; }
+body.device-mobile-landscape .pill-badge { padding: 3px 8px; font-size: 11px; }
+body.device-mobile-landscape .vault-jackpot-pill { padding: 3px 9px !important; font-size: 11px !important; }
+body.device-mobile-landscape .btn-icon { width: 28px; height: 28px; font-size: 13px; }
+body.device-mobile-landscape #btn-drawer,
+body.device-mobile-landscape #btn-more,
+body.device-mobile-landscape #btn-host-end { padding: 4px 8px; font-size: 11px; }
+
+body.device-mobile-landscape .hud-subtop {
+  top: 38px; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+}
+body.device-mobile-landscape .turn-pill-lg { padding: 3px 12px; font-size: 12px; }
+body.device-mobile-landscape .broadcast-feed {
+  top: 70px; width: min(440px, 60vw) !important;
+}
+body.device-mobile-landscape .bc-card { padding: 6px 10px !important; gap: 8px; }
+body.device-mobile-landscape .bc-icon { width: 32px !important; height: 32px !important; font-size: 20px !important; }
+body.device-mobile-landscape .bc-title { font-size: 13px !important; }
+body.device-mobile-landscape .bc-detail { font-size: 11px !important; }
+
+body.device-mobile-landscape #cam-orbit-pad {
+  right: max(6px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
+  padding: 3px; gap: 3px;
+}
+body.device-mobile-landscape #cam-orbit-pad button { width: 30px; height: 30px; font-size: 12px; }
+body.device-mobile-landscape .cam-mini-lbl { display: none; }
+
+body.device-mobile-landscape .hud-bottom {
+  left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+  bottom: 4px; gap: 3px;
+}
+body.device-mobile-landscape .signpost { display: none; }
+body.device-mobile-landscape .news-ticker {
+  font-size: 12px !important; padding: 3px 10px !important; max-width: 520px !important;
+  white-space: nowrap !important; overflow: hidden; text-overflow: ellipsis;
+}
+body.device-mobile-landscape .player-dock {
+  max-width: 100%; padding: 6px 12px; border-radius: 14px;
+  flex-direction: row; align-items: center; justify-content: space-between; gap: 10px;
+}
+body.device-mobile-landscape .dock-header { flex: 1; }
+body.device-mobile-landscape .dock-controls { flex: 1.2; grid-template-columns: 1fr 1.6fr; gap: 6px; }
+body.device-mobile-landscape .dock-avatar { width: 34px; height: 34px; }
+body.device-mobile-landscape .player-dock .btn-roll { min-height: 38px; font-size: 14px; }
+body.device-mobile-landscape .player-dock .item-slot { min-height: 38px; font-size: 10px; }
+
+/* =========================================================
+   模式 3：🖥️ PC 電腦專屬介面 (body.device-pc)
+   ========================================================= */
+body.device-pc .scale-ctrl-group { display: inline-flex !important; }

@@ -83,6 +83,97 @@ window.Game = (function () {
     applyUiScale(currentUiScale + delta);
     Board3D.showBanner(`🔍 UI 與字體大小：${currentUiScale}%`);
   }
+  // ========== 遊玩裝置專屬介面切換（手機豎屏 / 手機橫屏 / PC） ==========
+  let currentDeviceMode = 'pc';
+
+  function detectDefaultDeviceMode() {
+    if (window.innerWidth <= 820) {
+      return window.innerWidth < window.innerHeight ? 'mobile-portrait' : 'mobile-landscape';
+    }
+    return 'pc';
+  }
+
+  function applyDeviceMode(mode, notify = false) {
+    const valid = ['mobile-portrait', 'mobile-landscape', 'pc'];
+    currentDeviceMode = valid.includes(mode) ? mode : detectDefaultDeviceMode();
+    document.body.classList.remove('device-mobile-portrait', 'device-mobile-landscape', 'device-pc');
+    document.body.classList.add('device-' + currentDeviceMode);
+    localStorage.setItem('monopoly_device_mode', currentDeviceMode);
+
+    document.querySelectorAll('.device-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.device === currentDeviceMode);
+    });
+
+    // 手機模式強制 100% 縮放防破版；PC 保留使用者設定
+    if (currentDeviceMode !== 'pc') {
+      applyUiScale(100);
+    }
+    if (typeof Board3D !== 'undefined' && Board3D.resetCamera) {
+      Board3D.resetCamera();
+    }
+    if (notify) {
+      const names = { 'mobile-portrait': '📱 手機豎屏介面', 'mobile-landscape': '📲 手機橫屏介面', 'pc': '🖥️ PC 電腦介面' };
+      Board3D.showBanner(`已切換為【${names[currentDeviceMode]}】`);
+    }
+  }
+
+  // ========== 線上共享頭像庫（全體玩家上傳紀錄皆可直接選用） ==========
+  async function openAvatarLibraryModal(onPick) {
+    openModal('🖼️ 線上共享頭像庫', '<p style="text-align:center;padding:18px 0;">⏳ 正在從雲端載入頭像庫...</p>', [{ text: '關閉', cls: 'btn-outline' }], true);
+    const cloudList = await Network.fetchAvatarLibrary();
+
+    let html = `<p style="margin-top:0;font-size:12px;color:var(--text-sub);">所有玩家上傳過的自訂頭像都會自動紀錄在這裡，點擊即可直接套用！</p>`;
+    if (cloudList.length > 0) {
+      html += `<div style="font-size:12px;font-weight:900;margin-bottom:4px;">☁️ 玩家上傳紀錄（${cloudList.length} 張）</div>
+        <div class="avatar-lib-grid">${cloudList.map((item, idx) => `
+          <div class="avatar-lib-item" data-lib-idx="${idx}">
+            <img src="${item.url}" alt="avatar" />
+            <span>${item.uploader || '玩家'}</span>
+          </div>`).join('')}</div>`;
+    } else {
+      html += `<div class="list-card" style="text-align:center;">目前雲端頭像庫還沒有玩家上傳紀錄，點下方按鈕搶先上傳第一張吧！</div>`;
+    }
+
+    html += `<div style="font-size:12px;font-weight:900;margin:12px 0 4px;">🎨 內建預設角色</div>
+      <div class="avatar-lib-grid">${GAME_DATA.DEFAULT_AVATARS.map((url, idx) => `
+        <div class="avatar-lib-item" data-def-idx="${idx}">
+          <img src="${url}" alt="default" />
+          <span>預設 #${idx + 1}</span>
+        </div>`).join('')}</div>`;
+
+    openModal('🖼️ 線上共享頭像庫', html, [
+      {
+        text: '📷 上傳新頭像並收錄',
+        cls: 'btn-gold',
+        onClick: () => triggerImageUpload((url) => {
+          const uploader = ($('online-name') && $('online-name').value.trim()) || '玩家';
+          Network.saveAvatarToLibrary(url, uploader);
+          if (onPick) onPick(url);
+          Board3D.showBanner('✅ 已套用並收錄至線上頭像庫！');
+        })
+      },
+      { text: '關閉', cls: 'btn-outline' }
+    ], true);
+
+    $('modal-body').querySelectorAll('[data-lib-idx]').forEach(el => {
+      el.onclick = () => {
+        const item = cloudList[parseInt(el.dataset.libIdx, 10)];
+        if (item && onPick) onPick(item.url);
+        SFX.click();
+        closeModal();
+        Board3D.showBanner('✅ 已從線上頭像庫套用頭像！');
+      };
+    });
+    $('modal-body').querySelectorAll('[data-def-idx]').forEach(el => {
+      el.onclick = () => {
+        const url = GAME_DATA.DEFAULT_AVATARS[parseInt(el.dataset.defIdx, 10)];
+        if (url && onPick) onPick(url);
+        SFX.click();
+        closeModal();
+      };
+    });
+  }
+
   // ========== 派對 BGM 與音效音量控制 ==========
   function syncAudioUI() {
     const s = SFX.getSettings();
@@ -539,7 +630,12 @@ window.Game = (function () {
     state.logs.unshift(`[R${state.round}] ${msg}`);
     if (state.logs.length > 40) state.logs.pop();
     const ticker = $('news-ticker');
-    if (ticker) ticker.textContent = msg;
+    if (ticker) {
+      ticker.textContent = msg;
+      ticker.classList.remove('ticker-pop');
+      void ticker.offsetWidth;
+      ticker.classList.add('ticker-pop');
+    }
   }
 
   function getNetWorth(p) {
@@ -821,11 +917,11 @@ window.Game = (function () {
       const img = new Image();
       img.onload = () => {
         const c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
+        c.width = 160; c.height = 160;
         const ctx = c.getContext('2d');
         const minS = Math.min(img.width, img.height);
-        ctx.drawImage(img, (img.width - minS) / 2, (img.height - minS) / 2, minS, minS, 0, 0, 256, 256);
-        uploadCallback(c.toDataURL('image/jpeg', 0.82));
+        ctx.drawImage(img, (img.width - minS) / 2, (img.height - minS) / 2, minS, minS, 0, 0, 160, 160);
+        uploadCallback(c.toDataURL('image/jpeg', 0.78));
       };
       img.src = reader.result;
     };
@@ -1644,7 +1740,13 @@ window.Game = (function () {
       checkBankruptcy(p, endTurn);
       return;
     }
-    resolveLanding(p);
+    try {
+      resolveLanding(p);
+    } catch (err) {
+      console.error('resolveLanding error:', err);
+      Board3D.showBanner('⚠️ 結算發生例外：' + err.message);
+      endTurn();
+    }
   }
 
   // ========== 格子結算 ==========
@@ -1989,29 +2091,59 @@ window.Game = (function () {
             openModal('🌀 傳送門瞬移', '<p>你擁有複數傳送門，是否立刻瞬移？</p>', btns, false);
             return;
           }
-        } else if (bs.level < 5 && !bs.mortgaged) {
-          const nextLvl = bs.level + 1;
-          const cost = getUpgradeCost(tile, nextLvl);
-          const groupOk = nextLvl <= 3 || countSameGroupOwned(p.id, tile.group) >= 2;
+        } else if (tile.type === 'prop' && bs.level < 5 && !bs.mortgaged) {
+          // 踩回自己的地產：可不限次數連續蓋房升級直至 Lv.5（只要現金足夠）！
           if (p.isAI) {
-            if (groupOk && p.cash >= cost + 1200) upgradeTile(p, tile.id);
+            while (bs.level < 5) {
+              const c = getUpgradeCost(tile, bs.level + 1);
+              if (p.cash >= c + 1200) upgradeTile(p, tile.id);
+              else break;
+            }
             endTurn();
             return;
           }
-          if (groupOk && p.cash >= cost) {
+          const openMultiUpgrade = () => {
+            if (!state || state.finished) return;
+            const curLv = bs.level || 0;
+            if (curLv >= 5) {
+              pushBroadcast('🏰', `${p.name} 將 ${tile.name} 蓋到滿等 Lv.5！`, '已達最高建築等級！', 'gain');
+              endTurn();
+              return;
+            }
+            const nextLvl = curLv + 1;
+            const cost = getUpgradeCost(tile, nextLvl);
+            const canAfford = p.cash >= cost;
+            const upgExtra = `<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;padding:4px 2px;">
+              <span>目前等級：Lv.${curLv} → <strong style="color:#f59e0b;">Lv.${nextLvl}</strong>（本回合不限次數連蓋）</span>
+              <span>現金：${fmt(p.cash)}</span>
+            </div>`;
+            const btns = [];
+            if (canAfford) {
+              btns.push({
+                text: `🏗️ 蓋房升級 Lv.${nextLvl} (${fmt(cost)})`,
+                cls: 'btn-gold',
+                close: false,
+                onClick: () => {
+                  upgradeTile(p, tile.id);
+                  openMultiUpgrade();
+                }
+              });
+            }
+            btns.push({
+              text: curLv > 0 ? '✅ 完成蓋房・結束回合' : '先不蓋房',
+              cls: 'btn-outline',
+              onClick: endTurn
+            });
             openTimedModal(
-              `🏗️ 升級建築：${tile.name}`,
-              `<p>目前等級：Lv.${bs.level} → <strong>Lv.${nextLvl}</strong></p>
-               <p>施工費用：<strong>${fmt(cost)}</strong></p>`,
-              [
-                { text: `🏗️ 立刻升級 (${fmt(cost)})`, cls: 'btn-gold', onClick: () => { upgradeTile(p, tile.id); endTurn(); } },
-                { text: '先不要', cls: 'btn-outline', onClick: endTurn }
-              ],
+              `🏗️ 回到自家領地・自由連蓋：${tile.name}`,
+              buildDeedCardHtml(tile, upgExtra),
+              btns,
               25,
               endTurn
             );
-            return;
-          }
+          };
+          openMultiUpgrade();
+          return;
         }
         endTurn();
         return;
@@ -3260,6 +3392,14 @@ window.Game = (function () {
     applyTheme(localStorage.getItem('monopoly_dark') === '1');
     const savedScale = parseInt(localStorage.getItem('monopoly_ui_scale') || '0', 10);
     applyUiScale(savedScale || (window.innerWidth >= 1024 ? 110 : 100));
+    const savedDevice = localStorage.getItem('monopoly_device_mode') || detectDefaultDeviceMode();
+    applyDeviceMode(savedDevice, false);
+    document.querySelectorAll('.device-tab').forEach(btn => {
+      btn.onclick = () => {
+        SFX.click();
+        applyDeviceMode(btn.dataset.device, true);
+      };
+    });
     Board3D.init($('game-canvas'), (tid) => openTileDeed(tid));
     Board3D.buildBoard(GAME_DATA.buildBranchingMap(60));
     renderLobbyPlayers();
@@ -3504,7 +3644,7 @@ window.Game = (function () {
               if (state.players[act.playerId]) state.players[act.playerId].pos = savedPos;
               rebuildAll3DState();
               isBusy = false;
-              if (state.turnIndex !== prevTurn || canControlCurrentTurn()) {
+              if (state.turnIndex !== prevTurn) {
                 startTurn();
               } else {
                 renderHUD();
@@ -3569,8 +3709,17 @@ window.Game = (function () {
       if (onlineAvEl) onlineAvEl.src = url;
       if (Network.isOnline()) Network.updateMyAvatar(url).catch(() => {});
     };
-    if (onlineAvEl) onlineAvEl.onclick = () => triggerImageUpload(setOnlineAvatar);
-    if ($('btn-online-upload-avatar')) $('btn-online-upload-avatar').onclick = () => triggerImageUpload(setOnlineAvatar);
+    const uploadAndSaveOnlineAvatar = () => triggerImageUpload((url) => {
+      setOnlineAvatar(url);
+      Network.saveAvatarToLibrary(url, ($('online-name') && $('online-name').value.trim()) || '玩家');
+      Board3D.showBanner('✅ 頭像已上傳並收錄至線上頭像庫！');
+    });
+    if (onlineAvEl) onlineAvEl.onclick = () => openAvatarLibraryModal(setOnlineAvatar);
+    if ($('btn-online-upload-avatar')) $('btn-online-upload-avatar').onclick = uploadAndSaveOnlineAvatar;
+    if ($('btn-online-avatar-lib')) $('btn-online-avatar-lib').onclick = () => openAvatarLibraryModal(setOnlineAvatar);
+    if ($('btn-local-avatar-lib')) $('btn-local-avatar-lib').onclick = () => openAvatarLibraryModal((url) => {
+      if (lobbyPlayers[0]) { lobbyPlayers[0].avatar = url; renderLobbyPlayers(); }
+    });
     if ($('btn-online-cycle-avatar')) $('btn-online-cycle-avatar').onclick = () => {
       SFX.click();
       myOnlineAvatarIdx = (myOnlineAvatarIdx + 1) % GAME_DATA.DEFAULT_AVATARS.length;
@@ -3758,24 +3907,9 @@ window.Game = (function () {
       renderHUD();
     };
     $('btn-upgrade-quick').onclick = () => {
-      if (!state || state.finished) return;
-      if (Network.isOnline() && !canControlCurrentTurn()) {
-        Board3D.showBanner('⏳ 輪到你的回合才能蓋房升級！');
-        return;
-      }
+      if (!state) return;
       const me = state.players[viewerId];
-      if (!me || me.bankrupt) return;
-      const upgradable = Object.entries(state.boardState).filter(([tid, bs]) => bs && bs.owner === me.id && (bs.level || 0) < 5 && !bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop');
-      if (upgradable.length === 0) { Board3D.showBanner('目前沒有可升級的地產！'); return; }
-      openModal('🏠 快速升級名下地產', '<p>點選要升級的地產：</p>', upgradable.map(([tid, bs]) => {
-        const t = state.tiles[tid];
-        const cost = getUpgradeCost(t, bs.level + 1);
-        return {
-          text: `${t.name} Lv.${bs.level}→${bs.level + 1} (${fmt(cost)})`,
-          cls: 'btn-gold',
-          onClick: () => { upgradeTile(me, parseInt(tid, 10)); renderHUD(); syncCloud(); }
-        };
-      }), true);
+      if (me) openTileDeed(me.pos);
     };
 
     $('btn-drawer').onclick = () => { $('drawer-overlay').classList.remove('hidden'); renderDrawer(); };
@@ -3810,6 +3944,16 @@ window.Game = (function () {
 
     $('btn-more').onclick = () => {
       openModal(`⚙️ 更多選項（${GAME_DATA.APP_VERSION}）`, `<p>目前版本：<strong>${GAME_DATA.APP_VERSION}</strong>｜隨時調整效能、查圖鑑或結束本局。</p>`, [
+        {
+          text: `📱 切換裝置介面（目前：${currentDeviceMode === 'mobile-portrait' ? '手機豎屏' : (currentDeviceMode === 'mobile-landscape' ? '手機橫屏' : 'PC電腦')}）`,
+          cls: 'btn-primary',
+          onClick: () => {
+            const order = ['mobile-portrait', 'mobile-landscape', 'pc'];
+            const next = order[(order.indexOf(currentDeviceMode) + 1) % order.length];
+            applyDeviceMode(next, true);
+          }
+        },
+        { text: '🌙 切換深色／淺色主題', cls: 'btn-outline', onClick: toggleTheme },
         { text: '🎵 音樂與音效音量', cls: 'btn-outline', onClick: openAudioSettingsModal },
         {
           text: animSpeedMode === 'slow' ? '🐢 演出速度：超慢清晰（點擊切換）' : (animSpeedMode === 'fast' ? '🐇 演出速度：快速（點擊切換）' : '🚶 演出速度：舒適慢速（點擊切換）'),
