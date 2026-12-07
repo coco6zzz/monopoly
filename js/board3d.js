@@ -17,6 +17,7 @@ window.Board3D = (function () {
   let tileSize = 2.2;
   let darkMode = false;
   let powerSave = false;
+  let animSpeedMul = 1.0; // 1.0 = 標準舒適慢速, 1.35 = 慢速清晰, 0.65 = 快速
   let onTileClickCb = null;
 
   // 360° 球面軌道攝影機參數
@@ -108,6 +109,9 @@ window.Board3D = (function () {
     if (!scene) return;
     scene.background = new THREE.Color(darkMode ? 0x0b152b : 0xf6efe0);
   }
+
+  function setAnimSpeed(mul) { animSpeedMul = Math.max(0.5, Math.min(2.0, Number(mul) || 1.0)); }
+  function getAnimSpeed() { return animSpeedMul; }
 
   function setPowerSave(enabled) {
     powerSave = Boolean(enabled);
@@ -1496,7 +1500,7 @@ window.Board3D = (function () {
         SFX.step();
 
         runningAnimations.push({
-          t: 0, dur: 0.22,
+          t: 0, dur: 0.36 * animSpeedMul,
           update(k) {
             obj.position.lerpVectors(start, end, k);
             obj.position.y = 0.16 + Math.sin(k * Math.PI) * 1.1;
@@ -1563,7 +1567,7 @@ window.Board3D = (function () {
       setTimeout(() => {
         wrap.remove();
         resolve();
-      }, 1200);
+      }, Math.round(1800 * animSpeedMul));
     });
   }
 
@@ -1810,7 +1814,7 @@ window.Board3D = (function () {
       const e2 = getDiceEuler(d2 || 1);
 
       runningAnimations.push({
-        t: 0, dur: 0.72,
+        t: 0, dur: 1.15 * animSpeedMul,
         update(k) {
           const spin = (1 - k) * Math.PI * 6;
           const bounce = Math.abs(Math.sin(k * Math.PI * 2.5)) * (1 - k) * 3.4;
@@ -1828,7 +1832,7 @@ window.Board3D = (function () {
             dice2.position.y = 0.8;
             dice2.rotation.copy(e2);
           }
-          resolve();
+          setTimeout(resolve, Math.round(520 * animSpeedMul));
         }
       });
     });
@@ -2075,7 +2079,7 @@ window.Board3D = (function () {
     div.className = 'fx-banner';
     div.textContent = text;
     layer.appendChild(div);
-    setTimeout(() => div.remove(), 2300);
+    setTimeout(() => div.remove(), 3400);
   }
 
   function spawnBarrage(text) {
@@ -2358,6 +2362,6 @@ window.Board3D = (function () {
     updateHouse, setDroppedBread, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer,
     animatePlayerMove, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
-    setTheme, setPowerSave, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
+    setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };
 })();

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v2.0.0" />
+  <link rel="stylesheet" href="css/style.css?v=v2.1.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v2.0.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v2.1.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -142,6 +142,7 @@
           <label class="toggle-chip"><input type="checkbox" id="opt-auction" /> 🔨 棄買開啟 8 秒拍賣</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-worldline" /> 🌀 每 3 回合世界線突變</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-roles" /> 🎭 暗黑隱藏身分</label>
+          <label class="toggle-chip" style="border-color:#e74c3c;"><input type="checkbox" id="opt-dev-mode" /> 🛠️ 開發者測試模式</label>
         </div>
       </div>
 
@@ -203,6 +204,12 @@
       </div>
       <div style="width:80px;" class="desktop-spacer"></div>
     </div>
+
+    <!-- 醒目事件與收支即時播報牆 -->
+    <div id="broadcast-feed" class="broadcast-feed"></div>
+
+    <!-- 開發者模式懸浮控制台按鈕 -->
+    <button id="btn-dev-panel" class="btn-dev-float hidden" title="開啟開發者除錯面板">🛠️ 開發者</button>
 
     <!-- 左側：快捷吐槽彈幕列 -->
     <div id="barrage-dock">
@@ -307,11 +314,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v2.0.0"></script>
-  <script src="js/data.js?v=v2.0.0"></script>
-  <script src="js/audio.js?v=v2.0.0"></script>
-  <script src="js/board3d.js?v=v2.0.0"></script>
-  <script src="js/network.js?v=v2.0.0"></script>
-  <script src="js/game.js?v=v2.0.0"></script>
+  <script src="js/config.js?v=v2.1.0"></script>
+  <script src="js/data.js?v=v2.1.0"></script>
+  <script src="js/audio.js?v=v2.1.0"></script>
+  <script src="js/board3d.js?v=v2.1.0"></script>
+  <script src="js/network.js?v=v2.1.0"></script>
+  <script src="js/game.js?v=v2.1.0"></script>
 </body>
 </html>

@@ -888,3 +888,94 @@ html.ui-scale-130 #game-hud, html.ui-scale-130 #modal-overlay, html.ui-scale-130
   .news-ticker { font-size: 11px; padding: 3px 8px; }
   #cam-orbit-pad button { width: 38px; height: 38px; font-size: 14px; }
 }
+
+/* =========================================================
+   v2.1.0 開發者模式・醒目收支與事件播報牆・動畫節奏優化
+   ========================================================= */
+.broadcast-feed {
+  position: fixed;
+  top: calc(max(8px, env(safe-area-inset-top)) + 106px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  z-index: 32;
+  pointer-events: none;
+}
+.bc-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: rgba(14, 22, 44, 0.92);
+  color: #fff8e7;
+  border: 2px solid #ffd766;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  animation: bcSlideIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.bc-card.fade-out {
+  animation: bcFadeOut 0.45s ease forwards;
+}
+.bc-card.tone-gain { border-color: #2ecc71; background: linear-gradient(135deg, rgba(16, 48, 34, 0.94), rgba(14, 24, 44, 0.94)); }
+.bc-card.tone-loss { border-color: #ff5e5e; background: linear-gradient(135deg, rgba(58, 18, 24, 0.94), rgba(14, 24, 44, 0.94)); }
+.bc-card.tone-event { border-color: #a29bfe; background: linear-gradient(135deg, rgba(36, 22, 68, 0.94), rgba(14, 24, 44, 0.94)); }
+.bc-icon { font-size: 26px; flex-shrink: 0; }
+.bc-text { flex: 1; min-width: 0; }
+.bc-title { font-size: 14px; font-weight: 900; line-height: 1.25; }
+.bc-detail { font-size: 12px; color: #d0dcf2; margin-top: 2px; font-weight: 600; }
+.bc-amount {
+  font-size: 17px; font-weight: 900; flex-shrink: 0;
+  padding: 3px 9px; border-radius: 999px;
+}
+.bc-amount.pos { background: rgba(46, 204, 113, 0.22); color: #55efc4; }
+.bc-amount.neg { background: rgba(255, 94, 94, 0.24); color: #ff8787; }
+
+.btn-dev-float {
+  position: fixed;
+  left: 8px;
+  top: calc(50% - 62px);
+  z-index: 26;
+  pointer-events: auto;
+  background: linear-gradient(135deg, #e74c3c, #9b59b6);
+  color: #fff;
+  border: 2px solid #fff3c4;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(231, 76, 60, 0.45);
+}
+.dev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.dev-section {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--panel-item);
+  border: 1px solid var(--glass-border);
+  margin-bottom: 10px;
+}
+.dev-section h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--gold-2);
+}
+
+@keyframes bcSlideIn {
+  from { opacity: 0; transform: translateY(-14px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes bcFadeOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-10px) scale(0.96); }
+}

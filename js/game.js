@@ -17,6 +17,8 @@ window.Game = (function () {
   let viewerId = 0;       // 當前獨立視角玩家索引
   let hideMyInfo = false; // 防偷窺暫時遮蔽
   let powerSave = false;
+  let devMode = false;
+  let animSpeedMode = 'normal'; // 'slow' (1.35) | 'normal' (1.0) | 'fast' (0.65)
   let turnTimerId = null;
   let turnTimeLeft = 0;
   let isBusy = false;
@@ -135,6 +137,169 @@ window.Game = (function () {
       syncAudioUI();
     };
   }
+  // ========== 醒目事件與收支播報牆 ==========
+  function pushBroadcast(icon, title, detail = '', tone = 'info', amount = null) {
+    const box = $('broadcast-feed');
+    if (!box) return;
+    // 最多同時顯示 3 則，避免擋住棋盤
+    while (box.children.length >= 3) {
+      box.removeChild(box.firstChild);
+    }
+    const card = document.createElement('div');
+    card.className = `bc-card tone-${tone}`;
+    let amtHtml = '';
+    if (amount != null && amount !== 0) {
+      const isPos = amount > 0;
+      amtHtml = `<div class="bc-amount ${isPos ? 'pos' : 'neg'}">${isPos ? '+' : '-'}${fmt(Math.abs(amount))}</div>`;
+    }
+    card.innerHTML = `
+      <div class="bc-icon">${icon}</div>
+      <div class="bc-text">
+        <div class="bc-title">${title}</div>
+        ${detail ? `<div class="bc-detail">${detail}</div>` : ''}
+      </div>
+      ${amtHtml}
+    `;
+    box.appendChild(card);
+    const stayMs = Math.round(4000 * Board3D.getAnimSpeed());
+    setTimeout(() => {
+      card.classList.add('fade-out');
+      setTimeout(() => card.remove(), 450);
+    }, stayMs);
+  }
+
+  function updateDevFloatBtn() {
+    const btn = $('btn-dev-panel');
+    if (btn) btn.classList.toggle('hidden', !devMode || !state);
+  }
+
+  // ========== 開發者測試模式控制台 ==========
+  function openDevPanel() {
+    if (!state) return;
+    const pOpts = state.players.map(p => `<option value="${p.id}" ${p.id === state.turnIndex ? 'selected' : ''}>#${p.id} ${p.name} (${fmt(p.cash)})</option>`).join('');
+    const tOpts = state.tiles.map(t => `<option value="${t.id}">#${t.id} ${t.icon} ${t.name}</option>`).join('');
+    const evOpts = GAME_DATA.EVENTS.map(e => `<option value="${e.id}">#${e.id} ${e.icon} ${e.name}</option>`).join('');
+    const itOpts = GAME_DATA.ITEMS.map(it => `<option value="${it.id}">${it.name}（${it.type}）</option>`).join('');
+    const wlOpts = GAME_DATA.WORLDLINES.map(w => `<option value="${w.id}" ${w.id === state.worldline ? 'selected' : ''}>${w.name}</option>`).join('');
+
+    const html = `
+      <div class="dev-section">
+        <h4>👤 選擇測試目標玩家</h4>
+        <select id="dev-target-player" style="width:100%;padding:7px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${pOpts}</select>
+        <div class="dev-grid">
+          <button class="btn btn-xs btn-success" id="dev-cash-p1k">💰 +$1,000</button>
+          <button class="btn btn-xs btn-success" id="dev-cash-p5k">💰 +$5,000</button>
+          <button class="btn btn-xs btn-danger" id="dev-cash-m1k">💸 -$1,000</button>
+          <button class="btn btn-xs btn-danger" id="dev-cash-neg">💀 設為 -$500</button>
+        </div>
+      </div>
+
+      <div class="dev-section">
+        <h4>🎲 指定擲骰步數 / 瞬移測試</h4>
+        <div class="inline-row" style="margin-bottom:6px;">
+          <input id="dev-dice-steps" type="number" min="1" max="12" value="3" style="width:70px;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);" />
+          <button class="btn btn-xs btn-gold" id="dev-force-roll">🎲 強制當前玩家走此步數</button>
+        </div>
+        <div class="inline-row">
+          <select id="dev-tile-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${tOpts}</select>
+          <button class="btn btn-xs btn-primary" id="dev-teleport">🚀 瞬移並觸發</button>
+        </div>
+      </div>
+
+      <div class="dev-section">
+        <h4>🎴 觸發任意事件卡 / 🎒 領取任意道具</h4>
+        <div class="inline-row" style="margin-bottom:6px;">
+          <select id="dev-ev-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${evOpts}</select>
+          <button class="btn btn-xs btn-gold" id="dev-run-ev">⚡ 觸發事件</button>
+        </div>
+        <div class="inline-row">
+          <select id="dev-it-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${itOpts}</select>
+          <button class="btn btn-xs btn-primary" id="dev-give-it">🎁 給予道具</button>
+        </div>
+      </div>
+
+      <div class="dev-section">
+        <h4>⚙️ 全場回合・聚富第・世界線控制</h4>
+        <div class="dev-grid" style="margin-bottom:6px;">
+          <button class="btn btn-xs btn-outline" id="dev-round-plus">📅 回合 +1</button>
+          <button class="btn btn-xs btn-outline" id="dev-round-minus">📅 回合 -1</button>
+          <button class="btn btn-xs btn-gold" id="dev-vault-plus">✨ 聚富第 +$2,000</button>
+          <button class="btn btn-xs btn-danger" id="dev-next-turn">⏭️ 強制換下一人</button>
+        </div>
+        <div class="inline-row">
+          <select id="dev-wl-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${wlOpts}</select>
+          <button class="btn btn-xs btn-primary" id="dev-set-wl">🌀 切換世界線</button>
+        </div>
+      </div>`;
+
+    openModal('🛠️ 開發者除錯控制台', html, [{ text: '關閉', cls: 'btn-outline' }], true);
+
+    const getTarget = () => state.players[parseInt($('dev-target-player').value, 10)] || state.players[0];
+
+    $('dev-cash-p1k').onclick = () => { const t = getTarget(); t.cash += 1000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試加錢', 'gain', 1000); renderHUD(); syncCloud(); };
+    $('dev-cash-p5k').onclick = () => { const t = getTarget(); t.cash += 5000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試加錢', 'gain', 5000); renderHUD(); syncCloud(); };
+    $('dev-cash-m1k').onclick = () => { const t = getTarget(); t.cash -= 1000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試扣錢', 'loss', -1000); renderHUD(); syncCloud(); };
+    $('dev-cash-neg').onclick = () => { const t = getTarget(); t.cash = -500; closeModal(); renderHUD(); checkBankruptcy(t, () => { renderHUD(); syncCloud(); }); };
+
+    $('dev-force-roll').onclick = () => {
+      const steps = Math.max(1, Math.min(12, parseInt($('dev-dice-steps').value, 10) || 1));
+      closeModal();
+      isBusy = false;
+      doRollDice(steps);
+    };
+
+    $('dev-teleport').onclick = () => {
+      const t = getTarget();
+      const tid = parseInt($('dev-tile-sel').value, 10) || 0;
+      t.pos = tid;
+      Board3D.syncPlayers(state.players);
+      Board3D.highlightTile(tid);
+      closeModal();
+      pushBroadcast('🚀', `開發者瞬移：${t.name}`, `傳送至 #${tid} ${state.tiles[tid].name}`, 'event');
+      renderHUD();
+      resolveLanding(t);
+    };
+
+    $('dev-run-ev').onclick = () => {
+      const t = getTarget();
+      const evId = parseInt($('dev-ev-sel').value, 10);
+      const ev = GAME_DATA.EVENTS.find(e => e.id === evId);
+      if (!ev) return;
+      closeModal();
+      SFX.fanfare();
+      Board3D.playDrawCardAnim('event', ev.icon || '🎴', ev.name).then(() => {
+        emitFx({ kind: 'event', eventId: ev.id, actorName: t.name, tileId: t.pos });
+        pushBroadcast(ev.icon || '🎴', `開發者觸發事件：${ev.name}`, ev.desc, 'event');
+        executeEvent(ev, t, () => { renderHUD(); syncCloud(); });
+      });
+    };
+
+    $('dev-give-it').onclick = () => {
+      const t = getTarget();
+      const itId = $('dev-it-sel').value;
+      const it = GAME_DATA.ITEMS.find(x => x.id === itId);
+      if (!it) return;
+      addItemToPlayer(t, it.id);
+      pushBroadcast('🎁', `開發者發放道具給 ${t.name}`, `獲得【${it.name}】`, 'gain');
+      renderHUD();
+      syncCloud();
+    };
+
+    $('dev-round-plus').onclick = () => { state.round++; pushBroadcast('📅', '開發者調整回合', `目前為第 ${state.round} 回合`, 'info'); renderHUD(); syncCloud(); };
+    $('dev-round-minus').onclick = () => { state.round = Math.max(1, state.round - 1); pushBroadcast('📅', '開發者調整回合', `目前為第 ${state.round} 回合`, 'info'); renderHUD(); syncCloud(); };
+    $('dev-vault-plus').onclick = () => { state.vault += 2000; pushBroadcast('✨', '聚富第金庫加碼', `目前累積 ${fmt(state.vault)}`, 'gain', 2000); renderHUD(); syncCloud(); };
+    $('dev-next-turn').onclick = () => { closeModal(); isBusy = false; endTurn(); };
+    $('dev-set-wl').onclick = () => {
+      const wl = GAME_DATA.WORLDLINES.find(w => w.id === $('dev-wl-sel').value);
+      if (wl) {
+        state.worldline = wl.id;
+        pushBroadcast('🌀', `世界線切換：${wl.name}`, wl.desc, 'event');
+        renderHUD();
+        syncCloud();
+      }
+    };
+  }
+
 
 
   let rollCalloutTimer = null;
@@ -579,14 +744,20 @@ window.Game = (function () {
       viewerId = firstHuman >= 0 ? firstHuman : 0;
     }
 
+    devMode = Boolean($('opt-dev-mode') && $('opt-dev-mode').checked);
     enterGameScreen();
+    renderHUD();
     syncCloud();
-    startTurn();
+    // 回合結束前保留 1 秒緩衝，讓大家看清楚剛剛發生的收支與事件再換下一位！
+    setTimeout(() => {
+      if (state && !state.finished) startTurn();
+    }, Math.round(1050 * Board3D.getAnimSpeed()));
   }
 
   function enterGameScreen() {
     $('lobby-screen').classList.add('hidden');
     $('game-hud').classList.remove('hidden');
+    updateDevFloatBtn();
     Board3D.clearVictoryPodium();
     Board3D.setMapTheme(state.mapTheme || 'classic');
     Board3D.buildBoard(state.tiles);
@@ -661,6 +832,8 @@ window.Game = (function () {
     $('online-room-info').innerHTML = '';
     $('btn-copy-invite').classList.add('hidden');
     $('game-hud').classList.add('hidden');
+    if ($('btn-dev-panel')) $('btn-dev-panel').classList.add('hidden');
+    if ($('broadcast-feed')) $('broadcast-feed').innerHTML = '';
     Board3D.clearVictoryPodium();
     $('lobby-screen').classList.remove('hidden');
     Board3D.showBanner('🏠 已結束遊戲並返回大廳');
@@ -889,7 +1062,7 @@ window.Game = (function () {
       setTimeout(() => {
         if (!state || state.finished) return;
         doRollDice();
-      }, 950);
+      }, Math.round(1600 * Board3D.getAnimSpeed()));
     }
   }
 
@@ -1024,6 +1197,7 @@ window.Game = (function () {
           p.cash += salary;
           SFX.coin();
           addLog(`💰 ${p.name} 經過發薪日，領取薪水 ${fmt(salary)}！`);
+          pushBroadcast('💰', `${p.name} 經過發薪日！`, '領取基本薪水', 'gain', salary);
         }
       }
       if (state.droppedBreads[stepIdx]) {
@@ -1138,6 +1312,7 @@ window.Game = (function () {
       SFX.coin();
       Board3D.showBanner(`💰 精準停在起點！爽領 ${fmt(bonus)}！`);
       addLog(`💰 ${p.name} 剛好停在發薪日，領取薪水＋加班費 ${fmt(bonus)}！`);
+      pushBroadcast('💰', `${p.name} 精準停在起點！`, '領取薪水＋加班費', 'gain', bonus);
       endTurn();
       return;
     }
@@ -1174,6 +1349,7 @@ window.Game = (function () {
       SFX.pay();
       Board3D.showBanner(`💸 繳交 ${tile.name} ${fmt(tax)}！`);
       addLog(`💸 ${p.name} 繳納 ${tile.name} ${fmt(tax)}（70% 匯入聚富第）！`);
+      pushBroadcast('💸', `${p.name} 繳納 ${tile.name}`, '70% 已匯入聚富第金庫', 'loss', -tax);
       checkBankruptcy(p, endTurn);
       return;
     }
@@ -1185,6 +1361,7 @@ window.Game = (function () {
       SFX.fanfare();
       emitFx({ kind: 'special', fxType: 'vault', label: `✨ ${p.name} 抱走聚富第 ${fmt(prize)}！`, fromTile: p.pos });
       addLog(`✨ ${p.name} 踩中【聚富第】抱走全部金庫 ${fmt(prize)}，並額外獲得 1 個道具！`);
+      pushBroadcast('🏯', `${p.name} 踩中【聚富第】大爆發！`, '抱走全部金庫＋隨機道具 1 個', 'gain', prize);
       giveRandomItem(p);
       endTurn();
       return;
@@ -1354,6 +1531,7 @@ window.Game = (function () {
               owner.cash += finalRent;
               owner.stats.rentGot += finalRent;
               addLog(`💸 ${p.name} 踩到 ${owner.name} 的 ${tile.name}，支付過路費 ${fmt(finalRent)}！`);
+              pushBroadcast('💸', `${p.name} 支付過路費給 ${owner.name}`, `踩到 ${tile.name}`, 'loss', -finalRent);
             }
           }
           if (tile.group === 'nangong' && isGroupMonopoly(owner.id, 'nangong')) {
@@ -1433,6 +1611,7 @@ window.Game = (function () {
     Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null);
     emitFx({ kind: 'special', fxType: 'buy', fromTile: tileId });
     addLog(`🏠 ${p.name} 以 ${fmt(cost)} 買下了 ${state.tiles[tileId].name}！`);
+    pushBroadcast('🏠', `${p.name} 買下 ${state.tiles[tileId].name}`, '成為新地主！', 'loss', -cost);
   }
 
   function upgradeTile(p, tileId) {
@@ -1446,6 +1625,7 @@ window.Game = (function () {
     SFX.build();
     Board3D.updateHouse(tileId, bs.level, p.color);
     addLog(`🏗️ ${p.name} 將 ${tile.name} 升級為 Lv.${bs.level} 建築！`);
+    pushBroadcast('🏗️', `${p.name} 升級 ${tile.name}`, `建築升至 Lv.${bs.level}`, 'loss', -cost);
   }
 
   async function sendToJail(p) {
@@ -1624,6 +1804,7 @@ window.Game = (function () {
     await Board3D.playDrawCardAnim('event', ev.icon || '🎴', ev.name);
     emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
     addLog(`🎴 ${p.name} 抽中事件【${ev.icon} ${ev.name}】`);
+    pushBroadcast(ev.icon || '🎴', `${p.name} 觸發事件：${ev.name}`, ev.desc, 'event');
 
     if (p.isAI) {
       Board3D.showBanner(`${ev.icon} ${p.name}：${ev.name}`);
@@ -2463,7 +2644,8 @@ window.Game = (function () {
         if (firstEnter) {
           isBusy = false;
           if (state.lastAction && state.lastAction.id) lastPlayedActionId = state.lastAction.id;
-          enterGameScreen();
+          devMode = Boolean($('opt-dev-mode') && $('opt-dev-mode').checked);
+    enterGameScreen();
           startTurn();
         } else {
           const act = state.lastAction;
@@ -2736,9 +2918,29 @@ window.Game = (function () {
       );
     };
 
+    if ($('btn-dev-panel')) $('btn-dev-panel').onclick = () => { SFX.click(); openDevPanel(); };
+
     $('btn-more').onclick = () => {
       openModal(`⚙️ 更多選項（${GAME_DATA.APP_VERSION}）`, `<p>目前版本：<strong>${GAME_DATA.APP_VERSION}</strong>｜隨時調整效能、查圖鑑或結束本局。</p>`, [
         { text: '🎵 音樂與音效音量', cls: 'btn-outline', onClick: openAudioSettingsModal },
+        {
+          text: animSpeedMode === 'slow' ? '🐢 演出速度：超慢清晰（點擊切換）' : (animSpeedMode === 'fast' ? '🐇 演出速度：快速（點擊切換）' : '🚶 演出速度：舒適慢速（點擊切換）'),
+          cls: 'btn-outline',
+          onClick: () => {
+            if (animSpeedMode === 'normal') { animSpeedMode = 'slow'; Board3D.setAnimSpeed(1.35); Board3D.showBanner('🐢 已切換為超慢清晰演出速度'); }
+            else if (animSpeedMode === 'slow') { animSpeedMode = 'fast'; Board3D.setAnimSpeed(0.65); Board3D.showBanner('🐇 已切換為快速演出速度'); }
+            else { animSpeedMode = 'normal'; Board3D.setAnimSpeed(1.0); Board3D.showBanner('🚶 已切換為舒適慢速演出速度'); }
+          }
+        },
+        {
+          text: devMode ? '🛠️ 開發者模式：已開啟（點擊關閉）' : '🛠️ 開啟開發者測試模式',
+          cls: devMode ? 'btn-danger' : 'btn-primary',
+          onClick: () => {
+            devMode = !devMode;
+            updateDevFloatBtn();
+            Board3D.showBanner(devMode ? '🛠️ 已開啟開發者模式（點擊左側按鈕開啟面板）' : '🛠️ 已關閉開發者模式');
+          }
+        },
         { text: '📢 查看更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
         { text: '📖 完整圖鑑 (27事件/10道具)', cls: 'btn-primary', onClick: openEncyclopedia },
         {
