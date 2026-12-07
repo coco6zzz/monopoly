@@ -16,7 +16,9 @@ window.Board3D = (function () {
   let sideCount = 9;
   let mainRingCount = 32;
   let ringRadius = 13.4;
-  let tileSize = 2.2;
+  let tileSize = 3.0;
+  let viewerPlayerId = 0;
+  let myRadarRing = null;
   let darkMode = false;
   let powerSave = false;
   let animSpeedMul = 1.25; // 1.25 = 舒適慢速清晰, 1.6 = 超慢清晰, 0.75 = 快速
@@ -53,7 +55,7 @@ window.Board3D = (function () {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf6efe0);
 
-    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 380);
+    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 460);
     renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: false });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -115,7 +117,7 @@ window.Board3D = (function () {
     const halfSpan = ringRadius + 6.2;
     const distH = (halfSpan / Math.tan(hFov / 2)) * (aspect < 0.75 ? 1.16 : 1.06);
     const distV = (halfSpan / Math.tan(vFov / 2)) * (aspect < 0.75 ? 1.26 : 1.04);
-    return Math.max(26, Math.min(125, Math.max(distH, distV)));
+    return Math.max(30, Math.min(155, Math.max(distH, distV)));
   }
 
   function setTheme(isDark) {
@@ -150,56 +152,46 @@ window.Board3D = (function () {
     return new THREE.Vector3(x, 0, z);
   }
 
-  // 512x512 超高對比不反光土地貼圖（深色標題膠囊＋超大亮白/金字，遠近都一清二楚）
+  // 512x512 清新高對比大字地塊貼圖（溫潤象牙底＋深墨藍粗體字，完全不用白字，遠近都超清晰！）
   function makeTileTexture(tile, ownerColor, customImg, ownerName = '', level = 0) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
     const bandColor = GAME_DATA.GROUP_COLORS[tile.group] || '#f39c12';
 
-    // 1. 溫潤低反光底色
-    ctx.fillStyle = '#f8f0dc';
+    // 1. 清新柔和象牙漸層底色
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
+    bgGrad.addColorStop(0, '#fffef9');
+    bgGrad.addColorStop(1, '#f3ebd8');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 512, 512);
 
     if (customImg && customImg.complete) {
       ctx.drawImage(customImg, 0, 0, 512, 512);
-      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillStyle = 'rgba(255,255,255,0.32)';
       ctx.fillRect(0, 0, 512, 512);
     }
 
-    // 2. 頂部高飽和色帶 (46% 高度)
+    // 2. 頂部清新色系飾條 (高度 42px)
     ctx.fillStyle = bandColor;
-    ctx.fillRect(0, 0, 512, 232);
+    ctx.fillRect(0, 0, 512, 46);
 
-    // 3. 深邃黑藍圓角標題膠囊（徹底解決白字反光看不清的問題！）
-    ctx.fillStyle = 'rgba(13, 19, 34, 0.90)';
+    // 3. 標題區：明亮純白圓角卡片＋深墨藍粗體字（絕不使用白字，超高對比最耐看！）
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.roundRect(24, 24, 464, 186, 26);
+    ctx.roundRect(22, 56, 468, 168, 22);
     ctx.fill();
     ctx.lineWidth = 6;
-    ctx.strokeStyle = '#ffd766';
+    ctx.strokeStyle = bandColor;
     ctx.stroke();
 
-    // 4. 外框（地主買下時顯示超粗彩色邊框＋醒目地主名牌條！）
-    ctx.lineWidth = ownerColor ? 36 : 12;
-    ctx.strokeStyle = ownerColor || (tile.realm === 'rich' ? '#ffd700' : (tile.realm === 'hell' ? '#ff3b30' : '#b8862b'));
+    // 4. 外框（地主買下時顯示超粗代表色外框＋清楚的深字地主條）
+    ctx.lineWidth = ownerColor ? 32 : 12;
+    ctx.strokeStyle = ownerColor || (tile.realm === 'rich' ? '#e6a800' : (tile.realm === 'hell' ? '#d63031' : '#c99b42'));
     ctx.strokeRect(10, 10, 492, 492);
-    if (ownerColor && ownerName) {
-      ctx.fillStyle = ownerColor;
-      ctx.fillRect(24, 206, 464, 52);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(24, 206, 464, 52);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 34px "Noto Sans TC", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const lvTxt = level > 0 ? `・Lv.${level}` : '';
-      ctx.fillText(`🚩 ${ownerName}${lvTxt}`, 256, 233);
-    }
 
-    // 5. 標題超大粗體純白字
-    ctx.fillStyle = '#ffffff';
+    // 5. 地名超大深墨藍粗體字 (#101b33)
+    ctx.fillStyle = '#101b33';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const name = tile.name || '';
@@ -207,46 +199,63 @@ window.Board3D = (function () {
       const mid = Math.ceil(name.length / 2);
       const l1 = name.slice(0, mid);
       const l2 = name.slice(mid);
-      const fs = Math.max(l1.length, l2.length) >= 5 ? 62 : 72;
+      const fs = Math.max(l1.length, l2.length) >= 5 ? 64 : 74;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.fillText(l1, 256, 82);
-      ctx.fillText(l2, 256, 156);
+      ctx.fillText(l1, 256, 106);
+      ctx.fillText(l2, 256, 178);
     } else {
-      const fs = name.length <= 3 ? 86 : 74;
+      const fs = name.length <= 3 ? 88 : 76;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.fillText(name, 256, 118);
+      ctx.fillText(name, 256, 140);
     }
 
-    // 6. 中央高對比圖示
+    // 若有地主，印上高對比亮底深字地主條
+    if (ownerColor && ownerName) {
+      ctx.fillStyle = '#fff5cc';
+      ctx.fillRect(28, 228, 456, 48);
+      ctx.strokeStyle = ownerColor;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(28, 228, 456, 48);
+      ctx.fillStyle = '#101b33';
+      ctx.font = '900 32px "Noto Sans TC", sans-serif';
+      const lvTxt = level > 0 ? `・Lv.${level}` : '';
+      ctx.fillText(`🚩 ${ownerName}${lvTxt}`, 256, 253);
+    }
+
+    // 6. 中央超大圖示
     if (!customImg) {
+      const iconY = ownerColor && ownerName ? 334 : 316;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(256, 316, 66, 0, Math.PI * 2);
+      ctx.arc(256, iconY, 64, 0, Math.PI * 2);
       ctx.fill();
       ctx.lineWidth = 5;
       ctx.strokeStyle = bandColor;
       ctx.stroke();
-      ctx.font = '100px serif';
-      ctx.fillText(tile.icon || '🏠', 256, 322);
+      ctx.font = '96px serif';
+      ctx.fillText(tile.icon || '🏠', 256, iconY + 6);
     }
 
-    // 7. 底部深黑金字價格條
-    ctx.fillStyle = '#0d1322';
+    // 7. 底部清新暖金底＋深墨色粗體價格膠囊（不用白字！）
+    const tierObj = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
+    const pillBg = tierObj && tierObj.id === 'legendary'
+      ? '#ffd966'
+      : (tierObj && tierObj.id === 'premium' ? '#d9d2ff' : '#e6f2ff');
+    ctx.fillStyle = pillBg;
     ctx.beginPath();
-    ctx.roundRect(32, 398, 448, 90, 24);
+    ctx.roundRect(28, 404, 456, 84, 22);
     ctx.fill();
     ctx.lineWidth = 6;
-    ctx.strokeStyle = '#ffd766';
+    ctx.strokeStyle = '#1d2d50';
     ctx.stroke();
 
-    ctx.fillStyle = '#ffe58f';
-    ctx.font = '900 50px "Noto Sans TC", sans-serif';
-    const tierObj = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
+    ctx.fillStyle = '#101b33';
+    ctx.font = '900 48px "Noto Sans TC", sans-serif';
     const tierPrefix = tierObj ? `[${tierObj.short}] ` : '';
     const label = tile.price > 0
       ? `${tierPrefix}$${tile.price.toLocaleString()}`
       : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : (tile.type === 'jail' ? '⛓️ 小黑屋' : '⚡ 特殊格')));
-    ctx.fillText(label, 256, 445);
+    ctx.fillText(label, 256, 448);
 
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
@@ -323,7 +332,7 @@ window.Board3D = (function () {
     mapTiles = tiles;
     mainRingCount = tiles.filter(t => !t.isBranch).length || tiles.length;
     sideCount = mainRingCount >= 50 ? 15 : (mainRingCount >= 40 ? 11 : 9);
-    ringRadius = Math.max(13.4, (mainRingCount * 2.46) / (Math.PI * 2));
+    ringRadius = Math.max(17.5, (mainRingCount * 3.25) / (Math.PI * 2));
     camDist = computeFitDist();
     camPolar = getDefaultPolar();
 
@@ -362,7 +371,7 @@ window.Board3D = (function () {
     boardGroup.add(oceanMesh);
 
     // 2. 非四方格「八角星環 3D 浮空群島」主體（草地頂層＋錐形岩壁底層＋鎏金島緣）
-    const islandRadius = ringRadius + 6.4;
+    const islandRadius = ringRadius + 7.6;
     const groundGeo = new THREE.CylinderGeometry(islandRadius, islandRadius * 0.96, 0.7, 8);
     const groundMat = new THREE.MeshStandardMaterial({ color: tc.grass, roughness: 0.88 });
     const ground = new THREE.Mesh(groundGeo, groundMat);
@@ -380,7 +389,7 @@ window.Board3D = (function () {
     boardGroup.add(cliff);
 
     // 3. 外環西側「👼 天使富豪聖殿」與東側「😈 惡魔地獄熔岩殿」（完整實體場底＋建築模型＋動態 3D 天使惡魔角色！）
-    const outerR = ringRadius + 10.2;
+    const outerR = ringRadius + 12.2;
     angelGuardian = null;
     demonGuardian = null;
 
@@ -749,7 +758,7 @@ window.Board3D = (function () {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.6 });
     const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.9 });
 
-    const outerDecoR = ringRadius + 5.1;
+    const outerDecoR = ringRadius + 6.3;
     const decoSpots = [];
     for (let di = 0; di < 12; di++) {
       const a = (di / 12) * Math.PI * 2 + 0.18;
@@ -1438,6 +1447,154 @@ window.Board3D = (function () {
       rib1.position.y = 0.68; g.add(rib1);
       const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.08, 1.16), goldMat);
       rib2.position.y = 0.68; g.add(rib2);
+    } else if (n.includes('豆漿')) {
+      // 巷口豆漿店：暖白小店＋屋頂冒氣大碗公豆漿
+      const shop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.05), creamMat);
+      shop.position.y = 0.6; g.add(shop);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.35, 14), new THREE.MeshStandardMaterial({ color: 0xe67e22 }));
+      bowl.position.y = 1.25; g.add(bowl);
+      const milk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 14), creamMat);
+      milk.position.y = 1.44; g.add(milk);
+    } else if (n.includes('洗衣')) {
+      // 自助洗衣坊：淺藍屋身＋滾筒洗衣機圓窗
+      const shop = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 1.05), new THREE.MeshStandardMaterial({ color: 0x74b9ff }));
+      shop.position.y = 0.68; g.add(shop);
+      const drum = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 16), creamMat);
+      drum.position.set(0, 0.72, 0.56); g.add(drum);
+      landmarkAnimItems.push({ mesh: drum, kind: 'spinZ', speed: 3.0 });
+    } else if (n.includes('便利商店')) {
+      // 社畜便利商店：白底＋經典紅綠橘三色條紋招牌
+      const shop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.05, 1.05), creamMat);
+      shop.position.y = 0.68; g.add(shop);
+      [0xe74c3c, 0x2ecc71, 0xf39c12].forEach((c, i) => {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 1.1), new THREE.MeshStandardMaterial({ color: c }));
+        bar.position.y = 1.02 + i * 0.15; g.add(bar);
+      });
+    } else if (n.includes('夾娃娃')) {
+      // 夾娃娃機店：粉紅玻璃櫥窗＋裡面三隻圓球娃娃
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.45, 1.05), new THREE.MeshStandardMaterial({ color: 0xff76a8, transparent: true, opacity: 0.75 }));
+      cab.position.y = 0.88; g.add(cab);
+      [-0.3, 0, 0.3].forEach((dx, i) => {
+        const plush = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshStandardMaterial({ color: [0xffeaa7, 0x74b9ff, 0x55efc4][i] }));
+        plush.position.set(dx, 0.52, 0); g.add(plush);
+      });
+    } else if (n.includes('鹽酥雞')) {
+      // 南工街鹽酥雞：暖黃攤車＋金黃酥脆雞塊山
+      const cart = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.8, 1.0), new THREE.MeshStandardMaterial({ color: 0xe67e22 }));
+      cart.position.y = 0.55; g.add(cart);
+      const pile = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0xf4c430 }));
+      pile.position.y = 1.25; g.add(pile);
+    } else if (n.includes('手搖飲')) {
+      // 南工街手搖飲：巨型珍奶杯建築＋粗黑吸管
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 1.4, 14), new THREE.MeshStandardMaterial({ color: 0xdfb17b }));
+      cup.position.y = 0.86; g.add(cup);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), creamMat);
+      cap.position.y = 1.55; g.add(cap);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.7, 8), darkMat);
+      straw.position.set(0.15, 2.05, 0); straw.rotation.z = -0.2; g.add(straw);
+    } else if (n.includes('網咖')) {
+      // 網咖包台聖地：黑底霓虹巨型螢幕＋發光鍵盤
+      const bld = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.0, 1.05), darkMat);
+      bld.position.y = 0.65; g.add(bld);
+      const mon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.1), new THREE.MeshBasicMaterial({ color: 0x00d2d3 }));
+      mon.position.set(0, 1.5, 0); g.add(mon);
+    } else if (n.includes('拉麵')) {
+      // 深夜拉麵屋台：日式木棚＋紅暖簾＋屋頂拉麵碗
+      const hut = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.0), woodMat);
+      hut.position.y = 0.62; g.add(hut);
+      const curtain = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 0.08), new THREE.MeshStandardMaterial({ color: 0xc0392b }));
+      curtain.position.set(0, 0.95, 0.54); g.add(curtain);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.35, 12), new THREE.MeshStandardMaterial({ color: 0xc0392b }));
+      bowl.position.y = 1.32; g.add(bowl);
+    } else if (n.includes('套圈圈')) {
+      // 夜市套圈圈攤：彩色瓶柱＋懸浮旋轉套環
+      const baseT = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.55, 1.1), woodMat);
+      baseT.position.y = 0.42; g.add(baseT);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 16), new THREE.MeshStandardMaterial({ color: 0x00cec9 }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = 1.35; g.add(ring);
+      landmarkAnimItems.push({ mesh: ring, kind: 'bob', baseY: 1.35, amp: 0.2, speed: 3.0 });
+    } else if (n.includes('貓咪')) {
+      // 貓咪中途咖啡廳：溫馨奶油屋＋屋頂立體貓耳
+      const cafe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.05), creamMat);
+      cafe.position.y = 0.65; g.add(cafe);
+      [-0.45, 0.45].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 4), new THREE.MeshStandardMaterial({ color: 0xf39c12 }));
+        ear.position.set(ex, 1.42, 0); g.add(ear);
+      });
+    } else if (n.includes('水晶')) {
+      // 妖精水晶工坊：巨型發光紫水晶簇
+      [[-0.35, 1.1, 0.2], [0, 1.65, 0], [0.35, 1.2, -0.15]].forEach(([cx, ch, cz]) => {
+        const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshStandardMaterial({ color: 0xa29bfe, emissive: 0x6c5ce7, emissiveIntensity: 0.55 }));
+        crys.scale.set(0.8, ch / 0.7, 0.8); crys.position.set(cx, 0.2 + ch / 2, cz); g.add(crys);
+      });
+    } else if (n.includes('溫泉')) {
+      // 龍族溫泉會館：青石湯池＋發光藍水＋日式屋簷
+      const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.85, 0.45, 14), new THREE.MeshStandardMaterial({ color: 0x636e72 }));
+      pool.position.y = 0.38; g.add(pool);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.1, 14), new THREE.MeshBasicMaterial({ color: 0x48dbfb }));
+      water.position.y = 0.6; g.add(water);
+      const steam = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+      steam.position.y = 1.25; g.add(steam);
+      landmarkAnimItems.push({ mesh: steam, kind: 'bob', baseY: 1.25, amp: 0.25, speed: 2.0 });
+    } else if (n.includes('御劍')) {
+      // 御劍飛行駕訓班：發光巨型飛劍懸浮於道場上空
+      const dojo = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 0.5, 8), creamMat);
+      dojo.position.y = 0.4; g.add(dojo);
+      const sword = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 1.55), goldMat);
+      sword.position.y = 1.45; g.add(sword);
+      landmarkAnimItems.push({ mesh: sword, kind: 'spinY', speed: 2.0 });
+    } else if (n.includes('靈石') || n.includes('量子股票')) {
+      // 交易所大廳：高聳玻璃大樓＋旋轉金色金字塔標誌
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.5, 1.1), new THREE.MeshStandardMaterial({ color: 0x2c3e50 }));
+      hall.position.y = 0.9; g.add(hall);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), goldMat);
+      gem.position.y = 2.05; g.add(gem);
+      landmarkAnimItems.push({ mesh: gem, kind: 'spinY', speed: 1.8 });
+    } else if (n.includes('算力')) {
+      // 雲端算力中心：三座發光藍光伺服器機櫃
+      [-0.45, 0, 0.45].forEach(sx => {
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.45, 0.85), darkMat);
+        rack.position.set(sx, 0.88, 0); g.add(rack);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.88), new THREE.MeshBasicMaterial({ color: 0x00cec9 }));
+        led.position.set(sx, 1.35, 0); g.add(led);
+      });
+    } else if (n.includes('夜總會')) {
+      // 賽博霓虹夜總會：紫黑舞廳＋屋頂旋轉霓虹迪斯可球
+      const club = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.1), new THREE.MeshStandardMaterial({ color: 0x2d1438 }));
+      club.position.y = 0.7; g.add(club);
+      const disco = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), new THREE.MeshStandardMaterial({ color: 0xff4da6, metalness: 0.85, roughness: 0.15 }));
+      disco.position.y = 1.7; g.add(disco);
+      landmarkAnimItems.push({ mesh: disco, kind: 'spinY', speed: 2.5 });
+    } else if (n.includes('遊艇')) {
+      // 浮空遊艇俱樂部：雪白豪華遊艇船身
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.72), creamMat);
+      hull.position.y = 0.85; g.add(hull);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.56), new THREE.MeshStandardMaterial({ color: 0x0984e3 }));
+      deck.position.set(-0.1, 1.25, 0); g.add(deck);
+      landmarkAnimItems.push({ mesh: hull, kind: 'bob', baseY: 0.85, amp: 0.12, speed: 2.2 });
+    } else if (n.includes('熱氣球')) {
+      // 秘境熱氣球莊園：懸浮巨型彩色熱氣球
+      const basket = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.35), woodMat);
+      basket.position.y = 0.55; g.add(basket);
+      const balloon = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      balloon.position.y = 1.65; g.add(balloon);
+      landmarkAnimItems.push({ mesh: balloon, kind: 'bob', baseY: 1.65, amp: 0.22, speed: 2.0 });
+    } else if (n.includes('盲盒')) {
+      // 黃金盲盒旗艦店：巨型問號金箱
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.25, 1.25), goldMat);
+      cube.position.y = 0.85; g.add(cube);
+      landmarkAnimItems.push({ mesh: cube, kind: 'spinY', speed: 0.9 });
+    } else if (n.includes('賭場') || n.includes('歌劇院') || n.includes('亞特蘭提斯') || n.includes('天宮') || n.includes('總壇') || n.includes('創世神殿')) {
+      // 傳奇地產專屬：超氣派雙層黃金穹頂帝王宮殿＋浮空寶石！
+      const pal1 = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.2, 1.35), creamMat);
+      pal1.position.y = 0.75; g.add(pal1);
+      const pal2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.95, 1.0), mainMat);
+      pal2.position.y = 1.8; g.add(pal2);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), goldMat);
+      dome.position.y = 2.25; g.add(dome);
+      const crownGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36), glowMat);
+      crownGem.position.y = 3.25; g.add(crownGem);
+      landmarkAnimItems.push({ mesh: crownGem, kind: 'spinY', speed: 2.2 });
     } else {
       // 通用精緻主題小洋房（含 40 格擴充格）
       const b = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 1.0), mainMat);
@@ -1453,7 +1610,7 @@ window.Board3D = (function () {
   // 在每個外圈地塊的正後方沿放射方向放置專屬 3D 主題地標模型
   function buildAllTileLandmarks(tiles) {
     const perSide = sideCount - 1;
-    const offset = 2.65;
+    const offset = 3.45;
     tiles.forEach((tile, idx) => {
       if (tile.isBranch) return;
       if (tile.type === 'go' || tile.type === 'jail' || tile.type === 'vault' || tile.type === 'gotojail') return;
@@ -1762,6 +1919,19 @@ window.Board3D = (function () {
 
 
   // 玩家 3D 立牌棋子
+  function setViewerId(id) {
+    viewerPlayerId = id;
+  }
+
+  function focusOnPlayer(playerId) {
+    const obj = playerMeshes[playerId];
+    if (!obj || !obj.visible) return;
+    userCameraHoldUntil = Date.now() + 8000;
+    targetGoal.set(obj.position.x, 0.6, obj.position.z);
+    camGoals = { azimuth: camAzimuth, polar: 0.78, dist: 19 };
+    playShockwave(0, 0xffd700);
+  }
+
   function setActiveTurnPlayer(playerId) {
     if (!activeTurnRing) return;
     const obj = playerMeshes[playerId];
@@ -1778,25 +1948,49 @@ window.Board3D = (function () {
       let obj = playerMeshes[pl.id];
       if (!obj) {
         obj = new THREE.Group();
+        // 放大版高辨識度彩色底座＋金邊外環
         const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.48, 0.55, 0.22, 20),
-          new THREE.MeshStandardMaterial({ color: new THREE.Color(pl.color) })
+          new THREE.CylinderGeometry(0.72, 0.84, 0.34, 24),
+          new THREE.MeshStandardMaterial({ color: new THREE.Color(pl.color), roughness: 0.35 })
         );
-        base.position.y = 0.11;
+        base.position.y = 0.17;
         obj.add(base);
 
-        // 頭像 Sprite
+        const baseRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.86, 0.08, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0xffd700 })
+        );
+        baseRing.rotation.x = Math.PI / 2;
+        baseRing.position.y = 0.08;
+        obj.add(baseRing);
+
+        // 大型頭像立牌 Sprite（放大至 2.15×2.15，一眼就找到！）
         const tex = new THREE.TextureLoader().load(pl.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10]);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-        sp.position.y = 1.05;
-        sp.scale.set(1.35, 1.35, 1);
+        sp.position.y = 1.52;
+        sp.scale.set(2.15, 2.15, 1);
         obj.add(sp);
         obj.userData.avatarSprite = sp;
 
+        // 永久懸浮玩家名稱牌（深墨字配淺暖底，超清楚！）
+        const nameSp = makeTextSprite(pl.name || `玩家${idx + 1}`, '#101b33', '#fff8dc');
+        nameSp.position.y = 2.95;
+        nameSp.scale.set(2.6, 0.66, 1);
+        obj.add(nameSp);
+        obj.userData.nameSprite = nameSp;
+
+        // 專屬「▼ 你在這裡」金色指標牌（僅自己顯示）
+        const meArrow = makeTextSprite('▼ 你在這裡', '#1c1204', '#ffd700');
+        meArrow.position.y = 3.85;
+        meArrow.scale.set(2.8, 0.72, 1);
+        meArrow.visible = false;
+        obj.add(meArrow);
+        obj.userData.meArrow = meArrow;
+
         // 狀態牌（平時隱藏）
-        const tag = makeTextSprite('', '#fff', '#e84393');
-        tag.position.y = 2.15;
-        tag.scale.set(2.3, 0.6, 1);
+        const tag = makeTextSprite('', '#101b33', '#ffe58f');
+        tag.position.y = 4.65;
+        tag.scale.set(2.8, 0.68, 1);
         tag.visible = false;
         obj.add(tag);
         obj.userData.statusSprite = tag;
@@ -1824,6 +2018,9 @@ window.Board3D = (function () {
       }
 
       obj.visible = !pl.bankrupt;
+      if (obj.userData.meArrow) {
+        obj.userData.meArrow.visible = (pl.id === viewerPlayerId && !pl.bankrupt);
+      }
 
       // 更新狀態標籤與 3D 配件
       const statusSprite = obj.userData.statusSprite;
@@ -2960,7 +3157,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile,
-    updateHouse, setDroppedBread, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer,
+    updateHouse, setDroppedBread, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera

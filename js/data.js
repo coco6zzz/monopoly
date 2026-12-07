@@ -322,8 +322,19 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v2.8.0';
+  const APP_VERSION = 'v2.9.0';
   const CHANGELOG = [
+    {
+      version: 'v2.9.0',
+      date: '2026-12-08',
+      title: '修復全道具失效・地塊放大1.8倍＋清新深字高對比・全60格專屬3D模型・超顯眼玩家定位',
+      items: [
+        '🔧 徹底修復所有道具失效的 Bug（補回遺失的 pickRandomOtherPlayer 隨機目標函式），全 15 種道具實戰與除錯巡檢 100% 恢復正常！',
+        '🔍 地塊大幅放大（尺寸 2.2 → 3.0，面積放大近 1.86 倍），並重製為「清新明亮奶油底＋深邃墨藍粗體字（告別白字）」，遠近都能一眼看清地名、階級與價格！',
+        '🏙️ 全面補齊全部 60 格（含 26 塊全新普通／高級／傳奇地產）專屬 3D 主題地標模型（豆漿店、洗衣坊、便利商店、夾娃娃機、鹽酥雞、手搖飲、網咖、拉麵屋台、貓咪咖啡廳、龍族溫泉、御劍駕訓班、銀河賭場、黃金歌劇院、九天真龍天宮、萬界創世神殿等）！',
+        '📍 玩家棋子全面放大升級：大幅放大 3D 角色立牌、新增永久懸浮名字牌，你自己更擁有「▼ 你在這裡」超醒目金色指標＋腳下雷達光環＋右側「📍 找我」一鍵飛向自己位置！'
+      ]
+    },
     {
       version: 'v2.8.0',
       date: '2026-12-08',
@@ -520,7 +531,7 @@ window.GAME_DATA = (function () {
       ? buildMap60()
       : attachTiers(JSON.parse(JSON.stringify(baseSize === 40 ? MAP_40 : MAP_32)));
     const N = base.length;
-    const radius = Math.max(13.4, Number(((N * 2.46) / (Math.PI * 2)).toFixed(2)));
+    const radius = Math.max(17.5, Number(((N * 3.25) / (Math.PI * 2)).toFixed(2)));
 
     // 1. 主圈：立體八角星環
     base.forEach((t, i) => {
@@ -540,7 +551,7 @@ window.GAME_DATA = (function () {
     const jRich = 4; // 11號公車入口
     const richExitTarget = base.findIndex(t => t.type === 'vault'); // 回到聚富第
     // 外環西側：👑 富豪區獨立浮空衛星島（完全不佔用中庭！）
-    const outerOffset = radius + 10.2;
+    const outerOffset = radius + 12.2;
     const richCenter = { x: -outerOffset, z: 0 };
     const richOffsets = [
       [ 1.6,  4.2],

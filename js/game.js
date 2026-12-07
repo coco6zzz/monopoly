@@ -240,7 +240,7 @@ window.Game = (function () {
         <div class="dev-grid">
           <button class="btn btn-xs btn-primary" id="dev-test-tiles">🗺️ 逐格+蓋房+收租巡檢</button>
           <button class="btn btn-xs btn-primary" id="dev-test-events">🎴 全 27 事件自動巡檢</button>
-          <button class="btn btn-xs btn-primary" id="dev-test-items">🎒 全 12 道具自動巡檢</button>
+          <button class="btn btn-xs btn-primary" id="dev-test-items">🎒 全 15 道具自動巡檢</button>
         </div>
       </div>
 
@@ -426,7 +426,7 @@ window.Game = (function () {
       });
       renderHUD();
       openModal(
-        '📋 全 12 種道具除錯報告',
+        '📋 全 15 種道具除錯報告',
         `<p>✅ 成功驗證道具與隨機目標特效：<strong>${okCnt}/${GAME_DATA.ITEMS.length}</strong> 種</p>
          <p style="color:${errors.length ? '#f05a5a' : '#2ecc71'};font-weight:900;">${errors.length ? '❌ 錯誤：' + errors.join('<br/>') : '🎉 0 錯誤！全部道具皆正常運作且已改為隨機對手防針對！'}</p>`,
         [{ text: '完成', cls: 'btn-gold' }],
@@ -586,6 +586,13 @@ window.Game = (function () {
       if (r <= 0) return list[i];
     }
     return list[list.length - 1];
+  }
+
+  function pickRandomOtherPlayer(p) {
+    if (!state || !Array.isArray(state.players)) return null;
+    const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
+    if (others.length === 0) return null;
+    return others[Math.floor(Math.random() * others.length)];
   }
 
   function giveRandomItem(player) {
@@ -989,6 +996,7 @@ window.Game = (function () {
       Board3D.setRoadblock(i, Boolean(state.roadblocks && state.roadblocks[i]));
       Board3D.setLandmine(i, Boolean(state.landmines && state.landmines[i]));
     });
+    Board3D.setViewerId(viewerId);
     Board3D.syncPlayers(state.players);
     Board3D.syncDeities(state.deities, state.players);
   }
@@ -1208,6 +1216,7 @@ window.Game = (function () {
       slotsEl.appendChild(div);
     }
 
+    Board3D.setViewerId(viewerId);
     Board3D.syncPlayers(state.players);
     Board3D.syncDeities(state.deities, state.players);
     if (cur) Board3D.setActiveTurnPlayer(cur.id);
@@ -3667,6 +3676,14 @@ window.Game = (function () {
     $('btn-cam-left').onclick = () => Board3D.rotateStep(-90);
     $('btn-cam-right').onclick = () => Board3D.rotateStep(90);
     $('btn-cam-pitch').onclick = () => Board3D.togglePitch();
+    if ($('btn-cam-me')) {
+      $('btn-cam-me').onclick = () => {
+        if (!state) return;
+        SFX.click();
+        Board3D.focusOnPlayer(viewerId);
+        Board3D.showBanner('📍 已將鏡頭飛向你的所在位置！');
+      };
+    }
     $('btn-cam-reset').onclick = () => {
       SFX.click();
       Board3D.resetCamera();
