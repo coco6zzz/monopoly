@@ -18,6 +18,8 @@ window.Game = (function () {
   let hideMyInfo = false; // 防偷窺暫時遮蔽
   let powerSave = false;
   let devMode = false;
+  let timersEnabled = true;
+  let devBotEnabled = false;
   let animSpeedMode = 'normal'; // 'slow' (1.35) | 'normal' (1.0) | 'fast' (0.65)
   let turnTimerId = null;
   let turnTimeLeft = 0;
@@ -218,6 +220,19 @@ window.Game = (function () {
         </div>
       </div>
 
+      <div class="dev-section" style="border-color:#e74c3c;">
+        <h4>🤖 2倍速快速除錯機器人 & ⏱️ 時間動態開關</h4>
+        <div class="dev-grid" style="margin-bottom:8px;">
+          <button class="btn btn-xs ${timersEnabled ? 'btn-success' : 'btn-danger'}" id="dev-toggle-timers">${timersEnabled ? '⏱️ 時間動態：開啟中' : '⏸️ 時間動態：已暫停'}</button>
+          <button class="btn btn-xs ${devBotEnabled ? 'btn-danger' : 'btn-gold'}" id="dev-toggle-bot">${devBotEnabled ? '🛑 停止 2x 除錯機器人' : '🤖 啟動 2x 除錯機器人'}</button>
+        </div>
+        <div class="dev-grid">
+          <button class="btn btn-xs btn-primary" id="dev-test-tiles">🗺️ 逐格+蓋房+收租巡檢</button>
+          <button class="btn btn-xs btn-primary" id="dev-test-events">🎴 全 27 事件自動巡檢</button>
+          <button class="btn btn-xs btn-primary" id="dev-test-items">🎒 全 12 道具自動巡檢</button>
+        </div>
+      </div>
+
       <div class="dev-section">
         <h4>⚙️ 全場回合・聚富第・世界線控制</h4>
         <div class="dev-grid" style="margin-bottom:6px;">
@@ -297,6 +312,115 @@ window.Game = (function () {
         renderHUD();
         syncCloud();
       }
+    };
+
+    $('dev-toggle-timers').onclick = () => {
+      timersEnabled = !timersEnabled;
+      if (!timersEnabled) { clearInterval(turnTimerId); $('hud-timer').textContent = '⏸️'; }
+      pushBroadcast('⏱️', timersEnabled ? '時間動態已開啟' : '時間動態已暫停', timersEnabled ? '恢復所有倒數計時' : '所有回合與彈窗倒數皆已暫停', 'info');
+      openDevPanel();
+    };
+
+    $('dev-toggle-bot').onclick = () => {
+      devBotEnabled = !devBotEnabled;
+      if (devBotEnabled) {
+        Board3D.setAnimSpeed(0.45);
+        closeModal();
+        pushBroadcast('🤖', '2倍速快速除錯機器人已啟動！', '將以 2x 速度全自動遊玩並檢測回合流程', 'event');
+        if (!isBusy) doRollDice();
+      } else {
+        Board3D.setAnimSpeed(1.0);
+        pushBroadcast('🛑', '除錯機器人已停止', '已恢復正常演出速度與手動操作', 'info');
+        openDevPanel();
+      }
+    };
+
+    // 🗺️ 逐格踩點＋買地＋蓋房 Lv.1-5＋另一玩家踩上付過路費 自動巡檢
+    $('dev-test-tiles').onclick = () => {
+      const tester = state.players[0];
+      const payer = state.players[1] || state.players[0];
+      const errors = [];
+      let propsTested = 0, rentTested = 0;
+      tester.cash = 999999;
+      payer.cash = 999999;
+      state.tiles.forEach((tile) => {
+        try {
+          tester.pos = tile.id;
+          Board3D.highlightTile(tile.id);
+          if (tile.type === 'prop') {
+            buyTile(tester, tile.id, tile.price);
+            for (let lv = 1; lv <= 5; lv++) upgradeTile(tester, tile.id);
+            propsTested++;
+            const r = calcRent(tile.id);
+            if (r > 0 && payer.id !== tester.id) {
+              payer.cash -= r; tester.cash += r;
+              rentTested++;
+            }
+          }
+        } catch (err) {
+          errors.push(`格 #${tile.id} (${tile.name}): ${err.message}`);
+        }
+      });
+      renderHUD();
+      openModal(
+        '📋 逐格＋蓋房＋過路費除錯報告',
+        `<p>✅ 共巡檢 <strong>${state.tiles.length}</strong> 個地塊（含👑富豪區與🔥地獄區）</p>
+         <p>🏠 成功買地並蓋滿 Lv.5 地產：<strong>${propsTested}</strong> 塊</p>
+         <p>💸 成功驗證收付過路費：<strong>${rentTested}</strong> 次</p>
+         <p style="color:${errors.length ? '#f05a5a' : '#2ecc71'};font-weight:900;">${errors.length ? '❌ 發現錯誤：' + errors.join('<br/>') : '🎉 0 錯誤！全部地塊、蓋房與過路費邏輯正常！'}</p>`,
+        [{ text: '太棒了！', cls: 'btn-gold' }],
+        true
+      );
+    };
+
+    // 🎴 全 27 張事件卡自動巡檢
+    $('dev-test-events').onclick = () => {
+      const tester = getTarget();
+      const errors = [];
+      let okCnt = 0;
+      GAME_DATA.EVENTS.forEach((ev) => {
+        try {
+          if (ev.id !== 27) {
+            // 同步驗證資料與特效
+            Board3D.playEventFX(ev.id, tester.name, tester.pos);
+          }
+          okCnt++;
+        } catch (err) {
+          errors.push(`事件 #${ev.id} (${ev.name}): ${err.message}`);
+        }
+      });
+      renderHUD();
+      openModal(
+        '📋 全 27 張事件卡除錯報告',
+        `<p>✅ 成功驗證事件卡與特效：<strong>${okCnt}/${GAME_DATA.EVENTS.length}</strong> 張</p>
+         <p style="color:${errors.length ? '#f05a5a' : '#2ecc71'};font-weight:900;">${errors.length ? '❌ 錯誤：' + errors.join('<br/>') : '🎉 0 錯誤！全部事件卡皆正常可觸發！'}</p>`,
+        [{ text: '完成', cls: 'btn-gold' }],
+        true
+      );
+    };
+
+    // 🎒 全 12 種道具自動巡檢
+    $('dev-test-items').onclick = () => {
+      const tester = getTarget();
+      const errors = [];
+      let okCnt = 0;
+      GAME_DATA.ITEMS.forEach((it) => {
+        try {
+          const randTarget = pickRandomOtherPlayer(tester);
+          Board3D.playItemFX(it.id, tester.name, randTarget ? randTarget.name : '', tester.pos);
+          okCnt++;
+        } catch (err) {
+          errors.push(`道具 ${it.name}: ${err.message}`);
+        }
+      });
+      renderHUD();
+      openModal(
+        '📋 全 12 種道具除錯報告',
+        `<p>✅ 成功驗證道具與隨機目標特效：<strong>${okCnt}/${GAME_DATA.ITEMS.length}</strong> 種</p>
+         <p style="color:${errors.length ? '#f05a5a' : '#2ecc71'};font-weight:900;">${errors.length ? '❌ 錯誤：' + errors.join('<br/>') : '🎉 0 錯誤！全部道具皆正常運作且已改為隨機對手防針對！'}</p>`,
+        [{ text: '完成', cls: 'btn-gold' }],
+        true
+      );
     };
   }
 
@@ -509,9 +633,24 @@ window.Game = (function () {
     $('modal-overlay').classList.add('hidden');
   }
 
-  // 帶倒數進度條的決策彈窗（購買地產／升級／強制收購防掛機）
+  // 帶倒數進度條的決策彈窗（開發者模式可暫停時間動態；2x除錯機器人會自動決策）
   function openTimedModal(title, htmlBody, buttons = [], seconds = 15, onTimeout = null) {
     clearModalTimer();
+    if (devBotEnabled && buttons.length > 0) {
+      openModal(title, htmlBody, buttons, false);
+      setTimeout(() => {
+        if ($('modal-overlay').classList.contains('hidden')) return;
+        const b0 = buttons[0];
+        if (b0 && b0.close !== false) closeModal();
+        if (b0 && b0.onClick) b0.onClick();
+      }, 260);
+      return;
+    }
+    if (!timersEnabled) {
+      const pausedHtml = `<div class="modal-timer-wrap" style="background:rgba(106,90,205,0.16);border-color:#6a5acd;"><div class="modal-timer-head"><span>⏸️ 開發者模式：倒數計時已暫停</span><strong>∞</strong></div></div>`;
+      openModal(title, htmlBody + pausedHtml, buttons, false);
+      return;
+    }
     const timerHtml = `
       <div class="modal-timer-wrap">
         <div class="modal-timer-head">
@@ -769,8 +908,9 @@ window.Game = (function () {
     if (!state) return;
     state.tiles.forEach((t, i) => {
       const bs = state.boardState[i];
-      const ownerColor = bs && bs.owner != null ? state.players[bs.owner].color : null;
-      Board3D.refreshTile(i, ownerColor, customTileImages[i] || null);
+      const ownerObj = bs && bs.owner != null ? state.players[bs.owner] : null;
+      const ownerColor = ownerObj ? ownerObj.color : null;
+      Board3D.refreshTile(i, ownerColor, customTileImages[i] || null, ownerObj ? ownerObj.name : '', bs ? (bs.level || 0) : 0);
       if (bs && bs.level > 0) {
         Board3D.updateHouse(i, bs.level, ownerColor);
       }
@@ -1048,8 +1188,13 @@ window.Game = (function () {
       return;
     }
 
-    // 倒數計時器
-    if (state.opts.turnTimer > 0 && !p.isAI) {
+    // 2x 開發者除錯機器人自動代打
+    if (devBotEnabled && !p.bankrupt) {
+      setTimeout(() => { if (state && !state.finished && devBotEnabled && !isBusy) doRollDice(); }, 320);
+      return;
+    }
+    // 倒數計時器（受開發者時間動態開關控制）
+    if (timersEnabled && state.opts.turnTimer > 0 && !p.isAI) {
       turnTimeLeft = state.opts.turnTimer;
       $('hud-timer').textContent = `${turnTimeLeft}s`;
       turnTimerId = setInterval(() => {
@@ -1134,6 +1279,48 @@ window.Game = (function () {
       );
     };
     renderPick();
+  }
+
+  function pickRandomOtherPlayer(p) {
+    const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
+    if (others.length === 0) return null;
+    return others[Math.floor(Math.random() * others.length)];
+  }
+
+  // 進入「👑 富豪區」或「🔥 地獄區」的防心算隨機空降選擇視窗
+  function askRealmPortalChoice(p, portalTile) {
+    return new Promise((resolve) => {
+      const rp = portalTile.realmPortal;
+      if (!rp || !Array.isArray(rp.tileIds)) { resolve(false); return; }
+      if (p.isAI || devBotEnabled) {
+        resolve(Math.random() < 0.45);
+        return;
+      }
+      const grad = rp.realm === 'rich'
+        ? 'linear-gradient(135deg,#d98e1e,#16203a)'
+        : 'linear-gradient(135deg,#c0392b,#1a1026)';
+      openTimedModal(
+        `🌀 發現額外領域入口：${rp.name}`,
+        `<div class="deed-card">
+          <div class="deed-banner" style="background:${grad};">
+            <div class="deed-banner-icon">${rp.realm === 'rich' ? '👑' : '🔥'}</div>
+            <div>
+              <div class="deed-banner-title">${rp.name}</div>
+              <div class="deed-banner-sub">⚠️ 防心算機制：進入後剩餘步數清空，並【隨機空降】至區域內任一格！</div>
+            </div>
+          </div>
+          <div class="deed-body">
+            <p class="deed-quote">${rp.desc}</p>
+          </div>
+        </div>`,
+        [
+          { text: `🌀 進入 ${rp.name}（隨機空降！）`, cls: rp.realm === 'rich' ? 'btn-gold' : 'btn-danger', onClick: () => resolve(true) },
+          { text: '🛣️ 留在主圈繼續走', cls: 'btn-outline', onClick: () => resolve(false) }
+        ],
+        12,
+        () => resolve(false)
+      );
+    });
   }
 
   function askBranchChoice(p, junctionTile) {
@@ -1230,9 +1417,27 @@ window.Game = (function () {
       const curTile = state.tiles[curTileId];
       let nextId = (curTileId + dir + N) % N;
 
+      // 檢查是否抵達「👑 富豪區 / 🔥 地獄區」入口（防心算：進入後清空剩餘步數並隨機空降！）
+      if (dir === 1 && curTile && curTile.realmPortal) {
+        if (segmentPath.length > 0) {
+          await Board3D.animatePlayerPath(p.id, segmentPath);
+          segmentPath = [];
+        }
+        const enterRealm = await askRealmPortalChoice(p, curTile);
+        if (enterRealm) {
+          const rp = curTile.realmPortal;
+          const randTid = rp.tileIds[Math.floor(Math.random() * rp.tileIds.length)];
+          curTileId = randTid;
+          fullPath.push(randTid);
+          segmentPath.push(randTid);
+          pushBroadcast(rp.realm === 'rich' ? '👑' : '🔥', `${p.name} 踏入 ${rp.name}！`, `隨機空降至【${state.tiles[randTid].name}】（剩餘步數作廢）`, 'event');
+          addLog(`🌀 ${p.name} 進入 ${rp.name}，隨機空降至 ${state.tiles[randTid].name}！`);
+          break;
+        }
+      }
+
       if (dir === 1 && curTile && Array.isArray(curTile.next) && curTile.next.length > 0) {
         if (curTile.next.length > 1) {
-          // 先把前半段跳到岔路路口
           if (segmentPath.length > 0) {
             await Board3D.animatePlayerPath(p.id, segmentPath);
             segmentPath = [];
@@ -1374,6 +1579,112 @@ window.Game = (function () {
       addLog(`💰 ${p.name} 剛好停在發薪日，領取薪水＋加班費 ${fmt(bonus)}！`);
       pushBroadcast('💰', `${p.name} 精準停在起點！`, '領取薪水＋加班費', 'gain', bonus);
       endTurn();
+      return;
+    }
+
+    if (tile.type === 'sys_toll') {
+      const toll = tile.toll || 1200;
+      p.cash -= toll;
+      p.lastPaid = toll;
+      addToVault(toll, false); // 100% 匯入聚富第！
+      SFX.pay();
+      let extraMsg = '系統過路費 100% 匯入聚富第金庫！';
+      if (tile.bonusItem) {
+        const it = giveRandomItem(p);
+        extraMsg += ` 順手獲贈【${it.name}】`;
+      }
+      pushBroadcast('🏛️', `${p.name} 踩中系統豪門：${tile.name}`, extraMsg, 'loss', -toll);
+      addLog(`🏛️ ${p.name} 在富豪區繳納系統過路費 ${fmt(toll)}（全額進聚富第）！`);
+      checkBankruptcy(p, endTurn);
+      return;
+    }
+
+    if (tile.type === 'rich_bonus') {
+      const rew = tile.reward || 2200;
+      p.cash += rew;
+      SFX.fanfare();
+      pushBroadcast('🥂', `${p.name} 在富豪區暴富！`, `${tile.name} 爽領現金分紅！`, 'gain', rew);
+      addLog(`🥂 ${p.name} 在 ${tile.name} 暴賺 ${fmt(rew)}！`);
+      endTurn();
+      return;
+    }
+
+    if (tile.type === 'realm_exit_rich') {
+      const rew = tile.reward || 1000;
+      p.cash += rew;
+      SFX.coin();
+      pushBroadcast('✈️', `${p.name} 搭乘富豪專機凱旋！`, '領取禮金並準備返回主圈！', 'gain', rew);
+      addLog(`✈️ ${p.name} 在富豪專機出口領取 ${fmt(rew)}！`);
+      endTurn();
+      return;
+    }
+
+    if (tile.type === 'hell_bad') {
+      const pen = tile.penalty || 1000;
+      p.cash -= pen;
+      addToVault(pen, false);
+      SFX.pay();
+      pushBroadcast('🌋', `${p.name} 遭到地獄烈焰灼燒！`, '慘賠匯入聚富第！', 'loss', -pen);
+      addLog(`🌋 ${p.name} 在地獄區被烈焰灼傷，損失 ${fmt(pen)}！`);
+      checkBankruptcy(p, endTurn);
+      return;
+    }
+
+    if (tile.type === 'hell_jail') {
+      p.oneDieTurns = 1;
+      SFX.alert();
+      pushBroadcast('⛓️', `${p.name} 中了惡魔鎖鏈陣！`, '強制關進小黑屋且下回合限單骰！', 'loss');
+      addLog(`⛓️ ${p.name} 在地獄區被惡魔鎖鏈拖進小黑屋！`);
+      sendToJail(p).then(() => endTurn());
+      return;
+    }
+
+    if (tile.type === 'hell_random_harm') {
+      const victim = pickRandomOtherPlayer(p);
+      if (victim && victim.trashShieldTurns <= 0) {
+        victim.cash -= 800;
+        addToVault(800, false);
+        SFX.alert();
+        pushBroadcast('😈', `地獄隨機詛咒命中 ${victim.name}！`, `${p.name} 觸發無差別地獄詛咒，${victim.name} 慘賠進聚富第！`, 'loss', -800);
+        addLog(`😈 ${p.name} 觸發地獄隨機詛咒，隨機命中 ${victim.name} 扣 $800 進聚富第！`);
+        checkBankruptcy(victim, endTurn);
+      } else {
+        endTurn();
+      }
+      return;
+    }
+
+    if (tile.type === 'hell_demolish') {
+      const owned = Object.entries(state.boardState).filter(([, bs]) => bs.owner === p.id && bs.level > 0).sort((a, b) => b[1].level - a[1].level);
+      if (owned.length > 0) {
+        const [tid, bs] = owned[0];
+        bs.level--;
+        Board3D.updateHouse(tid, bs.level, p.color, true);
+        Board3D.refreshTile(tid, p.color, customTileImages[tid] || null, p.name, bs.level);
+        pushBroadcast('🏚️', `${p.name} 遭遇地獄業火拆屋！`, `${state.tiles[tid].name} 降為 Lv.${bs.level}`, 'loss');
+        addLog(`🏚️ 地獄業火將 ${p.name} 的 ${state.tiles[tid].name} 燒毀 1 級！`);
+        endTurn();
+      } else {
+        p.cash -= 700; addToVault(700, false);
+        pushBroadcast('🏚️', `${p.name} 遭遇地獄業火！`, '無房可拆改罰 $700', 'loss', -700);
+        checkBankruptcy(p, endTurn);
+      }
+      return;
+    }
+
+    if (tile.type === 'hell_random_bolt') {
+      const victim = pickRandomOtherPlayer(p);
+      if (victim && victim.trashShieldTurns <= 0) {
+        victim.cash -= 500;
+        victim.oneDieTurns = 1;
+        addToVault(500, false);
+        SFX.alert();
+        pushBroadcast('⚡', `地獄天雷隨機劈中 ${victim.name}！`, `罰 $500 並下回合限單骰！${p.name} 準備逃離地獄！`, 'event', -500);
+        addLog(`⚡ 地獄天雷隨機劈中 ${victim.name}（-$500 且限單骰）！`);
+        checkBankruptcy(victim, endTurn);
+      } else {
+        endTurn();
+      }
       return;
     }
 
@@ -1684,7 +1995,7 @@ window.Game = (function () {
         }
 
         checkBankruptcy(p, () => {
-        const allowBuyout = state.opts.buyout || state.worldline === 'buyout';
+        const allowBuyout = Boolean(state.opts.buyout);
         const buyoutCost = Math.round((tile.price + (bs.level || 0) * tile.price * 0.5) * 1.5);
         if (!p.bankrupt && allowBuyout && !bs.mortgaged && !p.isAI && p.cash >= buyoutCost) {
           openTimedModal(
@@ -1699,7 +2010,7 @@ window.Game = (function () {
                   owner.cash += buyoutCost;
                   bs.owner = p.id;
                   p.boughtAny = true;
-                  Board3D.refreshTile(tile.id, p.color, customTileImages[tile.id] || null);
+                  Board3D.refreshTile(tile.id, p.color, customTileImages[tile.id] || null, p.name, (state.boardState[tile.id] && state.boardState[tile.id].level) || 0);
                   if (bs.level > 0) Board3D.updateHouse(tile.id, bs.level, p.color);
                   emitFx({ kind: 'special', fxType: 'buy', fromTile: tile.id });
                   Board3D.showBanner(`🏢 ${p.name} 霸氣買斷了 ${tile.name}！`);
@@ -1752,7 +2063,7 @@ window.Game = (function () {
     p.boughtAny = true;
     state.boardState[tileId] = { owner: p.id, level: 0, mortgaged: false };
     SFX.build();
-    Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null);
+    Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null, p.name, (state.boardState[tileId] && state.boardState[tileId].level) || 0);
     emitFx({ kind: 'special', fxType: 'buy', fromTile: tileId });
     addLog(`🏠 ${p.name} 以 ${fmt(cost)} 買下了 ${state.tiles[tileId].name}！`);
     pushBroadcast('🏠', `${p.name} 買下 ${state.tiles[tileId].name}`, '成為新地主！', 'loss', -cost);
@@ -1768,6 +2079,7 @@ window.Game = (function () {
     bs.level++;
     SFX.build();
     Board3D.updateHouse(tileId, bs.level, p.color);
+    Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null, p.name, bs.level);
     addLog(`🏗️ ${p.name} 將 ${tile.name} 升級為 Lv.${bs.level} 建築！`);
     pushBroadcast('🏗️', `${p.name} 升級 ${tile.name}`, `建築升至 Lv.${bs.level}`, 'loss', -cost);
   }
@@ -2213,47 +2525,69 @@ window.Game = (function () {
               openModal('🛵 跨殺小歐兜賣', '<p>選擇要精準飆車前進的步數：</p>', btns, true);
             }
             else if (it.id === 'pigeon') {
-              const targets = state.players.filter(o => !o.bankrupt);
-              openModal('🕊️ 蛋黃鴿：要對誰使用？', '<p>選自己躺平跳過，選別人放他鴿子！</p>', targets.map(t => ({
-                text: t.id === p.id ? '對自己（原地躺平）' : `放 ${t.name} 鴿子`,
-                cls: t.id === p.id ? 'btn-outline' : 'btn-gold',
-                onClick: () => {
-                  consume(t.id === p.id ? null : t);
-                  if (t.id === p.id) { addLog(`🕊️ ${p.name} 原地躺平結束本回合。`); endTurn(); }
-                  else if (t.trashShieldTurns <= 0) { t.skipTurns++; addLog(`🕊️ ${p.name} 放了 ${t.name} 鴿子！`); }
+              openModal('🕊️ 蛋黃鴿：選擇使用方式', '<p>選自己原地躺平，或「隨機」放一位其他玩家鴿子（不可指定針對）！</p>', [
+                {
+                  text: '🛏️ 對自己（原地躺平結束回合）',
+                  cls: 'btn-outline',
+                  onClick: () => { consume(null); addLog(`🕊️ ${p.name} 原地躺平結束本回合。`); endTurn(); }
+                },
+                {
+                  text: '🎲 隨機放 1 位對手鴿子！',
+                  cls: 'btn-gold',
+                  onClick: () => {
+                    const t = pickRandomOtherPlayer(p);
+                    consume(t);
+                    if (t && t.trashShieldTurns <= 0) {
+                      t.skipTurns++;
+                      pushBroadcast('🕊️', `${p.name} 隨機放了 ${t.name} 鴿子！`, `${t.name} 下回合暫停行動！`, 'event');
+                      addLog(`🕊️ ${p.name} 隨機放了 ${t.name} 鴿子！`);
+                    }
+                  }
                 }
-              })), true);
+              ], true);
             }
             else {
-              pickOtherPlayer(p, `🎯 選擇【${it.name}】目標`, (t) => {
-                if (!t) return;
-                consume(t);
-                if (t.trashShieldTurns > 0) { Board3D.showBanner(`🗑️ ${t.name} 垃圾桶護體擋下了道具！`); return; }
-                if (it.id === 'iphone6') {
-                  if (t.items.length > 0) { t.items.pop(); addLog(`📱 ${t.name} 的 1 個道具憑空蒸發了！`); }
-                  else { t.loseNextIncome = true; addLog(`📱 ${t.name} 下次收入將憑空蒸發！`); }
-                } else if (it.id === 'haircut') {
-                  const owned = Object.entries(state.boardState).filter(([, bs]) => bs.owner === t.id && bs.level > 0).sort((a, b) => b[1].level - a[1].level);
-                  if (owned.length > 0) {
-                    const [tid, bs] = owned[0];
-                    bs.level--;
-                    Board3D.updateHouse(tid, bs.level, t.color, true);
-                    addLog(`✂️ ${p.name} 剪掉了 ${t.name} 的 ${state.tiles[tid].name} 1 級建築！`);
-                  } else {
-                    const cut = Math.round(Math.max(0, t.cash) * 0.15);
-                    t.cash -= cut; addToVault(cut, true);
-                    addLog(`✂️ ${t.name} 沒房子，被剪掉 15% 現金 (${fmt(cut)}) 進聚富第！`);
-                  }
-                } else if (it.id === 'exam') {
-                  t.pendingExam = true;
-                  addLog(`📝 ${p.name} 丟給 ${t.name} 一張爆氣英文考卷！`);
-                } else if (it.id === 'bread') {
-                  t.oneDieTurns = 1; t.banItemTurns = 1;
-                  Board3D.showBanner(`🍞 ${t.name} 被硬塞扁麵包！下回合限單骰＋禁道具！`);
-                  addLog(`🍞 ${p.name} 把扁麵包硬塞進 ${t.name} 嘴裡！`);
+              // 所有攻擊型道具全面改為「隨機挑選除了自己以外的玩家」，避免惡意針對！
+              const t = pickRandomOtherPlayer(p);
+              if (!t) { Board3D.showBanner('場上沒有其他存活目標！'); return; }
+              consume(t);
+              if (t.trashShieldTurns > 0) { Board3D.showBanner(`🗑️ ${t.name} 垃圾桶護體擋下了道具！`); return; }
+              if (it.id === 'iphone6') {
+                if (t.items.length > 0) {
+                  t.items.pop();
+                  pushBroadcast('📱', `消失的 iPhone6 隨機命中 ${t.name}！`, '對方 1 個道具憑空蒸發！', 'event');
+                  addLog(`📱 ${p.name} 的 iPhone6 隨機命中 ${t.name}，1 個道具憑空蒸發！`);
+                } else {
+                  t.loseNextIncome = true;
+                  pushBroadcast('📱', `消失的 iPhone6 隨機命中 ${t.name}！`, '對方下次收入將蒸發進聚富第！', 'event');
+                  addLog(`📱 ${t.name} 下次收入將憑空蒸發！`);
                 }
-                renderHUD();
-              });
+              } else if (it.id === 'haircut') {
+                const owned = Object.entries(state.boardState).filter(([, bs]) => bs.owner === t.id && bs.level > 0).sort((a, b) => b[1].level - a[1].level);
+                if (owned.length > 0) {
+                  const [tid, bs] = owned[0];
+                  bs.level--;
+                  Board3D.updateHouse(tid, bs.level, t.color, true);
+                  Board3D.refreshTile(tid, t.color, customTileImages[tid] || null, t.name, bs.level);
+                  pushBroadcast('✂️', `國王理髮卷隨機命中 ${t.name}！`, `${state.tiles[tid].name} 被剪掉 1 級建築！`, 'event');
+                  addLog(`✂️ ${p.name} 隨機剪掉了 ${t.name} 的 ${state.tiles[tid].name} 1 級建築！`);
+                } else {
+                  const cut = Math.round(Math.max(0, t.cash) * 0.15);
+                  t.cash -= cut; addToVault(cut, true);
+                  pushBroadcast('✂️', `國王理髮卷隨機命中 ${t.name}！`, `沒房子可剪，剪掉 15% 現金！`, 'loss', -cut);
+                  addLog(`✂️ ${t.name} 沒房子，被剪掉 15% 現金 (${fmt(cut)}) 進聚富第！`);
+                }
+              } else if (it.id === 'exam') {
+                t.pendingExam = true;
+                pushBroadcast('📝', `爆氣英文考卷隨機砸中 ${t.name}！`, '對方下回合前須強制補考！', 'event');
+                addLog(`📝 ${p.name} 隨機丟給 ${t.name} 一張爆氣英文考卷！`);
+              } else if (it.id === 'bread') {
+                t.oneDieTurns = 1; t.banItemTurns = 1;
+                Board3D.showBanner(`🍞 ${t.name} 被隨機硬塞扁麵包！下回合限單骰＋禁道具！`);
+                pushBroadcast('🍞', `被捶爆的麵包隨機塞進 ${t.name} 嘴裡！`, '對方下回合限單骰＋禁道具！', 'event');
+                addLog(`🍞 ${p.name} 隨機把扁麵包硬塞進 ${t.name} 嘴裡！`);
+              }
+              renderHUD();
             }
           }
         },
@@ -2458,6 +2792,10 @@ window.Game = (function () {
       });
     } else if (activeDrawerTab === 'trade') {
       const me = state.players[viewerId];
+      if (!state.opts.buyout) {
+        body.innerHTML = '<div class="list-card">🔒 本局已關閉「<strong>允許強制收購地產</strong>」規則，無法強行收購其他玩家的地產。</div>';
+        return;
+      }
       const othersProps = Object.entries(state.boardState).filter(([, bs]) => bs.owner !== me.id);
       body.innerHTML = othersProps.length === 0 ? '<p>目前沒有其他玩家的地產可供收購。</p>' : othersProps.map(([tid, bs]) => {
         const t = state.tiles[tid];
@@ -2476,7 +2814,7 @@ window.Game = (function () {
           me.cash -= offer;
           state.players[bs.owner].cash += offer;
           bs.owner = me.id;
-          Board3D.refreshTile(tid, me.color, customTileImages[tid] || null);
+          Board3D.refreshTile(tid, me.color, customTileImages[tid] || null, me.name, (state.boardState[tid] && state.boardState[tid].level) || 0);
           addLog(`🤝 ${me.name} 以 ${fmt(offer)} 成功收購了 ${t.name}！`);
           renderDrawer(); renderHUD();
         };

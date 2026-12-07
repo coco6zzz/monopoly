@@ -7,7 +7,7 @@
  */
 window.Board3D = (function () {
   let scene, camera, renderer, raycaster;
-  let boardGroup, tileMeshes = [], houseMeshes = {}, breadMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
+  let boardGroup, tileMeshes = [], houseMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
   let playerMeshes = {};
   let treeGroup, treeCoins = [], mansionGroup, jailhouseGroup, jailSirenRed, jailSirenBlue;
   let podiumGroup = null, victoryCelebrators = [], victoryTimer = null;
@@ -137,7 +137,7 @@ window.Board3D = (function () {
   }
 
   // 512x512 超高對比不反光土地貼圖（深色標題膠囊＋超大亮白/金字，遠近都一清二楚）
-  function makeTileTexture(tile, ownerColor, customImg) {
+  function makeTileTexture(tile, ownerColor, customImg, ownerName = '', level = 0) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
@@ -166,10 +166,23 @@ window.Board3D = (function () {
     ctx.strokeStyle = '#ffd766';
     ctx.stroke();
 
-    // 4. 外框（地主買下時顯示超粗彩色邊框）
-    ctx.lineWidth = ownerColor ? 32 : 12;
-    ctx.strokeStyle = ownerColor || '#b8862b';
+    // 4. 外框（地主買下時顯示超粗彩色邊框＋醒目地主名牌條！）
+    ctx.lineWidth = ownerColor ? 36 : 12;
+    ctx.strokeStyle = ownerColor || (tile.realm === 'rich' ? '#ffd700' : (tile.realm === 'hell' ? '#ff3b30' : '#b8862b'));
     ctx.strokeRect(10, 10, 492, 492);
+    if (ownerColor && ownerName) {
+      ctx.fillStyle = ownerColor;
+      ctx.fillRect(24, 206, 464, 52);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(24, 206, 464, 52);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 34px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const lvTxt = level > 0 ? `・Lv.${level}` : '';
+      ctx.fillText(`🚩 ${ownerName}${lvTxt}`, 256, 233);
+    }
 
     // 5. 標題超大粗體純白字
     ctx.fillStyle = '#ffffff';
@@ -300,6 +313,7 @@ window.Board3D = (function () {
     while (boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
     tileMeshes = [];
     houseMeshes = {};
+    ownerFlagMeshes = {};
     breadMeshes = {};
     playerMeshes = {};
     landmarkAnimItems = [];
@@ -347,31 +361,16 @@ window.Board3D = (function () {
     cliff.position.y = -2.0;
     boardGroup.add(cliff);
 
-    // 3. 四條街專屬生態走廊（南：柏油馬路 / 西：南工街紅燈籠串 / 北：異世界紫光符文 / 東：宇宙霓虹電路）
-    const streetHalf = (perSide * tileSize) / 2;
-    const streetLen = (perSide - 1) * tileSize;
-    // 南街（社畜柏油路＋斑馬線）
-    const roadS = new THREE.Mesh(new THREE.BoxGeometry(streetLen, 0.06, 0.7), new THREE.MeshStandardMaterial({ color: 0x2c3440 }));
-    roadS.position.set(0, -0.14, streetHalf + 1.35);
-    boardGroup.add(roadS);
-    // 西街（南工街夜市紅燈籠串）
-    const lanternColors = [0xff3b30, 0xff9f0a];
-    for (let li = -3; li <= 3; li++) {
-      const l = new THREE.Mesh(
-        new THREE.SphereGeometry(0.22, 8, 8),
-        new THREE.MeshBasicMaterial({ color: lanternColors[Math.abs(li) % 2] })
-      );
-      l.position.set(-streetHalf - 1.35, 2.35 + Math.sin(li) * 0.15, li * 2.1);
-      boardGroup.add(l);
-    }
-    // 北街（異世界紫光魔法走廊）
-    const magicN = new THREE.Mesh(new THREE.BoxGeometry(streetLen, 0.08, 0.55), new THREE.MeshBasicMaterial({ color: 0x8e44ad }));
-    magicN.position.set(0, -0.13, -streetHalf - 1.35);
-    boardGroup.add(magicN);
-    // 東街（宇宙霓虹藍光電路）
-    const neonE = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, streetLen), new THREE.MeshBasicMaterial({ color: 0x00d2d3 }));
-    neonE.position.set(streetHalf + 1.35, -0.13, 0);
-    boardGroup.add(neonE);
+    // 3. 👑 富豪區與 🔥 地獄區專屬 3D 領域招牌（懸浮不重疊）
+    const richSign = makeTextSprite('👑 富豪區・天價稅進聚富第', '#241302', '#ffd766');
+    richSign.position.set(-7.6, 3.2, -0.8);
+    richSign.scale.set(4.8, 1.0, 1);
+    boardGroup.add(richSign);
+
+    const hellSign = makeTextSprite('🔥 地獄區・厄運＆隨機害人', '#ffffff', '#c0392b');
+    hellSign.position.set(7.6, 3.2, 0.8);
+    hellSign.scale.set(4.8, 1.0, 1);
+    boardGroup.add(hellSign);
 
     clouds = [];
     portalRings = [];
@@ -427,27 +426,31 @@ window.Board3D = (function () {
         mesh.rotation.y = tile.rotY;
       }
       if (tile.isBranch) {
-        mesh.position.y = 0.28;
+        mesh.position.y = 0.26;
+        const rimCol = tile.realm === 'rich' ? 0xffd700 : 0xff3b30;
         const glowRim = new THREE.Mesh(
-          new THREE.BoxGeometry(tileSize + 0.14, 0.12, tileSize + 0.14),
-          new THREE.MeshBasicMaterial({ color: 0xff5e5e })
+          new THREE.BoxGeometry(tileSize + 0.18, 0.14, tileSize + 0.18),
+          new THREE.MeshBasicMaterial({ color: rimCol })
         );
-        glowRim.position.set(pos.x, 0.12, pos.z);
+        // 嚴格置於地塊底緣，絕不與頂面重疊閃爍
+        glowRim.position.set(pos.x, 0.06, pos.z);
         boardGroup.add(glowRim);
       }
-      // 繪製連通道路／發光跨島岔路橋樑
+      // 繪製連通道路（嚴格置於 y = -0.14 地塊下方，徹底根除圖層重疊 Z-fighting！）
       if (Array.isArray(tile.next)) {
         tile.next.forEach(nid => {
           const np = getTileCoords(nid);
           const dist = pos.distanceTo(np);
-          if (dist > 0.1 && dist < 14) {
-            const isHighRiskEdge = Boolean(tile.isBranch || (mapTiles[nid] && mapTiles[nid].isBranch));
+          if (dist > 0.5 && dist < 14) {
+            const isRealmEdge = Boolean(tile.isBranch || (mapTiles[nid] && mapTiles[nid].isBranch));
+            const bridgeCol = tile.realm === 'rich' ? 0xf7c957 : (tile.realm === 'hell' ? 0xe74c3c : 0xc89d4c);
+            const bridgeY = isRealmEdge ? 0.02 : -0.14;
             const bridge = new THREE.Mesh(
-              new THREE.BoxGeometry(isHighRiskEdge ? 0.55 : 0.42, 0.12, dist),
-              new THREE.MeshBasicMaterial({ color: isHighRiskEdge ? 0xff9f1a : 0xd4a349 })
+              new THREE.BoxGeometry(isRealmEdge ? 0.48 : 0.38, 0.07, Math.max(0.2, dist - 1.5)),
+              new THREE.MeshBasicMaterial({ color: bridgeCol })
             );
-            bridge.position.set((pos.x + np.x) / 2, isHighRiskEdge ? 0.14 : -0.05, (pos.z + np.z) / 2);
-            bridge.lookAt(np.x, isHighRiskEdge ? 0.14 : -0.05, np.z);
+            bridge.position.set((pos.x + np.x) / 2, bridgeY, (pos.z + np.z) / 2);
+            bridge.lookAt(np.x, bridgeY, np.z);
             boardGroup.add(bridge);
           }
         });
@@ -458,14 +461,14 @@ window.Board3D = (function () {
       boardGroup.add(mesh);
       tileMeshes.push(mesh);
 
-      // 傳送門加上旋轉發光魔法環
+      // 傳送門光環改為「外框光環」置於地塊底部外圍，絕不遮擋字體！
       if (tile.type === 'portal') {
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(tileSize * 0.42, 0.06, 8, 24),
-          new THREE.MeshBasicMaterial({ color: 0x9b59b6, transparent: true, opacity: 0.78 })
+          new THREE.TorusGeometry(tileSize * 0.62, 0.055, 8, 28),
+          new THREE.MeshBasicMaterial({ color: 0x9b59b6, transparent: true, opacity: 0.72 })
         );
         ring.rotation.x = Math.PI / 2;
-        ring.position.set(pos.x, 0.24, pos.z);
+        ring.position.set(pos.x, 0.02, pos.z);
         boardGroup.add(ring);
         portalRings.push(ring);
       }
@@ -501,13 +504,43 @@ window.Board3D = (function () {
     highlightTile(0);
   }
 
-  function refreshTile(tileId, ownerColor, customImgUrl) {
+  function updateOwnerFlag(tileId, ownerColor, ownerName, level = 0) {
+    if (ownerFlagMeshes[tileId]) {
+      boardGroup.remove(ownerFlagMeshes[tileId]);
+      delete ownerFlagMeshes[tileId];
+    }
+    if (!ownerColor || !ownerName) return;
+    const p = getTileCoords(tileId);
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.06, 1.9, 8),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(ownerColor), metalness: 0.4 })
+    );
+    pole.position.y = 0.95;
+    g.add(pole);
+
+    const stars = level > 0 ? ' ' + '⭐'.repeat(Math.min(5, level)) : '';
+    const sp = makeTextSprite(`🚩 ${ownerName}${stars}`, '#ffffff', ownerColor);
+    sp.position.y = 2.08;
+    sp.scale.set(2.15, 0.56, 1);
+    g.add(sp);
+
+    // 放在地塊外側角落，不擋住角色與房屋
+    const len = Math.hypot(p.x, p.z) || 1;
+    g.position.set(p.x + (p.x / len) * 0.95, 0.18, p.z + (p.z / len) * 0.95);
+    boardGroup.add(g);
+    ownerFlagMeshes[tileId] = g;
+  }
+
+  function refreshTile(tileId, ownerColor, customImgUrl, ownerName = '', level = 0) {
     const mesh = tileMeshes[tileId];
     const tile = mapTiles[tileId];
     if (!mesh || !tile) return;
 
+    updateOwnerFlag(tileId, ownerColor, ownerName, level);
+
     const apply = (imgObj) => {
-      const tex = makeTileTexture(tile, ownerColor, imgObj);
+      const tex = makeTileTexture(tile, ownerColor, imgObj, ownerName, level);
       mesh.material[2].map = tex;
       mesh.material[2].needsUpdate = true;
     };
@@ -554,12 +587,12 @@ window.Board3D = (function () {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, metalness: 0.6 });
     const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.9 });
 
-    const decoSpots = [
-      [-half, -half + 4], [-half, 0], [-half, half - 4],
-      [half, -half + 4], [half, 0], [half, half - 4],
-      [-half + 4, half], [0, half], [half - 4, half],
-      [-half + 4, -half], [0, -half], [half - 4, -half]
-    ];
+    const outerDecoR = (sideCount === 11 ? 21.0 : 18.4);
+    const decoSpots = [];
+    for (let di = 0; di < 12; di++) {
+      const a = (di / 12) * Math.PI * 2 + 0.18;
+      decoSpots.push([Math.cos(a) * outerDecoR, Math.sin(a) * outerDecoR]);
+    }
     decoSpots.forEach(([x, z], idx) => {
       if (idx % 2 === 0) {
         const tree = new THREE.Group();

@@ -101,7 +101,7 @@ window.GAME_DATA = (function () {
   const ITEMS = [
     {
       id: 'pigeon', name: '蛋黃鴿', type: '干擾/防禦', target: 'any_or_self',
-      desc: '對自己用：原地躺平免事件；對別人用：放他鴿子，強制跳過他下一回合！',
+      desc: '對自己用：原地躺平免事件；對敵人用：隨機放 1 位其他玩家鴿子，強制跳過他下一回合！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#ffeaa7" stroke="#d35400" stroke-width="3"/><circle cx="32" cy="24" r="10" fill="#fdcb6e"/><polygon points="40,24 52,27 40,30" fill="#e17055"/><circle cx="35" cy="22" r="2.5" fill="#2d3436"/></svg>'
     },
     {
@@ -121,7 +121,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'iphone6', name: '消失的iphone6', type: '破壞', target: 'other',
-      desc: '指定 1 位玩家，讓他隨機 1 個道具憑空蒸發；若無道具，下次收入蒸發進聚富第！',
+      desc: '隨機挑選 1 位其他玩家，讓他隨機 1 個道具憑空蒸發；若無道具，下次收入蒸發進聚富第！',
       svg: '<svg viewBox="0 0 64 64"><rect x="18" y="8" width="28" height="48" rx="5" fill="#636e72" stroke="#2d3436" stroke-width="3"/><rect x="22" y="15" width="20" height="32" fill="#74b9ff" opacity="0.5"/><circle cx="32" cy="51" r="2.5" fill="#dfe6e9"/><line x1="14" y1="50" x2="50" y2="14" stroke="#ff7675" stroke-width="4"/></svg>'
     },
     {
@@ -131,12 +131,12 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'haircut', name: '國王理髮卷', type: '拆遷', target: 'other',
-      desc: '強制剃頭！指定 1 位玩家，將他最高等級建築剪掉 1 級；若無房則剪掉 15% 現金進聚富第。',
+      desc: '強制剃頭！隨機挑選 1 位其他玩家，將他最高等級建築剪掉 1 級；若無房則剪掉 15% 現金進聚富第。',
       svg: '<svg viewBox="0 0 64 64"><circle cx="20" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><circle cx="44" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><line x1="24" y1="38" x2="46" y2="12" stroke="#636e72" stroke-width="4"/><line x1="40" y1="38" x2="18" y2="12" stroke="#636e72" stroke-width="4"/></svg>'
     },
     {
       id: 'exam', name: '爆氣英文考卷', type: '互動陷阱', target: 'other',
-      desc: '丟給指定玩家！他下回合前須答 10 秒爆笑英文題，答錯或超時罰 $800 並進小黑屋！',
+      desc: '隨機丟給 1 位其他玩家！他下回合前須答爆笑英文題，答錯罰 $800 並進小黑屋！',
       svg: '<svg viewBox="0 0 64 64"><rect x="12" y="8" width="40" height="48" rx="4" fill="#fff" stroke="#d63031" stroke-width="3"/><text x="32" y="34" text-anchor="middle" font-size="22" font-weight="900" fill="#d63031">F-</text><line x1="18" y1="44" x2="46" y2="44" stroke="#b2bec3" stroke-width="3"/></svg>'
     },
     {
@@ -146,7 +146,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'bread', name: '被捶爆的麵包', type: '干擾控制', target: 'other',
-      desc: '硬塞進指定玩家嘴裡！對方被噎到下回合只能擲 1 顆骰子，且禁止使用任何道具！',
+      desc: '隨機硬塞進 1 位其他玩家嘴裡！對方被噎到下回合只能擲 1 顆骰子，且禁止使用道具！',
       svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="38" rx="26" ry="11" fill="#e1b12c" stroke="#8c5a11" stroke-width="3"/><path d="M16 35 L24 41 L32 33 L42 42 L49 36" fill="none" stroke="#8c5a11" stroke-width="3"/><text x="32" y="24" text-anchor="middle" font-size="16">💥</text></svg>'
     },
     {
@@ -232,8 +232,21 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束扣 $300，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v2.2.0';
+  const APP_VERSION = 'v2.3.0';
   const CHANGELOG = [
+    {
+      version: 'v2.3.0',
+      date: '2026-12-07',
+      title: '富豪區＆地獄區雙額外領域・防心算隨機空降・3D領地旗幟・2倍速除錯機器人',
+      items: [
+        '🔧 徹底修復 3D 圖層重疊與閃爍（橋樑移至地塊底部、路燈外移至地標外圈、傳送門光環改為外框）。',
+        '👑🔥 全新雙額外獨立領域：主圈星環外新增「👑 富豪區（系統天價過路費進聚富第＋暴富分紅）」與「🔥 地獄區（多數壞事件＋少數隨機害人）」！進入額外區域會清空剩餘步數並隨機空降，徹底杜絕心算狙擊！',
+        '🚩 房產歸屬超清楚：每塊買下的土地頂部印上地主彩色徽章條，並插起 3D 實體地主領地旗幟（顯示地主名稱＋Lv.等級星星）。',
+        '🎲 反惡意針對：所有攻擊型道具（iPhone6、理髮卷、英文考卷、扁麵包、放鴿子）與地獄害人效果全面改為「隨機挑選除了自己以外的玩家」。',
+        '🔒 修復「強制收購地產」關閉時仍可於交易面板強收的 Bug。',
+        '🤖 開發者模式大升級：新增「⏱️ 時間動態開關（暫停所有倒數）」與「🤖 2倍速快速除錯機器人（支援自動巡檢全地塊/蓋房/過路費/27事件/12道具）」。'
+      ]
+    },
     {
       version: 'v2.2.0',
       date: '2026-12-07',
@@ -355,17 +368,15 @@ window.GAME_DATA = (function () {
   ];
 
 
-  // 建立「非四方格星環岔路群島」地圖（含 explicit 3D x/z 座標、next 岔路連結與高風險高回報捷徑）
+  // 建立「非四方格星環冒險群島＋👑富豪區＋🔥地獄區」雙額外領域地圖
   function buildBranchingMap(baseSize) {
     const base = JSON.parse(JSON.stringify(baseSize === 40 ? MAP_40 : MAP_32));
     const N = base.length;
     const radius = baseSize === 40 ? 15.8 : 13.4;
 
-    // 1. 外圈改為「星環八角弧線」佈局（非傳統四方格！）
+    // 1. 主圈：立體八角星環
     base.forEach((t, i) => {
-      // 順時針從右下方 (+X, +Z) 開始
       const ang = Math.PI * 0.25 + (i / N) * Math.PI * 2;
-      // 8 角星形起伏半徑，讓輪廓充滿立體冒險感
       const wave = 1 + 0.11 * Math.cos(ang * 4);
       const r = radius * wave;
       t.x = Number((Math.cos(ang) * r).toFixed(2));
@@ -374,69 +385,112 @@ window.GAME_DATA = (function () {
       t.next = [(i + 1) % N];
       t.prev = [(i - 1 + N) % N];
       t.isBranch = false;
+      t.realm = 'main';
     });
 
-    // 2. 新增 6 格「高風險高回報」跨島岔路捷徑格
-    // 岔路 A：從第 4 格（11號公車）切進「黃金賭命捷徑」直達聚富第（16 或 20）
-    const jA_start = 4;
-    const jA_end = baseSize === 40 ? 20 : 16;
-    // 岔路 B：從第 20/25 格切進「黑市狂飆捷徑」直達起點 0
-    const jB_start = baseSize === 40 ? 25 : 20;
-    const jB_end = 0;
-
-    const lerpXZ = (a, b, f, bendX = 0, bendZ = 0) => ({
-      x: Number((a.x + (b.x - a.x) * f + bendX).toFixed(2)),
-      z: Number((a.z + (b.z - a.z) * f + bendZ).toFixed(2))
-    });
-
-    const pA1 = lerpXZ(base[jA_start], base[jA_end], 0.28, -2.6, 1.4);
-    const pA2 = lerpXZ(base[jA_start], base[jA_end], 0.52, -3.4, -0.4);
-    const pA3 = lerpXZ(base[jA_start], base[jA_end], 0.76, -2.0, -2.2);
-
-    const pB1 = lerpXZ(base[jB_start], base[jB_end], 0.28, 2.6, -1.4);
-    const pB2 = lerpXZ(base[jB_start], base[jB_end], 0.52, 3.4, 0.4);
-    const pB3 = lerpXZ(base[jB_start], base[jB_end], 0.76, 2.0, 2.2);
-
-    const branchTiles = [
-      {
-        id: N, type: 'jackpot', name: '🎰 暴富輪盤橋', group: 'special', price: 0, icon: '🎰',
-        desc: '【高風險捷徑】50% 暴賺 $2,500，50% 慘賠 $1,200 進聚富第！',
-        x: pA1.x, z: pA1.z, rotY: 0, isBranch: true, next: [N + 1], prev: [jA_start]
-      },
-      {
-        id: N + 1, type: 'risk_vault', name: '💎 禁地藏寶庫', group: 'special', price: 0, icon: '💎',
-        desc: '【高風險捷徑】60% 抱走 $3,000＋隨機道具；40% 觸發警報罰 $800 進小黑屋！',
-        x: pA2.x, z: pA2.z, rotY: 0, isBranch: true, next: [N + 2], prev: [N]
-      },
-      {
-        id: N + 2, type: 'double_or_nothing', name: '🔥 雙倍豪賭橋', group: 'special', price: 0, icon: '🔥',
-        desc: '【高風險捷徑】猜大小對決！猜中爽領 $2,000，猜錯痛失 $1,500！',
-        x: pA3.x, z: pA3.z, rotY: 0, isBranch: true, next: [jA_end], prev: [N + 1]
-      },
-      {
-        id: N + 3, type: 'black_market', name: '🕶️ 地下黑市', group: 'special', price: 0, icon: '🕶️',
-        desc: '【高風險捷徑】可花 $500 直接抽 2 個強力道具（含路障／地雷）！',
-        x: pB1.x, z: pB1.z, rotY: 0, isBranch: true, next: [N + 4], prev: [jB_start]
-      },
-      {
-        id: N + 4, type: 'jackpot', name: '⚡ 雷霆暴賺區', group: 'special', price: 0, icon: '⚡',
-        desc: '【高風險捷徑】50% 暴賺 $2,500，50% 遭雷劈賠 $1,200！',
-        x: pB2.x, z: pB2.z, rotY: 0, isBranch: true, next: [N + 5], prev: [N + 3]
-      },
-      {
-        id: N + 5, type: 'risk_vault', name: '🌋 火山高危礦場', group: 'special', price: 0, icon: '🌋',
-        desc: '【高風險捷徑】60% 挖出 $3,000 金礦＋道具；40% 火山噴發進小黑屋！',
-        x: pB3.x, z: pB3.z, rotY: 0, isBranch: true, next: [jB_end], prev: [N + 4]
-      }
+    // 2. 額外領域 A：👑 富豪區（5 格，系統高額過路費進聚富第＋對應高回報賺錢格）
+    const jRich = 4; // 11號公車入口
+    const richExitTarget = baseSize === 40 ? 20 : 16; // 回到聚富第
+    const richCenter = { x: -6.2, z: -0.8 };
+    const richOffsets = [
+      [-1.4,  4.0],
+      [-2.8,  1.6],
+      [-2.8, -1.2],
+      [-1.2, -3.6],
+      [ 1.4, -4.2]
     ];
+    const richTiles = [
+      {
+        id: N, type: 'sys_toll', name: '🏛️ 系統・皇家金庫廳', group: 'yellow', price: 0, toll: 1200, icon: '🏛️',
+        desc: '【👑富豪區・系統地產】須繳高額系統過路費 $1,200，全額 100% 匯入聚富第金庫！',
+        realm: 'rich', isBranch: true, next: [N + 1], prev: [jRich]
+      },
+      {
+        id: N + 1, type: 'rich_bonus', name: '🥂 富豪分紅晚宴', group: 'yellow', price: 0, reward: 2200, icon: '🥂',
+        desc: '【👑富豪區・暴富機會】受邀參加頂流酒會，現領 $2,200 現金分紅！',
+        realm: 'rich', isBranch: true, next: [N + 2], prev: [N]
+      },
+      {
+        id: N + 2, type: 'sys_toll', name: '🎰 系統・黃金VIP廳', group: 'yellow', price: 0, toll: 1500, bonusItem: true, icon: '🎰',
+        desc: '【👑富豪區・系統地產】繳交系統過路費 $1,500（全額進聚富第），但獲贈 1 個隨機道具！',
+        realm: 'rich', isBranch: true, next: [N + 3], prev: [N + 1]
+      },
+      {
+        id: N + 3, type: 'rich_bonus', name: '📈 天使投資翻倍', group: 'yellow', price: 0, reward: 2800, icon: '📈',
+        desc: '【👑富豪區・暴富機會】眼光獨到！投資獨角獸翻倍暴賺 $2,800！',
+        realm: 'rich', isBranch: true, next: [N + 4], prev: [N + 2]
+      },
+      {
+        id: N + 4, type: 'realm_exit_rich', name: '✈️ 富豪專機出口', group: 'yellow', price: 0, reward: 1000, icon: '✈️',
+        desc: '【👑富豪區・出口】領取 $1,000 尊榮禮金，搭乘私人專機返回主圈！',
+        realm: 'rich', isBranch: true, next: [richExitTarget], prev: [N + 3]
+      }
+    ].map((t, i) => ({
+      ...t,
+      x: Number((richCenter.x + richOffsets[i][0]).toFixed(2)),
+      z: Number((richCenter.z + richOffsets[i][1]).toFixed(2)),
+      rotY: 0
+    }));
 
-    // 掛載岔路出口
-    base[jA_start].next = [(jA_start + 1) % N, N];
-    base[jA_start].branchLabel = '🔥 黃金賭命捷徑（直通聚富第・高風險高回報！）';
-    base[jB_start].next = [(jB_start + 1) % N, N + 3];
-    base[jB_start].branchLabel = '🕶️ 黑市狂飆捷徑（直通發薪日・高風險高回報！）';
+    // 3. 額外領域 B：🔥 地獄區（5 格，多數對自己壞事件，少數隨機害人絕不指定）
+    const jHell = baseSize === 40 ? 25 : 20; // 故障任意門入口
+    const hellExitTarget = 0; // 回到發薪日起點
+    const hellCenter = { x: 6.2, z: 0.8 };
+    const hellOffsets = [
+      [ 1.4, -4.0],
+      [ 2.8, -1.6],
+      [ 2.8,  1.2],
+      [ 1.2,  3.6],
+      [-1.4,  4.2]
+    ];
+    const hellTiles = [
+      {
+        id: N + 5, type: 'hell_bad', name: '🌋 烈焰灼燒稅', group: 'red', price: 0, penalty: 1000, icon: '🌋',
+        desc: '【🔥地獄區・壞事件】遭到熔岩炙烤，痛失 $1,000 匯入聚富第！',
+        realm: 'hell', isBranch: true, next: [N + 6], prev: [jHell]
+      },
+      {
+        id: N + 6, type: 'hell_jail', name: '⛓️ 惡魔鎖鏈陣', group: 'red', price: 0, icon: '⛓️',
+        desc: '【🔥地獄區・壞事件】被惡魔鎖鏈拖走！強制關進小黑屋並限單骰 1 回合！',
+        realm: 'hell', isBranch: true, next: [N + 7], prev: [N + 5]
+      },
+      {
+        id: N + 7, type: 'hell_random_harm', name: '😈 隨機厄運詛咒', group: 'red', price: 0, icon: '😈',
+        desc: '【🔥地獄區・隨機害人】不可指定！隨機讓 1 位其他玩家慘賠 $800 進聚富第！',
+        realm: 'hell', isBranch: true, next: [N + 8], prev: [N + 6]
+      },
+      {
+        id: N + 8, type: 'hell_demolish', name: '🏚️ 地獄業火拆屋', group: 'red', price: 0, icon: '🏚️',
+        desc: '【🔥地獄區・壞事件】業火降臨！自己最高等級建築降 1 級（若無房則罰 $700）！',
+        realm: 'hell', isBranch: true, next: [N + 9], prev: [N + 7]
+      },
+      {
+        id: N + 9, type: 'hell_random_bolt', name: '⚡ 隨機天雷出口', group: 'red', price: 0, icon: '⚡',
+        desc: '【🔥地獄區・隨機害人出口】隨機劈中 1 位其他玩家使其限單骰並罰 $500，你則逃回主圈！',
+        realm: 'hell', isBranch: true, next: [hellExitTarget], prev: [N + 8]
+      }
+    ].map((t, i) => ({
+      ...t,
+      x: Number((hellCenter.x + hellOffsets[i][0]).toFixed(2)),
+      z: Number((hellCenter.z + hellOffsets[i][1]).toFixed(2)),
+      rotY: 0
+    }));
 
-    return [...base, ...branchTiles];
+    // 掛載兩大領域隨機空降入口
+    base[jRich].realmPortal = {
+      realm: 'rich',
+      name: '👑 富豪區（黃金領域）',
+      desc: '系統天價過路費全進聚富第，但充滿暴富分紅！進入後剩餘步數清空並【隨機空降】，無法心算！',
+      tileIds: richTiles.map(t => t.id)
+    };
+    base[jHell].realmPortal = {
+      realm: 'hell',
+      name: '🔥 地獄區（熔岩領域）',
+      desc: '多數為自身厄運事件，但藏有隨機害人詛咒！進入後剩餘步數清空並【隨機空降】，無法心算！',
+      tileIds: hellTiles.map(t => t.id)
+    };
+
+    return [...base, ...richTiles, ...hellTiles];
   }
 
   return {
