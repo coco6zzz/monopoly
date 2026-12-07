@@ -22,6 +22,11 @@ window.Game = (function () {
   let devBotEnabled = false;
   let animSpeedMode = 'normal'; // 'slow' (1.35) | 'normal' (1.0) | 'fast' (0.65)
   let turnTimerId = null;
+  let aiTurnTimerId = null;
+  let endTurnTimerId = null;
+  let skipTurnTimerId = null;
+  let auctionTimerId = null;
+  let gameSessionId = 0;
   let turnTimeLeft = 0;
   let isBusy = false;
   let latestRoomMembers = [];
@@ -499,7 +504,10 @@ window.Game = (function () {
     if (!Array.isArray(s.players)) s.players = [];
     s.players.forEach((p, idx) => {
       if (!Array.isArray(p.items)) p.items = [];
-      if (!p.stats) p.stats = { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0 };
+      if (!p.stats) p.stats = { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0, angelVisits: 0, demonVisits: 0 };
+      if (p.stats.angelVisits == null) p.stats.angelVisits = 0;
+      if (p.stats.demonVisits == null) p.stats.demonVisits = 0;
+      if (p.realmTitle == null) p.realmTitle = '';
       if (!p.avatar) p.avatar = GAME_DATA.DEFAULT_AVATARS[idx % 10];
     });
     return s;
@@ -591,8 +599,8 @@ window.Game = (function () {
       const cnt = state.tiles.filter((t, i) => t.type === 'portal' && state.boardState[i] && state.boardState[i].owner === bs.owner).length;
       rent = [0, 250, 500, 1000, 2000][Math.min(4, cnt)];
     } else {
-      const base = Math.round(tile.price * 0.14);
-      const lvlMult = [1, 2.2, 4.0, 6.5, 9.5, 14.0][bs.level || 0];
+      const base = Math.round(tile.price * 0.20);
+      const lvlMult = [1, 2.5, 4.5, 7.5, 11.0, 16.0][bs.level || 0];
       rent = Math.round(base * lvlMult);
       if (isGroupMonopoly(bs.owner, tile.group)) rent = Math.round(rent * 1.5);
     }
@@ -629,6 +637,17 @@ window.Game = (function () {
       clearInterval(modalTimerId);
       modalTimerId = null;
     }
+  }
+
+  // 徹底清除所有計時器與排程（防止遊戲結束或返回大廳後還繼續擲骰！）
+  function clearAllGameTimers() {
+    clearInterval(turnTimerId); turnTimerId = null;
+    clearTimeout(aiTurnTimerId); aiTurnTimerId = null;
+    clearTimeout(endTurnTimerId); endTurnTimerId = null;
+    clearTimeout(skipTurnTimerId); skipTurnTimerId = null;
+    clearInterval(auctionTimerId); auctionTimerId = null;
+    clearModalTimer();
+    if ($('hud-timer')) $('hud-timer').textContent = '';
   }
 
   function closeModal() {
@@ -762,7 +781,7 @@ window.Game = (function () {
   // ========== 開局建構 ==========
   function buildInitialState(playersSrc) {
     const boardSize = parseInt($('opt-board-size').value, 10) || 32;
-    const startCash = parseInt($('opt-start-cash').value, 10) || 10000;
+    const startCash = parseInt($('opt-start-cash').value, 10) || 6000;
     const winMode = $('opt-win-mode').value;
     const maxRounds = winMode.startsWith('rounds-') ? parseInt(winMode.split('-')[1], 10) : 0;
     const turnTimer = parseInt($('opt-turn-timer').value, 10) || 0;
@@ -821,7 +840,8 @@ window.Game = (function () {
         rivalId: (idx + 1) % playersSrc.length,
         fatherId: null,
         fatherTurns: 0,
-        stats: { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0 }
+        realmTitle: '',
+        stats: { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0, angelVisits: 0, demonVisits: 0 }
       };
     });
 
@@ -868,6 +888,10 @@ window.Game = (function () {
   }
 
   function startGame(onlineMembers) {
+    gameSessionId++;
+    clearAllGameTimers();
+    devBotEnabled = false;
+    isBusy = false;
     SFX.ensureBgmStarted();
     SFX.fanfare();
     let src = lobbyPlayers;
@@ -895,9 +919,11 @@ window.Game = (function () {
     enterGameScreen();
     renderHUD();
     syncCloud();
-    // 回合結束前保留 1 秒緩衝，讓大家看清楚剛剛發生的收支與事件再換下一位！
-    setTimeout(() => {
-      if (state && !state.finished) startTurn();
+    // 回合結束前保留 1 秒緩衝，並綁定對局序號防止結束後誤觸發！
+    const sId = gameSessionId;
+    clearTimeout(endTurnTimerId);
+    endTurnTimerId = setTimeout(() => {
+      if (state && !state.finished && sId === gameSessionId) startTurn();
     }, Math.round(1050 * Board3D.getAnimSpeed()));
   }
 
@@ -951,8 +977,10 @@ window.Game = (function () {
   }
 
   async function returnToLobby(broadcastEnd = true) {
-    clearInterval(turnTimerId);
-    turnTimerId = null;
+    gameSessionId++;
+    devBotEnabled = false;
+    if (state) state.finished = true;
+    clearAllGameTimers();
     isBusy = false;
     closeModal();
     $('drawer-overlay').classList.add('hidden');
@@ -1066,6 +1094,7 @@ window.Game = (function () {
     if (me.inJail > 0) tags.push(`⛓️小黑屋(${me.inJail})`);
     if (me.chaliShieldTurns > 0) tags.push(`🛡️茶哩盾(${me.chaliShieldTurns})`);
     if (me.begMercyShield) tags.push('🙇求饒盾');
+    if (me.realmTitle) tags.push(`【${me.realmTitle}】`);
     if (me.noPantsTurns > 0) tags.push('🩲沒穿褲子');
     if (me.trashShieldTurns > 0) tags.push('🗑️護體');
     if (me.halfRentTurns > 0) tags.push('👓五折');
@@ -1148,7 +1177,7 @@ window.Game = (function () {
   // ========== 回合流轉 ==========
   function startTurn() {
     if (!state || state.finished) return;
-    clearInterval(turnTimerId);
+    clearAllGameTimers();
     isBusy = false;
 
     // 檢查淘汰制勝利
@@ -1221,33 +1250,38 @@ window.Game = (function () {
       addLog(`🏫 ${p.name} 正在教務處關禁閉反省（剩 ${p.officeTurns} 回合）${extraNote}`);
       pushBroadcast('🏫', `${p.name} 在教務處關禁閉中`, `剩餘 ${p.officeTurns} 回合${extraNote}`, 'loss');
       Board3D.showBanner(`🏫 ${p.name} 教務處關禁閉中！`);
-      setTimeout(endTurn, Math.round(1200 * Board3D.getAnimSpeed()));
+      const sId = gameSessionId;
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, Math.round(1200 * Board3D.getAnimSpeed()));
       return;
     }
     if (p.hugTreeTurns > 0) {
       p.hugTreeTurns--;
       addLog(`🌳 ${p.name} 正在抱樹冷靜，跳過本回合。`);
       Board3D.showBanner(`🌳 ${p.name} 抱樹冷靜中！`);
-      setTimeout(endTurn, 1100);
+      const sId = gameSessionId;
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, 1100);
       return;
     }
     if (p.orangeTurns > 0) {
       p.orangeTurns--;
       addLog(`🍊 ${p.name} 正在操場舉大柑橘罰站，跳過本回合。`);
       Board3D.showBanner(`🍊 ${p.name} 舉柑橘罰站中！`);
-      setTimeout(endTurn, 1100);
+      const sId = gameSessionId;
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, 1100);
       return;
     }
     if (p.skipTurns > 0) {
       p.skipTurns--;
       addLog(`⏭️ ${p.name} 本回合暫停行動！`);
-      setTimeout(endTurn, 900);
+      const sId = gameSessionId;
+      skipTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId) endTurn(); }, 900);
       return;
     }
 
     // 2x 開發者除錯機器人自動代打
     if (devBotEnabled && !p.bankrupt) {
-      setTimeout(() => { if (state && !state.finished && devBotEnabled && !isBusy) doRollDice(); }, 320);
+      const sId = gameSessionId;
+      aiTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId && devBotEnabled && !isBusy) doRollDice(); }, 320);
       return;
     }
     // 倒數計時器（受開發者時間動態開關控制）
@@ -1257,9 +1291,10 @@ window.Game = (function () {
       turnTimerId = setInterval(() => {
         turnTimeLeft--;
         $('hud-timer').textContent = `${turnTimeLeft}s`;
+        if (!state || state.finished) { clearInterval(turnTimerId); turnTimerId = null; return; }
         if (turnTimeLeft <= 0) {
-          clearInterval(turnTimerId);
-          if (!isBusy) doRollDice();
+          clearInterval(turnTimerId); turnTimerId = null;
+          if (!isBusy && state && !state.finished) doRollDice();
         }
       }, 1000);
     } else {
@@ -1268,8 +1303,9 @@ window.Game = (function () {
 
     // AI 自動行動
     if (p.isAI) {
-      setTimeout(() => {
-        if (!state || state.finished) return;
+      const sId = gameSessionId;
+      aiTurnTimerId = setTimeout(() => {
+        if (!state || state.finished || sId !== gameSessionId) return;
         doRollDice();
       }, Math.round(1600 * Board3D.getAnimSpeed()));
     }
@@ -1342,6 +1378,26 @@ window.Game = (function () {
     const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
     if (others.length === 0) return null;
     return others[Math.floor(Math.random() * others.length)];
+  }
+
+  // 頒發天使／惡魔領域專屬稱號
+  function grantRealmTitle(p, realm) {
+    if (!p.stats) p.stats = { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0, angelVisits: 0, demonVisits: 0 };
+    if (realm === 'rich') p.stats.angelVisits = (p.stats.angelVisits || 0) + 1;
+    else if (realm === 'hell') p.stats.demonVisits = (p.stats.demonVisits || 0) + 1;
+
+    const a = p.stats.angelVisits || 0;
+    const d = p.stats.demonVisits || 0;
+    let title = '';
+    if (a > 0 && d > 0) {
+      title = (a + d >= 4) ? '⚖️ 神魔雙修霸主' : '⚖️ 神魔雙域行者';
+    } else if (realm === 'rich') {
+      title = a >= 2 ? '👼 天使聖域貴賓' : '👼 聖光眷顧者';
+    } else if (realm === 'hell') {
+      title = d >= 2 ? '😈 煉獄不死鳥' : '😈 熔岩踏足者';
+    }
+    p.realmTitle = title;
+    return title;
   }
 
   // 進入「👑 富豪區」或「🔥 地獄區」強制與系統猜拳決定（不可自行選擇！）
@@ -1461,8 +1517,10 @@ window.Game = (function () {
     let d2 = isSingle ? 0 : (Math.floor(Math.random() * 6) + 1);
     let total = fixedSteps != null ? fixedSteps : (d1 + d2);
 
+    const mySession = gameSessionId;
     if (fixedSteps == null) {
       await Board3D.rollDiceAnim(d1, d2);
+      if (!state || state.finished || mySession !== gameSessionId) return;
     }
 
     // 小黑屋判定
@@ -1517,11 +1575,24 @@ window.Game = (function () {
         if (enterRealm) {
           const rp = curTile.realmPortal;
           const randTid = rp.tileIds[Math.floor(Math.random() * rp.tileIds.length)];
+          const earnedTitle = grantRealmTitle(p, rp.realm);
           curTileId = randTid;
           fullPath.push(randTid);
           segmentPath.push(randTid);
-          pushBroadcast(rp.realm === 'rich' ? '👑' : '🔥', `${p.name} 踏入 ${rp.name}！`, `隨機空降至【${state.tiles[randTid].name}】（剩餘步數作廢）`, 'event');
-          addLog(`🌀 ${p.name} 進入 ${rp.name}，隨機空降至 ${state.tiles[randTid].name}！`);
+          emitFx({
+            kind: 'special',
+            fxType: rp.realm === 'rich' ? 'realm_rich' : 'realm_hell',
+            label: `${p.name} 踏入【${rp.name}】！獲得稱號「${earnedTitle}」`,
+            fromTile: curTile.id,
+            toTile: randTid
+          });
+          pushBroadcast(
+            rp.realm === 'rich' ? '👼' : '😈',
+            `${p.name} 降臨 ${rp.name}！獲得稱號【${earnedTitle}】`,
+            `3D 光柱空降至【${state.tiles[randTid].name}】（剩餘步數作廢）`,
+            'event'
+          );
+          addLog(`🌀 ${p.name} 進入 ${rp.name} 獲得稱號【${earnedTitle}】，隨機空降至 ${state.tiles[randTid].name}！`);
           break;
         }
       }
@@ -1545,7 +1616,7 @@ window.Game = (function () {
       segmentPath.push(curTileId);
 
       if (curTileId === 0 && s < total) {
-        const salary = (state.worldline === 'inflation' || state.isFrenzy) ? 3000 : 1500;
+        const salary = (state.worldline === 'inflation' || state.isFrenzy) ? 2000 : 1000;
         if (p.loseNextIncome) {
           p.loseNextIncome = false;
           addToVault(salary);
@@ -1605,6 +1676,7 @@ window.Game = (function () {
 
     if (segmentPath.length > 0) {
       await Board3D.animatePlayerPath(p.id, segmentPath);
+      if (!state || state.finished || mySession !== gameSessionId) return;
     }
 
     const actId = Date.now() + Math.floor(Math.random() * 1000);
@@ -1645,9 +1717,9 @@ window.Game = (function () {
     renderHUD();
     if (hitLandmine) {
       SFX.alert();
-      p.cash -= 600;
-      addToVault(600, true);
-      emitFx({ kind: 'special', fxType: 'jail', label: `💥 轟隆！${p.name} 踩到地雷炸飛進小黑屋並罰 $600！`, fromTile: p.pos });
+      p.cash -= 1400;
+      addToVault(1400, true);
+      emitFx({ kind: 'special', fxType: 'jail', label: `💥 轟隆！${p.name} 踩到地雷炸飛進小黑屋並重罰 $1,400！`, fromTile: p.pos });
       addLog(`💣 ${p.name} 踩到實體地雷，罰款 $600 進聚富第並被炸進小黑屋！`);
       await sendToJail(p);
       checkBankruptcy(p, endTurn);
@@ -1658,11 +1730,12 @@ window.Game = (function () {
 
   // ========== 格子結算 ==========
   function resolveLanding(p) {
+    if (!state || state.finished) return;
     const tile = state.tiles[p.pos];
     if (!tile) { endTurn(); return; }
 
     if (tile.type === 'go') {
-      const bonus = (state.worldline === 'inflation' || state.isFrenzy) ? 4000 : 2000;
+      const bonus = (state.worldline === 'inflation' || state.isFrenzy) ? 2600 : 1300;
       p.cash += bonus;
       SFX.coin();
       Board3D.showBanner(`💰 精準停在起點！爽領 ${fmt(bonus)}！`);
@@ -1671,6 +1744,9 @@ window.Game = (function () {
       endTurn();
       return;
     }
+
+    if (tile.realm === 'rich') SFX.angelAmbience();
+    else if (tile.realm === 'hell') SFX.demonAmbience();
 
     if (tile.type === 'sys_toll') {
       const toll = tile.toll || 1200;
@@ -1710,7 +1786,7 @@ window.Game = (function () {
     }
 
     if (tile.type === 'hell_bad') {
-      const pen = tile.penalty || 1000;
+      const pen = Math.max(tile.penalty || 1800, Math.round(Math.max(0, p.cash) * 0.2));
       p.cash -= pen;
       addToVault(pen, false);
       SFX.pay();
@@ -1732,8 +1808,8 @@ window.Game = (function () {
     if (tile.type === 'hell_random_harm') {
       const victim = pickRandomOtherPlayer(p);
       if (victim && victim.trashShieldTurns <= 0) {
-        victim.cash -= 800;
-        addToVault(800, false);
+        victim.cash -= 1400;
+        addToVault(1400, false);
         SFX.alert();
         pushBroadcast('😈', `地獄隨機詛咒命中 ${victim.name}！`, `${p.name} 觸發無差別地獄詛咒，${victim.name} 慘賠進聚富第！`, 'loss', -800);
         addLog(`😈 ${p.name} 觸發地獄隨機詛咒，隨機命中 ${victim.name} 扣 $800 進聚富第！`);
@@ -1755,8 +1831,8 @@ window.Game = (function () {
         addLog(`🏚️ 地獄業火將 ${p.name} 的 ${state.tiles[tid].name} 燒毀 1 級！`);
         endTurn();
       } else {
-        p.cash -= 700; addToVault(700, false);
-        pushBroadcast('🏚️', `${p.name} 遭遇地獄業火！`, '無房可拆改罰 $700', 'loss', -700);
+        p.cash -= 1500; addToVault(1500, false);
+        pushBroadcast('🏚️', `${p.name} 遭遇地獄業火！`, '無房可拆改重罰 $1,500', 'loss', -1500);
         checkBankruptcy(p, endTurn);
       }
       return;
@@ -1765,9 +1841,9 @@ window.Game = (function () {
     if (tile.type === 'hell_random_bolt') {
       const victim = pickRandomOtherPlayer(p);
       if (victim && victim.trashShieldTurns <= 0) {
-        victim.cash -= 500;
+        victim.cash -= 1000;
         victim.oneDieTurns = 1;
-        addToVault(500, false);
+        addToVault(1000, false);
         SFX.alert();
         pushBroadcast('⚡', `地獄天雷隨機劈中 ${victim.name}！`, `罰 $500 並下回合限單骰！${p.name} 準備逃離地獄！`, 'event', -500);
         addLog(`⚡ 地獄天雷隨機劈中 ${victim.name}（-$500 且限單骰）！`);
@@ -1887,7 +1963,7 @@ window.Game = (function () {
     }
 
     if (tile.type === 'tax') {
-      const tax = tile.pct ? Math.round(Math.max(0, p.cash) * tile.pct) : tile.price;
+      const tax = tile.pct ? Math.max(1000, Math.round(Math.max(0, p.cash) * tile.pct)) : Math.max(tile.price, Math.round(Math.max(0, p.cash) * 0.18));
       p.cash -= tax;
       p.lastPaid = tax;
       addToVault(tax, true);
@@ -2242,7 +2318,9 @@ window.Game = (function () {
     };
 
     renderAuc();
-    const iv = setInterval(() => {
+    clearInterval(auctionTimerId);
+    const iv = auctionTimerId = setInterval(() => {
+      if (!state || state.finished) { clearInterval(iv); auctionTimerId = null; return; }
       sec--;
       aiRoll();
       if (sec <= 0) {
@@ -2428,14 +2506,14 @@ window.Game = (function () {
       case 7: // 房市泡沫
         Object.values(state.boardState).forEach(bs => {
           if (bs.level > 0 && bs.owner != null) {
-            const fee = bs.level * 150;
+            const fee = bs.level * 350;
             state.players[bs.owner].cash -= fee;
             addToVault(fee, true);
           }
         });
         done(); return;
-      case 8: p.cash += 1500; SFX.coin(); done(); return;
-      case 9: p.cash -= 1000; addToVault(1000, true); checkBankruptcy(p, done); return;
+      case 8: p.cash += 1000; SFX.coin(); done(); return;
+      case 9: p.cash -= 1800; addToVault(1800, true); checkBankruptcy(p, done); return;
       case 10: // 交換位置
         pickOtherPlayer(p, '🚚 轉生卡車：與誰交換位置？', (t) => {
           if (t) { const tmp = p.pos; p.pos = t.pos; t.pos = tmp; Board3D.syncPlayers(state.players); }
@@ -2447,8 +2525,8 @@ window.Game = (function () {
         const resolveGuess = (wantOdd) => {
           const roll = Math.floor(Math.random() * 11) + 2;
           const ok = (roll % 2 === 1) === wantOdd;
-          if (ok) { p.cash += 1500; giveRandomItem(p); Board3D.showBanner(`🎯 擲出 ${roll} 猜中！爽領 $1,500＋道具！`); }
-          else { p.cash -= 300; addToVault(300, true); Board3D.showBanner(`😅 擲出 ${roll} 猜錯！繳 $300 進聚富第！`); }
+          if (ok) { p.cash += 1000; giveRandomItem(p); Board3D.showBanner(`🎯 擲出 ${roll} 猜中！爽領 $1,000＋道具！`); }
+          else { p.cash -= 900; addToVault(900, true); Board3D.showBanner(`😅 擲出 ${roll} 猜錯！重罰 $900 進聚富第！`); }
           done();
         };
         if (p.isAI) { resolveGuess(Math.random() < 0.5); return; }
@@ -2470,7 +2548,7 @@ window.Game = (function () {
         return;
       case 15: // 雅玲的威壓
         state.players.forEach(o => {
-          if (!o.bankrupt) { const f = Math.round(Math.max(0, o.cash) * 0.1); o.cash -= f; addToVault(f, false); }
+          if (!o.bankrupt) { const f = Math.max(600, Math.round(Math.max(0, o.cash) * 0.2)); o.cash -= f; addToVault(f, false); }
         });
         p.banItemTurns = 1; done(); return;
       case 16: // 抱樹吧你
@@ -2498,9 +2576,9 @@ window.Game = (function () {
         return;
       case 21: { // 嚕一發？
         const r = Math.random();
-        if (r < 0.35) { p.cash += 2000; Board3D.showBanner('🎰 大吉！爽領 $2,000！'); }
+        if (r < 0.35) { p.cash += 1400; Board3D.showBanner('🎰 大吉！爽領 $1,400！'); }
         else if (r < 0.7) { giveRandomItem(p); giveRandomItem(p); Board3D.showBanner('🎰 中吉！獲得 2 個道具！'); }
-        else { p.skipTurns += 1; Board3D.showBanner('🎰 小凶！操勞過度暫停 1 回合！'); }
+        else { p.cash -= 800; addToVault(800, true); p.skipTurns += 1; Board3D.showBanner('🎰 小凶！重罰 $800 並暫停 1 回合！'); }
         done(); return;
       }
       case 22: // 宗聖回手掏
@@ -2508,7 +2586,7 @@ window.Game = (function () {
         else { p.counterShield = true; addLog(`🥊 ${p.name} 獲得反殺地主護盾！`); }
         done(); return;
       case 23: // 你手放在下面幹什麼
-        p.exposedTurns = 2; p.cash -= 500; addToVault(500, true); checkBankruptcy(p, done); return;
+        p.exposedTurns = 2; p.cash -= 1200; addToVault(1200, true); checkBankruptcy(p, done); return;
       case 24: // 捶爆你的麵包
         state.droppedBreads[p.pos] = true;
         Board3D.setDroppedBread(p.pos, true);
@@ -2516,11 +2594,11 @@ window.Game = (function () {
         done(); return;
       case 25: // 你不該有褲子
         if (p.isAI) {
-          if (p.cash >= 1600) { p.cash -= 800; addToVault(800, true); } else { p.noPantsTurns = 2; }
+          if (p.cash >= 2200) { p.cash -= 1500; addToVault(1500, true); } else { p.noPantsTurns = 2; }
           done(); return;
         }
         openModal('👖 你不該有褲子', '<p>你要急花 $800 買新褲，還是光腿省錢（2 回合無法收租）？</p>', [
-          { text: '👖 花 $800 買新褲', cls: 'btn-gold', onClick: () => { p.cash -= 800; addToVault(800, true); checkBankruptcy(p, done); } },
+          { text: '👖 花 $1,500 買新褲', cls: 'btn-gold', onClick: () => { p.cash -= 1500; addToVault(1500, true); checkBankruptcy(p, done); } },
           { text: '🩲 我不在乎（光腿省錢）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; Board3D.syncPlayers(state.players); done(); } }
         ], false);
         return;
@@ -2776,8 +2854,8 @@ window.Game = (function () {
           Board3D.showBanner('💯 英文滿分過關！逃過一劫！');
           onDone();
         } else {
-          p.cash -= 800; addToVault(800, true); sendToJail(p);
-          Board3D.showBanner('❌ 答錯了！罰款 $800 並進小黑屋！');
+          p.cash -= 1500; addToVault(1500, true); sendToJail(p);
+          Board3D.showBanner('❌ 答錯了！重罰 $1,500 並進小黑屋！');
           endTurn();
         }
       }
@@ -2800,11 +2878,13 @@ window.Game = (function () {
       state.deities.forEach(d => {
         if (d.ownerId === p.id && d.turns > 0) {
           if (d.type === 'poor') {
-            p.cash -= 200; addToVault(200, true);
-            addLog(`💀 窮神發威！${p.name} 掉了 $200 進聚富第！`);
+            p.cash -= 600; addToVault(600, true);
+            pushBroadcast('💀', `窮神發威！${p.name} 大失血`, '每回合重摔進聚富第', 'loss', -600);
+            addLog(`💀 窮神發威！${p.name} 掉了 $600 進聚富第！`);
           } else if (d.type === 'unlucky') {
-            p.cash -= 300; addToVault(300, true);
-            addLog(`🌧️ 衰神打雷！${p.name} 損失 $300！`);
+            p.cash -= 800; addToVault(800, true);
+            pushBroadcast('🌧️', `衰神打雷！${p.name} 慘遭雷劈`, '損失現金進聚富第', 'loss', -800);
+            addLog(`🌧️ 衰神打雷！${p.name} 損失 $800！`);
           }
           d.turns--;
           if (d.turns <= 0) {
@@ -2851,8 +2931,13 @@ window.Game = (function () {
 
   // ========== 結算稱號牆 ==========
   function finishGame(forceWinnerId = null, skipSync = false) {
+    if (!state) return;
+    gameSessionId++;
     state.finished = true;
-    clearInterval(turnTimerId);
+    devBotEnabled = false;
+    isBusy = true;
+    clearAllGameTimers();
+    closeModal();
     SFX.fanfare();
     if (!skipSync) syncCloud();
     renderHUD();
@@ -2895,8 +2980,12 @@ window.Game = (function () {
     const rows = scored.map((item, idx) => {
       const r = GAME_DATA.ROLES.find(x => x.id === item.p.roleId);
       const roleHtml = state.opts.roles ? `<span class="role-tag">${r ? r.name : ''}</span>` : '';
+      const realmTitleHtml = item.p.realmTitle ? `<span class="role-tag" style="background:rgba(247,201,87,0.26);color:var(--gold-2);">${item.p.realmTitle}</span>` : '';
+      const av = (item.p.stats && item.p.stats.angelVisits) || 0;
+      const dv = (item.p.stats && item.p.stats.demonVisits) || 0;
+      const visitNote = (av || dv) ? `（👼聖域 ${av} 次｜😈地獄 ${dv} 次）` : '';
       return `<div class="list-card list-card-row">
-        <div><strong>#${idx + 1} ${item.p.name}</strong> ${roleHtml}<div style="font-size:11px;color:var(--text-sub);">${item.bonusNote}</div></div>
+        <div><strong>#${idx + 1} ${item.p.name}</strong> ${roleHtml} ${realmTitleHtml}<div style="font-size:11px;color:var(--text-sub);">${item.bonusNote}${visitNote}</div></div>
         <strong>${item.p.bankrupt && forceWinnerId !== item.p.id ? '💀 破產' : fmt(item.score)}</strong>
       </div>`;
     }).join('');
@@ -2929,7 +3018,7 @@ window.Game = (function () {
         const vis = canSeePlayer(p.id);
         const r = GAME_DATA.ROLES.find(x => x.id === p.roleId);
         return `<div class="list-card list-card-row">
-          <div class="inline-row"><img class="avatar-thumb" src="${p.avatar}" /><div><strong>${p.name}</strong><div style="font-size:11px;color:var(--text-sub);">${vis ? (r ? r.name : '') : '🔒 未知職業'}｜位置 #${p.pos}</div></div></div>
+          <div class="inline-row"><img class="avatar-thumb" src="${p.avatar}" /><div><strong>${p.name}</strong> ${p.realmTitle ? `<span class="role-tag">${p.realmTitle}</span>` : ''}<div style="font-size:11px;color:var(--text-sub);">${vis ? (r ? r.name : '') : '🔒 未知職業'}｜位置 #${p.pos}</div></div></div>
           <div style="text-align:right;"><strong>${vis ? fmt(p.cash) : '🔒 $???'}</strong><div style="font-size:11px;">道具 ${p.items.length} 張</div></div>
         </div>`;
       }).join('');

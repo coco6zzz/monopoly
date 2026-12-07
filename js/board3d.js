@@ -29,6 +29,10 @@ window.Board3D = (function () {
   let camGoals = null;
   let lowPitch = false;
   let cameraMode = 'fixed'; // 'fixed' (鎖定繞轉/跟隨) | 'free' (自由滑動平移)
+  let userControllingCam = false;
+  let userCameraHoldUntil = 0; // 使用者手動拖曳/縮放後 8 秒內不被他人移動強行帶離視角
+  let angelGuardian = null;
+  let demonGuardian = null;
 
   // 動畫佇列
   let particles = [];
@@ -91,6 +95,14 @@ window.Board3D = (function () {
 
   function getDefaultPolar() {
     return isPortraitMobile() ? 0.68 : 0.86;
+  }
+
+  // 判斷是否允許自動跟隨角色（只要玩家正在拖曳、剛手動拖曳過 8 秒內、或處於自由視角，絕不強制帶離！）
+  function shouldAutoFollow() {
+    if (cameraMode === 'free') return false;
+    if (userControllingCam) return false;
+    if (Date.now() < userCameraHoldUntil) return false;
+    return true;
   }
 
   // 依螢幕寬高比精算完整顯示整張棋盤＋後方地標模型的最佳距離（解決手機直立裁切）
@@ -361,48 +373,159 @@ window.Board3D = (function () {
     cliff.position.y = -2.0;
     boardGroup.add(cliff);
 
-    // 3. 外環西側「👑 富豪區黃金衛星島」與東側「🔥 地獄區熔岩衛星島」
+    // 3. 外環西側「👼 天使富豪聖殿」與東側「😈 惡魔地獄熔岩殿」（完整實體場底＋建築模型＋動態 3D 天使惡魔角色！）
     const outerR = (sideCount === 11 ? 15.8 : 13.4) + 9.2;
+    angelGuardian = null;
+    demonGuardian = null;
 
-    // 👑 西側：富豪區黃金浮空島
-    const richIsland = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.6, 4.4, 1.6, 8),
-      new THREE.MeshStandardMaterial({ color: 0xe8b538, metalness: 0.35, roughness: 0.5 })
-    );
-    richIsland.position.set(-outerR, -0.85, 0);
-    boardGroup.add(richIsland);
+    // ========== 西側：👼 天使富豪聖域（實體白玉場底＋希臘金殿＋3D 天使角色） ==========
+    const angelRealm = new THREE.Group();
+    angelRealm.position.set(-outerR, 0, 0);
 
-    const richTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.3, 5.3, 0.2, 8),
-      new THREE.MeshStandardMaterial({ color: 0xfff3d1, roughness: 0.7 })
-    );
-    richTop.position.set(-outerR, 0.0, 0);
-    boardGroup.add(richTop);
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.35 });
+    const angelGoldMat = new THREE.MeshStandardMaterial({ color: 0xf7c957, metalness: 0.72, roughness: 0.2 });
+    const holyGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.85 });
 
-    const richSign = makeTextSprite('👑 富豪區・天價稅進聚富第', '#241302', '#ffd766');
-    richSign.position.set(-outerR, 4.2, 0);
-    richSign.scale.set(7.2, 1.35, 1);
-    boardGroup.add(richSign);
+    // 浮空雲玉岩盤與三層階梯實體場底
+    const angelRock = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 4.3, 1.9, 8), new THREE.MeshStandardMaterial({ color: 0xd9c7a3, roughness: 0.7 }));
+    angelRock.position.y = -1.05; angelRealm.add(angelRock);
 
-    // 🔥 東側：地獄區熔岩浮空島
-    const hellIsland = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.6, 4.4, 1.6, 8),
-      new THREE.MeshStandardMaterial({ color: 0x2c161c, roughness: 0.9 })
-    );
-    hellIsland.position.set(outerR, -0.85, 0);
-    boardGroup.add(hellIsland);
+    const angelFloor = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 6.0, 0.28, 16), marbleMat);
+    angelFloor.position.y = -0.02; angelFloor.receiveShadow = true; angelRealm.add(angelFloor);
 
-    const hellTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.3, 5.3, 0.2, 8),
-      new THREE.MeshStandardMaterial({ color: 0x6b1818, emissive: 0x4a0c0c, emissiveIntensity: 0.5 })
-    );
-    hellTop.position.set(outerR, 0.0, 0);
-    boardGroup.add(hellTop);
+    const angelTrim = new THREE.Mesh(new THREE.TorusGeometry(5.85, 0.14, 10, 32), angelGoldMat);
+    angelTrim.rotation.x = Math.PI / 2; angelTrim.position.y = 0.12; angelRealm.add(angelTrim);
 
-    const hellSign = makeTextSprite('🔥 地獄區・厄運＆隨機害人', '#ffffff', '#c0392b');
-    hellSign.position.set(outerR, 4.2, 0);
-    hellSign.scale.set(7.2, 1.35, 1);
-    boardGroup.add(hellSign);
+    // 中央聖殿階梯祭壇＋四根希臘神殿白玉金柱＋黃金拱頂
+    const altar1 = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.4, 0.3, 16), marbleMat);
+    altar1.position.y = 0.24; angelRealm.add(altar1);
+    const altar2 = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.8, 0.28, 16), marbleMat);
+    altar2.position.y = 0.52; angelRealm.add(altar2);
+    const holyRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.08, 8, 28), holyGlowMat);
+    holyRing.rotation.x = Math.PI / 2; holyRing.position.y = 0.68; angelRealm.add(holyRing);
+
+    [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([px, pz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 2.8, 12), marbleMat);
+      col.position.set(px, 1.6, pz); col.castShadow = true; angelRealm.add(col);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.2, 0.5), angelGoldMat);
+      cap.position.set(px, 3.05, pz); angelRealm.add(cap);
+    });
+    const templeArch = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.12, 10, 24), angelGoldMat);
+    templeArch.rotation.x = Math.PI / 2; templeArch.position.y = 3.15; angelRealm.add(templeArch);
+
+    // 👼 獨立 3D 天使角色模型（雪白長袍、金色光環、雙片拍動羽翼、黃金權杖）
+    angelGuardian = new THREE.Group();
+    const aRobe = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.85, 14), marbleMat);
+    aRobe.position.y = 1.0; angelGuardian.add(aRobe);
+    const aSash = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 12), angelGoldMat);
+    aSash.position.y = 1.15; angelGuardian.add(aSash);
+    const aHead = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), new THREE.MeshStandardMaterial({ color: 0xffe4c4 }));
+    aHead.position.y = 2.12; angelGuardian.add(aHead);
+    const aHalo = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 20), angelGoldMat);
+    aHalo.rotation.x = Math.PI / 2; aHalo.position.y = 2.7; angelGuardian.add(aHalo);
+
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5cc, emissiveIntensity: 0.35, side: THREE.DoubleSide });
+    const aWingL = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.85, 0.08), wingMat);
+    aWingL.position.set(-0.78, 1.55, -0.25); aWingL.rotation.z = 0.28;
+    const aWingR = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.85, 0.08), wingMat);
+    aWingR.position.set(0.78, 1.55, -0.25); aWingR.rotation.z = -0.28;
+    angelGuardian.add(aWingL, aWingR);
+
+    const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 8), angelGoldMat);
+    staff.position.set(0.62, 1.35, 0.25); angelGuardian.add(staff);
+    const staffOrb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), holyGlowMat);
+    staffOrb.position.set(0.62, 2.5, 0.25); angelGuardian.add(staffOrb);
+
+    angelGuardian.userData = { wingL: aWingL, wingR: aWingR, baseY: 1.05 };
+    angelGuardian.position.set(0, 1.05, 0);
+    angelGuardian.rotation.y = Math.PI / 2;
+    angelRealm.add(angelGuardian);
+
+    const richSign = makeTextSprite('👼 天使富豪聖域・天價稅進聚富第', '#241302', '#ffd766');
+    richSign.position.set(0, 5.3, 0);
+    richSign.scale.set(7.6, 1.38, 1);
+    angelRealm.add(richSign);
+
+    boardGroup.add(angelRealm);
+
+    // ========== 東側：😈 惡魔地獄熔岩域（實體黑曜石場底＋熔岩池＋尖刺魔殿＋3D 惡魔角色） ==========
+    const demonRealm = new THREE.Group();
+    demonRealm.position.set(outerR, 0, 0);
+
+    const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x1d1324, roughness: 0.85 });
+    const lavaMat = new THREE.MeshStandardMaterial({ color: 0xff4500, emissive: 0xff2200, emissiveIntensity: 0.95 });
+    const demonRedMat = new THREE.MeshStandardMaterial({ color: 0xb81d24, roughness: 0.45 });
+    const batWingMat = new THREE.MeshStandardMaterial({ color: 0x3b1236, emissive: 0x24061f, emissiveIntensity: 0.4, side: THREE.DoubleSide });
+
+    // 黑曜石浮空岩盤＋發光岩漿表層
+    const demonRock = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 4.1, 2.0, 8), obsidianMat);
+    demonRock.position.y = -1.1; demonRealm.add(demonRock);
+
+    const demonFloor = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 6.0, 0.26, 8), new THREE.MeshStandardMaterial({ color: 0x2e151b, roughness: 0.9 }));
+    demonFloor.position.y = -0.02; demonFloor.receiveShadow = true; demonRealm.add(demonFloor);
+
+    const lavaRim = new THREE.Mesh(new THREE.TorusGeometry(5.85, 0.14, 10, 24), lavaMat);
+    lavaRim.rotation.x = Math.PI / 2; lavaRim.position.y = 0.12; demonRealm.add(lavaRim);
+
+    // 中央熔岩魔池＋四根黑曜石尖刺魔柱＋烈焰火盆
+    const lavaPool = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.2, 0.18, 16), lavaMat);
+    lavaPool.position.y = 0.18; demonRealm.add(lavaPool);
+
+    [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].forEach(([px, pz]) => {
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.2, 6), obsidianMat);
+      spire.position.set(px, 1.6, pz); spire.castShadow = true; demonRealm.add(spire);
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), lavaMat);
+      flame.position.set(px, 3.25, pz); demonRealm.add(flame);
+    });
+
+    // 😈 獨立 3D 惡魔角色模型（深紅身軀、彎曲雙角、發光黃眼、雙片拍動蝠翼、烈焰三叉戟）
+    demonGuardian = new THREE.Group();
+    const dBody = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.85, 10), demonRedMat);
+    dBody.position.y = 1.0; demonGuardian.add(dBody);
+    const dHead = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 12), demonRedMat);
+    dHead.position.y = 2.15; demonGuardian.add(dHead);
+
+    // 惡魔雙角
+    [-0.26, 0.26].forEach(hx => {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.58, 6), obsidianMat);
+      horn.position.set(hx, 2.58, 0.05);
+      horn.rotation.z = hx < 0 ? 0.42 : -0.42;
+      demonGuardian.add(horn);
+    });
+    // 發光邪惡黃眼
+    [-0.14, 0.14].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffeaa7 }));
+      eye.position.set(ex, 2.18, 0.36); demonGuardian.add(eye);
+    });
+
+    // 雙片暗紫蝙蝠翅膀
+    const dWingL = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.45, 3), batWingMat);
+    dWingL.position.set(-0.85, 1.6, -0.25); dWingL.rotation.z = 1.15;
+    const dWingR = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.45, 3), batWingMat);
+    dWingR.position.set(0.85, 1.6, -0.25); dWingR.rotation.z = -1.15;
+    demonGuardian.add(dWingL, dWingR);
+
+    // 烈焰三叉戟
+    const tridentPole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 8), obsidianMat);
+    tridentPole.position.set(-0.66, 1.35, 0.25); demonGuardian.add(tridentPole);
+    const tridentHead = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.08), lavaMat);
+    tridentHead.position.set(-0.66, 2.45, 0.25); demonGuardian.add(tridentHead);
+    [-0.22, 0, 0.22].forEach(tx => {
+      const prong = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.42, 6), lavaMat);
+      prong.position.set(-0.66 + tx, 2.68, 0.25); demonGuardian.add(prong);
+    });
+
+    demonGuardian.userData = { wingL: dWingL, wingR: dWingR, baseY: 1.05 };
+    demonGuardian.position.set(0, 1.05, 0);
+    demonGuardian.rotation.y = -Math.PI / 2;
+    demonRealm.add(demonGuardian);
+
+    const hellSign = makeTextSprite('😈 惡魔地獄熔岩域・重罰＆隨機害人', '#ffffff', '#b81d24');
+    hellSign.position.set(0, 5.3, 0);
+    hellSign.scale.set(7.6, 1.38, 1);
+    demonRealm.add(hellSign);
+
+    boardGroup.add(demonRealm);
 
     clouds = [];
     portalRings = [];
@@ -1758,7 +1881,7 @@ window.Board3D = (function () {
         const end = getTileCoords(tid);
         end.y = (mapTiles[tid] && mapTiles[tid].isBranch) ? 0.44 : 0.16;
         highlightTile(tid);
-        if (cameraMode === 'fixed') targetGoal.set(end.x * 0.35, 0, end.z * 0.35);
+        if (shouldAutoFollow()) targetGoal.set(end.x * 0.35, 0, end.z * 0.35);
         SFX.step();
 
         runningAnimations.push({
@@ -1805,7 +1928,7 @@ window.Board3D = (function () {
         const end = getTileCoords(steps[i]);
         end.y = 0.16;
         highlightTile(steps[i]);
-        if (cameraMode === 'fixed') targetGoal.set(end.x * 0.35, 0, end.z * 0.35);
+        if (shouldAutoFollow()) targetGoal.set(end.x * 0.35, 0, end.z * 0.35);
         SFX.step();
 
         runningAnimations.push({
@@ -1834,7 +1957,7 @@ window.Board3D = (function () {
       obj.userData.isAnimating = true;
       const start = obj.position.clone();
       const end = getJailCellPos();
-      targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
+      if (shouldAutoFollow()) targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
       spawn2DFlash('rgba(231,76,60,0.55)');
       runningAnimations.push({
         t: 0, dur: 0.78,
@@ -1889,7 +2012,7 @@ window.Board3D = (function () {
       const start = obj.position.clone();
       const end = getOfficePos();
       end.z += 1.8;
-      targetGoal.set(end.x * 0.5, 0.5, end.z * 0.5);
+      if (shouldAutoFollow()) targetGoal.set(end.x * 0.5, 0.5, end.z * 0.5);
       spawn2DFlash('rgba(231,76,60,0.5)');
       runningAnimations.push({
         t: 0, dur: 0.85 * animSpeedMul,
@@ -1930,7 +2053,7 @@ window.Board3D = (function () {
         const end = getTileCoords(nextIdx);
         end.y = 0.16;
         highlightTile(nextIdx);
-        targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
+        if (shouldAutoFollow()) targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
         if (step % 2 === 0) SFX.step();
 
         runningAnimations.push({
@@ -2404,7 +2527,104 @@ window.Board3D = (function () {
       playShockwave(fromTile, 0x2ecc71);
       const p = getTileCoords(fromTile);
       spawnParticles(new THREE.Vector3(p.x, 0.9, p.z), 0x2ecc71, 16);
+    } else if (fxType === 'realm_rich') {
+      playRealmEntryFX('rich', label, fromTile, toTile);
+    } else if (fxType === 'realm_hell') {
+      playRealmEntryFX('hell', label, fromTile, toTile);
     }
+  }
+
+  // 👼😈 天使富豪聖域 / 惡魔地獄熔岩域專屬 3D 雙層光柱進場特效
+  function playRealmEntryFX(realm, label, fromTile = 0, toTile = 0) {
+    const isAngel = (realm === 'rich');
+    const pFrom = getTileCoords(fromTile || 0);
+    const pTo = getTileCoords(toTile || 0);
+
+    if (isAngel) {
+      SFX.angelEnter();
+      spawn2DFlash('rgba(255, 243, 176, 0.65)');
+      spawn2DCenterEmblem('👼', label || '聖光降臨！【天使・富豪聖域】！', 'linear-gradient(135deg,#fff8dc,#f7c957)');
+      spawn2DRain('🪶', 16);
+      spawn2DRain('✨', 14);
+    } else {
+      SFX.demonEnter();
+      spawn2DFlash('rgba(192, 24, 34, 0.65)');
+      spawn2DCenterEmblem('😈', label || '業火召喚！【惡魔・地獄熔岩域】！', 'linear-gradient(135deg,#c0392b,#1d1324)');
+      spawn2DBurst('🔥', 14);
+      spawn2DRain('💀', 10);
+    }
+
+    // 入口處小光柱
+    playBeam(fromTile, isAngel ? 0xffe58f : 0xff3b30);
+
+    // 落點處：超壯觀雙層 3D 沖天光柱＋雙重光環＋粒子
+    const outerCol = isAngel ? 0xffd766 : 0xff3b30;
+    const innerCol = isAngel ? 0xffffff : 0x5f27cd;
+
+    const pillarGroup = new THREE.Group();
+    pillarGroup.position.set(pTo.x, 0, pTo.z);
+
+    const outerBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.35, 1.65, 18, 20, 1, true),
+      new THREE.MeshBasicMaterial({ color: outerCol, transparent: true, opacity: 0.58, side: THREE.DoubleSide })
+    );
+    outerBeam.position.y = 9;
+    pillarGroup.add(outerBeam);
+
+    const innerBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.75, 18, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: innerCol, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+    );
+    innerBeam.position.y = 9;
+    pillarGroup.add(innerBeam);
+
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.5, 0.14, 10, 28),
+      new THREE.MeshBasicMaterial({ color: outerCol, transparent: true, opacity: 0.9 })
+    );
+    ring1.rotation.x = Math.PI / 2;
+    ring1.position.y = isAngel ? 10 : 0.35;
+    pillarGroup.add(ring1);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.1, 0.11, 10, 28),
+      new THREE.MeshBasicMaterial({ color: innerCol, transparent: true, opacity: 0.85 })
+    );
+    ring2.rotation.x = Math.PI / 2;
+    ring2.position.y = isAngel ? 6 : 0.8;
+    pillarGroup.add(ring2);
+
+    boardGroup.add(pillarGroup);
+
+    runningAnimations.push({
+      t: 0, dur: 1.55 * animSpeedMul,
+      update(k) {
+        const ease = 1 - Math.pow(1 - k, 3);
+        pillarGroup.rotation.y += 0.08;
+        const fade = k < 0.7 ? 1 : (1 - (k - 0.7) / 0.3);
+        outerBeam.material.opacity = 0.58 * fade;
+        innerBeam.material.opacity = 0.78 * fade;
+        const beamScale = 1.15 - k * 0.45;
+        outerBeam.scale.set(beamScale, 1, beamScale);
+        innerBeam.scale.set(beamScale * 0.9, 1, beamScale * 0.9);
+
+        // 天使光環由天降下擴散；惡魔火環由地底噴發上升擴散
+        ring1.position.y = isAngel ? (10 * (1 - ease) + 0.35) : (0.35 + ease * 8.5);
+        ring2.position.y = isAngel ? (6 * (1 - ease) + 0.6) : (0.8 + ease * 5.2);
+        const rScale = 1 + ease * 2.2;
+        ring1.scale.set(rScale, rScale, 1);
+        ring2.scale.set(rScale * 0.85, rScale * 0.85, 1);
+        ring1.material.opacity = 0.9 * fade;
+        ring2.material.opacity = 0.85 * fade;
+      },
+      done() {
+        boardGroup.remove(pillarGroup);
+      }
+    });
+
+    playShockwave(toTile, outerCol);
+    spawnParticles(new THREE.Vector3(pTo.x, 1.4, pTo.z), outerCol, 24);
+    spawnParticles(new THREE.Vector3(pTo.x, 2.2, pTo.z), innerCol, 14);
   }
 
   // 粒子特效
@@ -2471,6 +2691,7 @@ window.Board3D = (function () {
 
     function onDown(x, y, isSecondary = false) {
       camGoals = null;
+      userControllingCam = true;
       dragging = true;
       moved = false;
       lastX = x;
@@ -2486,7 +2707,7 @@ window.Board3D = (function () {
     function onMove(x, y) {
       if (!dragging) return;
       const dx = x - lastX, dy = y - lastY;
-      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; userCameraHoldUntil = Date.now() + 8000; }
       if (dragAction === 'pan') {
         panByScreenDelta(dx, dy);
       } else {
@@ -2512,6 +2733,8 @@ window.Board3D = (function () {
         }
       }
       dragging = false;
+      userControllingCam = false;
+      if (moved) userCameraHoldUntil = Date.now() + 8000;
     }
 
     canvas.addEventListener('mousedown', e => onDown(e.clientX, e.clientY, e.button === 2 || e.button === 1 || e.shiftKey));
@@ -2519,6 +2742,7 @@ window.Board3D = (function () {
     window.addEventListener('mouseup', e => onUp(e.clientX, e.clientY));
     canvas.addEventListener('wheel', e => {
       camGoals = null;
+      userCameraHoldUntil = Date.now() + 8000;
       const maxD = Math.max(68, computeFitDist() * 1.35);
       camDist = Math.max(10, Math.min(maxD, camDist + e.deltaY * 0.025));
     }, { passive: true });
@@ -2528,6 +2752,8 @@ window.Board3D = (function () {
         onDown(e.touches[0].clientX, e.touches[0].clientY, false);
       } else if (e.touches.length === 2) {
         camGoals = null;
+        userControllingCam = true;
+        userCameraHoldUntil = Date.now() + 8000;
         dragging = false;
         pinchDist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
@@ -2570,6 +2796,7 @@ window.Board3D = (function () {
         onUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
       }
       dragging = false;
+      userControllingCam = false;
     }, { passive: true });
   }
 
@@ -2594,6 +2821,8 @@ window.Board3D = (function () {
   }
   function resetCamera() {
     lowPitch = false;
+    userCameraHoldUntil = 0;
+    userControllingCam = false;
     targetGoal.set(0, 0, 0);
     camGoals = { azimuth: 0, polar: getDefaultPolar(), dist: computeFitDist() };
   }
@@ -2636,6 +2865,19 @@ window.Board3D = (function () {
     // 動態海面起伏與迷你小火車繞行中央發財樹
     if (oceanMesh && !powerSave) {
       oceanMesh.position.y = -2.2 + Math.sin(animClock * 1.4) * 0.14;
+    }
+    // 天使與惡魔 3D 角色展翅懸浮動畫
+    if (angelGuardian) {
+      angelGuardian.position.y = angelGuardian.userData.baseY + Math.sin(animClock * 2.4) * 0.24;
+      const flapA = Math.sin(animClock * 4.5) * 0.24;
+      angelGuardian.userData.wingL.rotation.y = flapA;
+      angelGuardian.userData.wingR.rotation.y = -flapA;
+    }
+    if (demonGuardian) {
+      demonGuardian.position.y = demonGuardian.userData.baseY + Math.sin(animClock * 2.8 + 1.2) * 0.26;
+      const flapD = Math.sin(animClock * 5.2) * 0.28;
+      demonGuardian.userData.wingL.rotation.y = flapD;
+      demonGuardian.userData.wingR.rotation.y = -flapD;
     }
     if (miniTrain) {
       trainAngle += dt * 0.65;

@@ -41,7 +41,7 @@ window.GAME_DATA = (function () {
 
   // 32 格標準地圖（9×9）
   const MAP_32 = [
-    { id: 0, type: 'go', name: '發薪日（起點）', group: 'special', price: 0, icon: '💰', desc: '經過領 $1,500；剛好停在此格多領 $500 加班費。' },
+    { id: 0, type: 'go', name: '發薪日（起點）', group: 'special', price: 0, icon: '💰', desc: '經過領 $1,000；剛好停在此格多領 $300 加班費。' },
     { id: 1, type: 'prop', name: '阿嬤的廚房', group: 'brown', price: 600, icon: '🍲', desc: '永遠覺得你沒吃飽，過路費便宜但溫馨。' },
     { id: 2, type: 'event', name: '命運（網路風向）', group: 'special', price: 0, icon: '❓', desc: '抽取一張命運事件卡。' },
     { id: 3, type: 'prop', name: '巷口早餐店', group: 'brown', price: 600, icon: '🥪', desc: '帥哥美女早安，附贈一杯必拉大冰奶。' },
@@ -63,7 +63,7 @@ window.GAME_DATA = (function () {
     { id: 19, type: 'prop', name: '勇者欠債酒館', group: 'red', price: 2400, icon: '🍺', desc: '專門收購勇者打怪掉的破銅爛鐵。' },
     { id: 20, type: 'portal', name: '故障的任意門', group: 'portal', price: 2000, icon: '🚪', desc: '90% 準確，偶爾會把你送到浴室。' },
     { id: 21, type: 'prop', name: '賽博算命攤', group: 'yellow', price: 2600, icon: '🔮', desc: '用 AI 算紫微斗數，不準退幣。' },
-    { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 1000, icon: '💸', desc: '繳交 $1,000（70% 匯入聚富第，30% 系統回收）。' },
+    { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 1500, icon: '💸', desc: '繳交 $1,500 或現金 18%（取高者，70% 進聚富第）。' },
     { id: 23, type: 'prop', name: '渡劫渡假村', group: 'yellow', price: 2800, icon: '⚡', desc: '享受天雷洗禮，順便幫手機充飽電。' },
     { id: 24, type: 'gotojail', name: '強制加班', group: 'special', price: 0, icon: '🚨', desc: '不經過起點、不領薪水，直接送進小黑屋！' },
     { id: 25, type: 'prop', name: '韭菜收割農場', group: 'green', price: 3000, icon: '🌱', desc: '春風吹又生，自動化收割中。' },
@@ -71,7 +71,7 @@ window.GAME_DATA = (function () {
     { id: 27, type: 'event', name: '機會（全服事件）', group: 'special', price: 0, icon: '🎲', desc: '抽取一張影響全場的瘋狂事件卡。' },
     { id: 28, type: 'portal', name: '星際高鐵', group: 'portal', price: 2000, icon: '🚀', desc: '跨星系通勤，絕不誤點。' },
     { id: 29, type: 'prop', name: '外星人停機坪', group: 'blue', price: 3500, icon: '🛸', desc: '幽浮違停拖吊費極高。' },
-    { id: 30, type: 'tax', name: '財富自由奢侈稅', group: 'special', price: 0, pct: 0.15, icon: '💎', desc: '繳交目前現金 15%（70% 進聚富第，30% 系統回收）。' },
+    { id: 30, type: 'tax', name: '財富自由奢侈稅', group: 'special', price: 0, pct: 0.22, icon: '💎', desc: '繳交目前現金 22%（最低 $1,000，70% 進聚富第）。' },
     { id: 31, type: 'prop', name: '宇宙中心自由塔', group: 'blue', price: 4000, icon: '🗼', desc: '全場最貴地王，蓋滿豪宅踩一次直接破產。' }
   ];
 
@@ -184,25 +184,25 @@ window.GAME_DATA = (function () {
     { id: 4, icon: '🍢', name: '南工街大團購', desc: '宵夜太香！全場各付 $250 團購費（有南工街扛壩子則歸他，否則進聚富第）。' },
     { id: 5, icon: '🤖', name: 'AI 取代了你的工作', desc: '獲得資遣費 $800，但下一回合暫停行動去學怎麼下指令。' },
     { id: 6, icon: '⚖️', name: '劫富濟貧（均富卡）', desc: '全場現金最多者分出 20% 現金，平均發給現金最少的 2 位玩家！' },
-    { id: 7, icon: '🏚️', name: '房市泡沫預警', desc: '全場玩家名下每棟房屋繳交 $150 維修稅（70% 匯入聚富第）。' },
-    { id: 8, icon: '🫓', name: '老闆畫的大餅兌現了', desc: '奇蹟發生！立刻獲得 $1,500 獎金！' },
-    { id: 9, icon: '🛒', name: '手滑按到全部清空', desc: '不小心把購物車結帳了，損失 $1,000（70% 匯入聚富第）。' },
+    { id: 7, icon: '🏚️', name: '房市泡沫預警', desc: '全場玩家名下每棟房屋繳交 $350 維修稅（70% 匯入聚富第）。' },
+    { id: 8, icon: '🫓', name: '老闆畫的大餅兌現了', desc: '奇蹟發生！立刻獲得 $1,000 獎金！' },
+    { id: 9, icon: '🛒', name: '手滑按到全部清空', desc: '不小心把購物車結帳了，痛失 $1,800（70% 匯入聚富第）！' },
     { id: 10, icon: '🚚', name: '轉生卡車失控', desc: '指定場上任一位玩家，與你交換目前在棋盤上的位置！' },
     { id: 11, icon: '❄️', name: '又是一年冬別來無恙', desc: '寒冬送暖！全場休戰 1 回合互免過路費，抽卡者領 $500 暖冬津貼。' },
-    { id: 12, icon: '🎯', name: 'bingo答對了', desc: '猜下一次單雙數！猜中爽領 $1,500＋隨機道具；猜錯繳 $300 進聚富第。' },
+    { id: 12, icon: '🎯', name: 'bingo答對了', desc: '猜下一次單雙數！猜中爽領 $1,000＋隨機道具；猜錯重罰 $900 進聚富第！' },
     { id: 13, icon: '🎉', name: '翊起來嗨', desc: '派對開始！全場所有玩家同時隨機向前衝刺 1–6 格引爆混亂！' },
     { id: 14, icon: '🦆', name: '翊逼翊逼鴨鴨', desc: '指定 1 位玩家陪你魔性倒退 3 格，兩人下回合過路費打 5 折。' },
-    { id: 15, icon: '⚡', name: '雅玲的威壓', desc: '強大氣場降臨！全場上繳 10% 現金進聚富第，抽卡者下回合禁用道具。' },
+    { id: 15, icon: '⚡', name: '雅玲的威壓', desc: '強大氣場降臨！全場上繳 20% 現金（最低 $600）進聚富第，抽卡者下回合禁用道具！' },
     { id: 16, icon: '🌳', name: '抱樹吧你', desc: '跳到中央發財樹抱樹罰站 1 回合！冷靜期間免疫道具但也無法收租。' },
     { id: 17, icon: '🚽', name: '廁所是你的歸宿', desc: '強制傳送進小黑屋蹲 1 回合，但出來時獲得通體舒暢（下次擲骰 +3）。' },
     { id: 18, icon: '👨‍👦', name: '父與子', desc: '指定 1 位玩家結為父子 3 回合：兒子過路費上貢 30%，但踩爸爸地免費！' },
     { id: 19, icon: '🤡', name: '當你的人生是個笑話誰還需要過愚人節', desc: '全場大笑並強制每人打賞你 $200 同情費，且本回合扣錢將反轉為加錢！' },
     { id: 20, icon: '💢', name: '你啦你啦我生氣', desc: '指定 1 位玩家出氣，隨機搶走他 1 個道具（或搶 $600），並讓他下回合限擲 1 骰！' },
-    { id: 21, icon: '🎰', name: '嚕一發？', desc: '免費命運拉霸！開出大吉 +$2,000、中吉隨機 2 道具，或小凶暫停 1 回合。' },
+    { id: 21, icon: '🎰', name: '嚕一發？', desc: '免費命運拉霸！開出大吉 +$1,400、中吉隨機 2 道具，或小凶罰 $800 並暫停 1 回合。' },
     { id: 22, icon: '🥊', name: '宗聖回手掏', desc: '討回你最近一次付出的過路費／罰款；若尚未付過，獲得 1 次反殺地主護盾！' },
-    { id: 23, icon: '👀', name: '你手放在下面幹什麼', desc: '當場社死！道具公開曝光 2 回合，並繳交 $500 封口費進聚富第！' },
+    { id: 23, icon: '👀', name: '你手放在下面幹什麼', desc: '當場社死！道具公開曝光 2 回合，並重繳 $1,200 封口費進聚富第！' },
     { id: 24, icon: '🍞', name: '捶爆你的麵包', desc: '氣到把麵包捶扁！原地掉落 3D【被捶爆的麵包】道具，經過或停下者自動撿起。' },
-    { id: 25, icon: '👖', name: '你不該有褲子', desc: '二選一：花 $800 急買新褲進聚富第，或光腿省錢但 2 回合無法收租並掛上 🩲 沒穿褲子 標籤！' },
+    { id: 25, icon: '👖', name: '你不該有褲子', desc: '二選一：花 $1,500 急買新褲進聚富第，或光腿省錢但 2 回合無法收租並掛上 🩲 沒穿褲子 標籤！' },
     { id: 26, icon: '🍊', name: '去操場舉柑橘', desc: '指定 1 位玩家一起到中央發財樹旁頭頂 3D 巨型橘子罰站 1 回合（若點名首富，對方額外繳 $400 進聚富第）！' },
     { id: 27, icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' },
     { id: 28, icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
@@ -246,12 +246,33 @@ window.GAME_DATA = (function () {
 
   const DEITIES = [
     { id: 'wealth', name: '財神', icon: '🧧', color: '#ffd700', desc: '過路費全免、買地打 8 折！' },
-    { id: 'poor', name: '窮神', icon: '💀', color: '#7f8c8d', desc: '每回合掉 $200 進聚富第，擦身可傳染給別人！' },
-    { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束扣 $300，擦身可傳染給別人！' }
+    { id: 'poor', name: '窮神', icon: '💀', color: '#7f8c8d', desc: '每回合重摔掉 $600 進聚富第，擦身可傳染給別人！' },
+    { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v2.5.0';
+  const APP_VERSION = 'v2.7.0';
   const CHANGELOG = [
+    {
+      version: 'v2.7.0',
+      date: '2026-12-07',
+      title: '天使＆惡魔領域專屬 3D 光柱進場特效・專屬環境音效・領域稱號系統',
+      items: [
+        '👼 進入【👼 天使・富豪聖域】新增專屬「聖光降臨 3D 雙層金白光柱」＋雙重擴散天使光環＋飄落金羽特效，並搭配天籟豎琴聖光進場音效與領域環境鐘聲！',
+        '😈 進入【😈 惡魔・地獄熔岩域】新增專屬「業火噴發 3D 緋紅黑曜光柱」＋熔岩衝擊波＋烈焰火星特效，並搭配低沉熔岩轟鳴惡魔進場音效與地獄環境震音！',
+        '🏅 新增領域對應稱號系統：踏入天使聖域獲得【👼 聖光眷顧者／👼 天使聖域貴賓】、墜入惡魔地獄獲得【😈 熔岩踏足者／😈 煉獄不死鳥】，兩邊都去過更會解鎖稀有稱號【⚖️ 神魔雙域行者／⚖️ 神魔雙修霸主】，並同步顯示於主控台、玩家面板與最終結算稱號牆！'
+      ]
+    },
+    {
+      version: 'v2.6.0',
+      date: '2026-12-07',
+      title: '自由拖拉不被帶離・徹底修復結束仍繼續骰・緊湊經濟重平衡・3D天使惡魔聖殿與角色模型',
+      items: [
+        '✋ 全新視角拖動邏輯：他人移動、狂奔或傳送時，只要你手動拖拉、旋轉或縮放視角，鏡頭絕不會把你強制拉回（自動保留自由觀看 8 秒，隨時可按「🎯 定位」回中心）。',
+        '🛑 徹底修復遊戲結束後還會繼續擲骰的 Bug：導入對局序號隔離與全計時器強制清除機制（回合倒數、AI 排程、拍賣與彈窗計時器），結束後立刻完全停止行動。',
+        '💸 經濟系統緊湊重平衡：預設初始資金調降為 $6,000、經過起點降為 $1,000、提高建築過路費倍率，並全面加重稅務、地獄區、地雷、事件卡與窮神／衰神懲罰，每一塊錢都更有壓力！',
+        '👼😈 天使＆惡魔雙外環領域全面實體化：西側打造「天使富豪聖殿」（白玉階梯、希臘金柱＋會拍動羽翼的 3D 天使角色模型）；東側打造「惡魔地獄熔岩殿」（黑曜石岩盤、發光熔岩池、尖刺魔柱＋會拍動蝠翼的 3D 惡魔角色模型）！'
+      ]
+    },
     {
       version: 'v2.5.0',
       date: '2026-12-07',
@@ -444,28 +465,28 @@ window.GAME_DATA = (function () {
     ];
     const richTiles = [
       {
-        id: N, type: 'sys_toll', name: '🏛️ 系統・皇家金庫廳', group: 'yellow', price: 0, toll: 1200, icon: '🏛️',
-        desc: '【👑富豪區・系統地產】須繳高額系統過路費 $1,200，全額 100% 匯入聚富第金庫！',
+        id: N, type: 'sys_toll', name: '🏛️ 系統・皇家金庫廳', group: 'yellow', price: 0, toll: 2000, icon: '🏛️',
+        desc: '【👼天使富豪區・系統地產】須繳高額系統過路費 $2,000，全額 100% 匯入聚富第金庫！',
         realm: 'rich', isBranch: true, next: [N + 1], prev: [jRich]
       },
       {
-        id: N + 1, type: 'rich_bonus', name: '🥂 富豪分紅晚宴', group: 'yellow', price: 0, reward: 2200, icon: '🥂',
-        desc: '【👑富豪區・暴富機會】受邀參加頂流酒會，現領 $2,200 現金分紅！',
+        id: N + 1, type: 'rich_bonus', name: '🥂 富豪分紅晚宴', group: 'yellow', price: 0, reward: 1600, icon: '🥂',
+        desc: '【👼天使富豪區・暴富機會】受邀參加天使酒會，現領 $1,600 現金分紅！',
         realm: 'rich', isBranch: true, next: [N + 2], prev: [N]
       },
       {
-        id: N + 2, type: 'sys_toll', name: '🎰 系統・黃金VIP廳', group: 'yellow', price: 0, toll: 1500, bonusItem: true, icon: '🎰',
-        desc: '【👑富豪區・系統地產】繳交系統過路費 $1,500（全額進聚富第），但獲贈 1 個隨機道具！',
+        id: N + 2, type: 'sys_toll', name: '🎰 系統・黃金VIP廳', group: 'yellow', price: 0, toll: 2500, bonusItem: true, icon: '🎰',
+        desc: '【👼天使富豪區・系統地產】繳交天價過路費 $2,500（全額進聚富第），獲贈 1 個隨機道具！',
         realm: 'rich', isBranch: true, next: [N + 3], prev: [N + 1]
       },
       {
-        id: N + 3, type: 'rich_bonus', name: '📈 天使投資翻倍', group: 'yellow', price: 0, reward: 2800, icon: '📈',
-        desc: '【👑富豪區・暴富機會】眼光獨到！投資獨角獸翻倍暴賺 $2,800！',
+        id: N + 3, type: 'rich_bonus', name: '📈 天使投資翻倍', group: 'yellow', price: 0, reward: 2000, icon: '📈',
+        desc: '【👼天使富豪區・暴富機會】天使祝福！投資翻倍暴賺 $2,000！',
         realm: 'rich', isBranch: true, next: [N + 4], prev: [N + 2]
       },
       {
-        id: N + 4, type: 'realm_exit_rich', name: '✈️ 富豪專機出口', group: 'yellow', price: 0, reward: 1000, icon: '✈️',
-        desc: '【👑富豪區・出口】領取 $1,000 尊榮禮金，搭乘私人專機返回主圈！',
+        id: N + 4, type: 'realm_exit_rich', name: '✈️ 富豪專機出口', group: 'yellow', price: 0, reward: 600, icon: '✈️',
+        desc: '【👼天使富豪區・出口】領取 $600 禮金，搭乘專機返回主圈！',
         realm: 'rich', isBranch: true, next: [richExitTarget], prev: [N + 3]
       }
     ].map((t, i) => ({
@@ -489,8 +510,8 @@ window.GAME_DATA = (function () {
     ];
     const hellTiles = [
       {
-        id: N + 5, type: 'hell_bad', name: '🌋 烈焰灼燒稅', group: 'red', price: 0, penalty: 1000, icon: '🌋',
-        desc: '【🔥地獄區・壞事件】遭到熔岩炙烤，痛失 $1,000 匯入聚富第！',
+        id: N + 5, type: 'hell_bad', name: '🌋 烈焰灼燒稅', group: 'red', price: 0, penalty: 1800, icon: '🌋',
+        desc: '【😈惡魔地獄區・重罰】遭到熔岩炙烤，痛失 $1,800（或 20% 現金）匯入聚富第！',
         realm: 'hell', isBranch: true, next: [N + 6], prev: [jHell]
       },
       {
@@ -500,17 +521,17 @@ window.GAME_DATA = (function () {
       },
       {
         id: N + 7, type: 'hell_random_harm', name: '😈 隨機厄運詛咒', group: 'red', price: 0, icon: '😈',
-        desc: '【🔥地獄區・隨機害人】不可指定！隨機讓 1 位其他玩家慘賠 $800 進聚富第！',
+        desc: '【😈惡魔地獄區・隨機害人】不可指定！隨機讓 1 位其他玩家慘賠 $1,400 進聚富第！',
         realm: 'hell', isBranch: true, next: [N + 8], prev: [N + 6]
       },
       {
         id: N + 8, type: 'hell_demolish', name: '🏚️ 地獄業火拆屋', group: 'red', price: 0, icon: '🏚️',
-        desc: '【🔥地獄區・壞事件】業火降臨！自己最高等級建築降 1 級（若無房則罰 $700）！',
+        desc: '【😈惡魔地獄區・壞事件】業火降臨！自己最高等級建築降 1 級並罰 $500（無房則重罰 $1,500）！',
         realm: 'hell', isBranch: true, next: [N + 9], prev: [N + 7]
       },
       {
         id: N + 9, type: 'hell_random_bolt', name: '⚡ 隨機天雷出口', group: 'red', price: 0, icon: '⚡',
-        desc: '【🔥地獄區・隨機害人出口】隨機劈中 1 位其他玩家使其限單骰並罰 $500，你則逃回主圈！',
+        desc: '【😈惡魔地獄區・隨機害人出口】隨機劈中 1 位其他玩家使其限單骰並重罰 $1,000，你則逃回主圈！',
         realm: 'hell', isBranch: true, next: [hellExitTarget], prev: [N + 8]
       }
     ].map((t, i) => ({
@@ -523,13 +544,13 @@ window.GAME_DATA = (function () {
     // 掛載兩大領域隨機空降入口
     base[jRich].realmPortal = {
       realm: 'rich',
-      name: '👑 富豪區（黃金領域）',
+      name: '👼 天使・富豪聖域',
       desc: '系統天價過路費全進聚富第，但充滿暴富分紅！進入後剩餘步數清空並【隨機空降】，無法心算！',
       tileIds: richTiles.map(t => t.id)
     };
     base[jHell].realmPortal = {
       realm: 'hell',
-      name: '🔥 地獄區（熔岩領域）',
+      name: '😈 惡魔・地獄熔岩域',
       desc: '多數為自身厄運事件，但藏有隨機害人詛咒！進入後剩餘步數清空並【隨機空降】，無法心算！',
       tileIds: hellTiles.map(t => t.id)
     };
