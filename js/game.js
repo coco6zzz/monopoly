@@ -203,6 +203,10 @@ window.Game = (function () {
     if (!s) return s;
     if (!s.boardState) s.boardState = {};
     if (!s.droppedBreads) s.droppedBreads = {};
+    if (!s.roadblocks) s.roadblocks = {};
+    if (!s.landmines) s.landmines = {};
+    if (!Array.isArray(s.deities)) s.deities = [];
+    if (!s.mapTheme) s.mapTheme = 'classic';
     if (!Array.isArray(s.bets)) s.bets = [];
     if (!Array.isArray(s.logs)) s.logs = [];
     if (!Array.isArray(s.tiles)) s.tiles = JSON.parse(JSON.stringify(GAME_DATA.MAP_32));
@@ -526,8 +530,16 @@ window.Game = (function () {
       opts,
       tiles: baseMap,
       players,
+      mapTheme: ($('opt-map-theme') && $('opt-map-theme').value) || 'classic',
       boardState,
       droppedBreads: {}, // { tileId: true }
+      roadblocks: {},    // { tileId: true }
+      landmines: {},     // { tileId: true }
+      deities: [
+        { type: 'wealth', tileId: Math.floor(boardSize * 0.22), ownerId: null, turns: 0 },
+        { type: 'poor', tileId: Math.floor(boardSize * 0.56), ownerId: null, turns: 0 },
+        { type: 'unlucky', tileId: Math.floor(boardSize * 0.81), ownerId: null, turns: 0 }
+      ],
       vault: 1000,
       round: 1,
       turnIndex: 0,
@@ -576,6 +588,7 @@ window.Game = (function () {
     $('lobby-screen').classList.add('hidden');
     $('game-hud').classList.remove('hidden');
     Board3D.clearVictoryPodium();
+    Board3D.setMapTheme(state.mapTheme || 'classic');
     Board3D.buildBoard(state.tiles);
     rebuildAll3DState();
     renderHUD();
@@ -591,8 +604,11 @@ window.Game = (function () {
         Board3D.updateHouse(i, bs.level, ownerColor);
       }
       Board3D.setDroppedBread(i, Boolean(state.droppedBreads[i]));
+      Board3D.setRoadblock(i, Boolean(state.roadblocks && state.roadblocks[i]));
+      Board3D.setLandmine(i, Boolean(state.landmines && state.landmines[i]));
     });
     Board3D.syncPlayers(state.players);
+    Board3D.syncDeities(state.deities, state.players);
   }
 
   function canControlCurrentTurn() {
@@ -704,8 +720,9 @@ window.Game = (function () {
       }
     }
 
-    // 動態財富榜
+    // 動態財富榜 + 更新 3D 中庭 LED 即時看板
     const ranked = [...state.players].sort((a, b) => getNetWorth(b) - getNetWorth(a));
+    if (ranked[0]) Board3D.updateBillboard(fmt(state.vault), ranked[0].name);
     $('wealth-list').innerHTML = ranked.map((p, i) => {
       const visible = canSeePlayer(p.id);
       const valTxt = p.bankrupt ? '💀 破產' : (visible ? fmt(getNetWorth(p)) : '🔒 $???');
@@ -761,6 +778,7 @@ window.Game = (function () {
     }
 
     Board3D.syncPlayers(state.players);
+    Board3D.syncDeities(state.deities, state.players);
     if (cur) Board3D.setActiveTurnPlayer(cur.id);
   }
 
@@ -875,6 +893,69 @@ window.Game = (function () {
     }
   }
 
+  function getPlayerDeity(playerId) {
+    if (!state || !Array.isArray(state.deities)) return null;
+    return state.deities.find(d => d.ownerId === playerId && d.turns > 0) || null;
+  }
+
+  // ✊✌️🖐️ 高額過路費「跟他拚了！極速猜拳」對決視窗
+  function openRpsDuelModal(p, owner, baseRent, onResult) {
+    const choices = [
+      { id: 'rock', icon: '✊', name: '石頭' },
+      { id: 'scissors', icon: '✌️', name: '剪刀' },
+      { id: 'paper', icon: '🖐️', name: '布' }
+    ];
+    const renderPick = (noteHtml = '') => {
+      openModal(
+        `✊✌️🖐️ 高額過路費對決：${p.name} VS ${owner.name}`,
+        `<div class="deed-card">
+          <div class="deed-banner" style="background:linear-gradient(135deg,#e74c3c,#8e44ad);">
+            <div class="deed-banner-icon">⚔️</div>
+            <div>
+              <div class="deed-banner-title">原過路費 ${fmt(baseRent)}！</div>
+              <div class="deed-banner-sub">贏了直接打 5 折 (${fmt(Math.round(baseRent * 0.5))})｜輸了變 1.2 倍 (${fmt(Math.round(baseRent * 1.2))})</div>
+            </div>
+          </div>
+          <div class="deed-body">
+            ${noteHtml || '<p class="deed-quote">選擇你要出的拳！平手立刻重賽！</p>'}
+          </div>
+        </div>`,
+        choices.map(ch => ({
+          text: `${ch.icon} 出${ch.name}`,
+          cls: 'btn-gold',
+          close: false,
+          onClick: () => {
+            const opp = choices[Math.floor(Math.random() * 3)];
+            if (ch.id === opp.id) {
+              SFX.click();
+              renderPick(`<p class="deed-quote" style="color:#f39c12;">🤝 你出 ${ch.icon}${ch.name}、地主出 ${opp.icon}${opp.name} — 平手！再拚一次！</p>`);
+              return;
+            }
+            const win = (ch.id === 'rock' && opp.id === 'scissors') ||
+                        (ch.id === 'scissors' && opp.id === 'paper') ||
+                        (ch.id === 'paper' && opp.id === 'rock');
+            closeModal();
+            if (win) {
+              SFX.fanfare();
+              const finalRent = Math.round(baseRent * 0.5);
+              Board3D.showBanner(`🎉 猜拳獲勝 (${ch.icon} 勝 ${opp.icon})！過路費打 5 折變 ${fmt(finalRent)}！`);
+              addLog(`✊ ${p.name} 猜拳擊敗 ${owner.name}（${ch.icon} 勝 ${opp.icon}），過路費砍半為 ${fmt(finalRent)}！`);
+              onResult(finalRent);
+            } else {
+              SFX.alert();
+              const finalRent = Math.round(baseRent * 1.2);
+              Board3D.showBanner(`😱 猜拳落敗 (${ch.icon} 負 ${opp.icon})！過路費暴漲為 ${fmt(finalRent)}！`);
+              addLog(`✊ ${p.name} 猜拳輸給 ${owner.name}（${ch.icon} 負 ${opp.icon}），過路費變成 ${fmt(finalRent)}！`);
+              onResult(finalRent);
+            }
+          }
+        })),
+        false
+      );
+    };
+    renderPick();
+  }
+
   // ========== 擲骰與移動 ==========
   async function doRollDice(fixedSteps = null) {
     if (isBusy || !state || state.finished) return;
@@ -927,9 +1008,10 @@ window.Game = (function () {
     const N = state.tiles.length;
     const dir = state.worldline === 'reverse' ? -1 : 1;
     const oldPos = p.pos;
-    const newPos = (oldPos + dir * total + N * 4) % N;
+    let newPos = (oldPos + dir * total + N * 4) % N;
+    let hitLandmine = false;
 
-    // 檢查沿途經過起點與地面扁麵包
+    // 檢查沿途經過起點、扁麵包、3D路障、3D地雷、漫遊神明與神明傳染
     for (let s = 1; s <= total; s++) {
       const stepIdx = (oldPos + dir * s + N * 4) % N;
       if (stepIdx === 0 && s < total) {
@@ -949,6 +1031,49 @@ window.Game = (function () {
         Board3D.setDroppedBread(stepIdx, false);
         addItemToPlayer(p, 'bread');
         addLog(`🍞 ${p.name} 路過撿起了地上的【被捶爆的麵包】！`);
+      }
+      // 漫遊神明附身判定
+      if (Array.isArray(state.deities)) {
+        state.deities.forEach(d => {
+          if (d.ownerId == null && d.tileId === stepIdx) {
+            d.ownerId = p.id;
+            d.tileId = null;
+            d.turns = 3;
+            const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
+            if (def) {
+              Board3D.showBanner(`${def.icon} ${def.name}附身 ${p.name}！${def.desc}`);
+              addLog(`${def.icon} ${p.name} 遇見【${def.name}】，附身 3 回合！`);
+            }
+          }
+        });
+        // 窮神／衰神擦身傳染給其他玩家！
+        const myBadDeity = state.deities.find(d => d.ownerId === p.id && d.turns > 0 && (d.type === 'poor' || d.type === 'unlucky'));
+        if (myBadDeity) {
+          const victim = state.players.find(o => o.id !== p.id && !o.bankrupt && o.pos === stepIdx);
+          if (victim) {
+            myBadDeity.ownerId = victim.id;
+            const def = GAME_DATA.DEITIES.find(x => x.id === myBadDeity.type);
+            Board3D.showBanner(`😈 ${p.name} 擦身把【${def.icon}${def.name}】傳染給了 ${victim.name}！`);
+            addLog(`😈 ${p.name} 把【${def.name}】成功傳染給 ${victim.name}！`);
+          }
+        }
+      }
+      // 3D 三角錐路障：強制停在此格！
+      if (state.roadblocks && state.roadblocks[stepIdx]) {
+        delete state.roadblocks[stepIdx];
+        Board3D.setRoadblock(stepIdx, false);
+        newPos = stepIdx;
+        Board3D.showBanner(`🚧 ${p.name} 撞上三角錐路障，強制停在 #${stepIdx}！`);
+        addLog(`🚧 ${p.name} 撞上路障，被迫停在 ${state.tiles[stepIdx].name}！`);
+        break;
+      }
+      // 3D 實體地雷：原地炸飛進小黑屋！
+      if (state.landmines && state.landmines[stepIdx]) {
+        delete state.landmines[stepIdx];
+        Board3D.setLandmine(stepIdx, false);
+        newPos = stepIdx;
+        hitLandmine = true;
+        break;
       }
     }
 
@@ -989,6 +1114,16 @@ window.Game = (function () {
     }
 
     renderHUD();
+    if (hitLandmine) {
+      SFX.alert();
+      p.cash -= 600;
+      addToVault(600, true);
+      emitFx({ kind: 'special', fxType: 'jail', label: `💥 轟隆！${p.name} 踩到地雷炸飛進小黑屋並罰 $600！`, fromTile: p.pos });
+      addLog(`💣 ${p.name} 踩到實體地雷，罰款 $600 進聚富第並被炸進小黑屋！`);
+      await sendToJail(p);
+      checkBankruptcy(p, endTurn);
+      return;
+    }
     resolveLanding(p);
   }
 
@@ -1186,42 +1321,47 @@ window.Game = (function () {
         addLog(`🥊 ${p.name} 觸發反殺護盾，反讓 ${owner.name} 倒賠 ${fmt(rent)}！`);
         endTurn(); return;
       }
+      const myDeity = getPlayerDeity(p.id);
+      if (myDeity && myDeity.type === 'wealth') {
+        addLog(`🧧 財神顯靈！${p.name} 免付 ${tile.name} 過路費！`);
+        Board3D.showBanner(`🧧 財神護體！${p.name} 過路費全免！`);
+        endTurn(); return;
+      }
       if (p.halfRentTurns > 0) rent = Math.round(rent * 0.5);
 
-      if (rent > 0) {
-        emitFx({ kind: 'special', fxType: 'rent', fromTile: tile.id, toTile: owner.pos });
-        p.cash -= rent;
-        p.lastPaid = rent;
-        p.stats.rentPaid += rent;
-        SFX.pay();
-        if (state.worldline === 'commune') {
-          addToVault(rent, false);
-          addLog(`🚩 共產世界線！${p.name} 支付的 ${fmt(rent)} 過路費全數充公進聚富第！`);
-        } else {
-          // 若地主有乾爹，上貢 30%
-          if (owner.fatherId != null && owner.fatherTurns > 0) {
-            const tribute = Math.round(rent * 0.3);
-            const dad = state.players[owner.fatherId];
-            if (dad && !dad.bankrupt) {
-              dad.cash += tribute;
-              owner.cash += (rent - tribute);
-              addLog(`💸 ${p.name} 付給 ${owner.name} ${fmt(rent)}（其中 ${fmt(tribute)} 上貢給乾爹 ${dad.name}）！`);
-            } else {
-              owner.cash += rent;
-            }
+      const finalizeRentPayment = (finalRent) => {
+        if (finalRent > 0) {
+          emitFx({ kind: 'special', fxType: 'rent', fromTile: tile.id, toTile: owner.pos });
+          p.cash -= finalRent;
+          p.lastPaid = finalRent;
+          p.stats.rentPaid += finalRent;
+          SFX.pay();
+          if (state.worldline === 'commune') {
+            addToVault(finalRent, false);
+            addLog(`🚩 共產世界線！${p.name} 支付的 ${fmt(finalRent)} 過路費全數充公進聚富第！`);
           } else {
-            owner.cash += rent;
-            owner.stats.rentGot += rent;
-            addLog(`💸 ${p.name} 踩到 ${owner.name} 的 ${tile.name}，支付過路費 ${fmt(rent)}！`);
+            if (owner.fatherId != null && owner.fatherTurns > 0) {
+              const tribute = Math.round(finalRent * 0.3);
+              const dad = state.players[owner.fatherId];
+              if (dad && !dad.bankrupt) {
+                dad.cash += tribute;
+                owner.cash += (finalRent - tribute);
+                addLog(`💸 ${p.name} 付給 ${owner.name} ${fmt(finalRent)}（其中 ${fmt(tribute)} 上貢給乾爹 ${dad.name}）！`);
+              } else {
+                owner.cash += finalRent;
+              }
+            } else {
+              owner.cash += finalRent;
+              owner.stats.rentGot += finalRent;
+              addLog(`💸 ${p.name} 踩到 ${owner.name} 的 ${tile.name}，支付過路費 ${fmt(finalRent)}！`);
+            }
+          }
+          if (tile.group === 'nangong' && isGroupMonopoly(owner.id, 'nangong')) {
+            Board3D.spawnBarrage(`🔥 南工街扛壩子 ${owner.name} 收租 ${fmt(finalRent)}！`);
           }
         }
-        if (tile.group === 'nangong' && isGroupMonopoly(owner.id, 'nangong')) {
-          Board3D.spawnBarrage(`🔥 南工街扛壩子 ${owner.name} 收租 ${fmt(rent)}！`);
-        }
-      }
 
-      // 檢查破產自救 -> 接著檢查強制收購
-      checkBankruptcy(p, () => {
+        checkBankruptcy(p, () => {
         const allowBuyout = state.opts.buyout || state.worldline === 'buyout';
         const buyoutCost = Math.round((tile.price + (bs.level || 0) * tile.price * 0.5) * 1.5);
         if (!p.bankrupt && allowBuyout && !bs.mortgaged && !p.isAI && p.cash >= buyoutCost) {
@@ -1254,6 +1394,34 @@ window.Game = (function () {
           endTurn();
         }
       });
+      };
+
+      // 高額過路費（≥$1,000）真人玩家可選擇「✊✌️🖐️ 跟他拚了！極速猜拳」
+      if (rent >= 1000 && !p.isAI) {
+        openTimedModal(
+          `💸 踩到天價地產：${tile.name}`,
+          `<div class="deed-card">
+            <div class="deed-banner" style="background:linear-gradient(135deg,#c0392b,#16203a);">
+              <div class="deed-banner-icon">😱</div>
+              <div>
+                <div class="deed-banner-title">需支付過路費 ${fmt(rent)}</div>
+                <div class="deed-banner-sub">地主：${owner.name}｜不服氣可以發動猜拳對決！</div>
+              </div>
+            </div>
+            <div class="deed-body">
+              <p class="deed-quote">✊✌️🖐️ 猜拳贏了過路費打 <strong>5 折</strong>，輸了變 <strong>1.2 倍</strong>，敢不敢拚？</p>
+            </div>
+          </div>`,
+          [
+            { text: `✊✌️🖐️ 跟他拚了！（猜拳）`, cls: 'btn-danger', onClick: () => openRpsDuelModal(p, owner, rent, finalizeRentPayment) },
+            { text: `💸 認命付錢 (${fmt(rent)})`, cls: 'btn-outline', onClick: () => finalizeRentPayment(rent) }
+          ],
+          15,
+          () => finalizeRentPayment(rent)
+        );
+      } else {
+        finalizeRentPayment(rent);
+      }
     }
   }
 
@@ -1684,6 +1852,31 @@ window.Game = (function () {
                 { text: '💸 全場過路費翻倍', cls: 'btn-danger', onClick: () => { consume(); state.kingLaw = 'double_rent'; state.kingLawTurns = 3; addLog('📜 國王立法：全場過路費翻倍 3 回合！'); } }
               ], true);
             }
+            else if (it.id === 'roadblock' || it.id === 'landmine') {
+              const N = state.tiles.length;
+              const btns = [];
+              for (let s = 1; s <= 8; s++) {
+                const tid = (p.pos + s) % N;
+                btns.push({
+                  text: `+${s}格 (${state.tiles[tid].name})`,
+                  cls: it.id === 'landmine' ? 'btn-danger' : 'btn-gold',
+                  onClick: () => {
+                    consume();
+                    if (it.id === 'roadblock') {
+                      state.roadblocks[tid] = true;
+                      Board3D.setRoadblock(tid, true);
+                      addLog(`🚧 ${p.name} 在 ${state.tiles[tid].name} 擺下了 3D 三角錐路障！`);
+                    } else {
+                      state.landmines[tid] = true;
+                      Board3D.setLandmine(tid, true);
+                      addLog(`💣 ${p.name} 在 ${state.tiles[tid].name} 埋下了 3D 實體地雷！`);
+                    }
+                    syncCloud();
+                  }
+                });
+              }
+              openModal(it.id === 'roadblock' ? '🚧 選擇擺放路障位置' : '💣 選擇埋設地雷位置', '<p>請選擇要在前方哪一格設置陷阱：</p>', btns, true);
+            }
             else if (it.id === 'scooter') {
               const btns = [];
               for (let s = 1; s <= 12; s++) {
@@ -1773,6 +1966,26 @@ window.Game = (function () {
     if (p.banItemTurns > 0) p.banItemTurns--;
     if (p.exposedTurns > 0) p.exposedTurns--;
     if (p.fatherTurns > 0) { p.fatherTurns--; if (p.fatherTurns === 0) p.fatherId = null; }
+    // 神明附身回合結算與自動重生
+    if (Array.isArray(state.deities)) {
+      state.deities.forEach(d => {
+        if (d.ownerId === p.id && d.turns > 0) {
+          if (d.type === 'poor') {
+            p.cash -= 200; addToVault(200, true);
+            addLog(`💀 窮神發威！${p.name} 掉了 $200 進聚富第！`);
+          } else if (d.type === 'unlucky') {
+            p.cash -= 300; addToVault(300, true);
+            addLog(`🌧️ 衰神打雷！${p.name} 損失 $300！`);
+          }
+          d.turns--;
+          if (d.turns <= 0) {
+            d.ownerId = null;
+            d.tileId = Math.floor(Math.random() * state.tiles.length);
+            addLog(`✨ 神明離開了 ${p.name}，重新降臨在棋盤上！`);
+          }
+        }
+      });
+    }
 
     const prevIdx = state.turnIndex;
     state.turnIndex = (state.turnIndex + 1) % state.players.length;

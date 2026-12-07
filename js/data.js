@@ -148,6 +148,16 @@ window.GAME_DATA = (function () {
       id: 'bread', name: '被捶爆的麵包', type: '干擾控制', target: 'other',
       desc: '硬塞進指定玩家嘴裡！對方被噎到下回合只能擲 1 顆骰子，且禁止使用任何道具！',
       svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="38" rx="26" ry="11" fill="#e1b12c" stroke="#8c5a11" stroke-width="3"/><path d="M16 35 L24 41 L32 33 L42 42 L49 36" fill="none" stroke="#8c5a11" stroke-width="3"/><text x="32" y="24" text-anchor="middle" font-size="16">💥</text></svg>'
+    },
+    {
+      id: 'roadblock', name: '三角錐路障', type: '地圖陷阱', target: 'self',
+      desc: '經典神技！在前方 1–8 格任選一格擺放 3D 路障，下一個經過的玩家會強制停在該格！',
+      svg: '<svg viewBox="0 0 64 64"><polygon points="32,8 52,54 12,54" fill="#ff7626" stroke="#2d3436" stroke-width="3"/><rect x="18" y="30" width="28" height="8" fill="#ffffff"/><rect x="8" y="52" width="48" height="6" rx="2" fill="#2d3436"/></svg>'
+    },
+    {
+      id: 'landmine', name: '實體地雷', type: '地圖陷阱', target: 'self',
+      desc: '在前方 1–8 格埋下 3D 閃爍地雷！下一個踩到或經過的玩家會被炸飛，罰 $600 進聚富第並關進小黑屋！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="18" fill="#2d3436" stroke="#636e72" stroke-width="3"/><circle cx="32" cy="36" r="6" fill="#ff3b30"/><line x1="32" y1="10" x2="32" y2="18" stroke="#ff3b30" stroke-width="4"/><line x1="12" y1="36" x2="18" y2="36" stroke="#ff3b30" stroke-width="4"/><line x1="46" y1="36" x2="52" y2="36" stroke="#ff3b30" stroke-width="4"/></svg>'
     }
   ];
 
@@ -216,8 +226,26 @@ window.GAME_DATA = (function () {
     '😱 快逃啊踩地王了'
   ];
 
-  const APP_VERSION = 'v1.9.0';
+  const DEITIES = [
+    { id: 'wealth', name: '財神', icon: '🧧', color: '#ffd700', desc: '過路費全免、買地打 8 折！' },
+    { id: 'poor', name: '窮神', icon: '💀', color: '#7f8c8d', desc: '每回合掉 $200 進聚富第，擦身可傳染給別人！' },
+    { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束扣 $300，擦身可傳染給別人！' }
+  ];
+
+  const APP_VERSION = 'v2.0.0';
   const CHANGELOG = [
+    {
+      version: 'v2.0.0',
+      date: '2026-12-07',
+      title: 'v2.0 大改版：3D浮空島海面・四區生態街道・路障地雷・神明附身・高額過路費猜拳！',
+      items: [
+        '🌊 告別無聊綠平板！全面升級為「3D 浮空島＋動態波浪海面」，並支援三種地圖主題皮膚（經典萬界浮空島／南工街不夜城／熱帶海島渡假村）！',
+        '🏙️ 四條街獨立生態造型（社畜柏油路、南工街紅燈籠串、異世界紫光符文、宇宙霓虹電路）＋中庭修復過曝（深翠金字清晰可見）＋繞圈迷你小火車＋3D 即時 LED 財富看板！',
+        '🚧 新增《大富翁4》經典互害道具：3D 實體【三角錐路障】（強迫下一人停在原地）與【實體地雷】（踩中炸飛賠 $600 進小黑屋）！',
+        '🧧 新增 3D 漫遊神明附身系統（財神／窮神／衰神）：路過自動附身 3 回合，擦身而過還能把窮神／衰神「傳染」給對手！',
+        '✊✌️🖐️ 高額過路費（≥$1,000）可發動「跟他拚了！極速猜拳」：贏了過路費直接打 5 折，輸了變 1.2 倍！'
+      ]
+    },
     {
       version: 'v1.9.0',
       date: '2026-12-07',
@@ -309,6 +337,6 @@ window.GAME_DATA = (function () {
     APP_VERSION, CHANGELOG,
     PLAYER_COLORS, GROUP_COLORS, DEFAULT_AVATARS,
     MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
-    ENGLISH_QUIZ, BARRAGE_PRESETS
+    ENGLISH_QUIZ, BARRAGE_PRESETS, DEITIES
   };
 })();
