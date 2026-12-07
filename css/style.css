@@ -578,3 +578,194 @@ html.dark-theme .badge-ver, body.dark-theme .badge-ver {
   0% { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
   100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.25) rotate(220deg); opacity: 0; }
 }
+
+/* =========================================================
+   v1.7.0 視覺升級：UI 放大系統・大字播報・豪華主控台・收藏卡片・抽卡翻牌
+   ========================================================= */
+html.ui-scale-115 #game-hud, html.ui-scale-115 #modal-overlay, html.ui-scale-115 #drawer-overlay, html.ui-scale-115 #lobby-screen {
+  zoom: 1.15;
+}
+html.ui-scale-130 #game-hud, html.ui-scale-130 #modal-overlay, html.ui-scale-130 #drawer-overlay, html.ui-scale-130 #lobby-screen {
+  zoom: 1.30;
+}
+
+/* 頂部中央大字回合與擲骰播報舞台 */
+.turn-broadcast-stage {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  flex: 1; pointer-events: none;
+}
+.turn-pill-lg {
+  pointer-events: auto;
+  background: linear-gradient(135deg, rgba(16, 24, 46, 0.94), rgba(30, 42, 78, 0.94));
+  color: #fff6dc;
+  border: 2px solid #f7c957;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.38);
+  border-radius: 999px;
+  padding: 7px 20px; font-size: 15px; font-weight: 800;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.dot-lg {
+  width: 13px; height: 13px; border-radius: 50%; display: inline-block;
+  box-shadow: 0 0 10px currentColor; border: 2px solid #fff;
+}
+.timer-tag-lg {
+  background: rgba(247, 201, 87, 0.2); color: #ffd766;
+  padding: 2px 9px; border-radius: 999px; font-weight: 900; font-size: 14px;
+}
+.roll-callout {
+  background: linear-gradient(135deg, #ffd766, #e6951a);
+  color: #241302; border: 2px solid #fff6dc;
+  padding: 6px 18px; border-radius: 999px;
+  font-size: 15px; font-weight: 900;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  animation: popIn 0.25s ease;
+}
+
+/* 豪華深藍鎏金玩家主控台（取代舊版灰白面板） */
+.player-dock {
+  width: 100%; max-width: 720px; padding: 12px 14px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(16, 25, 48, 0.95), rgba(26, 38, 72, 0.95));
+  border: 2px solid rgba(247, 201, 87, 0.72);
+  box-shadow: 0 14px 36px rgba(6, 12, 28, 0.55), inset 0 1px 0 rgba(255, 243, 196, 0.25);
+  color: #f8f3e6;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.dock-avatar-frame {
+  padding: 2px; border-radius: 50%;
+  background: linear-gradient(135deg, #ffe58f, #d98e1e);
+  box-shadow: 0 0 14px rgba(247, 201, 87, 0.45);
+  flex-shrink: 0;
+}
+.dock-avatar {
+  width: 48px; height: 48px; border-radius: 50%; object-fit: cover;
+  display: block; border: 2px solid #101930; background: #fff;
+}
+.dock-meta { min-width: 0; flex: 1; }
+.dock-name-row strong { font-size: 16px; color: #ffffff; letter-spacing: 0.4px; }
+.dock-name-row .role-tag {
+  background: linear-gradient(135deg, rgba(124, 110, 246, 0.35), rgba(90, 72, 210, 0.45));
+  color: #e4deff; border: 1px solid rgba(180, 170, 255, 0.45);
+}
+.cash-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: rgba(247, 201, 87, 0.16); border: 1px solid rgba(247, 201, 87, 0.5);
+  color: #ffe07d; font-size: 16px; font-weight: 900;
+  padding: 2px 10px; border-radius: 999px;
+}
+.networth-pill {
+  font-size: 12px; font-weight: 700; color: #b9c7e6;
+  background: rgba(255, 255, 255, 0.08); padding: 3px 9px; border-radius: 999px;
+}
+.player-dock .status-tags { color: #ffd08a; font-weight: 700; }
+.dock-btn-ghost {
+  background: rgba(255, 255, 255, 0.1); color: #eef2ff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.dock-btn-ghost:hover { background: rgba(255, 255, 255, 0.18); }
+
+.player-dock .btn-roll {
+  font-size: 17px; min-height: 50px; border-radius: 14px;
+  letter-spacing: 1px; font-weight: 900;
+  border: 1.5px solid #fff3c4;
+}
+.player-dock .btn-roll:not(:disabled) {
+  animation: rollGlow 1.8s infinite;
+}
+.player-dock .btn-roll:disabled {
+  background: rgba(255, 255, 255, 0.12);
+  color: #9aa8c7; border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: none; opacity: 1; filter: none;
+}
+
+.player-dock .item-slot {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1.5px dashed rgba(247, 201, 87, 0.35);
+  color: #9aa8c7; min-height: 50px; border-radius: 12px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.player-dock .item-slot.filled {
+  background: linear-gradient(145deg, rgba(247, 201, 87, 0.24), rgba(106, 90, 205, 0.22));
+  border-style: solid; border-color: #ffd766; color: #fff6dc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+.player-dock .item-slot.filled:hover { transform: translateY(-2px); }
+
+@keyframes rollGlow {
+  0%, 100% { box-shadow: 0 0 12px rgba(247, 201, 87, 0.5); }
+  50% { box-shadow: 0 0 24px rgba(247, 201, 87, 0.95); }
+}
+
+/* ========== 收藏卡片式購買 / 敘述 / 事件彈窗 ========== */
+.deed-card {
+  border-radius: 16px; overflow: hidden;
+  border: 2px solid var(--glass-border);
+  background: var(--input-bg);
+}
+.deed-banner {
+  padding: 14px 16px; color: #fff;
+  display: flex; align-items: center; gap: 14px;
+  position: relative;
+}
+.deed-banner-icon {
+  width: 60px; height: 60px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.22); border: 2px solid rgba(255, 255, 255, 0.5);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; flex-shrink: 0;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+}
+.deed-banner-title { font-size: 19px; font-weight: 900; text-shadow: 0 2px 6px rgba(0,0,0,0.45); }
+.deed-banner-sub { font-size: 12px; opacity: 0.92; margin-top: 2px; font-weight: 700; }
+.deed-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.deed-quote {
+  margin: 0; padding: 10px 12px; border-radius: 10px;
+  background: rgba(247, 201, 87, 0.14); border-left: 4px solid var(--gold-2);
+  font-size: 13px; font-weight: 700; font-style: italic;
+}
+.deed-stats-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.deed-stat-box {
+  padding: 8px; border-radius: 10px; text-align: center;
+  background: var(--panel-item); border: 1px solid var(--glass-border);
+}
+.deed-stat-box small { display: block; font-size: 11px; color: var(--text-sub); font-weight: 700; }
+.deed-stat-box strong { font-size: 15px; color: var(--gold-2); font-weight: 900; }
+
+/* ========== 抽事件 / 抽道具 3D 翻牌動畫 ========== */
+.draw-stage {
+  position: fixed; inset: 0; z-index: 75;
+  background: rgba(8, 13, 28, 0.72); backdrop-filter: blur(4px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  pointer-events: none;
+}
+.draw-card-3d {
+  width: 170px; height: 230px; border-radius: 20px;
+  background: linear-gradient(145deg, #ffd766, #d98e1e);
+  border: 4px solid #fff6dc;
+  box-shadow: 0 0 42px rgba(247, 201, 87, 0.85);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  color: #241302; text-align: center; padding: 12px;
+  animation: drawFlipReveal 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.draw-card-icon { font-size: 64px; }
+.draw-card-icon svg { width: 74px; height: 74px; }
+.draw-card-title { font-size: 16px; font-weight: 900; }
+.draw-card-sub {
+  padding: 5px 16px; border-radius: 999px;
+  background: rgba(16, 25, 48, 0.92); color: #ffe58f;
+  border: 1.5px solid #ffd766; font-size: 14px; font-weight: 900;
+}
+
+@keyframes drawFlipReveal {
+  0% { transform: perspective(700px) rotateY(0deg) scale(0.45); opacity: 0; }
+  35% { transform: perspective(700px) rotateY(360deg) scale(1.08); opacity: 1; }
+  65% { transform: perspective(700px) rotateY(720deg) scale(1.02); opacity: 1; }
+  100% { transform: perspective(700px) rotateY(720deg) scale(1); opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .desktop-spacer { display: none; }
+  .turn-pill-lg { font-size: 13px; padding: 5px 12px; }
+  .deed-stats-grid { grid-template-columns: 1fr 1fr; }
+}

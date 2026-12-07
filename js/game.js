@@ -53,6 +53,85 @@ window.Game = (function () {
     SFX.click();
     applyTheme(!document.body.classList.contains('dark-theme'));
   }
+  // ========== UI 與字體放大系統（應對電腦大螢幕字過小） ==========
+  const UI_SCALES = [100, 115, 130];
+  let currentUiScale = 100;
+
+  function applyUiScale(scale) {
+    currentUiScale = UI_SCALES.includes(scale) ? scale : 100;
+    document.documentElement.classList.remove('ui-scale-115', 'ui-scale-130');
+    if (currentUiScale === 115) document.documentElement.classList.add('ui-scale-115');
+    if (currentUiScale === 130) document.documentElement.classList.add('ui-scale-130');
+    localStorage.setItem('monopoly_ui_scale', String(currentUiScale));
+    const b1 = $('btn-scale-lobby');
+    const b2 = $('btn-scale-game');
+    if (b1) b1.textContent = `🔍 字體 ${currentUiScale}%`;
+    if (b2) b2.textContent = `🔍 ${currentUiScale}%`;
+  }
+
+  function cycleUiScale() {
+    SFX.click();
+    const idx = UI_SCALES.indexOf(currentUiScale);
+    const next = UI_SCALES[(idx + 1) % UI_SCALES.length];
+    applyUiScale(next);
+    Board3D.showBanner(`🔍 介面與字體已調整為 ${next}%`);
+  }
+
+  let rollCalloutTimer = null;
+  function showRollCallout(msg) {
+    const el = $('roll-callout');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(rollCalloutTimer);
+    rollCalloutTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+  }
+
+  // 收藏卡片式地產介紹 HTML（購買／升級／地契共用）
+  function buildDeedCardHtml(tile, extraHtml = '') {
+    const col = GAME_DATA.GROUP_COLORS[tile.group] || '#d98e1e';
+    const baseRent = tile.type === 'portal' ? 250 : Math.round(tile.price * 0.14);
+    const maxRent = tile.type === 'portal' ? 2000 : Math.round(baseRent * 14);
+    const tagTxt = tile.type === 'portal' ? '🌀 傳送門交通樞紐' : '🏠 尊榮地產權狀';
+    return `
+      <div class="deed-card">
+        <div class="deed-banner" style="background:linear-gradient(135deg, ${col}, #16203a);">
+          <div class="deed-banner-icon">${tile.icon || '🏠'}</div>
+          <div>
+            <div class="deed-banner-title">${tile.name}</div>
+            <div class="deed-banner-sub">${tagTxt}・#${tile.id} 號地塊</div>
+          </div>
+        </div>
+        <div class="deed-body">
+          <p class="deed-quote">「${tile.desc}」</p>
+          ${tile.price > 0 ? `
+          <div class="deed-stats-grid">
+            <div class="deed-stat-box"><small>標價</small><strong>${fmt(tile.price)}</strong></div>
+            <div class="deed-stat-box"><small>空地過路費</small><strong>${fmt(baseRent)}</strong></div>
+            <div class="deed-stat-box"><small>滿等收租</small><strong>${fmt(maxRent)}</strong></div>
+          </div>` : ''}
+          ${extraHtml}
+        </div>
+      </div>`;
+  }
+
+  // 收藏卡片式事件介紹 HTML
+  function buildEventCardHtml(ev) {
+    return `
+      <div class="deed-card">
+        <div class="deed-banner" style="background:linear-gradient(135deg, #d98e1e, #6a5acd);">
+          <div class="deed-banner-icon">${ev.icon || '🎴'}</div>
+          <div>
+            <div class="deed-banner-title">${ev.name}</div>
+            <div class="deed-banner-sub">🎴 萬界命運事件卡 #${ev.id}</div>
+          </div>
+        </div>
+        <div class="deed-body">
+          <p class="deed-quote" style="font-style:normal;font-size:14px;">${ev.desc}</p>
+        </div>
+      </div>`;
+  }
+
 
   // ========== 工具函式 ==========
   function fmt(n) {
@@ -452,7 +531,6 @@ window.Game = (function () {
       Board3D.setDroppedBread(i, Boolean(state.droppedBreads[i]));
     });
     Board3D.syncPlayers(state.players);
-    if (cur) Board3D.setActiveTurnPlayer(cur.id);
   }
 
   function canControlCurrentTurn() {
@@ -579,6 +657,7 @@ window.Game = (function () {
       ? (hideMyInfo ? '🔒 職業保密' : `🎭 ${roleObj ? roleObj.name : '地產大亨'}`)
       : '🎮 標準模式';
     $('dock-cash').textContent = hideMyInfo ? '🔒 $???' : fmt(me.cash);
+    if ($('dock-networth')) $('dock-networth').textContent = hideMyInfo ? '總資產 🔒' : `總資產 ${fmt(getNetWorth(me))}`;
 
     const tags = [];
     if (me.inJail > 0) tags.push(`⛓️小黑屋(${me.inJail})`);
@@ -779,6 +858,7 @@ window.Game = (function () {
       ? `🛵 ${p.name} 飆車前進 ${total} 格！`
       : (isSingle ? `🎲 ${p.name} 限單骰擲出 ${d1} 點！` : `🎲 ${p.name} 擲出 ${d1} + ${d2} = ${total} 點！`);
     addLog(diceMsg);
+    showRollCallout(diceMsg);
 
     const N = state.tiles.length;
     const dir = state.worldline === 'reverse' ? -1 : 1;
@@ -866,9 +946,11 @@ window.Game = (function () {
     if (tile.type === 'supply') {
       const it = giveRandomItem(p);
       SFX.coin();
-      Board3D.showBanner(`🎁 獲得道具【${it.name}】！`);
       addLog(`🎁 ${p.name} 在 ${tile.name} 獲得了【${it.name}】！`);
-      endTurn();
+      Board3D.playDrawCardAnim('item', it.svg, it.name).then(() => {
+        Board3D.showBanner(`🎁 獲得道具【${it.name}】！`);
+        endTurn();
+      });
       return;
     }
 
@@ -881,8 +963,7 @@ window.Game = (function () {
     if (tile.type === 'gotojail') {
       SFX.alert();
       emitFx({ kind: 'special', fxType: 'jail', label: `🚨 強制加班！${p.name} 被送進小黑屋！`, fromTile: p.pos });
-      sendToJail(p);
-      endTurn();
+      sendToJail(p).then(() => endTurn());
       return;
     }
 
@@ -935,11 +1016,14 @@ window.Game = (function () {
           if (state.opts.auction) startAuction(tile.id, endTurn);
           else endTurn();
         };
+        const remainCash = p.cash - tile.price;
+        const buyExtra = `<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;padding:4px 2px;">
+          <span>目前現金：${fmt(p.cash)}</span>
+          <span style="color:${remainCash >= 0 ? '#2ecc71' : '#f05a5a'};">${remainCash >= 0 ? '買後餘額：' + fmt(remainCash) : '⚠️ 現金不足'}</span>
+        </div>`;
         openTimedModal(
-          `🏠 購買地產：${tile.name}`,
-          `<p>${tile.icon} <strong>${tile.name}</strong></p>
-           <p>${tile.desc}</p>
-           <p>地價：<strong>${fmt(tile.price)}</strong>（你的現金：${fmt(p.cash)}）</p>`,
+          `🏠 地產收購機會`,
+          buildDeedCardHtml(tile, buyExtra),
           [
             {
               text: p.cash >= tile.price ? `💰 買下來 (${fmt(tile.price)})` : '現金不足',
@@ -1132,12 +1216,12 @@ window.Game = (function () {
     addLog(`🏗️ ${p.name} 將 ${tile.name} 升級為 Lv.${bs.level} 建築！`);
   }
 
-  function sendToJail(p) {
+  async function sendToJail(p) {
     const jailIdx = state.tiles.length === 40 ? 10 : 8;
     p.pos = jailIdx;
     p.inJail = 2;
+    await Board3D.animateEnterJail(p.id);
     Board3D.syncPlayers(state.players);
-    if (cur) Board3D.setActiveTurnPlayer(cur.id);
   }
 
   // ========== 8 秒拍賣 ==========
@@ -1300,11 +1384,12 @@ window.Game = (function () {
     }
   }
 
-  // ========== 27 張事件卡系統 ==========
-  function triggerRandomEvent(p) {
+  // ========== 27 張事件卡系統（含 3D 抽卡翻牌動畫＋收藏卡展示） ==========
+  async function triggerRandomEvent(p) {
     const ev = GAME_DATA.EVENTS[Math.floor(Math.random() * GAME_DATA.EVENTS.length)];
     p.stats.events++;
     SFX.fanfare();
+    await Board3D.playDrawCardAnim('event', ev.icon || '🎴', ev.name);
     emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
     addLog(`🎴 ${p.name} 抽中事件【${ev.icon} ${ev.name}】`);
 
@@ -1315,9 +1400,9 @@ window.Game = (function () {
     }
 
     openModal(
-      `🎴 事件卡：${ev.icon} ${ev.name}`,
-      `<p style="font-size:15px;font-weight:700;">${ev.desc}</p>`,
-      [{ text: '⚡ 觸發事件！', cls: 'btn-gold', onClick: () => executeEvent(ev, p, endTurn) }],
+      `🎴 命運事件揭曉`,
+      buildEventCardHtml(ev),
+      [{ text: '⚡ 立即觸發！', cls: 'btn-gold', onClick: () => executeEvent(ev, p, endTurn) }],
       false
     );
   }
@@ -1399,14 +1484,12 @@ window.Game = (function () {
       }
       case 13: // 翊起來嗨
         state.players.forEach(o => { if (!o.bankrupt) o.pos = (o.pos + Math.floor(Math.random() * 6) + 1) % N; });
-        Board3D.syncPlayers(state.players);
-    if (cur) Board3D.setActiveTurnPlayer(cur.id); done(); return;
+        Board3D.syncPlayers(state.players); done(); return;
       case 14: // 翊逼翊逼鴨鴨
         pickOtherPlayer(p, '🦆 選 1 人陪你倒退 3 格', (t) => {
           p.pos = (p.pos - 3 + N) % N; p.halfRentTurns = Math.max(p.halfRentTurns, 1);
           if (t) { t.pos = (t.pos - 3 + N) % N; t.halfRentTurns = Math.max(t.halfRentTurns, 1); }
-          Board3D.syncPlayers(state.players);
-    if (cur) Board3D.setActiveTurnPlayer(cur.id); done();
+          Board3D.syncPlayers(state.players); done();
         });
         return;
       case 15: // 雅玲的威壓
@@ -1476,8 +1559,7 @@ window.Game = (function () {
               addLog(`🍊 首富 ${t.name} 被點名舉柑橘，額外繳 $400 柑橘採購費！`);
             }
           }
-          Board3D.syncPlayers(state.players);
-    if (cur) Board3D.setActiveTurnPlayer(cur.id); done();
+          Board3D.syncPlayers(state.players); done();
         });
         return;
       case 27: { // 抱垃圾桶跑一圈
@@ -1495,7 +1577,6 @@ window.Game = (function () {
         }
         p.trashShieldTurns = 1;
         Board3D.syncPlayers(state.players);
-    if (cur) Board3D.setActiveTurnPlayer(cur.id);
         done(); return;
       }
       default: done();
@@ -1795,12 +1876,13 @@ window.Game = (function () {
     const t = state.tiles[tileId];
     const bs = state.boardState[tileId];
     const owner = bs && bs.owner != null ? state.players[bs.owner] : null;
+    const deedExtra = `<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;">
+      <span>地主：${owner ? owner.name : '尚無地主（空地）'}</span>
+      <span>等級：Lv.${bs ? bs.level : 0}｜現時過路費：${fmt(calcRent(tileId))}</span>
+    </div>`;
     openModal(
-      `📜 土地地契：#${tileId} ${t.name}`,
-      `<p>${t.icon} <strong>${t.name}</strong></p>
-       <p>${t.desc}</p>
-       <p>地價：<strong>${fmt(t.price)}</strong>｜目前地主：<strong>${owner ? owner.name : '空地'}</strong>｜等級：Lv.${bs ? bs.level : 0}</p>
-       <p>目前過路費：<strong>${fmt(calcRent(tileId))}</strong></p>`,
+      `📜 土地權狀地契`,
+      buildDeedCardHtml(t, deedExtra),
       [
         {
           text: '🖼️ 上傳此格自訂圖片',
@@ -1882,6 +1964,8 @@ window.Game = (function () {
   // ========== 綁定事件與啟動 ==========
   async function initApp() {
     applyTheme(localStorage.getItem('monopoly_dark') === '1');
+    const savedScale = parseInt(localStorage.getItem('monopoly_ui_scale') || '0', 10);
+    applyUiScale(savedScale || (window.innerWidth >= 1024 ? 115 : 100));
     Board3D.init($('game-canvas'), (tid) => openTileDeed(tid));
     Board3D.buildBoard(GAME_DATA.MAP_32);
     renderLobbyPlayers();
@@ -2080,6 +2164,7 @@ window.Game = (function () {
             if (state.players[act.playerId]) state.players[act.playerId].pos = act.fromPos;
             Board3D.syncPlayers(state.players);
             Board3D.setActiveTurnPlayer(act.playerId);
+            showRollCallout(act.msg || `🎲 ${act.playerName} 擲骰移動中！`);
             Board3D.showBanner(act.msg || `🎲 ${act.playerName} 擲骰移動中！`);
 
             (async () => {
@@ -2111,6 +2196,8 @@ window.Game = (function () {
 
     // 大廳按鈕
     $('btn-theme-lobby').onclick = toggleTheme;
+    if ($('btn-scale-lobby')) $('btn-scale-lobby').onclick = cycleUiScale;
+    if ($('btn-scale-game')) $('btn-scale-game').onclick = cycleUiScale;
     if ($('btn-changelog-lobby')) $('btn-changelog-lobby').onclick = () => openChangelog(true);
     $('btn-theme-game').onclick = toggleTheme;
     $('btn-encyclopedia-lobby').onclick = openEncyclopedia;

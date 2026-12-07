@@ -9,7 +9,7 @@ window.Board3D = (function () {
   let scene, camera, renderer, raycaster;
   let boardGroup, tileMeshes = [], houseMeshes = {}, breadMeshes = {};
   let playerMeshes = {};
-  let treeGroup, treeCoins = [], mansionGroup;
+  let treeGroup, treeCoins = [], mansionGroup, jailhouseGroup, jailSirenRed, jailSirenBlue;
   let dice1, dice2, focusFrame;
   let mapTiles = [];
   let sideCount = 9; // 9 for 32 tiles, 11 for 40 tiles
@@ -109,49 +109,43 @@ window.Board3D = (function () {
     return new THREE.Vector3(x, 0, z);
   }
 
-  // 512x512 超清晰高對比土地貼圖（大字體＋色系底紋＋地主彩光框）
+  // 512x512 超高對比不反光土地貼圖（深色標題膠囊＋超大亮白/金字，遠近都一清二楚）
   function makeTileTexture(tile, ownerColor, customImg) {
     const c = document.createElement('canvas');
     c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
     const bandColor = GAME_DATA.GROUP_COLORS[tile.group] || '#f39c12';
 
-    // 1. 柔和漸層底色（不再死白）
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, 512);
-    bgGrad.addColorStop(0, '#fffdf6');
-    bgGrad.addColorStop(1, '#f4ebd4');
-    ctx.fillStyle = bgGrad;
+    // 1. 溫潤低反光底色
+    ctx.fillStyle = '#f8f0dc';
     ctx.fillRect(0, 0, 512, 512);
 
-    // 若有自訂圖片先繪製底圖
     if (customImg && customImg.complete) {
       ctx.drawImage(customImg, 0, 0, 512, 512);
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.fillRect(0, 0, 512, 512);
     }
 
-    // 2. 頂部高飽和色帶 (44% 高度，讓字體空間更大)
+    // 2. 頂部高飽和色帶 (46% 高度)
     ctx.fillStyle = bandColor;
-    ctx.fillRect(0, 0, 512, 224);
-    // 色帶下緣金線
-    ctx.fillStyle = '#fff3c4';
-    ctx.fillRect(0, 220, 512, 8);
+    ctx.fillRect(0, 0, 512, 232);
 
-    // 3. 粗外框（有地主時使用超醒目粗彩框＋內白線）
-    ctx.lineWidth = ownerColor ? 34 : 14;
-    ctx.strokeStyle = ownerColor || '#d4a349';
-    ctx.strokeRect(12, 12, 488, 488);
-    if (ownerColor) {
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = '#ffffff';
-      ctx.strokeRect(30, 30, 452, 452);
-    }
+    // 3. 深邃黑藍圓角標題膠囊（徹底解決白字反光看不清的問題！）
+    ctx.fillStyle = 'rgba(13, 19, 34, 0.90)';
+    ctx.beginPath();
+    ctx.roundRect(24, 24, 464, 186, 26);
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#ffd766';
+    ctx.stroke();
 
-    // 4. 頂部超大粗體白字＋濃黑描邊（極致易讀）
+    // 4. 外框（地主買下時顯示超粗彩色邊框）
+    ctx.lineWidth = ownerColor ? 32 : 12;
+    ctx.strokeStyle = ownerColor || '#b8862b';
+    ctx.strokeRect(10, 10, 492, 492);
+
+    // 5. 標題超大粗體純白字
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#141824';
-    ctx.lineWidth = 14;
-    ctx.lineJoin = 'round';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const name = tile.name || '';
@@ -159,33 +153,33 @@ window.Board3D = (function () {
       const mid = Math.ceil(name.length / 2);
       const l1 = name.slice(0, mid);
       const l2 = name.slice(mid);
-      const fs = Math.max(l1.length, l2.length) >= 5 ? 64 : 74;
+      const fs = Math.max(l1.length, l2.length) >= 5 ? 62 : 72;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.strokeText(l1, 256, 78);
-      ctx.fillText(l1, 256, 78);
-      ctx.strokeText(l2, 256, 156);
+      ctx.fillText(l1, 256, 82);
       ctx.fillText(l2, 256, 156);
     } else {
-      const fs = name.length <= 3 ? 88 : 76;
+      const fs = name.length <= 3 ? 86 : 74;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.strokeText(name, 256, 118);
       ctx.fillText(name, 256, 118);
     }
 
-    // 5. 中央大圖示（搭配柔和圓形光底）
+    // 6. 中央高對比圖示
     if (!customImg) {
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(256, 316, 72, 0, Math.PI * 2);
+      ctx.arc(256, 316, 66, 0, Math.PI * 2);
       ctx.fill();
-      ctx.font = '112px serif';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = bandColor;
+      ctx.stroke();
+      ctx.font = '100px serif';
       ctx.fillText(tile.icon || '🏠', 256, 322);
     }
 
-    // 6. 底部高對比深藍金邊價格膠囊
-    ctx.fillStyle = '#151e36';
+    // 7. 底部深黑金字價格條
+    ctx.fillStyle = '#0d1322';
     ctx.beginPath();
-    ctx.roundRect(36, 398, 440, 88, 28);
+    ctx.roundRect(32, 398, 448, 90, 24);
     ctx.fill();
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#ffd766';
@@ -195,8 +189,8 @@ window.Board3D = (function () {
     ctx.font = '900 54px "Noto Sans TC", sans-serif';
     const label = tile.price > 0
       ? `$${tile.price.toLocaleString()}`
-      : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : '⚡ 特殊事件'));
-    ctx.fillText(label, 256, 444);
+      : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : (tile.type === 'jail' ? '⛓️ 小黑屋' : '⚡ 特殊格')));
+    ctx.fillText(label, 256, 445);
 
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
@@ -295,7 +289,7 @@ window.Board3D = (function () {
       const geo = new THREE.BoxGeometry(tileSize - 0.06, 0.36, tileSize - 0.06);
       const tex = makeTileTexture(tile, null, null);
       const sideMat = new THREE.MeshStandardMaterial({ color: 0xdcc59b });
-      const topMat = new THREE.MeshStandardMaterial({ map: tex });
+      const topMat = new THREE.MeshBasicMaterial({ map: tex });
       const mesh = new THREE.Mesh(geo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
       mesh.position.set(pos.x, 0.02, pos.z);
 
@@ -346,6 +340,7 @@ window.Board3D = (function () {
 
     buildCenterTree();
     buildMansion();
+    buildJailhouse();
     highlightTile(0);
   }
 
@@ -605,6 +600,80 @@ window.Board3D = (function () {
 
     boardGroup.add(mansionGroup);
   }
+  function getJailCellPos() {
+    const jailIdx = mapTiles.length === 40 ? 10 : 8;
+    const corner = getTileCoords(jailIdx);
+    return new THREE.Vector3(corner.x - 2.9, 0.3, corner.z + 2.9);
+  }
+
+  // 第 8 格（或 40 格版的第 10 格）後方：3D 小黑屋實體監獄建築
+  function buildJailhouse() {
+    const cellPos = getJailCellPos();
+    jailhouseGroup = new THREE.Group();
+    jailhouseGroup.position.set(cellPos.x, 0, cellPos.z);
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x3b4252, roughness: 0.85 });
+    const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x242936, roughness: 0.9 });
+    const barMat = new THREE.MeshStandardMaterial({ color: 0xd8dee9, metalness: 0.85, roughness: 0.2 });
+
+    // 地基石板
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.3, 3.6), darkStoneMat);
+    base.position.y = 0.15;
+    jailhouseGroup.add(base);
+
+    // 三面石牆（正面留空裝鐵欄杆，讓大家看得到被關在裡面的角色！）
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.3, 0.28), stoneMat);
+    backWall.position.set(0, 1.45, -1.45);
+    backWall.castShadow = true;
+    jailhouseGroup.add(backWall);
+
+    [-1.56, 1.56].forEach(wx => {
+      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.3, 3.1), stoneMat);
+      sideWall.position.set(wx, 1.45, 0);
+      sideWall.castShadow = true;
+      jailhouseGroup.add(sideWall);
+    });
+
+    // 屋頂石蓋與鐵絲網外框
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.32, 3.6), darkStoneMat);
+    roof.position.y = 2.75;
+    roof.castShadow = true;
+    jailhouseGroup.add(roof);
+
+    // 正面 6 根亮銀鐵欄杆
+    for (let i = -1.25; i <= 1.26; i += 0.5) {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.3, 8), barMat);
+      bar.position.set(i, 1.45, 1.45);
+      jailhouseGroup.add(bar);
+    }
+    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.12, 0.12), barMat);
+    crossBar.position.set(0, 1.45, 1.45);
+    jailhouseGroup.add(crossBar);
+
+    // 屋頂紅藍閃爍警燈
+    jailSirenRed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff3b30 })
+    );
+    jailSirenRed.position.set(-0.55, 3.15, 0);
+    jailhouseGroup.add(jailSirenRed);
+
+    jailSirenBlue = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0x0a84ff })
+    );
+    jailSirenBlue.position.set(0.55, 3.15, 0);
+    jailhouseGroup.add(jailSirenBlue);
+
+    // 360° 招牌
+    const sprite = makeTextSprite('⛓️ 小黑屋 ⛓️', '#ffffff', '#c0392b');
+    sprite.position.set(0, 4.1, 0);
+    sprite.scale.set(3.4, 0.98, 1);
+    jailhouseGroup.add(sprite);
+
+    boardGroup.add(jailhouseGroup);
+  }
+
 
   function makeTextSprite(text, fg, bg) {
     const c = document.createElement('canvas');
@@ -796,7 +865,8 @@ window.Board3D = (function () {
       // 更新狀態標籤與 3D 配件
       const statusSprite = obj.userData.statusSprite;
       let statusText = '';
-      if (pl.hugTreeTurns > 0) statusText = '🌳 抱樹冷靜中';
+      if (pl.inJail > 0) statusText = '⛓️ 小黑屋面壁中';
+      else if (pl.hugTreeTurns > 0) statusText = '🌳 抱樹冷靜中';
       else if (pl.orangeTurns > 0) statusText = '🍊 舉柑橘罰站中';
       else if (pl.noPantsTurns > 0) statusText = '🩲 沒穿褲子';
       else if (pl.trashShieldTurns > 0) statusText = '🗑️ 垃圾桶護體';
@@ -813,8 +883,12 @@ window.Board3D = (function () {
       obj.userData.orangeMesh.visible = pl.orangeTurns > 0;
       obj.userData.binMesh.visible = pl.runningTrashCan || pl.trashShieldTurns > 0;
 
-      // 位置：抱樹或舉柑橘時站在中央發財樹旁
-      if (pl.hugTreeTurns > 0 || pl.orangeTurns > 0) {
+      // 位置：關小黑屋時真的站在 3D 小黑屋鐵欄杆裡面！抱樹/舉柑橘時站在發財樹旁
+      if (!obj.userData.isAnimating && pl.inJail > 0) {
+        const cp = getJailCellPos();
+        const offX = ((idx % 3) - 1) * 0.55;
+        obj.position.set(cp.x + offX, 0.32, cp.z);
+      } else if (!obj.userData.isAnimating && (pl.hugTreeTurns > 0 || pl.orangeTurns > 0)) {
         const ang = (idx / Math.max(1, players.length)) * Math.PI * 2;
         obj.position.set(Math.cos(ang) * 2.2, 0.35, Math.sin(ang) * 2.2);
       } else if (!obj.userData.isAnimating) {
@@ -870,6 +944,61 @@ window.Board3D = (function () {
         });
       }
       nextHop();
+    });
+  }
+
+
+  // 真正飛進 3D 小黑屋鐵欄杆裡的動畫
+  function animateEnterJail(playerId) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      const start = obj.position.clone();
+      const end = getJailCellPos();
+      targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
+      spawn2DFlash('rgba(231,76,60,0.55)');
+      runningAnimations.push({
+        t: 0, dur: 0.78,
+        update(k) {
+          obj.position.lerpVectors(start, end, k);
+          obj.position.y = 0.32 + Math.sin(k * Math.PI) * 5.2;
+          obj.rotation.y = k * Math.PI * 4;
+        },
+        done() {
+          obj.position.copy(end);
+          obj.rotation.y = 0;
+          obj.userData.isAnimating = false;
+          playShockwave(mapTiles.length === 40 ? 10 : 8, 0xe74c3c);
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 抽事件 / 抽道具 3D 翻牌演出動畫
+  function playDrawCardAnim(kind, iconHtml, title) {
+    return new Promise((resolve) => {
+      const layer = document.getElementById('fx-layer');
+      if (!layer) { resolve(); return; }
+      const sub = kind === 'item' ? '🎁 抽取專屬道具中...' : '🎴 命運事件翻牌揭曉！';
+      const bg = kind === 'item'
+        ? 'linear-gradient(145deg, #74b9ff, #0984e3)'
+        : 'linear-gradient(145deg, #ffd766, #d98e1e)';
+      const wrap = document.createElement('div');
+      wrap.className = 'draw-stage';
+      wrap.innerHTML = `
+        <div class="draw-card-3d" style="background:${bg};">
+          <div class="draw-card-icon">${iconHtml}</div>
+          <div class="draw-card-title">${title}</div>
+        </div>
+        <div class="draw-card-sub">${sub}</div>
+      `;
+      layer.appendChild(wrap);
+      setTimeout(() => {
+        wrap.remove();
+        resolve();
+      }, 1200);
     });
   }
 
@@ -1400,6 +1529,11 @@ window.Board3D = (function () {
       const fs = 1 + Math.sin(animClock * 4) * 0.06;
       focusFrame.scale.set(fs, fs, 1);
     }
+    if (jailSirenRed && jailSirenBlue) {
+      const flash = Math.sin(animClock * 9) > 0;
+      jailSirenRed.scale.setScalar(flash ? 1.25 : 0.7);
+      jailSirenBlue.scale.setScalar(flash ? 0.7 : 1.25);
+    }
     if (activeTurnRing && activeTurnRing.visible) {
       const rs = 1 + Math.sin(animClock * 5) * 0.14;
       activeTurnRing.scale.set(rs, rs, 1);
@@ -1419,7 +1553,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile,
     updateHouse, setDroppedBread, syncPlayers, setActiveTurnPlayer,
-    animatePlayerMove, animateTrashRun, rollDiceAnim,
+    animatePlayerMove, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, rotateStep, togglePitch, resetCamera
   };
