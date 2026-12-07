@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v2.4.0" />
+  <link rel="stylesheet" href="css/style.css?v=v2.5.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,13 +20,17 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v2.4.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v2.5.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
         <div class="lobby-top-actions">
           <button id="btn-audio-lobby" class="btn btn-outline btn-sm" title="背景音樂與音效音量">🎵 音樂</button>
-          <button id="btn-scale-lobby" class="btn btn-outline btn-sm" title="切換字體與UI大小">🔍 字體</button>
+          <div class="scale-ctrl-group" title="調整 UI 與字體大小">
+            <button id="btn-scale-down-lobby" class="btn btn-outline btn-xs">➖</button>
+            <span id="lbl-scale-lobby" class="scale-lbl">100%</span>
+            <button id="btn-scale-up-lobby" class="btn btn-outline btn-xs">➕</button>
+          </div>
           <button id="btn-changelog-lobby" class="btn btn-outline btn-sm" title="查看更新公告">📢 公告</button>
           <button id="btn-theme-lobby" class="btn btn-outline btn-sm" title="切換深淺色">🌙 深色介面</button>
           <button id="btn-encyclopedia-lobby" class="btn btn-outline btn-sm">📖 圖鑑</button>
@@ -136,7 +140,8 @@
         </div>
 
         <div class="toggles-grid">
-          <label class="toggle-chip"><input type="checkbox" id="opt-privacy" checked /> 🕵️ 獨立視角與資訊保密</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-independent-view" checked /> 👁️ 獨立視角</label>
+          <label class="toggle-chip"><input type="checkbox" id="opt-privacy" checked /> 🕵️ 資訊保密（隱藏他人金錢/道具/職業）</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-buyout" /> 🏢 允許強制收購地產</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-fast-start" /> ⚡ 快節奏開局（每人隨機發 2 地）</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-auction" /> 🔨 棄買開啟 8 秒拍賣</label>
@@ -158,12 +163,16 @@
     <div class="hud-top">
       <div class="hud-top-left">
         <div class="pill-badge">📅 <span id="hud-round">1/20</span></div>
-        <div class="pill-badge gold-pill" title="聚富第金庫">✨ 聚富第 <strong id="hud-vault">$1,000</strong></div>
+        <button id="btn-vault-info" class="pill-badge gold-pill vault-jackpot-pill clickable" title="點擊查看聚富第獎池詳情">🏯 聚富第獎池 <strong id="hud-vault">$1,000</strong></button>
         <div id="hud-worldline" class="pill-badge world-pill">🌐 正常世界線</div>
         <div id="hud-frenzy" class="pill-badge frenzy-pill hidden">🔥 終局瘋狂 ×1.5</div>
       </div>
       <div class="hud-top-right">
-        <button id="btn-scale-game" class="btn btn-sm btn-outline" title="切換字體與UI大小">🔍 115%</button>
+        <div class="scale-ctrl-group" title="調整 UI 與字體大小">
+          <button id="btn-scale-down-game" class="btn btn-xs btn-outline">➖</button>
+          <span id="lbl-scale-game" class="scale-lbl">100%</span>
+          <button id="btn-scale-up-game" class="btn btn-xs btn-outline">➕</button>
+        </div>
         <button id="btn-theme-game" class="btn-icon" title="深淺色切換">🌙</button>
         <div class="audio-menu-wrap">
           <button id="btn-bgm-toggle" class="btn-icon" title="背景音樂開關">🎵</button>
@@ -314,11 +323,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v2.4.0"></script>
-  <script src="js/data.js?v=v2.4.0"></script>
-  <script src="js/audio.js?v=v2.4.0"></script>
-  <script src="js/board3d.js?v=v2.4.0"></script>
-  <script src="js/network.js?v=v2.4.0"></script>
-  <script src="js/game.js?v=v2.4.0"></script>
+  <script src="js/config.js?v=v2.5.0"></script>
+  <script src="js/data.js?v=v2.5.0"></script>
+  <script src="js/audio.js?v=v2.5.0"></script>
+  <script src="js/board3d.js?v=v2.5.0"></script>
+  <script src="js/network.js?v=v2.5.0"></script>
+  <script src="js/game.js?v=v2.5.0"></script>
 </body>
 </html>

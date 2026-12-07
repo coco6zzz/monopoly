@@ -158,10 +158,25 @@ window.GAME_DATA = (function () {
       id: 'landmine', name: '實體地雷', type: '地圖陷阱', target: 'self',
       desc: '在前方 1–8 格埋下 3D 閃爍地雷！下一個踩到或經過的玩家會被炸飛，罰 $600 進聚富第並關進小黑屋！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="18" fill="#2d3436" stroke="#636e72" stroke-width="3"/><circle cx="32" cy="36" r="6" fill="#ff3b30"/><line x1="32" y1="10" x2="32" y2="18" stroke="#ff3b30" stroke-width="4"/><line x1="12" y1="36" x2="18" y2="36" stroke="#ff3b30" stroke-width="4"/><line x1="46" y1="36" x2="52" y2="36" stroke="#ff3b30" stroke-width="4"/></svg>'
+    },
+    {
+      id: 'zhewei_fist', name: '喆威鐵拳', type: '強力破壞', target: 'other',
+      desc: '隨機對 1 位其他玩家揮出霸氣鐵拳！震掉對方最高等級建築 1 級並罰 $500 進聚富第（無房則直接罰 $800）！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="14" y="20" width="36" height="28" rx="8" fill="#e17055" stroke="#2d3436" stroke-width="3"/><rect x="14" y="14" width="9" height="14" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><rect x="23" y="12" width="9" height="16" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><rect x="32" y="12" width="9" height="16" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><rect x="41" y="14" width="9" height="14" rx="4" fill="#fab1a0" stroke="#2d3436" stroke-width="2.5"/><path d="M8 10 L16 18 M56 10 L48 18" stroke="#ffd700" stroke-width="4" stroke-linecap="round"/></svg>'
+    },
+    {
+      id: 'chali_shield', name: '茶哩王盾牌', type: '絕對防禦', target: 'self',
+      desc: '回甘就像現泡！啟動 2 回合茶香金盾，期間免疫下一次過路費與所有道具／地獄隨機攻擊！',
+      svg: '<svg viewBox="0 0 64 64"><path d="M32 6 L54 16 V34 C54 47 44 55 32 59 C20 55 10 47 10 34 V16 Z" fill="#2ecc71" stroke="#ffd700" stroke-width="4"/><path d="M24 34 Q32 18 42 26 Q38 42 24 34 Z" fill="#ffeaa7" stroke="#1e8449" stroke-width="2"/></svg>'
+    },
+    {
+      id: 'curry_bat', name: '咖哩大棒', type: '擊飛控制', target: 'other',
+      desc: '濃郁咖哩重擊！隨機將 1 位其他玩家一棒打飛 5 格，並讓對方沾滿咖哩下回合只能擲 1 顆骰子！',
+      svg: '<svg viewBox="0 0 64 64"><line x1="14" y1="50" x2="48" y2="16" stroke="#d35400" stroke-width="11" stroke-linecap="round"/><line x1="14" y1="50" x2="22" y2="42" stroke="#2d3436" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="16" r="7" fill="#f39c12" stroke="#b7791f" stroke-width="2.5"/></svg>'
     }
   ];
 
-  // 27 張完整事件卡（已移除任何「【方案X】」前綴）
+  // 30 張完整事件卡（已移除任何「【方案X】」前綴）
   const EVENTS = [
     { id: 1, icon: '🌟', name: '天選之人：直達聚富第', desc: '財神爺點名！立刻瞬移到【聚富第】抱走累積金庫大獎！' },
     { id: 2, icon: '🧋', name: '大冰奶發威', desc: '早餐店大冰奶起效，肚子劇痛！立刻退後 3 格找廁所。' },
@@ -189,7 +204,10 @@ window.GAME_DATA = (function () {
     { id: 24, icon: '🍞', name: '捶爆你的麵包', desc: '氣到把麵包捶扁！原地掉落 3D【被捶爆的麵包】道具，經過或停下者自動撿起。' },
     { id: 25, icon: '👖', name: '你不該有褲子', desc: '二選一：花 $800 急買新褲進聚富第，或光腿省錢但 2 回合無法收租並掛上 🩲 沒穿褲子 標籤！' },
     { id: 26, icon: '🍊', name: '去操場舉柑橘', desc: '指定 1 位玩家一起到中央發財樹旁頭頂 3D 巨型橘子罰站 1 回合（若點名首富，對方額外繳 $400 進聚富第）！' },
-    { id: 27, icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' }
+    { id: 27, icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' },
+    { id: 28, icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
+    { id: 29, icon: '🙇', name: '不要打我大哥', desc: '滑跪求饒！繳交 $300 保護費進聚富第，換取 1 層求饒護盾（下次踩他人地產過路費直接打 3 折）！' },
+    { id: 30, icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' }
   ];
 
   const ROLES = [
@@ -232,8 +250,21 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束扣 $300，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v2.4.0';
+  const APP_VERSION = 'v2.5.0';
   const CHANGELOG = [
+    {
+      version: 'v2.5.0',
+      date: '2026-12-07',
+      title: '獨立大廳畫面・教務處3D建築・三大新道具與新事件・系統猜拳進特殊區・真實3D垃圾桶狂奔',
+      items: [
+        '🖼️ 大廳與房間改為「獨立專屬畫面」，不再透出後方 3D 遊戲背景，視覺更乾淨俐落！',
+        '🎒 新增 3 大爆笑道具：【喆威鐵拳】（隨機震掉對手 1 級房＋罰 $500）、【茶哩王盾牌】（2 回合茶香金盾免過路費＋免攻擊）、【咖哩大棒】（隨機把對手一棒打飛 5 格＋限單骰）。',
+        '🏫 新增「3D 教務處」實體建築模型與 3 大新事件：【上課打手槍被抓到】（關教務處 2 回合且出獄首回合限單骰）、【不要打我大哥】（付 $300 換 3 折求饒盾）、【上課打遊戲被抓到】（關教務處 1 回合）。',
+        '🗑️ 全面重製「抱垃圾桶跑一圈」：垃圾桶升級為真實獨立 3D 建模（桶身、掀蓋、提把、輪子），且鏡頭全程跟隨跑完一整圈，多人連線也能同步觀賞！',
+        '👆 新增遊戲內「長按道具」直接查看道具效果說明；大廳拆分為獨立的「👁️ 獨立視角」與「🕵️ 資訊保密」雙開關；新增 UI 自由放大縮小（➖ / ➕ 80%–140%）。',
+        '✊ 進入「👑 富豪區／🔥 地獄區」改為強制與系統猜拳決定（贏了才能進入隨機空降，輸了繼續走主圈）；聚富第獎池新增 3D 建築上方即時金額牌與頂部發光點擊詳情按鈕！'
+      ]
+    },
     {
       version: 'v2.4.0',
       date: '2026-12-07',

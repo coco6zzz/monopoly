@@ -57,28 +57,25 @@ window.Game = (function () {
     SFX.click();
     applyTheme(!document.body.classList.contains('dark-theme'));
   }
-  // ========== UI 與字體放大系統（應對電腦大螢幕字過小） ==========
-  const UI_SCALES = [100, 115, 130];
+  // ========== UI 放大縮小系統（80%–140% 自由縮放） ==========
   let currentUiScale = 100;
 
   function applyUiScale(scale) {
-    currentUiScale = UI_SCALES.includes(scale) ? scale : 100;
-    document.documentElement.classList.remove('ui-scale-115', 'ui-scale-130');
-    if (currentUiScale === 115) document.documentElement.classList.add('ui-scale-115');
-    if (currentUiScale === 130) document.documentElement.classList.add('ui-scale-130');
+    currentUiScale = Math.max(80, Math.min(140, Math.round(scale / 10) * 10 || 100));
+    const z = (currentUiScale / 100).toFixed(2);
+    ['game-hud', 'modal-overlay', 'drawer-overlay', 'lobby-screen'].forEach(id => {
+      const el = $(id);
+      if (el) el.style.zoom = z;
+    });
     localStorage.setItem('monopoly_ui_scale', String(currentUiScale));
-    const b1 = $('btn-scale-lobby');
-    const b2 = $('btn-scale-game');
-    if (b1) b1.textContent = `🔍 字體 ${currentUiScale}%`;
-    if (b2) b2.textContent = `🔍 ${currentUiScale}%`;
+    if ($('lbl-scale-lobby')) $('lbl-scale-lobby').textContent = `${currentUiScale}%`;
+    if ($('lbl-scale-game')) $('lbl-scale-game').textContent = `${currentUiScale}%`;
   }
 
-  function cycleUiScale() {
+  function adjustUiScale(delta) {
     SFX.click();
-    const idx = UI_SCALES.indexOf(currentUiScale);
-    const next = UI_SCALES[(idx + 1) % UI_SCALES.length];
-    applyUiScale(next);
-    Board3D.showBanner(`🔍 介面與字體已調整為 ${next}%`);
+    applyUiScale(currentUiScale + delta);
+    Board3D.showBanner(`🔍 UI 與字體大小：${currentUiScale}%`);
   }
   // ========== 派對 BGM 與音效音量控制 ==========
   function syncAudioUI() {
@@ -532,6 +529,12 @@ window.Game = (function () {
   function addToVault(amount, applySink = true) {
     const intoVault = applySink ? Math.round(amount * 0.7) : amount;
     state.vault += intoVault;
+    const vp = $('btn-vault-info');
+    if (vp && intoVault > 0) {
+      vp.classList.remove('bump');
+      void vp.offsetWidth;
+      vp.classList.add('bump');
+    }
   }
 
   function canSeePlayer(targetId) {
@@ -766,6 +769,7 @@ window.Game = (function () {
 
     const opts = {
       boardSize, startCash, winMode, maxRounds, turnTimer,
+      independentView: Boolean($('opt-independent-view') ? $('opt-independent-view').checked : true),
       privacy: $('opt-privacy').checked,
       buyout: $('opt-buyout').checked,
       fastStart: $('opt-fast-start').checked,
@@ -791,6 +795,10 @@ window.Game = (function () {
         pos: 0,
         bankrupt: false,
         inJail: 0,
+        officeTurns: 0,
+        postOfficeOneDie: false,
+        chaliShieldTurns: 0,
+        begMercyShield: false,
         skipTurns: 0,
         hugTreeTurns: 0,
         orangeTurns: 0,
@@ -1054,7 +1062,10 @@ window.Game = (function () {
     if ($('dock-networth')) $('dock-networth').textContent = hideMyInfo ? '總資產 🔒' : `總資產 ${fmt(getNetWorth(me))}`;
 
     const tags = [];
+    if (me.officeTurns > 0) tags.push(`🏫教務處(${me.officeTurns})`);
     if (me.inJail > 0) tags.push(`⛓️小黑屋(${me.inJail})`);
+    if (me.chaliShieldTurns > 0) tags.push(`🛡️茶哩盾(${me.chaliShieldTurns})`);
+    if (me.begMercyShield) tags.push('🙇求饒盾');
     if (me.noPantsTurns > 0) tags.push('🩲沒穿褲子');
     if (me.trashShieldTurns > 0) tags.push('🗑️護體');
     if (me.halfRentTurns > 0) tags.push('👓五折');
@@ -1085,7 +1096,39 @@ window.Game = (function () {
         const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
         div.className = 'item-slot filled';
         div.innerHTML = `${it.svg}<span>${it.name}</span>`;
+        div.title = '短按使用｜長按查看道具效果';
+        let lpTimer = null;
+        let wasLongPress = false;
+        const startLP = () => {
+          wasLongPress = false;
+          lpTimer = setTimeout(() => {
+            wasLongPress = true;
+            SFX.click();
+            openModal(
+              `🔍 道具說明：${it.name}`,
+              `<div class="deed-card">
+                <div class="deed-banner" style="background:linear-gradient(135deg,#0984e3,#6c5ce7);">
+                  <div class="deed-banner-icon">${it.svg}</div>
+                  <div>
+                    <div class="deed-banner-title">${it.name}</div>
+                    <div class="deed-banner-sub">${it.type}（長按預覽模式）</div>
+                  </div>
+                </div>
+                <div class="deed-body"><p class="deed-quote" style="font-style:normal;">${it.desc}</p></div>
+              </div>`,
+              [{ text: '知道了', cls: 'btn-gold' }],
+              true
+            );
+          }, 450);
+        };
+        const cancelLP = () => { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } };
+        div.addEventListener('pointerdown', startLP);
+        div.addEventListener('pointerup', cancelLP);
+        div.addEventListener('pointerleave', cancelLP);
+        div.addEventListener('pointercancel', cancelLP);
         div.onclick = () => {
+          if (wasLongPress) { wasLongPress = false; return; }
+          if (me.bankrupt) { Board3D.showBanner('💀 已破產無法使用道具！'); return; }
           if (!isMyTurn) { Board3D.showBanner('⚠️ 輪到你的回合才能使用道具！'); return; }
           if (me.banItemTurns > 0) { Board3D.showBanner('🚫 你本回合被禁止使用道具！'); return; }
           useItemFlow(me, i);
@@ -1126,7 +1169,7 @@ window.Game = (function () {
 
     // 本地同機多真人且開啟保密模式：彈出交棒遮罩（線上模式絕對不顯示！）
     const humanCount = state.players.filter(x => !x.isAI && !x.bankrupt).length;
-    if (!Network.isOnline() && !p.isAI && state.opts.privacy && humanCount > 1 && viewerId !== p.id) {
+    if (!Network.isOnline() && !p.isAI && state.opts.independentView && humanCount > 1 && viewerId !== p.id) {
       viewerId = p.id;
       $('pass-title').textContent = `請將畫面交給「${p.name}」`;
       $('pass-overlay').classList.remove('hidden');
@@ -1167,6 +1210,20 @@ window.Game = (function () {
   }
 
   function checkTurnSkips(p) {
+    if (p.officeTurns > 0) {
+      p.officeTurns--;
+      let extraNote = '';
+      if (p.officeTurns === 0 && p.postOfficeOneDie) {
+        p.oneDieTurns = Math.max(p.oneDieTurns || 0, 1);
+        p.postOfficeOneDie = false;
+        extraNote = '（禁閉結束，下回合手軟只能投 1 顆骰子！）';
+      }
+      addLog(`🏫 ${p.name} 正在教務處關禁閉反省（剩 ${p.officeTurns} 回合）${extraNote}`);
+      pushBroadcast('🏫', `${p.name} 在教務處關禁閉中`, `剩餘 ${p.officeTurns} 回合${extraNote}`, 'loss');
+      Board3D.showBanner(`🏫 ${p.name} 教務處關禁閉中！`);
+      setTimeout(endTurn, Math.round(1200 * Board3D.getAnimSpeed()));
+      return;
+    }
     if (p.hugTreeTurns > 0) {
       p.hugTreeTurns--;
       addLog(`🌳 ${p.name} 正在抱樹冷靜，跳過本回合。`);
@@ -1287,39 +1344,72 @@ window.Game = (function () {
     return others[Math.floor(Math.random() * others.length)];
   }
 
-  // 進入「👑 富豪區」或「🔥 地獄區」的防心算隨機空降選擇視窗
+  // 進入「👑 富豪區」或「🔥 地獄區」強制與系統猜拳決定（不可自行選擇！）
   function askRealmPortalChoice(p, portalTile) {
     return new Promise((resolve) => {
       const rp = portalTile.realmPortal;
       if (!rp || !Array.isArray(rp.tileIds)) { resolve(false); return; }
       if (p.isAI || devBotEnabled) {
-        resolve(Math.random() < 0.45);
+        const aiWin = Math.random() < 0.5;
+        pushBroadcast('✊', `${p.name} 與門神猜拳${aiWin ? '獲勝' : '落敗'}！`, aiWin ? `成功進入 ${rp.name}` : '留在主圈繼續前進', 'event');
+        resolve(aiWin);
         return;
       }
+      const choices = [
+        { id: 'rock', icon: '✊', name: '石頭' },
+        { id: 'scissors', icon: '✌️', name: '剪刀' },
+        { id: 'paper', icon: '🖐️', name: '布' }
+      ];
       const grad = rp.realm === 'rich'
         ? 'linear-gradient(135deg,#d98e1e,#16203a)'
         : 'linear-gradient(135deg,#c0392b,#1a1026)';
-      openTimedModal(
-        `🌀 發現額外領域入口：${rp.name}`,
-        `<div class="deed-card">
-          <div class="deed-banner" style="background:${grad};">
-            <div class="deed-banner-icon">${rp.realm === 'rich' ? '👑' : '🔥'}</div>
-            <div>
-              <div class="deed-banner-title">${rp.name}</div>
-              <div class="deed-banner-sub">⚠️ 防心算機制：進入後剩餘步數清空，並【隨機空降】至區域內任一格！</div>
+
+      const renderRps = (noteHtml = '') => {
+        openTimedModal(
+          `✊ 領域門神猜拳：${rp.name}`,
+          `<div class="deed-card">
+            <div class="deed-banner" style="background:${grad};">
+              <div class="deed-banner-icon">${rp.realm === 'rich' ? '👑' : '🔥'}</div>
+              <div>
+                <div class="deed-banner-title">與系統猜拳決定命運！</div>
+                <div class="deed-banner-sub">不可自由選擇：猜贏進入【${rp.name}】隨機空降，猜輸留在主圈！</div>
+              </div>
             </div>
-          </div>
-          <div class="deed-body">
-            <p class="deed-quote">${rp.desc}</p>
-          </div>
-        </div>`,
-        [
-          { text: `🌀 進入 ${rp.name}（隨機空降！）`, cls: rp.realm === 'rich' ? 'btn-gold' : 'btn-danger', onClick: () => resolve(true) },
-          { text: '🛣️ 留在主圈繼續走', cls: 'btn-outline', onClick: () => resolve(false) }
-        ],
-        12,
-        () => resolve(false)
-      );
+            <div class="deed-body">
+              ${noteHtml || `<p class="deed-quote">${rp.desc}</p>`}
+            </div>
+          </div>`,
+          choices.map(ch => ({
+            text: `${ch.icon} 出${ch.name}`,
+            cls: 'btn-gold',
+            close: false,
+            onClick: () => {
+              const sys = choices[Math.floor(Math.random() * 3)];
+              if (ch.id === sys.id) {
+                SFX.click();
+                renderRps(`<p class="deed-quote" style="color:#f39c12;">🤝 你出 ${ch.icon}、系統出 ${sys.icon} — 平手！立刻再猜一次！</p>`);
+                return;
+              }
+              const win = (ch.id === 'rock' && sys.id === 'scissors') ||
+                          (ch.id === 'scissors' && sys.id === 'paper') ||
+                          (ch.id === 'paper' && sys.id === 'rock');
+              closeModal();
+              if (win) {
+                SFX.fanfare();
+                Board3D.showBanner(`🎉 猜拳獲勝 (${ch.icon} 勝 ${sys.icon})！傳送進入 ${rp.name}！`);
+                resolve(true);
+              } else {
+                SFX.pay();
+                Board3D.showBanner(`😅 猜拳落敗 (${ch.icon} 負 ${sys.icon})！門神放行留在主圈！`);
+                resolve(false);
+              }
+            }
+          })),
+          12,
+          () => resolve(false)
+        );
+      };
+      renderRps();
     });
   }
 
@@ -1927,6 +2017,11 @@ window.Game = (function () {
       let rent = calcRent(tile.id);
 
       // 免疫與反殺檢查
+      if (p.chaliShieldTurns > 0) {
+        addLog(`🛡️ ${p.name} 觸發【茶哩王盾牌】，茶香護體過路費全免！`);
+        pushBroadcast('🛡️', `${p.name} 茶哩王盾牌顯靈！`, `免疫 ${tile.name} 過路費`, 'gain');
+        endTurn(); return;
+      }
       if (p.trashShieldTurns > 0) {
         addLog(`🗑️ ${p.name} 擁有垃圾桶護體，免疫 ${tile.name} 過路費！`);
         endTurn(); return;
@@ -1958,6 +2053,11 @@ window.Game = (function () {
         addLog(`🧧 財神顯靈！${p.name} 免付 ${tile.name} 過路費！`);
         Board3D.showBanner(`🧧 財神護體！${p.name} 過路費全免！`);
         endTurn(); return;
+      }
+      if (p.begMercyShield && rent > 0) {
+        p.begMercyShield = false;
+        rent = Math.round(rent * 0.3);
+        pushBroadcast('🙇', `${p.name} 滑跪大喊：不要打我大哥！`, `過路費直接打 3 折變 ${fmt(rent)}！`, 'gain');
       }
       if (p.halfRentTurns > 0) rent = Math.round(rent * 0.5);
 
@@ -2089,6 +2189,13 @@ window.Game = (function () {
     p.pos = jailIdx;
     p.inJail = 2;
     await Board3D.animateEnterJail(p.id);
+    Board3D.syncPlayers(state.players);
+  }
+
+  async function sendToOffice(p, turns = 1, oneDieAfter = false) {
+    p.officeTurns = (p.officeTurns || 0) + turns;
+    if (oneDieAfter) p.postOfficeOneDie = true;
+    await Board3D.animateEnterOffice(p.id);
     Board3D.syncPlayers(state.players);
   }
 
@@ -2431,10 +2538,23 @@ window.Game = (function () {
           Board3D.syncPlayers(state.players); done();
         });
         return;
-      case 27: { // 抱垃圾桶跑一圈
+      case 27: { // 抱真實 3D 垃圾桶繞主圈跑一圈（同步多人觀看）
+        const mainN = state.opts.boardSize || 32;
         p.runningTrashCan = true;
-        Board3D.showBanner(`🗑️ ${p.name} 抱起垃圾桶全場狂奔！`);
-        await Board3D.animateTrashRun(p.id, p.pos, N);
+        const trashActId = Date.now() + Math.floor(Math.random() * 1000);
+        lastPlayedActionId = trashActId;
+        state.lastAction = {
+          id: trashActId,
+          type: 'trash_run',
+          playerId: p.id,
+          playerName: p.name,
+          startPos: p.pos,
+          mainCount: mainN
+        };
+        syncCloud();
+        pushBroadcast('🗑️', `${p.name} 抱起 3D 垃圾桶繞場狂奔！`, '全程直播跑完一整圈，沿途灑錢並獲得護體！', 'event');
+        Board3D.showBanner(`🗑️ ${p.name} 抱起 3D 垃圾桶繞場狂奔一圈！`);
+        await Board3D.animateTrashRun(p.id, p.pos, mainN);
         p.runningTrashCan = false;
         const share = Math.round(Math.max(0, p.cash) * 0.1);
         const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
@@ -2448,6 +2568,23 @@ window.Game = (function () {
         Board3D.syncPlayers(state.players);
         done(); return;
       }
+      case 28: // 上課打手槍被抓到 -> 教務處 2 回合 + 出獄第一回合限 1 骰
+        SFX.alert();
+        pushBroadcast('🏫', `${p.name} 上課打手槍被抓到！`, '送教務處關禁閉 2 回合，結束後首回合限投 1 骰！', 'loss');
+        await sendToOffice(p, 2, true);
+        done(); return;
+      case 29: // 不要打我大哥
+        p.cash -= 300;
+        addToVault(300, true);
+        p.begMercyShield = true;
+        SFX.coin();
+        pushBroadcast('🙇', `${p.name}：不要打我大哥！`, '付 $300 進聚富第，獲得下次過路費 3 折護盾！', 'event', -300);
+        checkBankruptcy(p, done); return;
+      case 30: // 上課打遊戲被抓到 -> 教務處 1 回合
+        SFX.alert();
+        pushBroadcast('🎮', `${p.name} 上課打遊戲被抓到！`, '手機沒收！送教務處關禁閉 1 回合！', 'loss');
+        await sendToOffice(p, 1, false);
+        done(); return;
       default: done();
     }
   }
@@ -2482,6 +2619,7 @@ window.Game = (function () {
           onClick: () => {
             if (it.id === 'glasses') { consume(); p.halfRentTurns = 2; Board3D.showBanner('👓 過路費對半砍 2 回合！'); renderHUD(); }
             else if (it.id === 'fingers') { consume(); p.middleFingerShield = true; Board3D.showBanner('🖕 兩根中指護盾啟動！'); renderHUD(); }
+            else if (it.id === 'chali_shield') { consume(); p.chaliShieldTurns = 2; pushBroadcast('🛡️', `${p.name} 啟動【茶哩王盾牌】！`, '2 回合免過路費＋免道具攻擊！', 'gain'); renderHUD(); }
             else if (it.id === 'hotpot') { consume(); p.doubleDiceNext = true; Board3D.showBanner('🍲 臭臭鍋發威！本回合雙倍衝刺！'); renderHUD(); }
             else if (it.id === 'agenda') {
               openModal('📜 國王議程：請立法 3 回合', '<p>選擇一項全場強制生效的法案：</p>', [
@@ -2586,6 +2724,37 @@ window.Game = (function () {
                 Board3D.showBanner(`🍞 ${t.name} 被隨機硬塞扁麵包！下回合限單骰＋禁道具！`);
                 pushBroadcast('🍞', `被捶爆的麵包隨機塞進 ${t.name} 嘴裡！`, '對方下回合限單骰＋禁道具！', 'event');
                 addLog(`🍞 ${p.name} 隨機把扁麵包硬塞進 ${t.name} 嘴裡！`);
+              } else if (it.id === 'zhewei_fist') {
+                if (t.chaliShieldTurns > 0) {
+                  pushBroadcast('🛡️', `${t.name} 的茶哩王盾牌擋下了喆威鐵拳！`, '', 'gain');
+                } else {
+                  const owned = Object.entries(state.boardState).filter(([, bs]) => bs.owner === t.id && bs.level > 0).sort((a, b) => b[1].level - a[1].level);
+                  if (owned.length > 0) {
+                    const [tid, bs] = owned[0];
+                    bs.level--;
+                    t.cash -= 500; addToVault(500, true);
+                    Board3D.updateHouse(tid, bs.level, t.color, true);
+                    Board3D.refreshTile(tid, t.color, customTileImages[tid] || null, t.name, bs.level);
+                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, `${state.tiles[tid].name} 震掉 1 級並罰 $500！`, 'loss', -500);
+                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機震掉 ${t.name} 的 ${state.tiles[tid].name} 1 級並罰 $500！`);
+                  } else {
+                    t.cash -= 800; addToVault(800, true);
+                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, '無房可拆改重罰 $800 進聚富第！', 'loss', -800);
+                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機重創 ${t.name} 罰款 $800！`);
+                  }
+                }
+              } else if (it.id === 'curry_bat') {
+                if (t.chaliShieldTurns > 0) {
+                  pushBroadcast('🛡️', `${t.name} 的茶哩王盾牌擋下了咖哩大棒！`, '', 'gain');
+                } else {
+                  const mainN = state.opts.boardSize || 32;
+                  const dirSign = Math.random() < 0.5 ? 1 : -1;
+                  t.pos = ((t.pos < mainN ? t.pos : 0) + dirSign * 5 + mainN) % mainN;
+                  t.oneDieTurns = 1;
+                  Board3D.syncPlayers(state.players);
+                  pushBroadcast('🏏', `咖哩大棒隨機揮中 ${t.name}！`, `一棒打飛 ${dirSign > 0 ? '前進' : '倒退'} 5 格並限單骰！`, 'event');
+                  addLog(`🏏 ${p.name} 用【咖哩大棒】隨機把 ${t.name} 打飛 5 格並限單骰！`);
+                }
               }
               renderHUD();
             }
@@ -2621,6 +2790,7 @@ window.Game = (function () {
     const p = state.players[state.turnIndex];
     if (p.noPantsTurns > 0) p.noPantsTurns--;
     if (p.trashShieldTurns > 0) p.trashShieldTurns--;
+    if (p.chaliShieldTurns > 0) p.chaliShieldTurns--;
     if (p.halfRentTurns > 0) p.halfRentTurns--;
     if (p.banItemTurns > 0) p.banItemTurns--;
     if (p.exposedTurns > 0) p.exposedTurns--;
@@ -2990,7 +3160,7 @@ window.Game = (function () {
   async function initApp() {
     applyTheme(localStorage.getItem('monopoly_dark') === '1');
     const savedScale = parseInt(localStorage.getItem('monopoly_ui_scale') || '0', 10);
-    applyUiScale(savedScale || (window.innerWidth >= 1024 ? 115 : 100));
+    applyUiScale(savedScale || (window.innerWidth >= 1024 ? 110 : 100));
     Board3D.init($('game-canvas'), (tid) => openTileDeed(tid));
     Board3D.buildBoard(GAME_DATA.buildBranchingMap(32));
     renderLobbyPlayers();
@@ -3185,7 +3355,17 @@ window.Game = (function () {
           startTurn();
         } else {
           const act = state.lastAction;
-          if (act && act.id && act.id !== lastPlayedActionId && act.type === 'move') {
+          if (act && act.id && act.id !== lastPlayedActionId && act.type === 'trash_run') {
+            lastPlayedActionId = act.id;
+            isBusy = true;
+            Board3D.showBanner(`🗑️ ${act.playerName} 抱起 3D 垃圾桶繞場狂奔一圈！`);
+            (async () => {
+              await Board3D.animateTrashRun(act.playerId, act.startPos || 0, act.mainCount || 32);
+              rebuildAll3DState();
+              isBusy = false;
+              renderHUD();
+            })();
+          } else if (act && act.id && act.id !== lastPlayedActionId && act.type === 'move') {
             lastPlayedActionId = act.id;
             isBusy = true;
             // 先暫時把移動中的角色放回起點，完整重播他的 3D 骰子與逐格跳躍動畫！
@@ -3227,8 +3407,10 @@ window.Game = (function () {
     // 大廳按鈕
     $('btn-theme-lobby').onclick = toggleTheme;
     if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
-    if ($('btn-scale-lobby')) $('btn-scale-lobby').onclick = cycleUiScale;
-    if ($('btn-scale-game')) $('btn-scale-game').onclick = cycleUiScale;
+    if ($('btn-scale-down-lobby')) $('btn-scale-down-lobby').onclick = () => adjustUiScale(-10);
+    if ($('btn-scale-up-lobby')) $('btn-scale-up-lobby').onclick = () => adjustUiScale(10);
+    if ($('btn-scale-down-game')) $('btn-scale-down-game').onclick = () => adjustUiScale(-10);
+    if ($('btn-scale-up-game')) $('btn-scale-up-game').onclick = () => adjustUiScale(10);
     if ($('btn-changelog-lobby')) $('btn-changelog-lobby').onclick = () => openChangelog(true);
     $('btn-theme-game').onclick = toggleTheme;
     $('btn-encyclopedia-lobby').onclick = openEncyclopedia;
@@ -3378,6 +3560,29 @@ window.Game = (function () {
     if ($('mix-sfx-on')) $('mix-sfx-on').onchange = (e) => { SFX.setSfxEnabled(e.target.checked); syncAudioUI(); };
     if ($('mix-sfx-vol')) $('mix-sfx-vol').oninput = (e) => { SFX.setSfxVolume((parseInt(e.target.value, 10) || 0) / 100); syncAudioUI(); };
 
+    if ($('btn-vault-info')) {
+      $('btn-vault-info').onclick = () => {
+        if (!state) return;
+        SFX.click();
+        openModal(
+          '🏯 聚富第・當前累積大獎池',
+          `<div class="deed-card">
+            <div class="deed-banner" style="background:linear-gradient(135deg,#d98e1e,#b8251e);">
+              <div class="deed-banner-icon">💰</div>
+              <div>
+                <div class="deed-banner-title">目前總獎池：${fmt(state.vault)}</div>
+                <div class="deed-banner-sub">踩中【✨ 聚富第】立刻全部抱走＋隨機道具 1 個！</div>
+              </div>
+            </div>
+            <div class="deed-body">
+              <p class="deed-quote">全場繳交的稅金、罰款，以及【👑 富豪區】的系統高額過路費，都會持續累積進這裡！</p>
+            </div>
+          </div>`,
+          [{ text: '太香了！', cls: 'btn-gold' }],
+          true
+        );
+      };
+    }
     $('btn-wealth-toggle').onclick = () => $('wealth-list').classList.toggle('hidden');
     $('btn-barrage-toggle').onclick = () => $('barrage-menu').classList.toggle('hidden');
 

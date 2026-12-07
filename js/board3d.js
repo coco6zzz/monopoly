@@ -9,7 +9,7 @@ window.Board3D = (function () {
   let scene, camera, renderer, raycaster;
   let boardGroup, tileMeshes = [], houseMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
   let playerMeshes = {};
-  let treeGroup, treeCoins = [], mansionGroup, jailhouseGroup, jailSirenRed, jailSirenBlue;
+  let treeGroup, treeCoins = [], mansionGroup, vaultCounterSprite, jailhouseGroup, jailSirenRed, jailSirenBlue, officeGroup;
   let podiumGroup = null, victoryCelebrators = [], victoryTimer = null;
   let dice1, dice2, focusFrame;
   let mapTiles = [];
@@ -532,6 +532,7 @@ window.Board3D = (function () {
     buildJailhouse();
     buildPaydayBank();
     buildOvertimeTower();
+    buildOffice();
     buildAllTileLandmarks(tiles);
     highlightTile(0);
   }
@@ -815,11 +816,16 @@ window.Board3D = (function () {
       mansionGroup.add(lf);
     });
 
-    // 7. 360° 正面朝向鏡頭的「✨ 聚富第 ✨」招牌
+    // 7. 360° 正面朝向鏡頭的「✨ 聚富第 ✨」招牌＋即時動態獎池金額牌！
     const sprite = makeTextSprite('✨ 聚富第 ✨', '#2b1a04', '#ffd766');
     sprite.position.set(0, 5.25, 0);
-    sprite.scale.set(4.0, 1.15, 1);
+    sprite.scale.set(4.2, 1.1, 1);
     mansionGroup.add(sprite);
+
+    vaultCounterSprite = makeTextSprite('💰 當前獎池：$1,000', '#ffffff', '#c0392b');
+    vaultCounterSprite.position.set(0, 6.45, 0);
+    vaultCounterSprite.scale.set(5.2, 1.15, 1);
+    mansionGroup.add(vaultCounterSprite);
 
     boardGroup.add(mansionGroup);
   }
@@ -897,6 +903,109 @@ window.Board3D = (function () {
 
     boardGroup.add(jailhouseGroup);
   }
+  function getOfficePos() {
+    const r = (sideCount === 11 ? 15.8 : 13.4) + 5.6;
+    return new THREE.Vector3(0, 0.3, -r);
+  }
+
+  // 新增 3D 場地建築：🏫 教務處（紅磚校舍＋鐘樓＋禁閉反省室＋大招牌）
+  function buildOffice() {
+    const pos = getOfficePos();
+    officeGroup = new THREE.Group();
+    officeGroup.position.set(pos.x, 0, pos.z);
+
+    const brickMat = new THREE.MeshStandardMaterial({ color: 0xc45a47, roughness: 0.75 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff3db, roughness: 0.55 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness: 0.5 });
+    const winMat = new THREE.MeshStandardMaterial({ color: 0xffeaa7, emissive: 0xfdcb6e, emissiveIntensity: 0.55 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a4b24, roughness: 0.7 });
+
+    // 地基石台
+    const base = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.32, 3.6), creamMat);
+    base.position.y = 0.16; officeGroup.add(base);
+
+    // 主校舍本體
+    const mainBody = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 2.8), brickMat);
+    mainBody.position.y = 1.42; mainBody.castShadow = true; officeGroup.add(mainBody);
+
+    // 雙坡屋頂
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.15, 4), roofMat);
+    roof.rotation.y = Math.PI / 4; roof.position.y = 3.05; officeGroup.add(roof);
+
+    // 中央校鐘塔＋時鐘面
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.35, 1.15), creamMat);
+    tower.position.set(0, 3.35, 0); officeGroup.add(tower);
+    const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.1, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    clockFace.rotation.x = Math.PI / 2; clockFace.position.set(0, 3.45, 0.58); officeGroup.add(clockFace);
+
+    // 正門與教室窗戶
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.15), woodMat);
+    door.position.set(0, 1.0, 1.42); officeGroup.add(door);
+    [-1.4, 1.4].forEach(wx => {
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.75, 0.1), winMat);
+      w.position.set(wx, 1.55, 1.42); officeGroup.add(w);
+    });
+
+    // 360° 教務處大招牌
+    const sp = makeTextSprite('🏫 教務處・禁閉反省室 🏫', '#ffffff', '#c0392b');
+    sp.position.set(0, 4.95, 0);
+    sp.scale.set(5.2, 1.15, 1);
+    officeGroup.add(sp);
+
+    boardGroup.add(officeGroup);
+  }
+
+  // 真實獨立 3D 綠色大型垃圾桶模型（桶身肋條＋黑緣＋掀開桶蓋＋提把＋雙輪＋環保條紋）
+  function createTrashCanModel() {
+    const g = new THREE.Group();
+    const greenMat = new THREE.MeshStandardMaterial({ color: 0x229954, roughness: 0.45 });
+    const darkGreenMat = new THREE.MeshStandardMaterial({ color: 0x196f3d, roughness: 0.55 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x1e272e, roughness: 0.6 });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+    // 主桶身（上寬下窄）
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.30, 0.88, 12), greenMat);
+    body.position.y = 0.52; g.add(body);
+
+    // 桶身加強肋條
+    for (let r = 0; r < 6; r++) {
+      const ang = (r / 6) * Math.PI * 2;
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.06), darkGreenMat);
+      rib.position.set(Math.cos(ang) * 0.35, 0.52, Math.sin(ang) * 0.35);
+      rib.rotation.y = -ang;
+      g.add(rib);
+    }
+
+    // 白色環保環帶
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.35, 0.10, 12), stripeMat);
+    band.position.y = 0.62; g.add(band);
+
+    // 頂部黑色厚桶緣
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.055, 8, 16), rimMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.96; g.add(rim);
+
+    // 微微掀開的立體桶蓋＋頂部提把
+    const lidGroup = new THREE.Group();
+    lidGroup.position.set(0, 1.0, -0.32);
+    lidGroup.rotation.x = -0.38;
+    const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.08, 12), darkGreenMat);
+    lid.position.set(0, 0.04, 0.32);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.09, 0.07), rimMat);
+    handle.position.set(0, 0.12, 0.32);
+    lidGroup.add(lid, handle);
+    g.add(lidGroup);
+
+    // 底部兩個黑色滑輪
+    [-0.24, 0.24].forEach(wx => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 10), rimMat);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(wx, 0.11, -0.26);
+      g.add(wheel);
+    });
+
+    return g;
+  }
+
   // 第 0 格（發薪日起點）斜角更後方：發薪日黃金銀行總部
   function buildPaydayBank() {
     const corner = getTileCoords(0);
@@ -1383,11 +1492,17 @@ window.Board3D = (function () {
   }
 
   function updateBillboard(vaultStr, leaderName) {
-    if (!billboardSprite) return;
-    const txt = `✨ 聚富第 ${vaultStr}｜👑 首富：${leaderName || '爭奪中'}`;
-    const sp = makeTextSprite(txt, '#ffe58f', '#141e38');
-    billboardSprite.material.map = sp.material.map;
-    billboardSprite.material.needsUpdate = true;
+    if (billboardSprite) {
+      const txt = `🏯 聚富第獎池 ${vaultStr}｜👑 首富：${leaderName || '爭奪中'}`;
+      const sp = makeTextSprite(txt, '#ffe58f', '#141e38');
+      billboardSprite.material.map = sp.material.map;
+      billboardSprite.material.needsUpdate = true;
+    }
+    if (vaultCounterSprite) {
+      const spV = makeTextSprite(`💰 當前獎池：${vaultStr}`, '#ffe58f', '#b8251e');
+      vaultCounterSprite.material.map = spV.material.map;
+      vaultCounterSprite.material.needsUpdate = true;
+    }
   }
 
   // 3D 實體三角錐路障
@@ -1567,12 +1682,10 @@ window.Board3D = (function () {
         obj.add(orange);
         obj.userData.orangeMesh = orange;
 
-        // 手抱立體綠色垃圾桶
-        const bin = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.32, 0.26, 0.72, 12),
-          new THREE.MeshStandardMaterial({ color: 0x2ecc71 })
-        );
-        bin.position.set(0.48, 0.65, 0.2);
+        // 手抱真實獨立建模 3D 綠色垃圾桶
+        const bin = createTrashCanModel();
+        bin.position.set(0.62, 0.25, 0.32);
+        bin.scale.setScalar(1.05);
         bin.visible = false;
         obj.add(bin);
         obj.userData.binMesh = bin;
@@ -1586,7 +1699,8 @@ window.Board3D = (function () {
       // 更新狀態標籤與 3D 配件
       const statusSprite = obj.userData.statusSprite;
       let statusText = '';
-      if (pl.inJail > 0) statusText = '⛓️ 小黑屋面壁中';
+      if (pl.officeTurns > 0) statusText = '🏫 教務處關禁閉中';
+      else if (pl.inJail > 0) statusText = '⛓️ 小黑屋面壁中';
       else if (pl.hugTreeTurns > 0) statusText = '🌳 抱樹冷靜中';
       else if (pl.orangeTurns > 0) statusText = '🍊 舉柑橘罰站中';
       else if (pl.noPantsTurns > 0) statusText = '🩲 沒穿褲子';
@@ -1605,7 +1719,11 @@ window.Board3D = (function () {
       obj.userData.binMesh.visible = pl.runningTrashCan || pl.trashShieldTurns > 0;
 
       // 位置：關小黑屋時真的站在 3D 小黑屋鐵欄杆裡面！抱樹/舉柑橘時站在發財樹旁
-      if (!obj.userData.isAnimating && pl.inJail > 0) {
+      if (!obj.userData.isAnimating && pl.officeTurns > 0) {
+        const op = getOfficePos();
+        const offX = ((idx % 3) - 1) * 0.75;
+        obj.position.set(op.x + offX, 0.35, op.z + 1.8);
+      } else if (!obj.userData.isAnimating && pl.inJail > 0) {
         const cp = getJailCellPos();
         const offX = ((idx % 3) - 1) * 0.55;
         obj.position.set(cp.x + offX, 0.32, cp.z);
@@ -1762,29 +1880,68 @@ window.Board3D = (function () {
     });
   }
 
-  // 抱垃圾桶繞場狂奔一圈動畫
-  function animateTrashRun(playerId, startPos, totalTiles) {
+  // 真正飛進 3D 教務處關禁閉的動畫
+  function animateEnterOffice(playerId) {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
       if (!obj) { resolve(); return; }
       obj.userData.isAnimating = true;
+      const start = obj.position.clone();
+      const end = getOfficePos();
+      end.z += 1.8;
+      targetGoal.set(end.x * 0.5, 0.5, end.z * 0.5);
+      spawn2DFlash('rgba(231,76,60,0.5)');
+      runningAnimations.push({
+        t: 0, dur: 0.85 * animSpeedMul,
+        update(k) {
+          obj.position.lerpVectors(start, end, k);
+          obj.position.y = 0.35 + Math.sin(k * Math.PI) * 5.6;
+          obj.rotation.y = k * Math.PI * 4;
+        },
+        done() {
+          obj.position.copy(end);
+          obj.rotation.y = 0;
+          obj.userData.isAnimating = false;
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 優化版「抱真實 3D 垃圾桶繞主圈狂奔一圈」動畫（鏡頭全程跟隨，清楚看見狂奔整圈！）
+  function animateTrashRun(playerId, startPos, mainRingCount) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      const ringN = Math.min(mainRingCount || 32, mapTiles.length);
+      const startIdx = startPos < ringN ? startPos : 0;
+      obj.userData.isAnimating = true;
       obj.userData.binMesh.visible = true;
       let step = 0;
+
       function hop() {
-        if (step >= totalTiles) {
+        if (step >= ringN) {
           obj.userData.isAnimating = false;
           resolve();
           return;
         }
-        const nextIdx = (startPos + step + 1) % totalTiles;
+        const nextIdx = (startIdx + step + 1) % ringN;
         const start = obj.position.clone();
         const end = getTileCoords(nextIdx);
         end.y = 0.16;
+        highlightTile(nextIdx);
+        targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
+        if (step % 2 === 0) SFX.step();
+
         runningAnimations.push({
-          t: 0, dur: 0.055,
+          t: 0, dur: 0.105 * animSpeedMul,
           update(k) {
             obj.position.lerpVectors(start, end, k);
-            obj.position.y = 0.16 + Math.sin(k * Math.PI) * 0.65;
+            obj.position.y = 0.16 + Math.sin(k * Math.PI) * 0.85;
+            // 垃圾桶跟著步伐左右微晃
+            if (obj.userData.binMesh) {
+              obj.userData.binMesh.rotation.z = Math.sin(k * Math.PI * 2) * 0.22;
+            }
           },
           done() {
             step++;
@@ -2164,7 +2321,12 @@ window.Board3D = (function () {
       haircut:  { flash: 'rgba(225,112,85,0.5)', burst: '✂️', col: 0xe17055 },
       exam:     { flash: 'rgba(214,48,49,0.55)', burst: '📝', col: 0xd63031 },
       hotpot:   { flash: 'rgba(255,94,94,0.6)', burst: '🔥', col: 0xff5e5e },
-      bread:    { flash: 'rgba(225,177,44,0.55)', burst: '🍞', col: 0xe1b12c }
+      bread:        { flash: 'rgba(225,177,44,0.55)', burst: '🍞', col: 0xe1b12c },
+      roadblock:    { flash: 'rgba(255,118,38,0.5)', burst: '🚧', col: 0xff7626 },
+      landmine:     { flash: 'rgba(231,76,60,0.6)', burst: '💣', col: 0xe74c3c },
+      zhewei_fist:  { flash: 'rgba(231,76,60,0.65)', burst: '👊', col: 0xe17055 },
+      chali_shield: { flash: 'rgba(46,204,113,0.55)', burst: '🛡️', col: 0x2ecc71 },
+      curry_bat:    { flash: 'rgba(243,156,18,0.6)', burst: '🏏', col: 0xd35400 }
     };
     const cfg = styleMap[itemId] || { flash: 'rgba(247,201,87,0.4)', burst: '✨', col: 0xffd700 };
     spawn2DFlash(cfg.flash);
@@ -2551,7 +2713,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile,
     updateHouse, setDroppedBread, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer,
-    animatePlayerMove, animatePlayerPath, animateEnterJail, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
+    animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };
