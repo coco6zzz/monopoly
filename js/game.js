@@ -503,10 +503,20 @@ window.Game = (function () {
   // Firebase RTDB 會自動移除空陣列與空物件，讀取雲端狀態時必須補回預設結構
   function normalizeState(s) {
     if (!s) return s;
-    if (!s.boardState) s.boardState = {};
-    if (!s.droppedBreads) s.droppedBreads = {};
-    if (!s.roadblocks) s.roadblocks = {};
-    if (!s.landmines) s.landmines = {};
+    // 修復 Firebase RTDB 會把數字鍵物件轉成含 null 的陣列，統一洗回乾淨物件
+    const cleanMap = (obj) => {
+      const out = {};
+      if (Array.isArray(obj)) {
+        obj.forEach((v, idx) => { if (v != null) out[idx] = v; });
+      } else if (obj && typeof obj === 'object') {
+        Object.entries(obj).forEach(([k, v]) => { if (v != null) out[k] = v; });
+      }
+      return out;
+    };
+    s.boardState = cleanMap(s.boardState);
+    s.droppedBreads = cleanMap(s.droppedBreads);
+    s.roadblocks = cleanMap(s.roadblocks);
+    s.landmines = cleanMap(s.landmines);
     if (!Array.isArray(s.deities)) s.deities = [];
     if (!s.mapTheme) s.mapTheme = 'classic';
     if (!Array.isArray(s.bets)) s.bets = [];
@@ -990,9 +1000,7 @@ window.Game = (function () {
       const ownerObj = bs && bs.owner != null ? state.players[bs.owner] : null;
       const ownerColor = ownerObj ? ownerObj.color : null;
       Board3D.refreshTile(i, ownerColor, customTileImages[i] || null, ownerObj ? ownerObj.name : '', bs ? (bs.level || 0) : 0);
-      if (bs && bs.level > 0) {
-        Board3D.updateHouse(i, bs.level, ownerColor);
-      }
+      Board3D.updateHouse(i, (bs && bs.level > 0) ? bs.level : 0, ownerColor);
       Board3D.setDroppedBread(i, Boolean(state.droppedBreads[i]));
       Board3D.setRoadblock(i, Boolean(state.roadblocks && state.roadblocks[i]));
       Board3D.setLandmine(i, Boolean(state.landmines && state.landmines[i]));
@@ -1153,7 +1161,8 @@ window.Game = (function () {
     // 破產觀戰鎖定：破產玩家完全無法操作擲骰、蓋房與道具
     const dockEl = document.querySelector('.player-dock');
     if (dockEl) dockEl.classList.toggle('is-bankrupt', Boolean(me.bankrupt));
-    if ($('btn-upgrade-quick')) $('btn-upgrade-quick').disabled = Boolean(me.bankrupt || state.finished);
+    const canUpgradeNow = !me.bankrupt && !state.finished && (!Network.isOnline() || (cur && cur.id === viewerId && !isBusy));
+    if ($('btn-upgrade-quick')) $('btn-upgrade-quick').disabled = !canUpgradeNow;
 
     // 擲骰鈕狀態
     const isMyTurn = !state.finished && !isBusy && !me.bankrupt && cur && cur.id === viewerId && !cur.isAI;
@@ -1407,6 +1416,21 @@ window.Game = (function () {
 
     const mySession = gameSessionId;
     if (fixedSteps == null) {
+      const liveRollMsg = isSingle ? `🎲 ${p.name} 正在擲單骰...` : `🎲 ${p.name} 擲出 ${d1} + ${d2} = ${d1 + d2} 點！`;
+      const rollActId = Date.now() + Math.floor(Math.random() * 1000);
+      lastPlayedActionId = rollActId;
+      state.lastAction = {
+        id: rollActId,
+        type: 'roll_start',
+        playerId: p.id,
+        playerName: p.name,
+        d1: d1,
+        d2: d2,
+        msg: liveRollMsg
+      };
+      // 擲骰瞬間立即推送到雲端，讓全場對手當下同步看到 3D 骰子翻滾！
+      syncCloud();
+      showRollCallout(liveRollMsg);
       await Board3D.rollDiceAnim(d1, d2);
       if (!state || state.finished || mySession !== gameSessionId) return;
     }
@@ -1581,20 +1605,17 @@ window.Game = (function () {
     lastPlayedActionId = actId;
     state.lastAction = {
       id: actId,
-      type: 'move',
+      type: 'move_only',
       playerId: p.id,
       playerName: p.name,
-      d1: fixedSteps != null ? 0 : d1,
-      d2: fixedSteps != null ? 0 : d2,
-      fixedSteps: fixedSteps,
       fromPos: oldPos,
       toPos: curTileId,
       path: fullPath,
       dir: dir,
       msg: diceMsg
     };
-
     p.pos = curTileId;
+    syncCloud();
 
     // 爆辣三媽臭臭鍋停下衝擊波
     if (p.hotpotExplode) {
@@ -2151,6 +2172,8 @@ window.Game = (function () {
     emitFx({ kind: 'special', fxType: 'buy', fromTile: tileId });
     addLog(`🏠 ${p.name} 以 ${fmt(cost)} 買下了 ${state.tiles[tileId].name}！`);
     pushBroadcast('🏠', `${p.name} 買下 ${state.tiles[tileId].name}`, '成為新地主！', 'loss', -cost);
+    renderHUD();
+    syncCloud();
   }
 
   function upgradeTile(p, tileId) {
@@ -2166,6 +2189,8 @@ window.Game = (function () {
     Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null, p.name, bs.level);
     addLog(`🏗️ ${p.name} 將 ${tile.name} 升級為 Lv.${bs.level} 建築！`);
     pushBroadcast('🏗️', `${p.name} 升級 ${tile.name}`, `建築升至 Lv.${bs.level}`, 'loss', -cost);
+    renderHUD();
+    syncCloud();
   }
 
   async function sendToJail(p) {
@@ -3451,19 +3476,27 @@ window.Game = (function () {
               isBusy = false;
               renderHUD();
             })();
-          } else if (act && act.id && act.id !== lastPlayedActionId && act.type === 'move') {
+          } else if (act && act.id && act.id !== lastPlayedActionId && act.type === 'roll_start') {
+            // 即時同步對手當下擲骰畫面！
+            lastPlayedActionId = act.id;
+            Board3D.setActiveTurnPlayer(act.playerId);
+            showRollCallout(act.msg || `🎲 ${act.playerName} 正在擲骰！`);
+            Board3D.showBanner(act.msg || `🎲 ${act.playerName} 擲出點數！`);
+            renderHUD();
+            if (act.d1 > 0) {
+              Board3D.rollDiceAnim(act.d1, act.d2 || 0);
+            }
+          } else if (act && act.id && act.id !== lastPlayedActionId && (act.type === 'move_only' || act.type === 'move')) {
             lastPlayedActionId = act.id;
             isBusy = true;
-            // 先暫時把移動中的角色放回起點，完整重播他的 3D 骰子與逐格跳躍動畫！
             const savedPos = state.players[act.playerId] ? state.players[act.playerId].pos : act.toPos;
             if (state.players[act.playerId]) state.players[act.playerId].pos = act.fromPos;
             Board3D.syncPlayers(state.players);
             Board3D.setActiveTurnPlayer(act.playerId);
-            showRollCallout(act.msg || `🎲 ${act.playerName} 擲骰移動中！`);
-            Board3D.showBanner(act.msg || `🎲 ${act.playerName} 擲骰移動中！`);
+            showRollCallout(act.msg || `🎲 ${act.playerName} 移動中！`);
 
             (async () => {
-              if (act.d1 > 0) {
+              if (act.type === 'move' && act.d1 > 0) {
                 await Board3D.rollDiceAnim(act.d1, act.d2 || 0);
               }
               if (Array.isArray(act.path) && act.path.length > 0) await Board3D.animatePlayerPath(act.playerId, act.path);
@@ -3725,9 +3758,14 @@ window.Game = (function () {
       renderHUD();
     };
     $('btn-upgrade-quick').onclick = () => {
-      if (!state) return;
+      if (!state || state.finished) return;
+      if (Network.isOnline() && !canControlCurrentTurn()) {
+        Board3D.showBanner('⏳ 輪到你的回合才能蓋房升級！');
+        return;
+      }
       const me = state.players[viewerId];
-      const upgradable = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === me.id && bs.level < 5 && !bs.mortgaged && state.tiles[tid].type === 'prop');
+      if (!me || me.bankrupt) return;
+      const upgradable = Object.entries(state.boardState).filter(([tid, bs]) => bs && bs.owner === me.id && (bs.level || 0) < 5 && !bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop');
       if (upgradable.length === 0) { Board3D.showBanner('目前沒有可升級的地產！'); return; }
       openModal('🏠 快速升級名下地產', '<p>點選要升級的地產：</p>', upgradable.map(([tid, bs]) => {
         const t = state.tiles[tid];

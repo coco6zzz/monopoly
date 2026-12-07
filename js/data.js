@@ -322,8 +322,17 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v3.0.0';
+  const APP_VERSION = 'v3.1.0';
   const CHANGELOG = [
+    {
+      version: 'v3.1.0',
+      date: '2026-12-08',
+      title: '即時同步對手擲骰與移動動畫・徹底修復多人模式買房／蓋房異常',
+      items: [
+        '🎲 即時同步對手擲骰畫面：改為「擲骰瞬間立即推送」與「移動路徑即時推送」兩段式同步，對手一按下擲骰，全場玩家當下立刻同步看到對方的 3D 雙骰翻滾、點數播報與逐格跳躍動畫，不再等到回合結束才補播！',
+        '🏠 徹底修復多人模式買房／蓋房問題：修復 Firebase RTDB 將數字鍵 boardState 自動轉成含 null 陣列導致蓋房報錯的底層 Bug；買地與升級建築改為立即同步雲端，並鎖定「🏠 蓋房」僅於自己回合可操作，防止多人寫入互相覆蓋！'
+      ]
+    },
     {
       version: 'v3.0.0',
       date: '2026-12-08',
