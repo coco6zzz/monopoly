@@ -680,25 +680,48 @@ window.Board3D = (function () {
       boardGroup.remove(ownerFlagMeshes[tileId]);
       delete ownerFlagMeshes[tileId];
     }
+    const mesh = tileMeshes[tileId];
+    // 1. 直接把整塊 3D 地塊的四面側牆漆成地主專屬代表色！
+    if (mesh && Array.isArray(mesh.material)) {
+      const sideCol = ownerColor ? new THREE.Color(ownerColor) : new THREE.Color(0xdcc59b);
+      [0, 1, 3, 4, 5].forEach(mi => {
+        if (mesh.material[mi] && mesh.material[mi].color) {
+          mesh.material[mi].color.copy(sideCol);
+        }
+      });
+    }
     if (!ownerColor || !ownerName) return;
+
     const p = getTileCoords(tileId);
     const g = new THREE.Group();
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.05, 0.06, 1.9, 8),
-      new THREE.MeshStandardMaterial({ color: new THREE.Color(ownerColor), metalness: 0.4 })
+
+    // 2. 地塊正下方加上一圈超醒目地主代表色「領地發光底座框」
+    const rim = new THREE.Mesh(
+      new THREE.BoxGeometry(tileSize + 0.28, 0.16, tileSize + 0.28),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(ownerColor) })
     );
-    pole.position.y = 0.95;
+    rim.position.set(p.x, -0.06, p.z);
+    if (mesh) rim.rotation.y = mesh.rotation.y;
+    g.add(rim);
+
+    // 3. 高聳顯眼的 3D 地主領地旗幟圖騰（一眼辨識誰的地、誰的房！）
+    const len = Math.hypot(p.x, p.z) || 1;
+    const fx = p.x + (p.x / len) * 1.15;
+    const fz = p.z + (p.z / len) * 1.15;
+
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.10, 2.7, 10),
+      new THREE.MeshStandardMaterial({ color: new THREE.Color(ownerColor), metalness: 0.35 })
+    );
+    pole.position.set(fx, 1.45, fz);
     g.add(pole);
 
     const stars = level > 0 ? ' ' + '⭐'.repeat(Math.min(5, level)) : '';
-    const sp = makeTextSprite(`🚩 ${ownerName}${stars}`, '#ffffff', ownerColor);
-    sp.position.y = 2.08;
-    sp.scale.set(2.15, 0.56, 1);
+    const sp = makeTextSprite(`👑 ${ownerName}${stars}`, '#ffffff', ownerColor);
+    sp.position.set(fx, 3.05, fz);
+    sp.scale.set(2.9, 0.72, 1);
     g.add(sp);
 
-    // 放在地塊外側角落，不擋住角色與房屋
-    const len = Math.hypot(p.x, p.z) || 1;
-    g.position.set(p.x + (p.x / len) * 0.95, 0.18, p.z + (p.z / len) * 0.95);
     boardGroup.add(g);
     ownerFlagMeshes[tileId] = g;
   }

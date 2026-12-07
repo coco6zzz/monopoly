@@ -781,6 +781,7 @@ window.Game = (function () {
         triggerImageUpload((dataUrl) => {
           lobbyPlayers[i].avatar = dataUrl;
           renderLobbyPlayers();
+    startHostAiWatchdog();
         });
       };
       row.querySelector('input').oninput = (e) => { lobbyPlayers[i].name = e.target.value; };
@@ -1349,13 +1350,14 @@ window.Game = (function () {
       $('hud-timer').textContent = '';
     }
 
-    // AI 自動行動
-    if (p.isAI) {
+    // AI 自動行動（單機由本機執行，線上模式由房主穩定代打）
+    if (p.isAI && (!Network.isOnline() || Network.isHost())) {
       const sId = gameSessionId;
       aiTurnTimerId = setTimeout(() => {
+        aiTurnTimerId = null;
         if (!state || state.finished || sId !== gameSessionId) return;
         doRollDice();
-      }, Math.round(2200 * Board3D.getAnimSpeed()));
+      }, Math.round(1800 * Board3D.getAnimSpeed()));
     }
   }
 
@@ -2582,6 +2584,13 @@ window.Game = (function () {
     const consume = (targetPlayer = null) => {
       p.items.splice(slotIdx, 1);
       p.stats.itemsUsed++;
+      const targetTxt = targetPlayer ? `（目標：${targetPlayer.name}）` : '';
+      pushBroadcast(
+        '🎒',
+        `${p.name} 使用道具【${it.name}】${targetTxt}`,
+        `效果：${it.desc}`,
+        'event'
+      );
       emitFx({
         kind: 'item',
         itemId: it.id,
@@ -3204,6 +3213,23 @@ window.Game = (function () {
     }
   }
 
+
+  // ========== 多人模式房主 AI 防卡死看門狗 ==========
+  let aiWatchdogId = null;
+  function startHostAiWatchdog() {
+    if (aiWatchdogId) clearInterval(aiWatchdogId);
+    aiWatchdogId = setInterval(() => {
+      if (!state || state.finished) return;
+      if (!Network.isOnline() || !Network.isHost()) return;
+      const cur = state.players[state.turnIndex];
+      if (!cur || cur.bankrupt || !cur.isAI) return;
+      // 若輪到 AI 且目前沒有正在執行的動畫或排程，房主自動喚醒 AI 行動！
+      if (!isBusy && !aiTurnTimerId && !endTurnTimerId && !skipTurnTimerId) {
+        startTurn();
+      }
+    }, 2800);
+  }
+
   // ========== 綁定事件與啟動 ==========
   async function initApp() {
     applyTheme(localStorage.getItem('monopoly_dark') === '1');
@@ -3212,6 +3238,7 @@ window.Game = (function () {
     Board3D.init($('game-canvas'), (tid) => openTileDeed(tid));
     Board3D.buildBoard(GAME_DATA.buildBranchingMap(60));
     renderLobbyPlayers();
+    startHostAiWatchdog();
 
     // 快捷吐槽彈幕選單（防連點冷卻＋雲端去重，絕不重複發送）
     const bMenu = $('barrage-menu');
@@ -3491,12 +3518,14 @@ window.Game = (function () {
       const i = lobbyPlayers.length;
       lobbyPlayers.push({ name: `玩家${i + 1}`, isAI: false, avatar: GAME_DATA.DEFAULT_AVATARS[i % 10] });
       renderLobbyPlayers();
+    startHostAiWatchdog();
     };
     $('btn-add-ai').onclick = () => {
       if (lobbyPlayers.length >= 10) return;
       const i = lobbyPlayers.length;
       lobbyPlayers.push({ name: `玩家${i + 1}`, isAI: true, avatar: GAME_DATA.DEFAULT_AVATARS[i % 10] });
       renderLobbyPlayers();
+    startHostAiWatchdog();
     };
 
     // 初始化線上個人頭像預覽與自訂上傳/切換
