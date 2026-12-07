@@ -183,8 +183,16 @@ window.Network = (function () {
     return p.get('room') || '';
   }
 
+  async function updateMyName(newName) {
+    if (!fb || !isOnline || !roomCode || !myUid) return;
+    const clean = String(newName || '').trim() || '旅人';
+    await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${myUid}`), {
+      name: clean
+    });
+  }
+
   return {
-    init, createRoom, joinRoom, pushGameState, sendBarrage,
+    init, createRoom, joinRoom, updateMyName, pushGameState, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

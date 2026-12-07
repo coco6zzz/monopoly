@@ -51,6 +51,23 @@ window.Game = (function () {
     return '$' + Math.round(n || 0).toLocaleString();
   }
 
+  // Firebase RTDB 會自動移除空陣列與空物件，讀取雲端狀態時必須補回預設結構
+  function normalizeState(s) {
+    if (!s) return s;
+    if (!s.boardState) s.boardState = {};
+    if (!s.droppedBreads) s.droppedBreads = {};
+    if (!Array.isArray(s.bets)) s.bets = [];
+    if (!Array.isArray(s.logs)) s.logs = [];
+    if (!Array.isArray(s.tiles)) s.tiles = JSON.parse(JSON.stringify(GAME_DATA.MAP_32));
+    if (!Array.isArray(s.players)) s.players = [];
+    s.players.forEach((p, idx) => {
+      if (!Array.isArray(p.items)) p.items = [];
+      if (!p.stats) p.stats = { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0 };
+      if (!p.avatar) p.avatar = GAME_DATA.DEFAULT_AVATARS[idx % 10];
+    });
+    return s;
+  }
+
   function addLog(msg) {
     if (!state) return;
     state.logs.unshift(`[R${state.round}] ${msg}`);
@@ -385,6 +402,11 @@ window.Game = (function () {
     const wl = GAME_DATA.WORLDLINES.find(w => w.id === state.worldline) || GAME_DATA.WORLDLINES[0];
     $('hud-worldline').textContent = wl.name;
     $('hud-frenzy').classList.toggle('hidden', !state.isFrenzy);
+    const hostEndBtn = $('btn-host-end');
+    if (hostEndBtn) {
+      const canEnd = !state.finished && (!Network.isOnline() || Network.isHost());
+      hostEndBtn.classList.toggle('hidden', !canEnd);
+    }
 
     const cur = state.players[state.turnIndex];
     if (cur) {
@@ -1455,11 +1477,12 @@ window.Game = (function () {
   }
 
   // ========== 結算稱號牆 ==========
-  function finishGame(forceWinnerId = null) {
+  function finishGame(forceWinnerId = null, skipSync = false) {
     state.finished = true;
     clearInterval(turnTimerId);
     SFX.fanfare();
-    syncCloud();
+    if (!skipSync) syncCloud();
+    renderHUD();
 
     const scored = state.players.map(p => {
       let score = p.bankrupt ? -99999 : getNetWorth(p);
@@ -1719,16 +1742,24 @@ window.Game = (function () {
       info.innerHTML = `<strong>🏠 房號：${roomData.meta.code}</strong>（${Network.isHost() ? '你是房主，可按下方開始遊戲' : '等待房主開局'}）<br/>在線成員（${members.length}人）：` +
         members.map(m => `${m.online ? '🟢' : '⚪'} ${m.name}`).join('、');
 
-      if (roomData.meta.status === 'playing' && roomData.gameState) {
+      if ((roomData.meta.status === 'playing' || roomData.meta.status === 'finished') && roomData.gameState) {
         const upd = roomData.updatedAt || 0;
         if (upd && upd === lastRemoteUpdatedAt) return;
         lastRemoteUpdatedAt = upd;
 
         const firstEnter = !state;
         const prevTurn = state ? state.turnIndex : -1;
-        state = roomData.gameState;
+        const wasFinished = state ? Boolean(state.finished) : false;
+        state = normalizeState(roomData.gameState);
         const myIdx = state.players.findIndex(p => p.uid === Network.getUid());
         if (myIdx >= 0) viewerId = myIdx;
+
+        if (state.finished && !wasFinished) {
+          if (firstEnter) enterGameScreen();
+          else rebuildAll3DState();
+          finishGame(null, true);
+          return;
+        }
 
         if (firstEnter) {
           isBusy = false;
@@ -1798,6 +1829,16 @@ window.Game = (function () {
       const url = Network.getInviteUrl();
       navigator.clipboard && navigator.clipboard.writeText(url).catch(() => {});
       Board3D.showBanner('🔗 已複製專屬邀請連結！');
+    };
+
+    // 線上大廳修改暱稱時，即時同步至 Firebase 房間成員名單
+    let nameSyncTimer = null;
+    $('online-name').oninput = () => {
+      if (!Network.isOnline()) return;
+      clearTimeout(nameSyncTimer);
+      nameSyncTimer = setTimeout(() => {
+        Network.updateMyName($('online-name').value).catch(() => {});
+      }, 300);
     };
 
     $('btn-start-game').onclick = () => {
@@ -1870,6 +1911,23 @@ window.Game = (function () {
         renderDrawer();
       };
     });
+
+    $('btn-host-end').onclick = () => {
+      if (!state || state.finished) return;
+      if (Network.isOnline() && !Network.isHost()) {
+        Board3D.showBanner('⚠️ 只有房主可以直接結束遊戲！');
+        return;
+      }
+      openModal(
+        '🏁 房主結束遊戲確認',
+        '<p>確定要立刻結束本局遊戲，並為全場玩家結算總資產與稱號牆嗎？</p>',
+        [
+          { text: '🏁 確定立即結算', cls: 'btn-danger', onClick: () => finishGame() },
+          { text: '取消', cls: 'btn-outline' }
+        ],
+        true
+      );
+    };
 
     $('btn-more').onclick = () => {
       openModal('⚙️ 更多選項', '<p>隨時調整效能、查圖鑑或提前結算本局。</p>', [
