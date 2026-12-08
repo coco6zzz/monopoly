@@ -2140,3 +2140,125 @@ html, body {
   font-size: 12px !important;
   border-radius: 10px !important;
 }
+
+/* =========================================================
+   v5.5.0 地產面板精簡歸屬列表 ＋ 抽拉詳細卡片 (Accordion)
+   ========================================================= */
+.prop-filter-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.prop-filter-btn {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--panel-item);
+  color: var(--text-sub);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.prop-filter-btn.active {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: #ffffff;
+  border-color: #1d4ed8;
+}
+
+.prop-acc-card {
+  border-radius: 12px;
+  background: var(--panel-item);
+  border: 1.5px solid var(--glass-border);
+  margin-bottom: 8px;
+  overflow: hidden;
+  transition: border-color 0.18s ease;
+}
+.prop-acc-card.open {
+  border-color: var(--gold-1);
+}
+.prop-acc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.prop-acc-header:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.prop-acc-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.prop-acc-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prop-acc-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.prop-owner-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.prop-acc-chevron {
+  font-size: 11px;
+  color: var(--text-sub);
+  transition: transform 0.2s ease;
+}
+.prop-acc-card.open .prop-acc-chevron {
+  transform: rotate(180deg);
+  color: var(--gold-1);
+}
+
+.prop-acc-body {
+  display: none;
+  padding: 0 12px 12px;
+  border-top: 1px dashed var(--glass-border);
+  background: rgba(0, 0, 0, 0.12);
+}
+.prop-acc-card.open .prop-acc-body {
+  display: block;
+}
+.prop-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+.prop-detail-cell {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  font-size: 11px;
+  color: var(--text-sub);
+}
+.prop-detail-cell strong {
+  display: block;
+  font-size: 13px;
+  color: var(--text-main);
+  margin-top: 2px;
+}
+.prop-acc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}

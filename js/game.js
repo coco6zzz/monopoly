@@ -37,6 +37,9 @@ window.Game = (function () {
   let lastPlayedActionId = 0;
   let lastPlayedFxId = 0;
   let lastBroadcastId = 0;
+  let lastBroadcastAt = 0;
+  let drawerPropFilter = 'all';
+  let expandedPropTid = null;
   let modalTimerId = null;
   let myOnlineAvatarIdx = 0;
   let myOnlineAvatar = GAME_DATA.DEFAULT_AVATARS[0];
@@ -321,7 +324,8 @@ window.Game = (function () {
       ${amtHtml}
     `;
     box.appendChild(card);
-    const stayMs = Math.round(5500 * Board3D.getAnimSpeed());
+    lastBroadcastAt = Date.now();
+    const stayMs = Math.round(3200 * Board3D.getAnimSpeed());
     setTimeout(() => {
       card.classList.add('fade-out');
       setTimeout(() => card.remove(), 450);
@@ -3337,14 +3341,26 @@ window.Game = (function () {
     closeModal();
     const mySession = gameSessionId;
 
-    // 嚴格等待當前玩家的所有 3D 動畫（蓋房、飄字、特效）完全播完，再進行回合交棒！
+    // 1. 嚴格等待當前玩家的所有 3D 動畫與 2D 特效完全播完！
     if (Board3D.waitForAnimations) {
-      await Board3D.waitForAnimations(2200);
+      await Board3D.waitForAnimations(3800);
     }
     if (!state || state.finished || mySession !== gameSessionId) {
       turnEnding = false;
       return;
     }
+
+    // 2. 若剛剛有播報卡出現，確保玩家至少有 1.6 秒完整閱讀時間，再優雅清空！
+    const elapsedSinceBc = Date.now() - lastBroadcastAt;
+    const minReadMs = Math.round(1600 * Board3D.getAnimSpeed());
+    if (lastBroadcastAt > 0 && elapsedSinceBc < minReadMs) {
+      await new Promise(r => setTimeout(r, minReadMs - elapsedSinceBc));
+    }
+    if (!state || state.finished || mySession !== gameSessionId) {
+      turnEnding = false;
+      return;
+    }
+    clearBroadcastFeed();
 
     const p = state.players[state.turnIndex];
     if (p.noPantsTurns > 0) p.noPantsTurns--;
@@ -3433,11 +3449,10 @@ window.Game = (function () {
     clearTimeout(endTurnTimerId);
     endTurnTimerId = setTimeout(() => {
       if (state && !state.finished && sId === gameSessionId) {
-        clearBroadcastFeed();
         turnEnding = false;
         startTurn();
       }
-    }, Math.round(1450 * Board3D.getAnimSpeed()));
+    }, 350);
   }
 
   // ========== 結算稱號牆 ==========
@@ -3558,73 +3573,150 @@ window.Game = (function () {
     } else if (activeDrawerTab === 'props') {
       const me = state.players[viewerId];
       const canBankAct = me && !me.bankrupt && !state.finished && (!Network.isOnline() || canControlCurrentTurn());
-      const owned = Object.entries(state.boardState).filter(([_, bs]) => bs && bs.owner != null);
-      if (owned.length === 0) {
-        body.innerHTML = '<div class="list-card">目前尚無玩家購買地產。</div>';
+      const allOwned = Object.entries(state.boardState).filter(([_, bs]) => bs && bs.owner != null);
+      const myOwnedCount = allOwned.filter(([_, bs]) => bs.owner === viewerId).length;
+
+      const filtered = drawerPropFilter === 'mine'
+        ? allOwned.filter(([_, bs]) => bs.owner === viewerId)
+        : allOwned;
+
+      // 依地主順序與地塊編號整齊排列
+      filtered.sort((a, b) => (a[1].owner - b[1].owner) || (parseInt(a[0], 10) - parseInt(b[0], 10)));
+
+      const filterBarHtml = `
+        <div class="prop-filter-bar">
+          <button class="prop-filter-btn ${drawerPropFilter === 'all' ? 'active' : ''}" data-pfilter="all">🗺️ 全部地產 (${allOwned.length})</button>
+          <button class="prop-filter-btn ${drawerPropFilter === 'mine' ? 'active' : ''}" data-pfilter="mine">👑 我的地產 (${myOwnedCount})</button>
+        </div>`;
+
+      if (filtered.length === 0) {
+        body.innerHTML = filterBarHtml + `<div class="list-card">${drawerPropFilter === 'mine' ? '你目前尚未擁有任何地產。' : '目前尚無玩家購買地產。'}</div>`;
       } else {
-        body.innerHTML = owned.map(([tid, bs]) => {
+        const cardsHtml = filtered.map(([tidStr, bs]) => {
+          const tid = parseInt(tidStr, 10);
           const t = state.tiles[tid];
           const o = state.players[bs.owner];
+          const isOpen = (expandedPropTid === tid);
           const isMine = (bs.owner === viewerId);
+          const curLv = bs.level || 0;
+          const tierMeta = t.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[t.tier] : null;
+          const statusStr = bs.mortgaged ? '🏦 已抵押（停租）' : ((bs.sealedTurns || 0) > 0 ? `🚧 查封中（剩${bs.sealedTurns}回）` : ((bs.rentDoubleTurns || 0) > 0 ? `📈 租金×2（剩${bs.rentDoubleTurns}回）` : '✅ 正常收租'));
           const mortVal = Math.round((t.price || 0) * 0.5);
           const redeemCost = Math.round((t.price || 0) * 0.6);
-          let rightHtml = `<span style="color:${o ? o.color : '#fff'};font-weight:800;">${o ? o.name : ''}</span>`;
+          const nextUpg = (t.type === 'prop' && curLv < 5) ? fmt(getUpgradeCost(t, curLv + 1)) : '已滿級';
+
+          let bankBtn = '';
           if (isMine && canBankAct) {
             if (bs.mortgaged) {
-              rightHtml = `<button class="btn btn-xs btn-gold" data-redeem-tid="${tid}">💎 贖回 (${fmt(redeemCost)})</button>`;
-            } else if ((bs.level || 0) === 0) {
-              rightHtml = `<button class="btn btn-xs btn-outline" data-mort-tid="${tid}">🏦 抵押 (+${fmt(mortVal)})</button>`;
+              bankBtn = `<button class="btn btn-xs btn-gold" data-redeem-tid="${tid}">💎 贖回 (${fmt(redeemCost)})</button>`;
+            } else if (curLv === 0) {
+              bankBtn = `<button class="btn btn-xs btn-outline" data-mort-tid="${tid}">🏦 抵押 (+${fmt(mortVal)})</button>`;
             }
           }
-          return `<div class="list-card list-card-row">
-            <div>
-              <strong>${t.icon} ${t.name}</strong> (Lv.${bs.level || 0})
-              <div style="font-size:11px;color:var(--text-sub);">過路費 ${fmt(calcRent(tid))}｜${bs.mortgaged ? '🏦 已抵押（停租）' : '✅ 收租中'}</div>
-            </div>
-            <div>${rightHtml}</div>
-          </div>`;
+
+          return `
+            <div class="prop-acc-card ${isOpen ? 'open' : ''}">
+              <div class="prop-acc-header" data-acc-tid="${tid}">
+                <div class="prop-acc-left">
+                  <span>${t.icon || '🏠'}</span>
+                  <span class="prop-acc-title">${t.name}</span>
+                </div>
+                <div class="prop-acc-right">
+                  <span class="prop-owner-pill" style="background:${o ? o.color : '#64748b'};">${o ? o.name : '無'}</span>
+                  <span class="prop-acc-chevron">▼</span>
+                </div>
+              </div>
+              <div class="prop-acc-body">
+                <div class="prop-detail-grid">
+                  <div class="prop-detail-cell">階級與等級<strong>${tierMeta ? tierMeta.short : '地產'}・Lv.${curLv}</strong></div>
+                  <div class="prop-detail-cell">現時過路費<strong>${fmt(calcRent(tid))}</strong></div>
+                  <div class="prop-detail-cell">狀態<strong>${statusStr}</strong></div>
+                  <div class="prop-detail-cell">下級蓋房費<strong>${nextUpg}</strong></div>
+                </div>
+                <div class="prop-acc-actions">
+                  <button class="btn btn-xs btn-primary" data-locate-tid="${tid}">📍 3D 定位</button>
+                  <button class="btn btn-xs btn-outline" data-deed-tid="${tid}">📜 完整地契</button>
+                  ${bankBtn}
+                </div>
+              </div>
+            </div>`;
         }).join('');
 
-        // 銀行抵押（換取 50% 地價現金）
-        body.querySelectorAll('[data-mort-tid]').forEach(btn => {
-          btn.onclick = () => {
-            const tid = parseInt(btn.dataset.mortTid, 10);
-            const bs = state.boardState[tid];
-            const t = state.tiles[tid];
-            if (!bs || bs.owner !== me.id || bs.mortgaged || (bs.level || 0) > 0) return;
-            const val = Math.round((t.price || 0) * 0.5);
-            bs.mortgaged = true;
-            me.cash += val;
-            SFX.coin();
-            Board3D.spawnFloatingCash(me.id, val);
-            pushBroadcast('🏦', `${me.name} 向銀行抵押【${t.name}】`, '換取 50% 救命現金（抵押期間不可收租）', 'gain', val);
-            addLog(`🏦 ${me.name} 抵押 ${t.name} 獲得 ${fmt(val)}！`);
-            renderHUD(); renderDrawer(); syncCloud();
-          };
-        });
-
-        // 銀行贖回（支付 60% 地價贖回）
-        body.querySelectorAll('[data-redeem-tid]').forEach(btn => {
-          btn.onclick = () => {
-            const tid = parseInt(btn.dataset.redeemTid, 10);
-            const bs = state.boardState[tid];
-            const t = state.tiles[tid];
-            if (!bs || bs.owner !== me.id || !bs.mortgaged) return;
-            const cost = Math.round((t.price || 0) * 0.6);
-            if (me.cash < cost) {
-              Board3D.showBanner(`⚠️ 現金不足！贖回【${t.name}】需要 ${fmt(cost)}！`);
-              return;
-            }
-            me.cash -= cost;
-            bs.mortgaged = false;
-            SFX.build();
-            Board3D.spawnFloatingCash(me.id, -cost);
-            pushBroadcast('💎', `${me.name} 贖回【${t.name}】！`, '恢復正常收租資格！', 'loss', -cost);
-            addLog(`💎 ${me.name} 花費 ${fmt(cost)} 贖回了 ${t.name}！`);
-            renderHUD(); renderDrawer(); syncCloud();
-          };
-        });
+        body.innerHTML = filterBarHtml + cardsHtml;
       }
+
+      // 篩選按鈕
+      body.querySelectorAll('[data-pfilter]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          drawerPropFilter = btn.dataset.pfilter;
+          renderDrawer();
+        };
+      });
+
+      // 抽拉卡片展開／收合
+      body.querySelectorAll('[data-acc-tid]').forEach(hdr => {
+        hdr.onclick = () => {
+          SFX.click();
+          const tid = parseInt(hdr.dataset.accTid, 10);
+          expandedPropTid = (expandedPropTid === tid) ? null : tid;
+          renderDrawer();
+        };
+      });
+
+      // 3D 定位與完整地契
+      body.querySelectorAll('[data-locate-tid]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          const tid = parseInt(btn.dataset.locateTid, 10);
+          $('drawer-overlay').classList.add('hidden');
+          if (Board3D.focusOnTile) Board3D.focusOnTile(tid);
+        };
+      });
+      body.querySelectorAll('[data-deed-tid]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          openTileDeed(parseInt(btn.dataset.deedTid, 10));
+        };
+      });
+
+      // 銀行抵押（50%）與贖回（60%）
+      body.querySelectorAll('[data-mort-tid]').forEach(btn => {
+        btn.onclick = () => {
+          const tid = parseInt(btn.dataset.mortTid, 10);
+          const bs = state.boardState[tid];
+          const t = state.tiles[tid];
+          if (!bs || bs.owner !== me.id || bs.mortgaged || (bs.level || 0) > 0) return;
+          const val = Math.round((t.price || 0) * 0.5);
+          bs.mortgaged = true;
+          me.cash += val;
+          SFX.coin();
+          Board3D.spawnFloatingCash(me.id, val);
+          pushBroadcast('🏦', `${me.name} 向銀行抵押【${t.name}】`, '換取 50% 救命現金（抵押期間不可收租）', 'gain', val);
+          addLog(`🏦 ${me.name} 抵押 ${t.name} 獲得 ${fmt(val)}！`);
+          renderHUD(); renderDrawer(); syncCloud();
+        };
+      });
+      body.querySelectorAll('[data-redeem-tid]').forEach(btn => {
+        btn.onclick = () => {
+          const tid = parseInt(btn.dataset.redeemTid, 10);
+          const bs = state.boardState[tid];
+          const t = state.tiles[tid];
+          if (!bs || bs.owner !== me.id || !bs.mortgaged) return;
+          const cost = Math.round((t.price || 0) * 0.6);
+          if (me.cash < cost) {
+            Board3D.showBanner(`⚠️ 現金不足！贖回【${t.name}】需要 ${fmt(cost)}！`);
+            return;
+          }
+          me.cash -= cost;
+          bs.mortgaged = false;
+          SFX.build();
+          Board3D.spawnFloatingCash(me.id, -cost);
+          pushBroadcast('💎', `${me.name} 贖回【${t.name}】！`, '恢復正常收租資格！', 'loss', -cost);
+          addLog(`💎 ${me.name} 花費 ${fmt(cost)} 贖回了 ${t.name}！`);
+          renderHUD(); renderDrawer(); syncCloud();
+        };
+      });
     } else if (activeDrawerTab === 'items') {
       const me = state.players[viewerId];
       body.innerHTML = me.items.length === 0 ? '<p>你的道具欄目前是空的。</p>' : me.items.map(id => {

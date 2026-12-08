@@ -59,6 +59,7 @@ window.Board3D = (function () {
   let weatherType = 'clear', weatherGroup = null, weatherParticles = [], lightningCooldown = 0;
   let camShakeTime = 0, camShakeIntensity = 0;
   let previewArcGroup = null;
+  let active2DFxCount = 0;
 
   function init(canvasEl, onTileClick) {
     onTileClickCb = onTileClick;
@@ -368,6 +369,8 @@ window.Board3D = (function () {
     tileMeshes = [];
     houseMeshes = {};
     landmarkMeshes = {};
+    runningAnimations = [];
+    active2DFxCount = 0;
     tileRefreshCache = {};
     houseStateCache = {};
     lastBillboardText = '';
@@ -3410,6 +3413,7 @@ window.Board3D = (function () {
     return new Promise((resolve) => {
       const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
       if (!it) { resolve(); return; }
+      active2DFxCount++;
       const cap = targetName ? `${actorName} 對 ${targetName} 使出【${it.name}】！` : `${actorName} 啟動【${it.name}】！`;
 
       const styleMap = {
@@ -3457,7 +3461,7 @@ window.Board3D = (function () {
       const pos = getTileCoords(tileId);
       spawnParticles(new THREE.Vector3(pos.x, 1.3, pos.z), st.col, 18);
 
-      setTimeout(resolve, Math.round(1250 * animSpeedMul));
+      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1250 * animSpeedMul));
     });
   }
 
@@ -3466,6 +3470,7 @@ window.Board3D = (function () {
     return new Promise((resolve) => {
       const ev = GAME_DATA.EVENTS.find(x => x.id === eventId);
       if (!ev) { resolve(); return; }
+      active2DFxCount++;
       const cap = `${actorName} 觸發事件【${ev.name}】！`;
       spawn2DCenterEmblem(ev.icon || '🎴', cap);
 
@@ -3514,7 +3519,7 @@ window.Board3D = (function () {
       const pos = getTileCoords(tileId);
       spawnParticles(new THREE.Vector3(pos.x, 1.4, pos.z), st.col, 20);
 
-      setTimeout(resolve, Math.round(1350 * animSpeedMul));
+      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1350 * animSpeedMul));
     });
   }
 
@@ -4071,12 +4076,12 @@ window.Board3D = (function () {
     });
   }
 
-  // 等待場上所有 3D 動畫（蓋房、飄字、粒子等）完全播完，最多等 maxWaitMs 防卡死
-  function waitForAnimations(maxWaitMs = 2200) {
+  // 嚴格等待場上所有 3D 動畫與 2D 特效完全播完（最多等 maxWaitMs 防卡死）
+  function waitForAnimations(maxWaitMs = 3800) {
     return new Promise((resolve) => {
       const start = Date.now();
       const check = () => {
-        if (runningAnimations.length === 0 || Date.now() - start >= maxWaitMs) {
+        if ((runningAnimations.length === 0 && active2DFxCount === 0) || Date.now() - start >= maxWaitMs) {
           resolve();
         } else {
           setTimeout(check, 80);
@@ -4084,6 +4089,17 @@ window.Board3D = (function () {
       };
       check();
     });
+  }
+
+  // 一鍵將鏡頭飛向指定 3D 地塊並高亮
+  function focusOnTile(tileId) {
+    const p = getTileCoords(tileId);
+    if (!p) return;
+    userCameraHoldUntil = Date.now() + 8000;
+    targetGoal.set(p.x, 0.5, p.z);
+    camGoals = { azimuth: camAzimuth, polar: 0.78, dist: 20 };
+    highlightTile(tileId);
+    playShockwave(tileId, 0xffd700);
   }
 
   function resetCamera() {
@@ -4266,7 +4282,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile,
-    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer,
+    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
