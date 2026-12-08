@@ -245,6 +245,11 @@ window.GAME_DATA = (function () {
       id: 'curry_bat', rarity: 'epic', name: '咖哩大棒', type: '擊飛控制', target: 'other',
       desc: '濃郁咖哩重擊！隨機將 1 位其他玩家一棒打飛 5 格，並讓對方沾滿咖哩下回合只能擲 1 顆骰子！',
       svg: '<svg viewBox="0 0 64 64"><line x1="14" y1="50" x2="48" y2="16" stroke="#d35400" stroke-width="11" stroke-linecap="round"/><line x1="14" y1="50" x2="22" y2="42" stroke="#2d3436" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="16" r="7" fill="#f39c12" stroke="#b7791f" stroke-width="2.5"/></svg>'
+    },
+    {
+      id: 'stinky_poop', rarity: 'epic', name: '臭烘烘的翔', type: '詛咒佔格', target: 'self', unremovable: true,
+      desc: '踩到大冰奶遺留物強制拾取！死死佔據 1 個道具欄位，期間無法使用也無法丟棄，必須累積行走滿 35 格才會自動消失！',
+      svg: '<svg viewBox="0 0 64 64"><path d="M16 50 C10 50 10 38 20 38 C16 32 20 24 28 24 C26 16 34 10 36 16 C40 16 44 22 40 26 C48 26 50 36 44 38 C54 38 54 50 48 50 Z" fill="#8b5a2b" stroke="#4a2c11" stroke-width="3"/><circle cx="26" cy="40" r="2.5" fill="#fff"/><circle cx="38" cy="40" r="2.5" fill="#fff"/><path d="M20 14 Q18 8 22 4 M32 10 Q30 5 34 2 M44 14 Q42 8 46 4" stroke="#7bed9f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'
     }
   ];
 
@@ -322,8 +327,28 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v3.5.0';
+  const APP_VERSION = 'v3.7.0';
   const CHANGELOG = [
+    {
+      version: 'v3.7.0',
+      date: '2026-12-08',
+      title: '大冰奶發威新增3D「臭烘烘的翔」實體模型與強制佔格詛咒道具',
+      items: [
+        '💩 大冰奶發威新增超有梗效果：退後 3 格後，會在停下的該格留下一坨真實 3D 建模的【臭烘烘的翔】（三層螺旋＋飄動綠臭氣＋浮空標籤），全場同步可見！',
+        '🤢 強制拾取與佔格詛咒：下一個踩到或經過該格的玩家會自動拾取【💩 臭烘烘的翔】並強制佔據 1 欄道具槽；若道具欄已滿，將強制隨機丟棄 1 個現有道具！',
+        '🚶 35 格自動消散：期間無法使用也無法丟棄，道具槽即時顯示剩餘步數，須累積行走滿 35 格後臭味散去才會自動消失！'
+      ]
+    },
+    {
+      version: 'v3.6.0',
+      date: '2026-12-08',
+      title: '全螢幕完美對齊修正・中庭3D蓋牌事件/道具牌庫＋抽卡塞回洗牌動畫・全場即時同步演算法',
+      items: [
+        '⛶ 徹底修復全螢幕對齊問題：全面改用 100dvw × 100dvh 動態視窗基準並監聽 fullscreenchange／orientationchange／visualViewport，全螢幕時自動歸正縮放偏移，上下左右完美貼齊無黑邊！',
+        '🎴 場地中央新增「3D 蓋牌事件卡庫」與「3D 蓋牌道具卡庫」實體模型：每當有人觸發抽卡，牌庫頂張會真實飛出翻牌揭曉，接著飛回塞進牌庫中並演出「3D 分牌打亂洗牌」動畫與洗牌音效！',
+        '⚡ 全面重構多人動畫即時同步引擎：擲骰、逐格移動、抽卡洗牌、進小黑屋／教務處、使用道具與事件特效全面改為「動作開始前立即推送＋遠端動畫佇列」，不再等操作者整回合結束其他人才看到！'
+      ]
+    },
     {
       version: 'v3.5.0',
       date: '2026-12-08',

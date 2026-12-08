@@ -119,7 +119,8 @@ window.Game = (function () {
 
   function applyUiScale(scale) {
     currentUiScale = Math.max(80, Math.min(140, Math.round(scale / 10) * 10 || 100));
-    const z = (currentUiScale / 100).toFixed(2);
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const z = (isFs || currentDeviceMode !== 'pc') ? '1' : (currentUiScale / 100).toFixed(2);
     ['game-hud', 'modal-overlay', 'drawer-overlay', 'lobby-screen'].forEach(id => {
       const el = $(id);
       if (el) el.style.zoom = z;
@@ -669,6 +670,7 @@ window.Game = (function () {
     };
     s.boardState = cleanMap(s.boardState);
     s.droppedBreads = cleanMap(s.droppedBreads);
+    s.droppedPoops = cleanMap(s.droppedPoops);
     s.roadblocks = cleanMap(s.roadblocks);
     s.landmines = cleanMap(s.landmines);
     if (!Array.isArray(s.deities)) s.deities = [];
@@ -683,6 +685,7 @@ window.Game = (function () {
       if (p.stats.angelVisits == null) p.stats.angelVisits = 0;
       if (p.stats.demonVisits == null) p.stats.demonVisits = 0;
       if (p.realmTitle == null) p.realmTitle = '';
+      if (p.poopStepsLeft == null) p.poopStepsLeft = 0;
       if (!p.avatar) p.avatar = GAME_DATA.DEFAULT_AVATARS[idx % 10];
     });
     return s;
@@ -765,18 +768,46 @@ window.Game = (function () {
   }
 
   function giveRandomItem(player) {
-    const pool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread');
+    const pool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread' && it.id !== 'stinky_poop');
     const item = pickWeighted(pool);
     addItemToPlayer(player, item.id);
     return item;
   }
 
   function addItemToPlayer(player, itemId) {
-    if (player.items.length >= 3) {
-      player.items[2] = itemId;
-    } else {
+    if (player.items.length < 3) {
       player.items.push(itemId);
+      return null;
     }
+    // 若欄位已滿，優先尋找非「臭烘烘的翔」的可替換欄位，避免把詛咒道具頂掉
+    const replaceable = [];
+    player.items.forEach((id, idx) => {
+      if (id !== 'stinky_poop') replaceable.push(idx);
+    });
+    if (replaceable.length === 0) return null; // 3 格全是翔，無法再塞入新道具
+    const pickIdx = replaceable[replaceable.length - 1];
+    const dropped = player.items[pickIdx];
+    player.items[pickIdx] = itemId;
+    return dropped;
+  }
+
+  // 強制拾取「💩 臭烘烘的翔」：若欄位已滿則強制隨機丟棄 1 個現有道具！
+  function forceGiveStinkyPoop(player) {
+    let discardedName = '';
+    if (player.items.length >= 3) {
+      const nonPoop = [];
+      player.items.forEach((id, idx) => { if (id !== 'stinky_poop') nonPoop.push(idx); });
+      const pool = nonPoop.length > 0 ? nonPoop : [0, 1, 2];
+      const dropIdx = pool[Math.floor(Math.random() * pool.length)];
+      const oldId = player.items[dropIdx];
+      const oldIt = GAME_DATA.ITEMS.find(x => x.id === oldId);
+      discardedName = oldIt ? oldIt.name : '原道具';
+      player.items[dropIdx] = 'stinky_poop';
+    } else {
+      player.items.push('stinky_poop');
+    }
+    player.poopStepsLeft = 35;
+    return discardedName;
   }
 
   // 階梯式蓋房成本（Lv.4–5 需同色區持有 ≥2 塊地）
@@ -923,13 +954,28 @@ window.Game = (function () {
     }
   }
 
+  let remoteActionQueue = [];
+  let isProcessingRemoteQueue = false;
+
+  // 即時推送動作到雲端（在本地播放動畫「之前」呼叫，確保全場所有人同步起跑！）
+  function emitActionLive(actionObj) {
+    if (!state) return null;
+    const id = Date.now() + Math.floor(Math.random() * 10000);
+    lastPlayedActionId = id;
+    state.lastAction = { ...actionObj, id };
+    syncCloud();
+    return id;
+  }
+
   function emitFx(fx) {
     if (!state) return;
-    const id = Date.now() + Math.floor(Math.random() * 1000);
+    const id = Date.now() + Math.floor(Math.random() * 10000);
     const full = { ...fx, id };
     lastPlayedFxId = id;
     state.lastFx = full;
     playFxObj(full);
+    // 線上模式立即同步特效到雲端，不再等到回合結束才讓別人看到！
+    if (Network.isOnline()) syncCloud();
   }
 
   // ========== 大廳初始化與玩家清單 ==========
@@ -1030,6 +1076,7 @@ window.Game = (function () {
         officeTurns: 0,
         postOfficeOneDie: false,
         deityImmuneTurns: 0,
+        poopStepsLeft: 0,
         chaliShieldTurns: 0,
         begMercyShield: false,
         skipTurns: 0,
@@ -1079,6 +1126,7 @@ window.Game = (function () {
       mapTheme: ($('opt-map-theme') && $('opt-map-theme').value) || 'classic',
       boardState,
       droppedBreads: {}, // { tileId: true }
+      droppedPoops: {},  // { tileId: true }
       roadblocks: {},    // { tileId: true }
       landmines: {},     // { tileId: true }
       deities: [
@@ -1161,6 +1209,7 @@ window.Game = (function () {
       Board3D.refreshTile(i, ownerColor, customTileImages[i] || null, ownerObj ? ownerObj.name : '', bs ? (bs.level || 0) : 0);
       Board3D.updateHouse(i, (bs && bs.level > 0) ? bs.level : 0, ownerColor);
       Board3D.setDroppedBread(i, Boolean(state.droppedBreads[i]));
+      Board3D.setDroppedPoop(i, Boolean(state.droppedPoops && state.droppedPoops[i]));
       Board3D.setRoadblock(i, Boolean(state.roadblocks && state.roadblocks[i]));
       Board3D.setLandmine(i, Boolean(state.landmines && state.landmines[i]));
     });
@@ -1215,6 +1264,8 @@ window.Game = (function () {
     lastRemoteUpdatedAt = 0;
     lastAppliedSeq = 0;
     lastPlayedActionId = 0;
+    remoteActionQueue = [];
+    isProcessingRemoteQueue = false;
     lastPlayedFxId = 0;
     lastBroadcastId = 0;
 
@@ -1340,7 +1391,8 @@ window.Game = (function () {
       if (itemId && !hideMyInfo) {
         const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
         div.className = 'item-slot filled';
-        div.innerHTML = `${it.svg}<span>${it.name}</span>`;
+        const slotLabel = it.id === 'stinky_poop' ? `💩 剩${me.poopStepsLeft || 0}格` : it.name;
+        div.innerHTML = `${it.svg}<span>${slotLabel}</span>`;
         div.title = '短按使用｜長按查看道具效果';
         let lpTimer = null;
         let wasLongPress = false;
@@ -1849,6 +1901,9 @@ window.Game = (function () {
       // 降低天堂／地獄喚醒機率：僅 35% 機率喚醒領域門神，其餘平順通過！
       if (dir === 1 && curTile && curTile.realmPortal && Math.random() < 0.35) {
         if (segmentPath.length > 0) {
+          const segTo = segmentPath[segmentPath.length - 1];
+          const segFrom = fullPath.length > segmentPath.length ? fullPath[fullPath.length - segmentPath.length - 1] : oldPos;
+          emitActionLive({ type: 'move_only', playerId: p.id, playerName: p.name, fromPos: segFrom, toPos: segTo, path: [...segmentPath], dir, msg: diceMsg });
           await Board3D.animatePlayerPath(p.id, segmentPath);
           segmentPath = [];
         }
@@ -1909,11 +1964,32 @@ window.Game = (function () {
           pushBroadcast('💰', `${p.name} 經過發薪日！`, '領取基本薪水', 'gain', salary);
         }
       }
+      // 每走 1 格：若身上有「💩 臭烘烘的翔」，剩餘步數 -1，歸零自動消失！
+      if (p.items.includes('stinky_poop')) {
+        p.poopStepsLeft = Math.max(0, (p.poopStepsLeft || 0) - 1);
+        if (p.poopStepsLeft <= 0) {
+          p.items = p.items.filter(id => id !== 'stinky_poop');
+          pushBroadcast('✨', `${p.name} 身上的【臭烘烘的翔】消失了！`, '走滿 35 格臭味散盡，道具欄位恢復自由！', 'gain');
+          addLog(`✨ ${p.name} 走滿 35 格，身上的【💩 臭烘烘的翔】終於自動消失了！`);
+        }
+      }
+
       if (state.droppedBreads[curTileId]) {
         delete state.droppedBreads[curTileId];
         Board3D.setDroppedBread(curTileId, false);
         addItemToPlayer(p, 'bread');
         addLog(`🍞 ${p.name} 路過撿起了地上的【被捶爆的麵包】！`);
+      }
+
+      // 踩到地上的 3D「💩 臭烘烘的翔」：強制拾取佔 1 欄（滿了強制隨機丟 1 道具），需走 35 格才消失！
+      if (state.droppedPoops && state.droppedPoops[curTileId]) {
+        delete state.droppedPoops[curTileId];
+        Board3D.setDroppedPoop(curTileId, false);
+        const discarded = forceGiveStinkyPoop(p);
+        SFX.alert();
+        const dropNote = discarded ? `道具欄已滿，強制隨機丟棄了【${discarded}】！` : '已強制佔據 1 個道具欄位！';
+        pushBroadcast('💩', `${p.name} 踩到【臭烘烘的翔】強制拾取！`, `${dropNote}（需行走 35 格才會自動消失，期間無法丟棄）`, 'loss');
+        addLog(`💩 ${p.name} 踩到地上的【臭烘烘的翔】強制佔格 35 步！${dropNote}`);
       }
       if (Array.isArray(state.deities)) {
         state.deities.forEach(d => {
@@ -1964,26 +2040,25 @@ window.Game = (function () {
       }
     }
 
+    p.pos = curTileId;
     if (segmentPath.length > 0) {
+      // 關鍵修正：在本地起跳「之前」立刻推送路徑至雲端，讓全場所有人當下同步看到角色逐格移動！
+      const segFrom = segmentPath.length === fullPath.length ? oldPos : (fullPath[fullPath.length - segmentPath.length - 1] ?? oldPos);
+      emitActionLive({
+        type: 'move_only',
+        playerId: p.id,
+        playerName: p.name,
+        fromPos: segFrom,
+        toPos: curTileId,
+        path: [...segmentPath],
+        dir: dir,
+        msg: diceMsg
+      });
       await Board3D.animatePlayerPath(p.id, segmentPath);
       if (!state || state.finished || mySession !== gameSessionId) return;
+    } else {
+      syncCloud();
     }
-
-    const actId = Date.now() + Math.floor(Math.random() * 1000);
-    lastPlayedActionId = actId;
-    state.lastAction = {
-      id: actId,
-      type: 'move_only',
-      playerId: p.id,
-      playerName: p.name,
-      fromPos: oldPos,
-      toPos: curTileId,
-      path: fullPath,
-      dir: dir,
-      msg: diceMsg
-    };
-    p.pos = curTileId;
-    syncCloud();
 
     // 爆辣三媽臭臭鍋停下衝擊波
     if (p.hotpotExplode) {
@@ -2234,8 +2309,18 @@ window.Game = (function () {
     if (tile.type === 'supply') {
       const it = giveRandomItem(p);
       SFX.coin();
+      const itTitle = `[${getRarityMeta(it.rarity).name}] ${it.name}`;
       addLog(`🎁 ${p.name} 在 ${tile.name} 獲得了【${it.name}】！`);
-      Board3D.playDrawCardAnim('item', it.svg, it.name).then(() => {
+      pushBroadcast('🎁', `${p.name} 抽中道具【${it.name}】！`, it.desc, 'gain');
+      emitActionLive({
+        type: 'draw_card',
+        kind: 'item',
+        playerId: p.id,
+        playerName: p.name,
+        iconHtml: it.svg,
+        title: itTitle
+      });
+      Board3D.playDrawCardAnim('item', it.svg, itTitle).then(() => {
         Board3D.showBanner(`🎁 獲得道具【${it.name}】！`);
         endTurn();
       });
@@ -2582,6 +2667,7 @@ window.Game = (function () {
     const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
     p.pos = jailIdx;
     p.inJail = 2;
+    emitActionLive({ type: 'jail_enter', playerId: p.id, playerName: p.name });
     await Board3D.animateEnterJail(p.id);
     Board3D.syncPlayers(state.players);
   }
@@ -2589,6 +2675,7 @@ window.Game = (function () {
   async function sendToOffice(p, turns = 1, oneDieAfter = false) {
     p.officeTurns = (p.officeTurns || 0) + turns;
     if (oneDieAfter) p.postOfficeOneDie = true;
+    emitActionLive({ type: 'office_enter', playerId: p.id, playerName: p.name });
     await Board3D.animateEnterOffice(p.id);
     Board3D.syncPlayers(state.players);
   }
@@ -2760,7 +2847,16 @@ window.Game = (function () {
     const ev = pickWeighted(GAME_DATA.EVENTS) || GAME_DATA.EVENTS[0];
     p.stats.events++;
     SFX.fanfare();
-    await Board3D.playDrawCardAnim('event', ev.icon || '🎴', `[${getRarityMeta(ev.rarity).name}] ${ev.name}`);
+    const evTitle = `[${getRarityMeta(ev.rarity).name}] ${ev.name}`;
+    emitActionLive({
+      type: 'draw_card',
+      kind: 'event',
+      playerId: p.id,
+      playerName: p.name,
+      iconHtml: ev.icon || '🎴',
+      title: evTitle
+    });
+    await Board3D.playDrawCardAnim('event', ev.icon || '🎴', evTitle);
     emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
     addLog(`🎴 ${p.name} 抽中事件【${ev.icon} ${ev.name}】`);
     pushBroadcast(ev.icon || '🎴', `[${getRarityMeta(ev.rarity).name}] ${p.name} 觸發：${ev.name}`, ev.desc, 'event');
@@ -2797,8 +2893,21 @@ window.Game = (function () {
     switch (ev.id) {
       case 1: // 直達聚富第
         p.pos = vaultIdx; Board3D.syncPlayers(state.players); resolveLanding(p); return;
-      case 2: // 大冰奶退3格
-        p.pos = (p.pos - 3 + N) % N; Board3D.syncPlayers(state.players); done(); return;
+      case 2: { // 大冰奶退 3 格並在該格留下 3D「臭烘烘的翔」
+        const mainN = state.opts.boardSize || 32;
+        const curMain = p.pos < mainN ? p.pos : 0;
+        p.pos = (curMain - 3 + mainN) % mainN;
+        if (!state.droppedPoops) state.droppedPoops = {};
+        state.droppedPoops[p.pos] = true;
+        Board3D.setDroppedPoop(p.pos, true);
+        Board3D.syncPlayers(state.players);
+        SFX.alert();
+        const tileName = state.tiles[p.pos] ? state.tiles[p.pos].name : `#${p.pos}`;
+        pushBroadcast('💩', `${p.name} 大冰奶發威！退 3 格拉出一坨翔！`, `已在【${tileName}】留下 3D 臭烘烘的翔，下個路過者將強制拾取並佔格 35 步！`, 'event');
+        addLog(`💩 ${p.name} 大冰奶發威退後 3 格至 ${tileName}，並留下了一坨【臭烘烘的翔】！`);
+        syncCloud();
+        done(); return;
+      }
       case 3: // 迷因爆紅
         state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 200; p.cash += 200; } });
         done(); return;
@@ -2990,6 +3099,11 @@ window.Game = (function () {
     const itemId = p.items[slotIdx];
     const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
     if (!it) return;
+    if (it.id === 'stinky_poop') {
+      SFX.alert();
+      Board3D.showBanner(`💩 【臭烘烘的翔】無法使用也無法丟棄！還需行走 ${p.poopStepsLeft || 0} 格才會自動消失！`);
+      return;
+    }
 
     const consume = (targetPlayer = null) => {
       p.items.splice(slotIdx, 1);
@@ -3859,57 +3973,95 @@ window.Game = (function () {
           startTurn();
         } else {
           const act = state.lastAction;
-          if (act && act.id && act.id !== lastPlayedActionId && act.type === 'trash_run') {
-            lastPlayedActionId = act.id;
-            isBusy = true;
-            Board3D.showBanner(`🗑️ ${act.playerName} 抱起 3D 垃圾桶繞場狂奔一圈！`);
-            (async () => {
-              await Board3D.animateTrashRun(act.playerId, act.startPos || 0, act.mainCount || 32);
-              rebuildAll3DState();
-              isBusy = false;
-              renderHUD();
-            })();
-          } else if (act && act.id && act.id !== lastPlayedActionId && act.type === 'roll_start') {
-            // 即時同步對手當下擲骰畫面！
-            lastPlayedActionId = act.id;
-            Board3D.setActiveTurnPlayer(act.playerId);
-            showRollCallout(act.msg || `🎲 ${act.playerName} 正在擲骰！`);
-            Board3D.showBanner(act.msg || `🎲 ${act.playerName} 擲出點數！`);
-            renderHUD();
-            if (act.d1 > 0) {
-              Board3D.rollDiceAnim(act.d1, act.d2 || 0);
-            }
-          } else if (act && act.id && act.id !== lastPlayedActionId && (act.type === 'move_only' || act.type === 'move')) {
-            lastPlayedActionId = act.id;
-            isBusy = true;
-            const savedPos = state.players[act.playerId] ? state.players[act.playerId].pos : act.toPos;
-            if (state.players[act.playerId]) state.players[act.playerId].pos = act.fromPos;
-            Board3D.syncPlayers(state.players);
-            Board3D.setActiveTurnPlayer(act.playerId);
-            showRollCallout(act.msg || `🎲 ${act.playerName} 移動中！`);
+          const turnChanged = (state.turnIndex !== prevTurn);
 
-            (async () => {
-              if (act.type === 'move' && act.d1 > 0) {
-                await Board3D.rollDiceAnim(act.d1, act.d2 || 0);
+          const enqueueRemoteAction = (actionObj, didTurnChange) => {
+            remoteActionQueue.push({ act: actionObj, didTurnChange });
+            if (isProcessingRemoteQueue) return;
+
+            const processNext = async () => {
+              if (!state || state.finished || remoteActionQueue.length === 0) {
+                isProcessingRemoteQueue = false;
+                isBusy = false;
+                if (state && !state.finished) {
+                  rebuildAll3DState();
+                  renderHUD();
+                }
+                return;
               }
-              if (Array.isArray(act.path) && act.path.length > 0) await Board3D.animatePlayerPath(act.playerId, act.path);
-              else await Board3D.animatePlayerMove(act.playerId, act.fromPos, act.toPos, state.tiles.length, act.dir || 1);
-              if (state.players[act.playerId]) state.players[act.playerId].pos = savedPos;
-              rebuildAll3DState();
-              isBusy = false;
-              if (state.turnIndex !== prevTurn) {
+              isProcessingRemoteQueue = true;
+              isBusy = true;
+              const job = remoteActionQueue.shift();
+              const a = job.act;
+
+              try {
+                if (a.type === 'roll_start') {
+                  Board3D.setActiveTurnPlayer(a.playerId);
+                  showRollCallout(a.msg || `🎲 ${a.playerName} 正在擲骰！`);
+                  Board3D.showBanner(a.msg || `🎲 ${a.playerName} 擲出點數！`);
+                  renderHUD();
+                  if (a.d1 > 0) await Board3D.rollDiceAnim(a.d1, a.d2 || 0);
+                } else if (a.type === 'move_only' || a.type === 'move') {
+                  const targetPlayer = state.players[a.playerId];
+                  const savedPos = targetPlayer ? targetPlayer.pos : a.toPos;
+                  if (targetPlayer && a.fromPos != null) targetPlayer.pos = a.fromPos;
+                  Board3D.syncPlayers(state.players);
+                  Board3D.setActiveTurnPlayer(a.playerId);
+                  if (a.msg) showRollCallout(a.msg);
+                  if (a.type === 'move' && a.d1 > 0) await Board3D.rollDiceAnim(a.d1, a.d2 || 0);
+                  if (Array.isArray(a.path) && a.path.length > 0) {
+                    await Board3D.animatePlayerPath(a.playerId, a.path);
+                  } else {
+                    await Board3D.animatePlayerMove(a.playerId, a.fromPos, a.toPos, state.tiles.length, a.dir || 1);
+                  }
+                  if (targetPlayer) targetPlayer.pos = savedPos;
+                  rebuildAll3DState();
+                } else if (a.type === 'draw_card') {
+                  Board3D.showBanner(a.kind === 'item' ? `🎁 ${a.playerName} 正在從道具卡庫抽卡！` : `🎴 ${a.playerName} 正在從事件卡庫抽卡！`);
+                  await Board3D.playDrawCardAnim(a.kind || 'event', a.iconHtml || '🎴', a.title || '命運卡');
+                } else if (a.type === 'jail_enter') {
+                  Board3D.showBanner(`⛓️ ${a.playerName} 被送進小黑屋！`);
+                  await Board3D.animateEnterJail(a.playerId);
+                  rebuildAll3DState();
+                } else if (a.type === 'office_enter') {
+                  Board3D.showBanner(`🏫 ${a.playerName} 被送進教務處關禁閉！`);
+                  await Board3D.animateEnterOffice(a.playerId);
+                  rebuildAll3DState();
+                } else if (a.type === 'trash_run') {
+                  Board3D.showBanner(`🗑️ ${a.playerName} 抱起 3D 垃圾桶繞場狂奔一圈！`);
+                  await Board3D.animateTrashRun(a.playerId, a.startPos || 0, a.mainCount || 32);
+                  rebuildAll3DState();
+                }
+              } catch (err) {
+                console.warn('remote action playback error:', err);
+              }
+
+              if (job.didTurnChange && remoteActionQueue.length === 0) {
+                isProcessingRemoteQueue = false;
+                isBusy = false;
+                rebuildAll3DState();
                 startTurn();
-              } else {
-                renderHUD();
+                return;
               }
-            })();
+              processNext();
+            };
+            processNext();
+          };
+
+          if (act && act.id && act.id !== lastPlayedActionId) {
+            lastPlayedActionId = act.id;
+            enqueueRemoteAction(act, turnChanged);
           } else {
-            rebuildAll3DState();
-            if (state.turnIndex !== prevTurn || canControlCurrentTurn()) {
-              isBusy = false;
-              startTurn();
-            } else {
-              renderHUD();
+            if (!isProcessingRemoteQueue) {
+              rebuildAll3DState();
+              if (turnChanged) startTurn();
+              else renderHUD();
+            } else if (turnChanged) {
+              if (remoteActionQueue.length > 0) {
+                remoteActionQueue[remoteActionQueue.length - 1].didTurnChange = true;
+              } else {
+                enqueueRemoteAction({ type: 'noop' }, true);
+              }
             }
           }
         }

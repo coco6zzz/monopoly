@@ -1835,3 +1835,61 @@ body.device-mobile-portrait #barrage-dock {
 body.device-mobile-portrait .btn-dev-float {
   bottom: 218px !important;
 }
+
+/* =========================================================
+   v3.6.0 全螢幕與動態視窗 (100dvh) 完美對齊修正
+   ========================================================= */
+html, body {
+  width: 100vw;
+  height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#bg-canvas {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  display: block;
+}
+
+#game-hud, #fx-layer {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+}
+
+/* 全螢幕模式強制 100% 原始對齊，杜絕 CSS zoom 造成四邊偏移與裁切 */
+:fullscreen #game-hud,
+:fullscreen #modal-overlay,
+:fullscreen #drawer-overlay,
+:fullscreen #lobby-screen,
+:-webkit-full-screen #game-hud,
+:-webkit-full-screen #modal-overlay,
+:-webkit-full-screen #drawer-overlay,
+:-webkit-full-screen #lobby-screen {
+  zoom: 1 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+}
+
+/* 確保中上方播報牆與底部主控台在任何寬高比下都嚴格水平置中 */
+.hud-bottom {
+  left: max(8px, env(safe-area-inset-left)) !important;
+  right: max(8px, env(safe-area-inset-right)) !important;
+  bottom: max(6px, env(safe-area-inset-bottom)) !important;
+  margin: 0 auto;
+}
+.hud-top {
+  left: max(8px, env(safe-area-inset-left)) !important;
+  right: max(8px, env(safe-area-inset-right)) !important;
+  top: max(6px, env(safe-area-inset-top)) !important;
+}

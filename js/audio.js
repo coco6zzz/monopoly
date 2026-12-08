@@ -165,6 +165,11 @@ window.SFX = (function () {
 
     // 各類遊戲音效
     click() { tone(580, 0.07, 'triangle', 0.12); },
+    shuffle() {
+      for (let i = 0; i < 7; i++) {
+        tone(340 + i * 55 + Math.random() * 40, 0.038, 'triangle', 0.09, i * 0.055);
+      }
+    },
     dice() {
       for (let i = 0; i < 6; i++) {
         tone(220 + Math.random() * 260, 0.05, 'square', 0.07, i * 0.07);

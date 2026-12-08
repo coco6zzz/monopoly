@@ -7,9 +7,10 @@
  */
 window.Board3D = (function () {
   let scene, camera, renderer, raycaster;
-  let boardGroup, tileMeshes = [], houseMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
+  let boardGroup, tileMeshes = [], houseMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, poopMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
   let playerMeshes = {};
   let treeGroup, treeCoins = [], mansionGroup, vaultCounterSprite, jailhouseGroup, jailSirenRed, jailSirenBlue, officeGroup;
+  let eventDeckGroup = null, itemDeckGroup = null;
   let podiumGroup = null, victoryCelebrators = [], victoryTimer = null;
   let dice1, dice2, focusFrame;
   let mapTiles = [];
@@ -80,15 +81,32 @@ window.Board3D = (function () {
     buildDice();
     setupControls(canvasEl);
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+    function handleViewportResize() {
+      const w = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+      const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(w, h, false);
+      canvasEl.style.width = w + 'px';
+      canvasEl.style.height = h + 'px';
       if (mapTiles.length > 0 && cameraMode === 'fixed') {
         camDist = computeFitDist();
         camPolar = getDefaultPolar();
       }
-    });
+    }
+    const delayedResize = () => {
+      handleViewportResize();
+      setTimeout(handleViewportResize, 120);
+      setTimeout(handleViewportResize, 350);
+    };
+    window.addEventListener('resize', delayedResize);
+    window.addEventListener('orientationchange', delayedResize);
+    document.addEventListener('fullscreenchange', delayedResize);
+    document.addEventListener('webkitfullscreenchange', delayedResize);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleViewportResize);
+    }
 
     animate();
   }
@@ -342,6 +360,7 @@ window.Board3D = (function () {
     houseMeshes = {};
     ownerFlagMeshes = {};
     breadMeshes = {};
+    poopMeshes = {};
     playerMeshes = {};
     landmarkAnimItems = [];
 
@@ -666,6 +685,7 @@ window.Board3D = (function () {
     boardGroup.add(focusFrame);
 
     buildCenterTree();
+    buildCenterDecks();
     buildMansion();
     buildJailhouse();
     buildPaydayBank();
@@ -877,6 +897,116 @@ window.Board3D = (function () {
   }
 
   // 第 16 格（或 40 格版的第 20 格）後方：聚富第豪門莊園（豪華多層版）
+  // 產生精緻蓋著的 3D 卡背貼圖（事件卡庫／道具卡庫）
+  function makeCardBackTexture(kind) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 360;
+    const ctx = c.getContext('2d');
+    const isEvent = (kind === 'event');
+
+    const grad = ctx.createLinearGradient(0, 0, 256, 360);
+    if (isEvent) {
+      grad.addColorStop(0, '#5b21b6');
+      grad.addColorStop(0.5, '#3b0764');
+      grad.addColorStop(1, '#1e1b4b');
+    } else {
+      grad.addColorStop(0, '#0369a1');
+      grad.addColorStop(0.5, '#1e3a8a');
+      grad.addColorStop(1, '#0f172a');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 360);
+
+    // 鎏金花紋雙外框
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(12, 12, 232, 336);
+    ctx.strokeStyle = 'rgba(255, 243, 196, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(26, 26, 204, 308);
+
+    // 中央菱形魔法紋章
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(128, 66);
+    ctx.lineTo(202, 180);
+    ctx.lineTo(128, 294);
+    ctx.lineTo(54, 180);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '84px serif';
+    ctx.fillText(isEvent ? '🎴' : '🎁', 128, 162);
+
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 30px "Noto Sans TC", sans-serif';
+    ctx.fillText(isEvent ? '命運事件' : '專屬道具', 128, 252);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  // 在場地正中央（發財樹左右兩側）建立「蓋著的 3D 事件卡庫 & 道具卡庫」
+  function buildCenterDecks() {
+    const createDeck = (kind, xPos, zPos, labelText, badgeBg) => {
+      const g = new THREE.Group();
+      g.position.set(xPos, 0.08, zPos);
+
+      // 鎏金卡座底座
+      const tray = new THREE.Mesh(
+        new THREE.BoxGeometry(2.35, 0.16, 3.15),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 })
+      );
+      tray.position.y = 0.08;
+      tray.receiveShadow = true;
+      g.add(tray);
+
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(2.48, 0.08, 3.28),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.7, roughness: 0.25 })
+      );
+      trim.position.y = 0.04;
+      g.add(trim);
+
+      // 7 張疊放的蓋著 3D 實體卡牌（可於抽卡洗牌時獨立分層移動！）
+      const backTex = makeCardBackTexture(kind);
+      const topMat = new THREE.MeshBasicMaterial({ map: backTex });
+      const edgeMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
+      const cardMats = [edgeMat, edgeMat, topMat, edgeMat, edgeMat, edgeMat];
+      const cards = [];
+
+      for (let i = 0; i < 7; i++) {
+        const card = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.08, 2.55), cardMats);
+        const baseY = 0.21 + i * 0.09;
+        card.position.set(0, baseY, 0);
+        card.rotation.y = (i % 2 === 0 ? 1 : -1) * 0.025;
+        card.castShadow = true;
+        card.userData = { baseY, baseRotY: card.rotation.y };
+        g.add(card);
+        cards.push(card);
+      }
+
+      // 牌庫懸浮標籤
+      const sp = makeTextSprite(labelText, '#ffffff', badgeBg, false);
+      sp.position.set(0, 1.85, 0);
+      sp.scale.set(2.8, 0.65, 1);
+      g.add(sp);
+
+      g.userData = { kind, cards, cardMats, basePos: new THREE.Vector3(xPos, 0.08, zPos) };
+      boardGroup.add(g);
+      return g;
+    };
+
+    eventDeckGroup = createDeck('event', -5.4, 1.2, '🎴 事件卡庫', '#6d28d9');
+    itemDeckGroup  = createDeck('item',   5.4, 1.2, '🎁 道具卡庫', '#0369a1');
+  }
+
   function buildMansion() {
     const vaultIdx = Math.max(0, mapTiles.findIndex(t => t.type === 'vault'));
     const corner = getTileCoords(vaultIdx);
@@ -1796,6 +1926,56 @@ window.Board3D = (function () {
     boardGroup.add(g);
     breadMeshes[tileId] = g;
   }
+  // 3D 實體「💩 臭烘烘的翔」模型（三層螺旋棕色造型＋漂浮綠色臭氣球＋高對比招牌）
+  function setDroppedPoop(tileId, exists) {
+    if (poopMeshes[tileId]) {
+      boardGroup.remove(poopMeshes[tileId]);
+      delete poopMeshes[tileId];
+    }
+    if (!exists) return;
+    const p = getTileCoords(tileId);
+    const g = new THREE.Group();
+    const brownMat = new THREE.MeshStandardMaterial({ color: 0x7b4b21, roughness: 0.65 });
+    const darkBrownMat = new THREE.MeshStandardMaterial({ color: 0x5c3614, roughness: 0.75 });
+    const stinkMat = new THREE.MeshBasicMaterial({ color: 0x7bed9f, transparent: true, opacity: 0.72 });
+
+    // 三層經典螺旋造型
+    const tier1 = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.16, 10, 18), brownMat);
+    tier1.rotation.x = Math.PI / 2;
+    tier1.position.y = 0.16;
+    g.add(tier1);
+
+    const tier2 = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.13, 10, 16), brownMat);
+    tier2.rotation.x = Math.PI / 2;
+    tier2.position.y = 0.36;
+    g.add(tier2);
+
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.36, 12), darkBrownMat);
+    tip.position.y = 0.62;
+    g.add(tip);
+
+    // 漂浮綠色臭氣粒子球
+    const fumes = [];
+    [[-0.25, 0.95, 0.1], [0.22, 1.12, -0.1], [0, 1.28, 0.15]].forEach(([fx, fy, fz], i) => {
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), stinkMat);
+      f.position.set(fx, fy, fz);
+      f.userData = { baseY: fy, phase: i * 1.6 };
+      g.add(f);
+      fumes.push(f);
+    });
+    g.userData.fumes = fumes;
+
+    const tag = makeTextSprite('💩 臭烘烘的翔', '#ffffff', '#6d4c23', false);
+    tag.position.y = 1.75;
+    tag.scale.set(2.0, 0.52, 1);
+    g.add(tag);
+
+    const baseY = (mapTiles[tileId] && mapTiles[tileId].isBranch) ? 0.42 : 0.18;
+    g.position.set(p.x, baseY, p.z);
+    boardGroup.add(g);
+    poopMeshes[tileId] = g;
+  }
+
   function setMapTheme(themeId) {
     currentMapTheme = themeId || 'classic';
   }
@@ -2228,29 +2408,109 @@ window.Board3D = (function () {
     });
   }
 
-  // 抽事件 / 抽道具 3D 翻牌演出動畫
+  // 3D 實體牌庫抽卡 → 空中翻牌揭曉 → 塞回牌庫中 → 打亂洗牌 完整四階段動畫
   function playDrawCardAnim(kind, iconHtml, title) {
     return new Promise((resolve) => {
+      const deck = (kind === 'item') ? itemDeckGroup : eventDeckGroup;
       const layer = document.getElementById('fx-layer');
-      if (!layer) { resolve(); return; }
-      const sub = kind === 'item' ? '🎁 抽取專屬道具中...' : '🎴 命運事件翻牌揭曉！';
-      const bg = kind === 'item'
-        ? 'linear-gradient(145deg, #74b9ff, #0984e3)'
-        : 'linear-gradient(145deg, #ffd766, #d98e1e)';
-      const wrap = document.createElement('div');
-      wrap.className = 'draw-stage';
-      wrap.innerHTML = `
-        <div class="draw-card-3d" style="background:${bg};">
-          <div class="draw-card-icon">${iconHtml}</div>
-          <div class="draw-card-title">${title}</div>
-        </div>
-        <div class="draw-card-sub">${sub}</div>
-      `;
-      layer.appendChild(wrap);
-      setTimeout(() => {
-        wrap.remove();
-        resolve();
-      }, Math.round(2300 * animSpeedMul));
+      const durDraw = 0.56 * animSpeedMul;
+      const durHold = Math.round(1350 * animSpeedMul);
+      const durReturn = 0.50 * animSpeedMul;
+      const durShuffle = 0.78 * animSpeedMul;
+
+      const runDeckShuffle = (doneCb) => {
+        if (!deck || !deck.userData || !deck.userData.cards) { doneCb(); return; }
+        if (SFX.shuffle) SFX.shuffle();
+        const cards = deck.userData.cards;
+        runningAnimations.push({
+          t: 0, dur: durShuffle,
+          update(k) {
+            const wave = Math.sin(k * Math.PI * 6);
+            const env = Math.sin(k * Math.PI);
+            cards.forEach((c, idx) => {
+              const side = (idx % 2 === 0) ? 1 : -1;
+              c.position.x = side * wave * env * 1.15;
+              c.position.y = c.userData.baseY + Math.abs(wave) * env * 0.24 * (idx / cards.length);
+              c.rotation.y = c.userData.baseRotY + side * wave * env * 0.35;
+            });
+          },
+          done() {
+            cards.forEach((c) => {
+              c.position.set(0, c.userData.baseY, 0);
+              c.rotation.y = c.userData.baseRotY;
+            });
+            doneCb();
+          }
+        });
+      };
+
+      let flyingCard = null;
+      let startPos = new THREE.Vector3(kind === 'item' ? 5.4 : -5.4, 0.9, 1.2);
+      const midAirPos = new THREE.Vector3(0, 5.2, 2.2);
+
+      if (deck && deck.userData && deck.userData.cardMats) {
+        flyingCard = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 2.6), deck.userData.cardMats);
+        startPos = deck.position.clone().add(new THREE.Vector3(0, 0.85, 0));
+        flyingCard.position.copy(startPos);
+        boardGroup.add(flyingCard);
+        spawnParticles(startPos.clone().add(new THREE.Vector3(0, 0.4, 0)), kind === 'item' ? 0x38bdf8 : 0xfbbf24, 16);
+      }
+
+      // 階段 1：從 3D 蓋著的牌庫頂端抽出飛向空中
+      runningAnimations.push({
+        t: 0, dur: durDraw,
+        update(k) {
+          if (!flyingCard) return;
+          const ease = 1 - Math.pow(1 - k, 3);
+          flyingCard.position.lerpVectors(startPos, midAirPos, ease);
+          flyingCard.position.y += Math.sin(k * Math.PI) * 1.6;
+          flyingCard.rotation.y = ease * Math.PI * 2;
+          flyingCard.rotation.x = ease * Math.PI * 0.35;
+          flyingCard.scale.setScalar(1 + ease * 0.65);
+        },
+        done() {
+          // 階段 2：空中翻牌揭曉卡片內容
+          let wrap = null;
+          if (layer) {
+            const sub = kind === 'item' ? '🎁 從道具卡庫抽出！即將塞回洗牌...' : '🎴 從事件卡庫抽出！即將塞回洗牌...';
+            const bg = kind === 'item'
+              ? 'linear-gradient(145deg, #38bdf8, #1d4ed8)'
+              : 'linear-gradient(145deg, #fbbf24, #b45309)';
+            wrap = document.createElement('div');
+            wrap.className = 'draw-stage';
+            wrap.innerHTML = `
+              <div class="draw-card-3d" style="background:${bg};">
+                <div class="draw-card-icon">${iconHtml}</div>
+                <div class="draw-card-title">${title}</div>
+              </div>
+              <div class="draw-card-sub">${sub}</div>
+            `;
+            layer.appendChild(wrap);
+          }
+
+          setTimeout(() => {
+            if (wrap) wrap.remove();
+            // 階段 3：3D 卡牌飛回塞進牌庫中間
+            const insertPos = startPos.clone().add(new THREE.Vector3(0, -0.35, 0));
+            runningAnimations.push({
+              t: 0, dur: durReturn,
+              update(k) {
+                if (!flyingCard) return;
+                const ease = k * k;
+                flyingCard.position.lerpVectors(midAirPos, insertPos, ease);
+                flyingCard.rotation.y = (1 - ease) * Math.PI * 2;
+                flyingCard.rotation.x = (1 - ease) * Math.PI * 0.35;
+                flyingCard.scale.setScalar(1.65 - ease * 0.65);
+              },
+              done() {
+                if (flyingCard) boardGroup.remove(flyingCard);
+                // 階段 4：3D 牌庫打亂洗牌！
+                runDeckShuffle(() => resolve());
+              }
+            });
+          }, durHold);
+        }
+      });
     });
   }
 
@@ -3135,6 +3395,13 @@ window.Board3D = (function () {
       miniTrain.position.set(Math.cos(trainAngle) * 3.85, 0.1, Math.sin(trainAngle) * 3.85);
       miniTrain.rotation.y = -trainAngle;
     }
+    Object.values(poopMeshes).forEach((pm) => {
+      if (pm.userData && pm.userData.fumes) {
+        pm.userData.fumes.forEach(f => {
+          f.position.y = f.userData.baseY + Math.sin(animClock * 3.2 + f.userData.phase) * 0.14;
+        });
+      }
+    });
     Object.values(deityMeshes).forEach((dm, i) => {
       dm.position.y += Math.sin(animClock * 3.5 + i) * 0.006;
     });
@@ -3205,7 +3472,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile,
-    updateHouse, setDroppedBread, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer,
+    updateHouse, setDroppedBread, setDroppedPoop, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
