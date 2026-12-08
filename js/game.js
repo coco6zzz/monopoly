@@ -63,20 +63,54 @@ window.Game = (function () {
     SFX.click();
     applyTheme(!document.body.classList.contains('dark-theme'));
   }
-  // ========== 一鍵全螢幕切換 ==========
+  // ========== 一鍵全螢幕切換（相容 PC / Android / iPhone PWA） ==========
+  function showIosFullscreenGuide() {
+    const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: fullscreen)').matches || window.matchMedia('(display-mode: standalone)').matches;
+    if (isStandalone) {
+      openModal('⛶ 已是全螢幕模式', '<p style="font-size:14px;line-height:1.6;">你目前已經是從主畫面開啟的 <strong>100% 無網址列全螢幕模式</strong> 囉！</p>', [{ text: '太棒了！', cls: 'btn-gold' }], true);
+      return;
+    }
+    openModal(
+      '📱 iPhone / iOS 真全螢幕開啟方式',
+      `<div style="font-size:14px;line-height:1.65;">
+        <p style="margin-top:0;">因蘋果 iOS 系統安全限制，Safari 網頁按鈕無法直接隱藏下方網址列。</p>
+        <div class="list-card" style="background:var(--panel-item);">
+          <strong>✨ 3 步驟開啟 100% 真全螢幕（像原生 App 一樣）：</strong>
+          <ol style="margin:8px 0 0;padding-left:20px;">
+            <li>點擊 Safari 畫面最下方的 <strong>「⬆️ 分享」</strong> 按鈕</li>
+            <li>往下滑並點選 <strong>「➕ 加入主畫面」</strong> → 右上角按 <strong>「新增」</strong></li>
+            <li>回到手機桌面，直接點開 <strong>「萬界大富豪」</strong> 圖示即可全螢幕遊玩！</li>
+          </ol>
+        </div>
+      </div>`,
+      [{ text: '我知道了', cls: 'btn-gold' }],
+      true
+    );
+  }
+
   function toggleFullscreen() {
     SFX.click();
     const docEl = document.documentElement;
-    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    if (!isFs) {
       const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
       if (req) {
-        req.call(docEl).catch(() => Board3D.showBanner('📱 iOS Safari 請點瀏覽器「分享 → 加入主畫面」即可全螢幕遊玩！'));
+        try {
+          const p = req.call(docEl);
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => showIosFullscreenGuide());
+          }
+        } catch (e) {
+          showIosFullscreenGuide();
+        }
       } else {
-        Board3D.showBanner('📱 此瀏覽器不支援網頁全螢幕，建議「加入主畫面」開啟！');
+        showIosFullscreenGuide();
       }
     } else {
       const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      if (exit) exit.call(document).catch(() => {});
+      if (exit) {
+        try { exit.call(document); } catch (e) {}
+      }
     }
   }
 

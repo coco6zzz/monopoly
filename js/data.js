@@ -322,8 +322,17 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v3.4.0';
+  const APP_VERSION = 'v3.4.1';
   const CHANGELOG = [
+    {
+      version: 'v3.4.1',
+      date: '2026-12-08',
+      title: '支援 iPhone / Android PWA 真全螢幕安裝與全螢幕按鈕彈窗引導',
+      items: [
+        '📱 新增 PWA 全螢幕設定檔（manifest.json＋iOS apple-mobile-web-app-capable），透過「加入主畫面」開啟即可享有 100% 無 Safari 網址列的真全螢幕體驗！',
+        '⛶ 修復 iPhone Safari 點擊「⛶ 全螢幕」看似無反應的問題：iOS 系統不允許網頁按鈕直接隱藏網址列，現在點擊會直接彈出清晰圖文教學視窗，Android 與電腦版則支援一鍵即時切換全螢幕。'
+      ]
+    },
     {
       version: 'v3.4.0',
       date: '2026-12-08',
