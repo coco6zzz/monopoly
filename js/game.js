@@ -1101,6 +1101,7 @@ window.Game = (function () {
         isAI: Boolean(p.isAI),
         color: GAME_DATA.PLAYER_COLORS[idx % 10],
         avatar: p.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10],
+        pawnStyle: p.pawnStyle || 'classic',
         cash: startCash,
         pos: 0,
         bankrupt: false,
@@ -1937,6 +1938,68 @@ window.Game = (function () {
     });
   }
 
+  // 👑 黃金蛋黃區（紅線內圈）VIP 邀請抉擇（基礎 35% 機率，現金 ≥ $4,000 或持有 ≥ 3 塊地產提升至 55%！）
+  function askPrimeCoreChoice(p, gateTile) {
+    return new Promise((resolve) => {
+      const pp = gateTile && gateTile.primePortal;
+      if (!pp) { resolve(false); return; }
+      const fee = pp.fee || 300;
+      const canAfford = p.cash >= fee;
+      if (p.isAI || devBotEnabled) {
+        resolve(canAfford && p.cash >= 2200 && Math.random() < 0.65);
+        return;
+      }
+      openTimedModal(
+        '👑 獲得【黃金蛋黃區】VIP 快線邀請函！',
+        `<div class="deed-card">
+          <div class="deed-banner" style="background:linear-gradient(135deg,#e11d48,#f59e0b);">
+            <div class="deed-banner-icon">👑</div>
+            <div>
+              <div class="deed-banner-title">紅線蛋黃區入口：${gateTile.name}</div>
+              <div class="deed-banner-sub">內圈全是 1.60× 高倍率頂級蛋黃地王與免稅紅利站！</div>
+            </div>
+          </div>
+          <div class="deed-body">
+            <p class="deed-quote">支付 <strong>${fmt(fee)}</strong> 通行費（全額匯入聚富第），即可沿紅金專線直接切入蛋黃區內圈！</p>
+            <div style="font-size:12px;color:var(--text-sub);margin-top:6px;">目前現金：<strong>${fmt(p.cash)}</strong></div>
+          </div>
+        </div>`,
+        [
+          ...(canAfford ? [{
+            text: `👑 付 ${fmt(fee)} 切入蛋黃區！`,
+            cls: 'btn-gold',
+            onClick: () => resolve(true)
+          }] : []),
+          { text: '🛣️ 續走安全主線', cls: 'btn-outline', onClick: () => resolve(false) }
+        ],
+        25,
+        () => resolve(false)
+      );
+    });
+  }
+
+  // 👑 蛋黃區內圈出口抉擇（可繼續掃地或沿紅金橋返回外圈）
+  function askPrimeExitChoice(p, curTile) {
+    return new Promise((resolve) => {
+      if (curTile.primeExitTo == null) { resolve(false); return; }
+      if (p.isAI || devBotEnabled) {
+        resolve(Math.random() < 0.4);
+        return;
+      }
+      const outName = state.tiles[curTile.primeExitTo] ? state.tiles[curTile.primeExitTo].name : '主圈';
+      openTimedModal(
+        '🔀 抵達蛋黃區紅金接駁口',
+        `<p style="font-size:14px;">你要繼續留在 <strong>👑 黃金蛋黃區</strong> 內圈巡迴掃地，還是沿紅金通道返回外圈主線（${outName}）？</p>`,
+        [
+          { text: '👑 繼續留在蛋黃區內圈', cls: 'btn-gold', onClick: () => resolve(false) },
+          { text: `🛣️ 返回主圈 (${outName})`, cls: 'btn-primary', onClick: () => resolve(true) }
+        ],
+        20,
+        () => resolve(false)
+      );
+    });
+  }
+
   function openRpsDuelModal(p, owner, baseRent, onResult) {
     runInteractiveChallenge({
       title: `高額過路費對決：${p.name} VS ${owner.name}`,
@@ -2073,6 +2136,58 @@ window.Game = (function () {
           );
           addLog(`🌀 ${p.name} 進入 ${rp.name} 獲得稱號【${earnedTitle}】，隨機空降至 ${state.tiles[randTid].name}！`);
           break;
+        }
+      }
+
+      // 檢查是否抵達「👑 黃金蛋黃區」紅線快線閘口（基礎 35% 機率；現金≥$4,000 或持有≥3地產提升至 55%！）
+      if (dir === 1 && curTile && curTile.primePortal) {
+        const ownedCnt = Object.values(state.boardState).filter(b => b && b.owner === p.id).length;
+        const inviteProb = (p.cash >= 3500 || ownedCnt >= 2) ? 0.65 : 0.40;
+        if (Math.random() < inviteProb) {
+          if (segmentPath.length > 0) {
+            const pSegTo = segmentPath[segmentPath.length - 1];
+            const pSegFrom = fullPath.length > segmentPath.length ? fullPath[fullPath.length - segmentPath.length - 1] : oldPos;
+            emitActionLive({ type: 'move_only', playerId: p.id, playerName: p.name, fromPos: pSegFrom, toPos: pSegTo, path: [...segmentPath], dir, msg: diceMsg });
+            Board3D.showMovePreviewArc(pSegFrom, curTileId);
+            await Board3D.animatePlayerPath(p.id, segmentPath);
+            segmentPath = [];
+          }
+          const enterPrime = await askPrimeCoreChoice(p, curTile);
+          if (enterPrime) {
+            const fee = curTile.primePortal.fee || 300;
+            p.cash -= fee;
+            addToVault(fee, true);
+            SFX.fanfare();
+            Board3D.spawnFloatingCash(p.id, -fee);
+            pushBroadcast('👑', `${p.name} 切入【黃金蛋黃區】！`, `支付 ${fmt(fee)} 通行費進聚富第，沿紅金專線衝進蛋黃內圈！`, 'event', -fee);
+            addLog(`👑 ${p.name} 支付 ${fmt(fee)} 沿紅金通道進入【黃金蛋黃區】！`);
+            nextId = curTile.primePortal.entryTileId;
+            curTileId = nextId;
+            fullPath.push(curTileId);
+            segmentPath.push(curTileId);
+            continue;
+          }
+        }
+      }
+
+      // 在「👑 黃金蛋黃區」內圈經過接駁口時，可選擇沿紅金橋返回外圈主線
+      if (dir === 1 && curTile && curTile.realm === 'prime' && curTile.primeExitTo != null && s > 1) {
+        if (segmentPath.length > 0) {
+          const eSegTo = segmentPath[segmentPath.length - 1];
+          const eSegFrom = fullPath.length > segmentPath.length ? fullPath[fullPath.length - segmentPath.length - 1] : oldPos;
+          emitActionLive({ type: 'move_only', playerId: p.id, playerName: p.name, fromPos: eSegFrom, toPos: eSegTo, path: [...segmentPath], dir, msg: diceMsg });
+          Board3D.showMovePreviewArc(eSegFrom, curTileId);
+          await Board3D.animatePlayerPath(p.id, segmentPath);
+          segmentPath = [];
+        }
+        const leavePrime = await askPrimeExitChoice(p, curTile);
+        if (leavePrime) {
+          nextId = curTile.primeExitTo;
+          curTileId = nextId;
+          fullPath.push(curTileId);
+          segmentPath.push(curTileId);
+          addLog(`🛣️ ${p.name} 沿紅金通道離開蛋黃區，返回主圈！`);
+          continue;
         }
       }
 
@@ -2295,6 +2410,22 @@ window.Game = (function () {
       pushBroadcast('🏛️', `${p.name} 踩中系統豪門：${tile.name}`, extraMsg, 'loss', -toll);
       addLog(`🏛️ ${p.name} 在富豪區繳納系統過路費 ${fmt(toll)}（全額進聚富第）！`);
       checkBankruptcy(p, endTurn);
+      return;
+    }
+
+    if (tile.type === 'prime_bonus') {
+      const bonus = tile.reward || 1200;
+      p.cash += bonus;
+      SFX.fanfare();
+      Board3D.spawnFloatingCash(p.id, bonus);
+      let extraMsg = `獲得蛋黃區 VIP 紅利 ${fmt(bonus)}！`;
+      if (tile.bonusItem) {
+        const it = giveRandomItem(p);
+        extraMsg += ` 並獲贈道具【${it.name}】！`;
+      }
+      pushBroadcast('👑', `${p.name} 抵達 ${tile.name}！`, extraMsg, 'gain', bonus);
+      addLog(`👑 ${p.name} 在 ${tile.name} ${extraMsg}`);
+      endTurn();
       return;
     }
 
@@ -3314,6 +3445,80 @@ window.Game = (function () {
         pushBroadcast('🎮', `${p.name} 上課打遊戲被抓到！`, '手機沒收！送教務處關禁閉 1 回合！', 'loss');
         await sendToOffice(p, 1, false);
         done(); return;
+      case 31: { // 👑 蛋黃區直達專車：免費空降至黃金蛋黃區隨機一格並立即觸發！
+        const primeList = state.tiles.filter(t => t.realm === 'prime');
+        if (primeList.length > 0) {
+          const dest = primeList[Math.floor(Math.random() * primeList.length)];
+          p.pos = dest.id;
+          Board3D.syncPlayers(state.players);
+          Board3D.focusOnTile(dest.id);
+          SFX.fanfare();
+          pushBroadcast('👑', `${p.name} 搭上【蛋黃區直達專車】！`, `免費空降至【${dest.name}】！`, 'gain');
+          addLog(`👑 ${p.name} 搭乘蛋黃區直達專車空降至 ${dest.name}！`);
+          syncCloud();
+          resolveLanding(p);
+          return;
+        }
+        done(); return;
+      }
+      case 32: { // 🏗️ 蛋黃區都更暴漲：所有蛋黃地主每塊領 $600 補助＋隨機免費升級 1 棟未滿級蛋黃地！
+        let anyWinner = false;
+        state.players.forEach(pl => {
+          if (pl.bankrupt) return;
+          const myPrimes = Object.entries(state.boardState).filter(([tid, bs]) =>
+            bs && bs.owner === pl.id && state.tiles[tid] && state.tiles[tid].realm === 'prime'
+          );
+          if (myPrimes.length === 0) return;
+          anyWinner = true;
+          const grant = myPrimes.length * 600;
+          pl.cash += grant;
+          Board3D.spawnFloatingCash(pl.id, grant);
+          const upgList = myPrimes.filter(([_, bs]) => (bs.level || 0) < 5 && !bs.mortgaged);
+          if (upgList.length > 0) {
+            const [uTidStr, uBs] = upgList[Math.floor(Math.random() * upgList.length)];
+            const uTid = parseInt(uTidStr, 10);
+            uBs.level = (uBs.level || 0) + 1;
+            Board3D.updateHouse(uTid, uBs.level, pl.color);
+            Board3D.refreshTile(uTid, pl.color, customTileImages[uTid] || null, pl.name, uBs.level);
+            addLog(`🏗️ 蛋黃區都更！${pl.name} 獲得 ${fmt(grant)} 補助且【${state.tiles[uTid].name}】免費升至 Lv.${uBs.level}！`);
+          } else {
+            addLog(`🏗️ 蛋黃區都更！${pl.name} 獲得 ${fmt(grant)} 政府補助！`);
+          }
+        });
+        if (!anyWinner) {
+          p.cash += 800;
+          Board3D.spawnFloatingCash(p.id, 800);
+          pushBroadcast('🏗️', '蛋黃區尚無地主！', `${p.name} 獨領 $800 都更勘查獎金！`, 'gain', 800);
+        } else {
+          SFX.fanfare();
+          pushBroadcast('🏗️', '蛋黃區全面都更暴漲！', '所有蛋黃地主領取每塊 $600 補助並免費升級 1 棟建築！', 'gain');
+        }
+        syncCloud();
+        done(); return;
+      }
+      case 33: { // 💎 蛋黃區豪宅稅稽查：有蛋黃地者每塊繳 $400，無蛋黃地者反領 $500 居住正義補助！
+        state.players.forEach(pl => {
+          if (pl.bankrupt) return;
+          const cnt = Object.entries(state.boardState).filter(([tid, bs]) =>
+            bs && bs.owner === pl.id && state.tiles[tid] && state.tiles[tid].realm === 'prime'
+          ).length;
+          if (cnt > 0) {
+            const tax = cnt * 400;
+            pl.cash -= tax;
+            addToVault(tax, true);
+            Board3D.spawnFloatingCash(pl.id, -tax);
+            addLog(`💎 ${pl.name} 持有 ${cnt} 塊蛋黃地，繳納豪宅稅 ${fmt(tax)} 進聚富第！`);
+          } else {
+            pl.cash += 500;
+            Board3D.spawnFloatingCash(pl.id, 500);
+            addLog(`🏠 ${pl.name} 無蛋黃區豪宅，獲得 $500 居住正義補助！`);
+          }
+        });
+        SFX.coin();
+        pushBroadcast('💎', '蛋黃區豪宅稅稽查開徵！', '蛋黃地主每塊繳 $400 進聚富第，無蛋黃地者領 $500 補助！', 'event');
+        syncCloud();
+        checkBankruptcy(p, done); return;
+      }
       default: done();
     }
   }
@@ -5015,7 +5220,7 @@ window.Game = (function () {
           }
         },
         { text: '📢 查看更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
-        { text: '📖 完整圖鑑 (27事件/10道具)', cls: 'btn-primary', onClick: openEncyclopedia },
+        { text: '📖 完整圖鑑 (33事件/28道具)', cls: 'btn-primary', onClick: openEncyclopedia },
         {
           text: powerSave ? '⚡ 省電模式：已開啟（點擊關閉）' : '⚡ 省電模式：關閉（點擊開啟）',
           cls: 'btn-outline',

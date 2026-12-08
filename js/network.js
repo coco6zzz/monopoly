@@ -83,6 +83,7 @@ window.Network = (function () {
           uid: clientId,
           name: (hostName || '').trim() || '房主',
           avatar: avatar || '',
+          pawnStyle: localStorage.getItem('monopoly_pawn_style') || 'classic',
           online: true,
           readyState: 'ready',
           joinedAt: Date.now()

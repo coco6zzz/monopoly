@@ -2344,3 +2344,101 @@ html, body {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* =========================================================
+   v6.1.0 手機橫屏／豎屏最終輪精修排版（適配 7 顆鏡頭鈕與安全區）
+   ========================================================= */
+/* ----- 手機橫屏精修（小高度 360px–430px 零重疊） ----- */
+body.device-mobile-landscape .pill-badge {
+  font-size: 11px !important;
+  padding: 3px 8px !important;
+}
+body.device-mobile-landscape .hud-top-right .btn {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  min-height: 26px !important;
+}
+body.device-mobile-landscape #cam-orbit-pad {
+  top: 72px !important;
+  right: max(6px, env(safe-area-inset-right)) !important;
+  grid-template-columns: repeat(2, 26px) !important;
+  gap: 3px !important;
+  padding: 4px !important;
+}
+body.device-mobile-landscape #cam-orbit-pad button {
+  width: 26px !important;
+  height: 26px !important;
+  font-size: 11px !important;
+}
+body.device-mobile-landscape #cam-orbit-pad .cam-mini-lbl {
+  display: none !important;
+}
+body.device-mobile-landscape #barrage-dock {
+  bottom: 80px !important;
+}
+body.device-mobile-landscape .player-dock {
+  max-width: min(680px, 96vw) !important;
+  padding: 4px 8px !important;
+  gap: 6px !important;
+}
+body.device-mobile-landscape .player-dock .btn-roll {
+  min-height: 32px !important;
+  font-size: 12px !important;
+  padding: 4px 10px !important;
+}
+body.device-mobile-landscape .player-dock .item-slot {
+  min-height: 32px !important;
+  padding: 2px 4px !important;
+}
+
+/* ----- 手機豎屏精修（適配 7 顆鏡頭鈕、絕不壓到快訊條與頂欄） ----- */
+body.device-mobile-portrait .hud-top {
+  gap: 4px !important;
+}
+body.device-mobile-portrait .pill-badge {
+  font-size: 11px !important;
+  padding: 4px 8px !important;
+}
+body.device-mobile-portrait .hud-top-right .btn {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+}
+body.device-mobile-portrait .turn-pill-lg {
+  padding: 4px 12px !important;
+  font-size: 12px !important;
+}
+body.device-mobile-portrait #cam-orbit-pad {
+  bottom: 192px !important;
+  right: max(6px, env(safe-area-inset-right)) !important;
+  gap: 2px !important;
+  padding: 3px !important;
+  border-radius: 14px !important;
+}
+body.device-mobile-portrait #cam-orbit-pad button {
+  width: 27px !important;
+  height: 27px !important;
+  font-size: 11px !important;
+}
+body.device-mobile-portrait #cam-orbit-pad .cam-mini-lbl {
+  display: none !important;
+}
+body.device-mobile-portrait #barrage-dock {
+  bottom: 192px !important;
+  left: max(6px, env(safe-area-inset-left)) !important;
+}
+body.device-mobile-portrait .news-ticker {
+  font-size: 11.5px !important;
+  padding: 4px 10px !important;
+}
+body.device-mobile-portrait .player-dock {
+  padding: 7px 9px !important;
+  gap: 6px !important;
+}
+body.device-mobile-portrait .player-dock .btn-roll {
+  min-height: 40px !important;
+  font-size: 14px !important;
+}
+body.device-mobile-portrait .player-dock .item-slot {
+  min-height: 40px !important;
+  font-size: 10px !important;
+}

@@ -344,7 +344,10 @@ window.GAME_DATA = (function () {
     { id: 27, rarity: 'epic', icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' },
     { id: 28, rarity: 'epic', icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
     { id: 29, rarity: 'rare', icon: '🙇', name: '不要打我大哥', desc: '滑跪求饒！繳交 $300 保護費進聚富第，換取 1 層求饒護盾（下次踩他人地產過路費直接打 3 折）！' },
-    { id: 30, rarity: 'common', icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' }
+    { id: 30, rarity: 'common', icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' },
+    { id: 31, rarity: 'epic', icon: '👑', name: '蛋黃區直達專車', desc: '獲得 VIP 禮遇免費直達！立刻空降至【👑 黃金蛋黃區】隨機一格並觸發該格行動！' },
+    { id: 32, rarity: 'legendary', icon: '🏗️', name: '蛋黃區都更暴漲', desc: '黃金蛋黃區全面都更！全場每位蛋黃地主每塊蛋黃地領 $600 補助，且隨機免費升級 1 棟未滿級蛋黃地！' },
+    { id: 33, rarity: 'rare', icon: '💎', name: '蛋黃區豪宅稅稽查', desc: '豪宅稅開徵！持有蛋黃區地產者每塊繳 $400 進聚富第；無蛋黃地者反領 $500 居住正義補助！' }
   ];
 
   const ROLES = [
@@ -387,8 +390,39 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v5.6.1';
+  const APP_VERSION = 'v6.1.0';
   const CHANGELOG = [
+    {
+      version: 'v6.1.0',
+      date: '2026-12-08',
+      title: '蛋黃區平衡與3張專屬事件・天堂地獄聚富第3D光影特效與全景視角調校・手機橫豎屏終極排版精修',
+      items: [
+        '👑 黃金蛋黃區數值優化＋新增 3 張蛋黃區專屬事件卡（總計 33 事件）：調降蛋黃地王入手門檻（$3,200–$4,600，租金倍率提升至 ×1.60），通行費降至 $250、VIP 邀請機率提高為 40%／65%；新增【👑 蛋黃區直達專車】、【🏗️ 蛋黃區都更暴漲】、【💎 蛋黃區豪宅稅稽查】三張專屬事件！',
+        '✨ 天堂／地獄／聚富第 3D 光影再升級＋全景視角完美校準：天堂新增聖光光柱與旋轉聖環、地獄新增脈動熔岩紅光與上升火星粒子、聚富第新增暖金光柱與盤旋招財金箔；全景鏡頭距離同步擴張，整座星環與左右巨型浮空島一覽無遺！',
+        '📱 手機橫屏／豎屏最後一輪排版精修：優化 7 顆鏡頭按鈕（含「👁️ 當前」）的緊湊排版與安全區間距，全面強化小螢幕觸控熱區與字體可讀性！'
+      ]
+    },
+    {
+      version: 'v6.0.0',
+      date: '2026-12-08',
+      title: 'v6.0 黃金蛋黃區紅線內圈大改版・天堂地獄巨型聖殿・黃金聚富第・移除黑地毯・棋子模型完整生效',
+      items: [
+        '👑 全新「黃金蛋黃區」紅線內圈與 4 條紅金專線橋樑：中庭環繞發財樹新增 10 格頂級蛋黃區地塊（含 8 塊 1.5 倍租金蛋黃地王＋2 格免稅紅利站）！經過主圈 4 處閘口時依「基礎 35%／資產達標 55%」機率獲發 VIP 邀請函，可自由選擇付 $300 切入蛋黃區搶地王！',
+        '👼😈 天堂與地獄浮空島全面巨型化（面積擴大 2.5 倍）：升級為 8 柱黃金大教堂聖殿與 8 尖塔火山熔岩魔堡，天使與惡魔守護神等比例放大 1.55 倍，氣勢翻倍！',
+        '🏯 「聚富第」豪門莊園全面黃金化升級：擴建三層金頂聚寶宮殿，大門兩側堆滿 3D 金磚山與溢出金幣堆，屋頂懸浮旋轉巨型黃金錢幣徽章，滿滿招財豪氣！',
+        '🌿 移除中庭黑色大地毯：保留透明底高對比鎏金「萬界大富豪 MONOPOLY 3D」字體直接映於翠綠草坪上，視覺更清爽開闊！',
+        '♟️ 確保 4 款 3D 棋子模型（經典立牌／潮玩方塊／可愛人形／皇冠棋座）於單機與線上開局皆 100% 正確生成，並修正選單圖鑑數字為 (30事件/28道具)！'
+      ]
+    },
+    {
+      version: 'v5.6.2',
+      date: '2026-12-08',
+      title: '修復局內 3D 棋子模型沒有變化的 Bug',
+      items: [
+        '♟️ 徹底修復開局時 buildInitialState() 漏傳 pawnStyle 欄位導致全體玩家退回「經典立牌」的問題，現在【🧊 潮玩方塊】、【🧍 可愛人形】、【👑 皇冠棋座】皆會在局內正確生成並同步！',
+        '🔄 同步加上 3D 棋子樣式變更自動重建機制（syncPlayers），確保單機與線上房間切換棋子樣式都能即時生效！'
+      ]
+    },
     {
       version: 'v5.6.1',
       date: '2026-12-08',
@@ -845,15 +879,15 @@ window.GAME_DATA = (function () {
     // 2. 額外領域 A：👑 富豪區（5 格，系統高額過路費進聚富第＋對應高回報賺錢格）
     const jRich = 4; // 11號公車入口
     const richExitTarget = base.findIndex(t => t.type === 'vault'); // 回到聚富第
-    // 外環西側：👑 富豪區獨立浮空衛星島（完全不佔用中庭！）
-    const outerOffset = radius + 12.2;
+    // 外環西側：👑 巨型天使富豪聖殿浮空島（面積放大 2.5 倍！）
+    const outerOffset = radius + 15.8;
     const richCenter = { x: -outerOffset, z: 0 };
     const richOffsets = [
-      [ 1.6,  4.2],
-      [-1.6,  2.6],
-      [-2.4,  0.0],
-      [-1.6, -2.6],
-      [ 1.6, -4.2]
+      [ 2.6,  6.2],
+      [-2.4,  3.8],
+      [-3.8,  0.0],
+      [-2.4, -3.8],
+      [ 2.6, -6.2]
     ];
     const richTiles = [
       {
@@ -894,11 +928,11 @@ window.GAME_DATA = (function () {
     // 外環東側：🔥 地獄區獨立浮空衛星島（完全不佔用中庭！）
     const hellCenter = { x: outerOffset, z: 0 };
     const hellOffsets = [
-      [-1.6, -4.2],
-      [ 1.6, -2.6],
-      [ 2.4,  0.0],
-      [ 1.6,  2.6],
-      [-1.6,  4.2]
+      [-2.6, -6.2],
+      [ 2.4, -3.8],
+      [ 3.8,  0.0],
+      [ 2.4,  3.8],
+      [-2.6,  6.2]
     ];
     const hellTiles = [
       {
@@ -947,7 +981,67 @@ window.GAME_DATA = (function () {
       tileIds: hellTiles.map(t => t.id)
     };
 
-    return [...base, ...richTiles, ...hellTiles];
+    // 4. 額外領域 C：👑 中央「黃金蛋黃區」紅線五角星內圈（10 格頂級蛋黃地塊＋4 條紅金通道！）
+    const primeStartId = N + 10;
+    const innerR = Math.max(8.8, Math.min(12.2, Number((radius * 0.43).toFixed(2))));
+    const primeDefs = [
+      { type: 'prop',        name: '💎 信義帝寶旗艦棟', price: 3200, icon: '💎', tier: 'prime', desc: '【👑黃金蛋黃區】全城最搶手的頂級豪宅，租金倍率 ×1.60！' },
+      { type: 'prop',        name: '👑 萬界黃金交易所', price: 3600, icon: '👑', tier: 'prime', desc: '【👑黃金蛋黃區】日進斗金的金融心臟，地主坐收天價過路費！' },
+      { type: 'prime_bonus', name: '💎 蛋黃區免稅紅利站', price: 0, reward: 1200, bonusItem: true, icon: '💎', desc: '【👑黃金蛋黃區・VIP紅利】領取 $1,200 免稅紅利並獲贈隨機道具 1 個！' },
+      { type: 'prop',        name: '🏯 蛋黃區・紫禁別院', price: 3500, icon: '🏯', tier: 'prime', desc: '【👑黃金蛋黃區】帝王級御用行宮，升級進化為黃金宮殿！' },
+      { type: 'prop',        name: '🎰 皇家水晶凱旋門', price: 3900, icon: '🎰', tier: 'prime', desc: '【👑黃金蛋黃區】全場最璀璨的奢華地標，踩到即刻大失血！' },
+      { type: 'prop',        name: '🚀 星際總部雙子塔', price: 4200, icon: '🚀', tier: 'prime', desc: '【👑黃金蛋黃區】跨界帝國最高總部，過路費直衝雲霄！' },
+      { type: 'prop',        name: '🥂 雲端米其林三星塔', price: 3400, icon: '🥂', tier: 'prime', desc: '【👑黃金蛋黃區】預約排到明年的頂級雲端餐廳，現金流印鈔機！' },
+      { type: 'prime_bonus', name: '✨ 蛋黃區VIP貴賓室', price: 0, reward: 1500, icon: '✨', desc: '【👑黃金蛋黃區・VIP紅利】享受貴賓禮遇，直接領取 $1,500 現金分紅！' },
+      { type: 'prop',        name: '🏦 中央黃金儲備庫', price: 4000, icon: '🏦', tier: 'prime', desc: '【👑黃金蛋黃區】掌控全島命脈的黃金金庫，極具戰略價值！' },
+      { type: 'prop',        name: '🌟 萬界帝國核心王座', price: 4600, icon: '🌟', tier: 'prime', desc: '【👑黃金蛋黃區・終極地王】全圖最高身價蛋黃地王，稱霸全場必爭之地！' }
+    ];
+
+    // 4 處主圈「👑 黃金蛋黃區」紅金快線閘口（四方位均勻分布，避開起點與天使/惡魔門）
+    const primeGateMainIds = [
+      Math.floor(N * 0.14),
+      Math.floor(N * 0.38),
+      Math.floor(N * 0.68),
+      Math.floor(N * 0.89)
+    ];
+    const primeEntryIndices = [0, 3, 5, 8]; // 對應 10 格蛋黃區內圈的四個接駁點
+
+    const primeTiles = primeDefs.map((def, i) => {
+      // 五角輪廓微弧排列（與手繪紅線五角星內圈一致！）
+      const ang = -Math.PI * 0.5 + (i / primeDefs.length) * Math.PI * 2;
+      const pentWave = 1 + 0.08 * Math.cos(ang * 5);
+      const r = innerR * pentWave;
+      const tid = primeStartId + i;
+      const nextTid = primeStartId + ((i + 1) % primeDefs.length);
+      const prevTid = primeStartId + ((i - 1 + primeDefs.length) % primeDefs.length);
+      const exitSlot = primeEntryIndices.indexOf(i);
+      return {
+        ...def,
+        id: tid,
+        group: 'prime',
+        realm: 'prime',
+        isBranch: true,
+        x: Number((Math.cos(ang) * r).toFixed(2)),
+        z: Number((Math.sin(ang) * r).toFixed(2)),
+        rotY: Number((-ang + Math.PI / 2).toFixed(3)),
+        next: [nextTid],
+        prev: [prevTid],
+        primeExitTo: exitSlot >= 0 ? primeGateMainIds[exitSlot] : null
+      };
+    });
+
+    // 在主圈 4 處閘口掛載「👑 黃金蛋黃區」入口資訊
+    primeGateMainIds.forEach((mainId, idx) => {
+      if (base[mainId] && !base[mainId].realmPortal) {
+        base[mainId].primePortal = {
+          entryTileId: primeStartId + primeEntryIndices[idx],
+          name: '👑 黃金蛋黃區（紅線內圈）',
+          fee: 250
+        };
+      }
+    });
+
+    return [...base, ...richTiles, ...hellTiles, ...primeTiles];
   }
 
   return {
