@@ -50,6 +50,11 @@ window.Board3D = (function () {
   let landmarkAnimItems = [];
   let oceanMesh = null, miniTrain = null, trainAngle = 0, billboardSprite = null, currentMapTheme = 'classic';
   let animClock = 0;
+  let tileRefreshCache = {};
+  let houseStateCache = {};
+  let lastBillboardText = '';
+  let lastVaultText = '';
+  let sharedParticleGeo = null;
 
   function init(canvasEl, onTileClick) {
     onTileClickCb = onTileClick;
@@ -359,6 +364,10 @@ window.Board3D = (function () {
     tileMeshes = [];
     houseMeshes = {};
     landmarkMeshes = {};
+    tileRefreshCache = {};
+    houseStateCache = {};
+    lastBillboardText = '';
+    lastVaultText = '';
     ownerFlagMeshes = {};
     breadMeshes = {};
     poopMeshes = {};
@@ -752,12 +761,18 @@ window.Board3D = (function () {
     const tile = mapTiles[tileId];
     if (!mesh || !tile) return;
 
+    const cacheKey = `${ownerColor || ''}|${ownerName || ''}|${level || 0}|${customImgUrl ? 'img' : ''}`;
+    if (tileRefreshCache[tileId] === cacheKey) return;
+    tileRefreshCache[tileId] = cacheKey;
+
     updateOwnerFlag(tileId, ownerColor, ownerName, level);
 
     const apply = (imgObj) => {
+      const oldMap = mesh.material[2].map;
       const tex = makeTileTexture(tile, ownerColor, imgObj, ownerName, level);
       mesh.material[2].map = tex;
       mesh.material[2].needsUpdate = true;
+      if (oldMap) oldMap.dispose();
     };
 
     if (customImgUrl) {
@@ -1878,76 +1893,193 @@ window.Board3D = (function () {
     return g;
   }
 
-  // 方案 B：後方專屬 3D 地標「動態升級進化」（地塊表面 100% 零遮擋！）
-  function createEvolutionPedestal(level, ownerColor) {
+  // 判斷地塊原模型的建築風格類別（8 大專屬進化路線）
+  function getTileArchStyle(tile) {
+    const n = (tile && tile.name) || '';
+    if (n.includes('阿嬤') || n.includes('早餐') || n.includes('豆漿') || n.includes('鹽酥雞') ||
+        n.includes('手搖飲') || n.includes('拉麵') || n.includes('宵夜') || n.includes('酒館') || n.includes('貓咪')) {
+      return 'food';       // 🍜 夜市／日式美食燈籠樓
+    }
+    if (n.includes('公園') || n.includes('史萊姆') || n.includes('韭菜') || n.includes('溫泉') || n.includes('熱氣球')) {
+      return 'nature';     // 🌿 空中花園生態溫室塔
+    }
+    if (n.includes('網咖') || n.includes('算力') || n.includes('量子') || n.includes('夜總會') ||
+        n.includes('元宇宙') || n.includes('外星人') || n.includes('秘密基地') || n.includes('霸主')) {
+      return 'cyber';      // 🌆 賽博全息霓虹塔
+    }
+    if (n.includes('魔王') || n.includes('百慕達') || n.includes('水晶')) {
+      return 'dark';       // 🏰 哥德暗黑尖塔堡壘
+    }
+    if (n.includes('渡劫') || n.includes('算命') || n.includes('御劍') || n.includes('靈石') || n.includes('天宮')) {
+      return 'xianxia';    // 🏯 多層飛簷修仙寶塔
+    }
+    if (n.includes('遊艇') || n.includes('亞特蘭提斯')) {
+      return 'ocean';      // 🌊 碧海白玉水晶宮
+    }
+    if (n.includes('賭場') || n.includes('歌劇院') || n.includes('自由塔') || n.includes('創世神殿') || n.includes('總壇')) {
+      return 'imperial';   // 👑 黃金穹頂帝王殿
+    }
+    return 'commercial';   // 🏢 現代玻璃帷幕摩天樓
+  }
+
+  // 依照地塊原始主題量身打造高等級進化建築基座（Lv.1 → Lv.5 各風格截然不同！）
+  function createThemedEvolutionBase(tile, level, ownerColor) {
+    const style = getTileArchStyle(tile);
     const g = new THREE.Group();
     const col = new THREE.Color(ownerColor || '#f7c957');
     const ownerMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.25 });
-    const wallMat = new THREE.MeshStandardMaterial({ color: level >= 5 ? 0x1e293b : 0xf8f3e6, roughness: 0.45 });
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.78, roughness: 0.2 });
-    const winGlow = new THREE.MeshStandardMaterial({ color: 0xffeaa7, emissive: 0xfdcb6e, emissiveIntensity: 0.85 });
+    const warmWin = new THREE.MeshStandardMaterial({ color: 0xffeaa7, emissive: 0xfdcb6e, emissiveIntensity: 0.85 });
 
-    const towerH = [0, 0.55, 1.15, 1.85, 2.6, 3.45][Math.min(5, level)] || 0.55;
-    const baseW = 2.0 + level * 0.14;
-    const baseD = 1.75 + level * 0.12;
+    const towerH = [0, 0.65, 1.35, 2.1, 2.9, 3.75][Math.min(5, level)] || 0.65;
+    const floors = Math.min(5, level);
 
-    // 1. 地主專屬代表色發光領地環（環繞後方建築底部）
+    // 底部地主代表色發光領地環
     const auraRing = new THREE.Mesh(
-      new THREE.TorusGeometry(Math.max(baseW, baseD) * 0.72, 0.09, 8, 24),
+      new THREE.TorusGeometry(1.55 + level * 0.08, 0.09, 8, 24),
       new THREE.MeshBasicMaterial({ color: col })
     );
     auraRing.rotation.x = Math.PI / 2;
     auraRing.position.y = 0.08;
     g.add(auraRing);
 
-    // 2. 逐級加高的豪華建築樓層基座
-    const body = new THREE.Mesh(new THREE.BoxGeometry(baseW, towerH, baseD), wallMat);
-    body.position.y = towerH / 2;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    g.add(body);
-
-    // 3. 樓層間地主代表色飾條與鎏金頂緣
-    const floors = Math.min(5, level);
-    for (let fl = 0; fl < floors; fl++) {
-      const fy = (fl + 0.5) * (towerH / floors);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(baseW + 0.1, 0.09, baseD + 0.1), fl === floors - 1 ? goldMat : ownerMat);
-      band.position.y = (fl + 1) * (towerH / floors) - 0.04;
-      g.add(band);
-
-      // 正面與兩側發光窗戶陣列（Lv.2 起點亮繁華夜景！）
-      if (level >= 2) {
-        const winCols = level >= 4 ? [-0.6, 0, 0.6] : [-0.42, 0.42];
-        winCols.forEach(wx => {
-          const wFront = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.06), winGlow);
-          wFront.position.set(wx, fy, baseD / 2 + 0.02);
-          g.add(wFront);
+    if (style === 'food') {
+      // 🍜 夜市／日式美食燈籠樓：暖木多層茶樓＋紅色飛簷＋每層垂掛發光紅燈籠
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x8d4e24, roughness: 0.7 });
+      const eaveMat = new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.5 });
+      const lanternMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
+      const stepH = towerH / floors;
+      for (let fl = 0; fl < floors; fl++) {
+        const w = 2.25 - fl * 0.14;
+        const d = 1.95 - fl * 0.12;
+        const y = fl * stepH + stepH / 2;
+        const floorBox = new THREE.Mesh(new THREE.BoxGeometry(w, stepH * 0.86, d), woodMat);
+        floorBox.position.y = y; g.add(floorBox);
+        const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.38, 0.12, d + 0.38), fl === floors - 1 ? goldMat : eaveMat);
+        eave.position.y = (fl + 1) * stepH - 0.04; g.add(eave);
+        [-w / 2 - 0.1, w / 2 + 0.1].forEach(lx => {
+          const lan = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), lanternMat);
+          lan.position.set(lx, (fl + 1) * stepH - 0.18, d / 2 + 0.1);
+          g.add(lan);
+        });
+      }
+    } else if (style === 'nature') {
+      // 🌿 空中花園生態溫室塔：階梯圓弧石台＋翠綠草皮陽台＋發光水晶水瀑
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8 });
+      const grassMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71, roughness: 0.7 });
+      const stepH = towerH / floors;
+      for (let fl = 0; fl < floors; fl++) {
+        const r = 1.38 - fl * 0.1;
+        const y = fl * stepH + stepH / 2;
+        const tier = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.08, stepH * 0.84, 12), stoneMat);
+        tier.position.y = y; g.add(tier);
+        const lawn = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.14, r + 0.14, 0.11, 12), grassMat);
+        lawn.position.y = (fl + 1) * stepH - 0.05; g.add(lawn);
+      }
+      const waterfall = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38, towerH, 0.12),
+        new THREE.MeshBasicMaterial({ color: 0x48dbfb, transparent: true, opacity: 0.85 })
+      );
+      waterfall.position.set(0, towerH / 2, 1.25);
+      g.add(waterfall);
+    } else if (style === 'cyber') {
+      // 🌆 賽博全息霓虹塔：黑曜金屬六角核心＋每層發光青/粉霓虹環＋雷射光柱
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.75, roughness: 0.25 });
+      const neonPink = new THREE.MeshBasicMaterial({ color: 0xff4da6 });
+      const neonCyan = new THREE.MeshBasicMaterial({ color: 0x00f5d4 });
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.32, towerH, 6), darkMetal);
+      core.position.y = towerH / 2; g.add(core);
+      for (let fl = 0; fl < floors; fl++) {
+        const ry = (fl + 0.8) * (towerH / floors);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.28 - fl * 0.04, 0.07, 8, 6), fl % 2 === 0 ? neonCyan : neonPink);
+        ring.rotation.x = Math.PI / 2; ring.position.y = ry; g.add(ring);
+      }
+      if (level >= 3) {
+        [[-1.25, 0], [1.25, 0]].forEach(([px, pz]) => {
+          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, towerH + 0.3, 8), neonCyan);
+          pillar.position.set(px, (towerH + 0.3) / 2, pz); g.add(pillar);
+        });
+      }
+    } else if (style === 'dark') {
+      // 🏰 哥德暗黑尖塔堡壘：暗紫石牆＋發光紫紅符文窗＋四角黑曜尖塔
+      const darkStone = new THREE.MeshStandardMaterial({ color: 0x2c1638, roughness: 0.85 });
+      const runeMat = new THREE.MeshBasicMaterial({ color: 0xa29bfe });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.15, towerH, 1.9), darkStone);
+      body.position.y = towerH / 2; g.add(body);
+      for (let fl = 0; fl < floors; fl++) {
+        const fy = (fl + 0.5) * (towerH / floors);
+        [-0.5, 0.5].forEach(wx => {
+          const rw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.08), runeMat);
+          rw.position.set(wx, fy, 0.97); g.add(rw);
+        });
+      }
+      [[-1.1, -0.95], [1.1, -0.95], [-1.1, 0.95], [1.1, 0.95]].forEach(([sx, sz]) => {
+        const spire = new THREE.Mesh(new THREE.ConeGeometry(0.24, towerH + 0.9, 6), darkStone);
+        spire.position.set(sx, (towerH + 0.9) / 2, sz); g.add(spire);
+      });
+    } else if (style === 'xianxia') {
+      // 🏯 多層飛簷修仙寶塔：八角朱紅白壁寶塔＋層層鎏金飛簷
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xfff3db, roughness: 0.5 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.55, roughness: 0.3 });
+      const stepH = towerH / floors;
+      for (let fl = 0; fl < floors; fl++) {
+        const r = 1.32 - fl * 0.11;
+        const y = fl * stepH + stepH / 2;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r, stepH * 0.78, 8), wallMat);
+        body.position.y = y; g.add(body);
+        const eave = new THREE.Mesh(new THREE.ConeGeometry(r + 0.32, 0.32, 8), fl === floors - 1 ? goldMat : roofMat);
+        eave.position.y = (fl + 1) * stepH - 0.06; g.add(eave);
+      }
+    } else if (style === 'ocean') {
+      // 🌊 碧海白玉水晶宮：白玉圓弧露台＋發光碧藍海波環
+      const pearlMat = new THREE.MeshStandardMaterial({ color: 0xf0fdfa, roughness: 0.3 });
+      const aquaGlow = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const stepH = towerH / floors;
+      for (let fl = 0; fl < floors; fl++) {
+        const r = 1.36 - fl * 0.09;
+        const y = fl * stepH + stepH / 2;
+        const deck = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.06, stepH * 0.84, 16), pearlMat);
+        deck.position.y = y; g.add(deck);
+        const wave = new THREE.Mesh(new THREE.TorusGeometry(r + 0.06, 0.06, 8, 24), aquaGlow);
+        wave.rotation.x = Math.PI / 2; wave.position.y = (fl + 1) * stepH - 0.05; g.add(wave);
+      }
+    } else if (style === 'imperial') {
+      // 👑 黃金穹頂帝王殿：純白大理石＋四面羅馬金柱廊＋純金壓頂
+      const marble = new THREE.MeshStandardMaterial({ color: 0xfffdf5, roughness: 0.3 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, towerH, 2.05), marble);
+      body.position.y = towerH / 2; g.add(body);
+      const topCornice = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.18, 2.3), goldMat);
+      topCornice.position.y = towerH - 0.05; g.add(topCornice);
+      [[-1.12, 1.0], [-0.38, 1.0], [0.38, 1.0], [1.12, 1.0], [-1.12, -1.0], [1.12, -1.0]].forEach(([cx, cz]) => {
+        const colM = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, towerH, 10), goldMat);
+        colM.position.set(cx, towerH / 2, cz); g.add(colM);
+      });
+    } else {
+      // 🏢 現代玻璃帷幕摩天樓：藍灰反光玻璃大樓＋每層暖金窗戶＋地主色頂框
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.65, roughness: 0.2 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.1 + level * 0.08, towerH, 1.85 + level * 0.06), glassMat);
+      body.position.y = towerH / 2; g.add(body);
+      const stepH = towerH / floors;
+      for (let fl = 0; fl < floors; fl++) {
+        const fy = fl * stepH + stepH * 0.5;
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(2.2 + level * 0.08, 0.08, 1.95 + level * 0.06), fl === floors - 1 ? goldMat : ownerMat);
+        trim.position.y = (fl + 1) * stepH - 0.04; g.add(trim);
+        [-0.6, 0, 0.6].forEach(wx => {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.06), warmWin);
+          w.position.set(wx, fy, (1.85 + level * 0.06) / 2 + 0.02); g.add(w);
         });
       }
     }
 
-    // 4. Lv.3 起四角加裝立體金柱／尖塔
-    if (level >= 3) {
-      const px = baseW / 2 + 0.04;
-      const pz = baseD / 2 + 0.04;
-      [[-px, -pz], [px, -pz], [-px, pz], [px, pz]].forEach(([cx, cz]) => {
-        const colMesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.09, 0.11, towerH + 0.25, 8),
-          level >= 5 ? goldMat : ownerMat
-        );
-        colMesh.position.set(cx, (towerH + 0.25) / 2, cz);
-        g.add(colMesh);
-      });
-    }
-
-    // 5. Lv.5 滿級專屬：懸浮旋轉黃金帝王光環！
+    // Lv.5 滿級專屬：依風格配色的懸浮旋轉帝王光環！
     if (level >= 5) {
+      const haloColor = style === 'cyber' ? 0x00f5d4 : (style === 'dark' ? 0xa29bfe : (style === 'ocean' ? 0x22d3ee : 0xffd700));
       const crownRing = new THREE.Mesh(
-        new THREE.TorusGeometry(1.55, 0.11, 10, 28),
-        new THREE.MeshBasicMaterial({ color: 0xffd700 })
+        new THREE.TorusGeometry(1.65, 0.11, 10, 28),
+        new THREE.MeshBasicMaterial({ color: haloColor })
       );
       crownRing.rotation.x = Math.PI / 2;
-      crownRing.position.y = towerH + 2.6;
+      crownRing.position.y = towerH + 2.55;
       g.add(crownRing);
       g.userData.crownRing = crownRing;
     }
@@ -1957,12 +2089,17 @@ window.Board3D = (function () {
   }
 
   function updateHouse(tileId, level, ownerColor, isDemolish = false) {
+    const cacheKey = `${level || 0}|${ownerColor || ''}`;
+    if (!isDemolish && houseStateCache[tileId] === cacheKey) return;
+    houseStateCache[tileId] = cacheKey;
+
     if (houseMeshes[tileId]) {
       boardGroup.remove(houseMeshes[tileId]);
       delete houseMeshes[tileId];
     }
 
     const lm = landmarkMeshes[tileId];
+    const tile = mapTiles[tileId];
     if (!lm) return;
 
     const basePos = lm.userData.basePos || lm.position.clone();
@@ -1972,21 +2109,19 @@ window.Board3D = (function () {
       return;
     }
 
-    // 在後方專屬地標原位建立升級樓層基座，並將原專屬地標「抬升並等比例放大」立於頂端！
-    const pedestal = createEvolutionPedestal(level, ownerColor);
-    const towerH = pedestal.userData.towerH || 0.6;
-    const targetScale = 1 + level * 0.11; // Lv.1: 1.11x -> Lv.5: 1.55x
+    const pedestal = createThemedEvolutionBase(tile, level, ownerColor);
+    const towerH = pedestal.userData.towerH || 0.65;
+    const targetScale = 1 + level * 0.10;
 
     pedestal.position.set(basePos.x, 0, basePos.z);
     pedestal.rotation.y = lm.userData.baseRotY || 0;
     boardGroup.add(pedestal);
     houseMeshes[tileId] = pedestal;
 
-    // 動態進化成長動畫（建築基座從地面長高＋原專屬地標同步升空進化！）
     const fromY = lm.position.y;
     const fromScale = lm.scale.x;
     runningAnimations.push({
-      t: 0, dur: 0.52,
+      t: 0, dur: 0.48,
       update(k) {
         const ease = 1 - Math.pow(1 - k, 3);
         if (isDemolish) {
@@ -1996,7 +2131,7 @@ window.Board3D = (function () {
           lm.scale.setScalar(THREE.MathUtils.lerp(fromScale, targetScale, ease));
         } else {
           pedestal.scale.set(1, Math.max(0.05, ease), 1);
-          const pop = Math.sin(k * Math.PI) * 0.25;
+          const pop = Math.sin(k * Math.PI) * 0.22;
           lm.position.set(basePos.x, THREE.MathUtils.lerp(fromY, towerH, ease) + pop, basePos.z);
           lm.scale.setScalar(THREE.MathUtils.lerp(fromScale, targetScale, ease));
         }
@@ -2009,7 +2144,7 @@ window.Board3D = (function () {
       }
     });
 
-    spawnParticles(new THREE.Vector3(basePos.x, towerH + 1.2, basePos.z), isDemolish ? 0xe74c3c : 0xffd700, 18);
+    spawnParticles(new THREE.Vector3(basePos.x, towerH + 1.2, basePos.z), isDemolish ? 0xe74c3c : 0xffd700, 14);
   }
 
   // 掉落 3D 扁麵包道具
@@ -2092,14 +2227,25 @@ window.Board3D = (function () {
   function updateBillboard(vaultStr, leaderName) {
     if (billboardSprite) {
       const txt = `🏯 聚富第獎池 ${vaultStr}｜👑 首富：${leaderName || '爭奪中'}`;
-      const sp = makeTextSprite(txt, '#ffe58f', '#141e38');
-      billboardSprite.material.map = sp.material.map;
-      billboardSprite.material.needsUpdate = true;
+      if (txt !== lastBillboardText) {
+        lastBillboardText = txt;
+        const oldMap = billboardSprite.material.map;
+        const sp = makeTextSprite(txt, '#ffe58f', '#141e38');
+        billboardSprite.material.map = sp.material.map;
+        billboardSprite.material.needsUpdate = true;
+        if (oldMap) oldMap.dispose();
+      }
     }
     if (vaultCounterSprite) {
-      const spV = makeTextSprite(`💰 當前獎池：${vaultStr}`, '#ffe58f', '#b8251e');
-      vaultCounterSprite.material.map = spV.material.map;
-      vaultCounterSprite.material.needsUpdate = true;
+      const vTxt = `💰 當前獎池：${vaultStr}`;
+      if (vTxt !== lastVaultText) {
+        lastVaultText = vTxt;
+        const oldV = vaultCounterSprite.material.map;
+        const spV = makeTextSprite(vTxt, '#ffe58f', '#b8251e');
+        vaultCounterSprite.material.map = spV.material.map;
+        vaultCounterSprite.material.needsUpdate = true;
+        if (oldV) oldV.dispose();
+      }
     }
   }
 
@@ -2427,8 +2573,9 @@ window.Board3D = (function () {
         runningAnimations.push({
           t: 0, dur: 0.48 * animSpeedMul,
           update(k) {
-            obj.position.lerpVectors(start, end, k);
-            obj.position.y = end.y + Math.sin(k * Math.PI) * 1.15;
+            const smooth = k * k * (3 - 2 * k);
+            obj.position.lerpVectors(start, end, smooth);
+            obj.position.y = end.y + Math.sin(smooth * Math.PI) * 1.15;
           },
           done() {
             obj.position.copy(end);
