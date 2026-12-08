@@ -3212,6 +3212,8 @@ window.Board3D = (function () {
       function actorAvSafe(url) { return String(url || '').replace(/"/g, '&quot;'); }
 
       if (spot) {
+        const bf = document.getElementById('broadcast-feed');
+        if (bf) bf.innerHTML = '';
         spot.classList.remove('hidden', 'fade-out');
         spot.innerHTML = `
           <div class="ds-actor">${actorAv}<span>${actorName} 正在擲骰...</span></div>
@@ -3980,19 +3982,63 @@ window.Board3D = (function () {
     lowPitch = !lowPitch;
     camPolar = lowPitch ? 1.18 : getDefaultPolar();
   }
-  // 🎬 開局 3D 電影環繞運鏡（從高空俯衝環繞星環至全景視角，手動拖曳立刻交回控制權）
+  // 🎬 開局 3D 電影環繞運鏡（2.1 秒高空 150° 環繞俯衝＋開局徽章，回傳 Promise 等播完才開骰！）
   function playIntroFlyover() {
-    if (powerSave) return;
-    userCameraHoldUntil = 0;
-    userControllingCam = false;
-    const fitD = computeFitDist();
-    const defP = getDefaultPolar();
-    camAzimuth = -0.95;
-    camPolar = 0.42;
-    camDist = fitD * 1.38;
-    targetGoal.set(0, 0, 0);
-    camTarget.set(0, 2.5, 0);
-    camGoals = { azimuth: 0, polar: defP, dist: fitD };
+    return new Promise((resolve) => {
+      if (powerSave) { resolve(); return; }
+      userCameraHoldUntil = 0;
+      userControllingCam = false;
+      camGoals = null;
+      const fitD = computeFitDist();
+      const defP = getDefaultPolar();
+      const startAz = -2.4;
+      const endAz = 0;
+      const startPolar = 0.36;
+      const startDist = fitD * 1.55;
+
+      spawn2DCenterEmblem('👑', '萬界大富豪 3D・對局開始！', 'linear-gradient(135deg,#fbbf24,#2563eb)');
+
+      runningAnimations.push({
+        t: 0, dur: 2.1,
+        update(k) {
+          if (userControllingCam) {
+            this.t = this.dur;
+            return;
+          }
+          const ease = 1 - Math.pow(1 - k, 3);
+          camAzimuth = startAz + (endAz - startAz) * ease;
+          camPolar = startPolar + (defP - startPolar) * ease;
+          camDist = startDist + (fitD - startDist) * ease;
+          camTarget.set(0, (1 - ease) * 3.5, 0);
+          targetGoal.set(0, 0, 0);
+        },
+        done() {
+          if (!userControllingCam) {
+            camAzimuth = endAz;
+            camPolar = defP;
+            camDist = fitD;
+            camTarget.set(0, 0, 0);
+            targetGoal.set(0, 0, 0);
+          }
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 等待場上所有 3D 動畫（蓋房、飄字、粒子等）完全播完，最多等 maxWaitMs 防卡死
+  function waitForAnimations(maxWaitMs = 2200) {
+    return new Promise((resolve) => {
+      const start = Date.now();
+      const check = () => {
+        if (runningAnimations.length === 0 || Date.now() - start >= maxWaitMs) {
+          resolve();
+        } else {
+          setTimeout(check, 80);
+        }
+      };
+      check();
+    });
   }
 
   function resetCamera() {

@@ -29,6 +29,7 @@ window.Game = (function () {
   let gameSessionId = 0;
   let turnTimeLeft = 0;
   let isBusy = false;
+  let turnEnding = false;
   let latestRoomMembers = [];
   let latestRoomBots = [];
   let lastRemoteUpdatedAt = 0;
@@ -325,6 +326,11 @@ window.Game = (function () {
       card.classList.add('fade-out');
       setTimeout(() => card.remove(), 450);
     }, stayMs);
+  }
+
+  function clearBroadcastFeed() {
+    const box = $('broadcast-feed');
+    if (box) box.innerHTML = '';
   }
 
   function pushBroadcast(icon, title, detail = '', tone = 'info', amount = null, localOnly = false) {
@@ -1167,6 +1173,7 @@ window.Game = (function () {
     clearAllGameTimers();
     devBotEnabled = false;
     isBusy = false;
+    turnEnding = false;
     SFX.ensureBgmStarted();
     SFX.fanfare();
     let src = lobbyPlayers;
@@ -1194,12 +1201,22 @@ window.Game = (function () {
     enterGameScreen();
     renderHUD();
     syncCloud();
-    // 回合結束前保留 1 秒緩衝，並綁定對局序號防止結束後誤觸發！
+    // 完整播完 2.1 秒開局 3D 電影環繞運鏡後，才正式開始第 1 回合！
     const sId = gameSessionId;
-    clearTimeout(endTurnTimerId);
-    endTurnTimerId = setTimeout(() => {
-      if (state && !state.finished && sId === gameSessionId) startTurn();
-    }, Math.round(2200 * Board3D.getAnimSpeed()));
+    isBusy = true;
+    const runFirstTurn = () => {
+      if (state && !state.finished && sId === gameSessionId) {
+        isBusy = false;
+        startTurn();
+      }
+    };
+    if (Board3D.playIntroFlyover) {
+      Board3D.playIntroFlyover().then(() => {
+        endTurnTimerId = setTimeout(runFirstTurn, 350);
+      });
+    } else {
+      endTurnTimerId = setTimeout(runFirstTurn, 800);
+    }
   }
 
   function enterGameScreen() {
@@ -1212,7 +1229,6 @@ window.Game = (function () {
     Board3D.setWeather('clear');
     if (SFX.setBgmTheme) SFX.setBgmTheme(state.mapTheme || 'classic');
     if (SFX.setBgmTempo) SFX.setBgmTempo(250);
-    if (Board3D.playIntroFlyover) Board3D.playIntroFlyover();
     rebuildAll3DState();
     renderHUD();
   }
@@ -1262,6 +1278,7 @@ window.Game = (function () {
     if (state) state.finished = true;
     clearAllGameTimers();
     isBusy = false;
+    turnEnding = false;
     closeModal();
     $('drawer-overlay').classList.add('hidden');
     $('pass-overlay').classList.add('hidden');
@@ -1297,7 +1314,6 @@ window.Game = (function () {
     Board3D.setWeather('clear');
     if (SFX.setBgmTheme) SFX.setBgmTheme(state.mapTheme || 'classic');
     if (SFX.setBgmTempo) SFX.setBgmTempo(250);
-    if (Board3D.playIntroFlyover) Board3D.playIntroFlyover();
     $('lobby-screen').classList.remove('hidden');
     updateHostLobbyPermissions();
     Board3D.showBanner('🏠 已結束遊戲並返回大廳');
@@ -1475,6 +1491,7 @@ window.Game = (function () {
     if (!state || state.finished) return;
     clearAllGameTimers();
     isBusy = false;
+    turnEnding = false;
 
     // 檢查淘汰制勝利
     const alive = state.players.filter(p => !p.bankrupt);
@@ -3310,8 +3327,23 @@ window.Game = (function () {
   }
 
   // ========== 回合結束與世界線 ==========
-  function endTurn() {
-    if (!state || state.finished) return;
+  async function endTurn() {
+    if (!state || state.finished || turnEnding) return;
+    turnEnding = true;
+    isBusy = true;
+    clearAllGameTimers();
+    closeModal();
+    const mySession = gameSessionId;
+
+    // 嚴格等待當前玩家的所有 3D 動畫（蓋房、飄字、特效）完全播完，再進行回合交棒！
+    if (Board3D.waitForAnimations) {
+      await Board3D.waitForAnimations(2200);
+    }
+    if (!state || state.finished || mySession !== gameSessionId) {
+      turnEnding = false;
+      return;
+    }
+
     const p = state.players[state.turnIndex];
     if (p.noPantsTurns > 0) p.noPantsTurns--;
     if (p.trashShieldTurns > 0) p.trashShieldTurns--;
@@ -3394,7 +3426,16 @@ window.Game = (function () {
     }
 
     syncCloud();
-    startTurn();
+    renderHUD();
+    const sId = gameSessionId;
+    clearTimeout(endTurnTimerId);
+    endTurnTimerId = setTimeout(() => {
+      if (state && !state.finished && sId === gameSessionId) {
+        clearBroadcastFeed();
+        turnEnding = false;
+        startTurn();
+      }
+    }, Math.round(1450 * Board3D.getAnimSpeed()));
   }
 
   // ========== 結算稱號牆 ==========
@@ -3402,6 +3443,7 @@ window.Game = (function () {
     if (!state) return;
     gameSessionId++;
     state.finished = true;
+    turnEnding = false;
     devBotEnabled = false;
     isBusy = true;
     clearAllGameTimers();
