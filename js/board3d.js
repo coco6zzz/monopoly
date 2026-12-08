@@ -705,7 +705,146 @@ window.Board3D = (function () {
     lampLights = [];
     treeAuraParticles = [];
 
-    // 4. 移除黑色大地毯！改在翠綠中庭草坪上直接繪製「透明底高對比鎏金大字」介紹＋紅金蛋黃區通道！
+    // 4. 皇家中央公園 ＋ 象牙大理石鎏金蛋黃大道（徹底重製高質感中庭美術！）
+    const marbleRoadMat = new THREE.MeshStandardMaterial({ color: 0xf4ede0, roughness: 0.55, metalness: 0.08 });
+    const champagneGoldMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.68, roughness: 0.28 });
+    const royalBurgundyMat = new THREE.MeshStandardMaterial({ color: 0x8c233a, roughness: 0.6 });
+    const parkLawnMat = new THREE.MeshStandardMaterial({ color: 0x2d9c64, roughness: 0.9 });
+
+    // 4a. 柔和層次綠地圓環（打破單調平面綠，營造皇家庭園層次感）
+    const innerR = Math.max(8.8, Math.min(12.2, Number((ringRadius * 0.43).toFixed(2))));
+    const parkRing = new THREE.Mesh(
+      new THREE.RingGeometry(innerR + 2.4, ringRadius - 2.6, 48),
+      parkLawnMat
+    );
+    parkRing.rotation.x = -Math.PI / 2;
+    parkRing.position.y = -0.15;
+    parkRing.receiveShadow = true;
+    boardGroup.add(parkRing);
+
+    // 4b. 中央發財樹與雙牌庫「雙層白玉圓形廣場」
+    const centerPlazaOuter = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.2, 7.5, 0.22, 40),
+      marbleRoadMat
+    );
+    centerPlazaOuter.position.y = -0.09;
+    centerPlazaOuter.receiveShadow = true;
+    boardGroup.add(centerPlazaOuter);
+
+    const centerPlazaTrim = new THREE.Mesh(
+      new THREE.TorusGeometry(7.35, 0.14, 8, 44),
+      champagneGoldMat
+    );
+    centerPlazaTrim.rotation.x = Math.PI / 2;
+    centerPlazaTrim.position.y = 0.03;
+    boardGroup.add(centerPlazaTrim);
+
+    // 4c. 黃金蛋黃區「一體成形大理石鎏金環形大道」（10 塊蛋黃地穩穩坐落在豪華大道上！）
+    const primeTilesList = tiles.filter(t => t.realm === 'prime');
+    if (primeTilesList.length >= 2) {
+      const promenadeRing = new THREE.Mesh(
+        new THREE.RingGeometry(innerR - 1.85, innerR + 1.95, 48),
+        marbleRoadMat
+      );
+      promenadeRing.rotation.x = -Math.PI / 2;
+      promenadeRing.position.y = -0.11;
+      promenadeRing.receiveShadow = true;
+      boardGroup.add(promenadeRing);
+
+      // 內外雙層香檳金護邊＋低調皇家酒紅中軸線
+      [innerR - 1.85, innerR + 1.95].forEach(rr => {
+        const curb = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.12, 8, 48), champagneGoldMat);
+        curb.rotation.x = Math.PI / 2;
+        curb.position.y = 0.02;
+        boardGroup.add(curb);
+      });
+      const royalTrack = new THREE.Mesh(
+        new THREE.RingGeometry(innerR - 0.26, innerR + 0.26, 48),
+        royalBurgundyMat
+      );
+      royalTrack.rotation.x = -Math.PI / 2;
+      royalTrack.position.y = -0.09;
+      boardGroup.add(royalTrack);
+
+      // 4 條「主圈閘口 → 最近蛋黃地塊」象牙大理石林蔭大道（絕不穿過中庭！）
+      const buildAvenueSegment = (p1, p2) => {
+        const dx = p2.x - p1.x;
+        const dz = p2.z - p1.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.5) return;
+        const aveGroup = new THREE.Group();
+
+        // 寬闊象牙白大理石路面
+        const road = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, dist), marbleRoadMat);
+        road.position.y = -0.05;
+        road.receiveShadow = true;
+        aveGroup.add(road);
+
+        // 中央優雅細酒紅貴賓地毯條
+        const runner = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, dist), royalBurgundyMat);
+        runner.position.y = -0.04;
+        aveGroup.add(runner);
+
+        // 兩側香檳金路緣石
+        [-1.08, 1.08].forEach(ex => {
+          const edge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, dist), champagneGoldMat);
+          edge.position.set(ex, -0.03, 0);
+          aveGroup.add(edge);
+        });
+
+        // 大道中段精緻歐式香檳金拱門
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.09, 8, 22, Math.PI), champagneGoldMat);
+        arch.position.set(0, 0.1, 0);
+        aveGroup.add(arch);
+
+        aveGroup.position.set((p1.x + p2.x) / 2, 0, (p1.z + p2.z) / 2);
+        aveGroup.rotation.y = Math.atan2(dx, dz);
+        boardGroup.add(aveGroup);
+      };
+
+      tiles.forEach(t => {
+        if (t.primePortal && t.primePortal.entryTileId != null) {
+          const target = tiles.find(x => x.id === t.primePortal.entryTileId);
+          if (target) buildAvenueSegment(t, target);
+        }
+      });
+    }
+
+    // 4d. 皇家中央公園庭園造景（於 4 條大道之間的開闊草坪點綴對稱小樹叢與暖金庭園燈）
+    const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
+    const treeLeafMat1 = new THREE.MeshStandardMaterial({ color: 0x228b54, roughness: 0.8 });
+    const treeLeafMat2 = new THREE.MeshStandardMaterial({ color: 0x34b36d, roughness: 0.8 });
+    const lanternGlowMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
+    const gardenR = (innerR + ringRadius) * 0.52;
+
+    for (let gi = 0; gi < 12; gi++) {
+      const ang = (gi / 12) * Math.PI * 2 + 0.22;
+      const gx = Math.cos(ang) * gardenR;
+      const gz = Math.sin(ang) * gardenR;
+      // 避開正北與正南文字區
+      if (Math.abs(gx) < 6.5 && Math.abs(gz) > innerR + 1.5) continue;
+
+      const bush = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.65, 8), treeTrunkMat);
+      trunk.position.y = 0.25; bush.add(trunk);
+      const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.35, 8), gi % 2 === 0 ? treeLeafMat1 : treeLeafMat2);
+      foliage1.position.y = 1.05; foliage1.castShadow = true; bush.add(foliage1);
+      const foliage2 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.95, 8), treeLeafMat2);
+      foliage2.position.y = 1.65; bush.add(foliage2);
+
+      // 每隔兩棵樹配一盞暖金歐式庭園燈
+      if (gi % 2 === 0) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.35, 8), champagneGoldMat);
+        post.position.set(0.85, 0.6, 0); bush.add(post);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), lanternGlowMat);
+        bulb.position.set(0.85, 1.32, 0); bush.add(bulb);
+      }
+
+      bush.position.set(gx, -0.1, gz);
+      boardGroup.add(bush);
+    }
+
+    // 4e. 精緻香檳金石雕浮雕字體（精準置於南北開闊綠地，完全不壓線、不重疊！）
     const makeGroundTextPlane = (text, subText, widthW, heightH, zPos) => {
       const c = document.createElement('canvas');
       c.width = 1024; c.height = 256;
@@ -713,18 +852,18 @@ window.Board3D = (function () {
       ctx.clearRect(0, 0, 1024, 256);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.lineWidth = 14;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.82)';
-      ctx.fillStyle = '#fde047';
-      ctx.font = '900 108px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-      ctx.strokeText(text, 512, subText ? 105 : 128);
-      ctx.fillText(text, 512, subText ? 105 : 128);
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = 'rgba(15, 42, 30, 0.72)';
+      ctx.fillStyle = '#fef0c7';
+      ctx.font = '900 96px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      ctx.strokeText(text, 512, subText ? 102 : 128);
+      ctx.fillText(text, 512, subText ? 102 : 128);
       if (subText) {
-        ctx.lineWidth = 8;
-        ctx.fillStyle = '#fffbeb';
-        ctx.font = '900 44px "Noto Sans TC", sans-serif';
-        ctx.strokeText(subText, 512, 198);
-        ctx.fillText(subText, 512, 198);
+        ctx.lineWidth = 6;
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '800 38px "Noto Sans TC", sans-serif';
+        ctx.strokeText(subText, 512, 188);
+        ctx.fillText(subText, 512, 188);
       }
       const tex = new THREE.CanvasTexture(c);
       tex.anisotropy = 4;
@@ -733,61 +872,13 @@ window.Board3D = (function () {
         new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
       );
       m.rotation.x = -Math.PI / 2;
-      m.position.set(0, -0.14, zPos);
+      m.position.set(0, -0.12, zPos);
       return m;
     };
 
-    const titleOffsetZ = Math.max(14.5, ringRadius * 0.56);
-    boardGroup.add(makeGroundTextPlane('萬 界 大 富 豪', '👑 黃金蛋黃區・萬界帝國星環', 16.5, 4.2, -titleOffsetZ));
-    boardGroup.add(makeGroundTextPlane('MONOPOLY 3D', '🎲 長按地塊看詳情・自由探索雙域', 15.0, 3.8, titleOffsetZ));
-
-    // 4b. 繪製「👑 黃金蛋黃區」紅金五角星內圈軌道 ＋ 4 條連接主圈的紅金專線橋樑！
-    const primeTilesList = tiles.filter(t => t.realm === 'prime');
-    if (primeTilesList.length >= 2) {
-      const roadMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, emissive: 0x9f1239, emissiveIntensity: 0.45, roughness: 0.4 });
-      const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.72, roughness: 0.25 });
-
-      const buildRoadSegment = (p1, p2, width = 0.58) => {
-        const dx = p2.x - p1.x;
-        const dz = p2.z - p1.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 0.1) return;
-        const segGroup = new THREE.Group();
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(width, 0.14, dist), roadMat);
-        strip.position.y = 0.04;
-        segGroup.add(strip);
-        [-width * 0.55, width * 0.55].forEach(ex => {
-          const edge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.16, dist), goldTrimMat);
-          edge.position.set(ex, 0.05, 0);
-          segGroup.add(edge);
-        });
-        segGroup.position.set((p1.x + p2.x) / 2, 0, (p1.z + p2.z) / 2);
-        segGroup.rotation.y = Math.atan2(dx, dz);
-        boardGroup.add(segGroup);
-      };
-
-      // 連接蛋黃區內圈相鄰地塊（紅金五角內環）
-      for (let i = 0; i < primeTilesList.length; i++) {
-        const a = primeTilesList[i];
-        const b = primeTilesList[(i + 1) % primeTilesList.length];
-        buildRoadSegment(a, b, 0.62);
-      }
-
-      // 連接主圈 4 處閘口 → 蛋黃區 4 處接駁點（紅金快線通道！）
-      tiles.forEach(t => {
-        if (t.primePortal && t.primePortal.entryTileId != null) {
-          const target = tiles.find(x => x.id === t.primePortal.entryTileId);
-          if (target) {
-            buildRoadSegment(t, target, 0.76);
-            // 在主圈閘口放上發光紅金「👑 蛋黃快線」立柱門框
-            const gateArch = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.10, 8, 20, Math.PI), goldTrimMat);
-            gateArch.position.set((t.x + target.x) * 0.5, 0.15, (t.z + target.z) * 0.5);
-            gateArch.lookAt(target.x, 0.15, target.z);
-            boardGroup.add(gateArch);
-          }
-        }
-      });
-    }
+    const titleOffsetZ = (innerR + ringRadius) * 0.54;
+    boardGroup.add(makeGroundTextPlane('萬 界 大 富 豪', '👑 皇家中央公園・黃金蛋黃大道', 14.5, 3.6, -titleOffsetZ));
+    boardGroup.add(makeGroundTextPlane('MONOPOLY 3D', '🎲 長按地塊看詳情・自由探索雙域', 13.5, 3.4, titleOffsetZ));
 
     // 5. 繞行中央發財樹的 3D 迷你小火車
     const track = new THREE.Mesh(

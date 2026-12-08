@@ -390,8 +390,18 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v6.1.0';
+  const APP_VERSION = 'v6.2.0';
   const CHANGELOG = [
+    {
+      version: 'v6.2.0',
+      date: '2026-12-08',
+      title: '中心區美術全面重製：大理石鎏金蛋黃大道・歐式皇家中央公園造景・徹底修正穿心紅線',
+      items: [
+        '🎨 徹底重製中心區 3D 美術：移除刺眼的亮紅細線，改建為高質感「象牙白大理石＋香檳金邊框」的環形蛋黃區大理石大道與 4 條放射狀林蔭大道，並修正接駁算法（自動連接最近蛋黃地塊），徹底消除紅線橫穿中庭的雜亂感！',
+        '🌳 新增皇家中央公園造景：發財樹與雙牌庫改置於雙層大理石圓形廣場上，蛋黃區與外圈之間的綠地補上柔和草坪層次、對稱景觀樹群與暖金歐式庭園路燈，告別單調大片純綠草地！',
+        '✨ 重排中庭浮雕文字位置：將「萬界大富豪」與「MONOPOLY 3D」改為精緻香檳金石雕質感，精準置於南北開闊草坪區，絕不與任何道路或地塊重疊！'
+      ]
+    },
     {
       version: 'v6.1.0',
       date: '2026-12-08',
@@ -1030,12 +1040,25 @@ window.GAME_DATA = (function () {
       };
     });
 
-    // 在主圈 4 處閘口掛載「👑 黃金蛋黃區」入口資訊
-    primeGateMainIds.forEach((mainId, idx) => {
-      if (base[mainId] && !base[mainId].realmPortal) {
-        base[mainId].primePortal = {
-          entryTileId: primeStartId + primeEntryIndices[idx],
-          name: '👑 黃金蛋黃區（紅線內圈）',
+    // 精準幾何配對：將主圈 4 處閘口各自連接到「距離最近」的蛋黃區地塊，絕不橫穿中庭！
+    primeTiles.forEach(pt => { pt.primeExitTo = null; });
+    const usedPrimeIds = new Set();
+    primeGateMainIds.forEach((mainId) => {
+      const mTile = base[mainId];
+      if (!mTile || mTile.realmPortal) return;
+      let bestPt = null;
+      let bestDist = Infinity;
+      primeTiles.forEach(pt => {
+        if (usedPrimeIds.has(pt.id)) return;
+        const d = Math.hypot(pt.x - mTile.x, pt.z - mTile.z);
+        if (d < bestDist) { bestDist = d; bestPt = pt; }
+      });
+      if (bestPt) {
+        usedPrimeIds.add(bestPt.id);
+        bestPt.primeExitTo = mainId;
+        mTile.primePortal = {
+          entryTileId: bestPt.id,
+          name: '👑 黃金蛋黃區（皇家內環大道）',
           fee: 250
         };
       }
