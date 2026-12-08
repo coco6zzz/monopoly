@@ -1720,3 +1720,18 @@ body.device-mobile-landscape .player-dock .item-slot { min-height: 38px; font-si
    模式 3：🖥️ PC 電腦專屬介面 (body.device-pc)
    ========================================================= */
 body.device-pc .scale-ctrl-group { display: inline-flex !important; }
+
+/* v3.4.0 頭像庫刪除按鈕 */
+.avatar-lib-item {
+  position: relative;
+}
+.avatar-lib-del {
+  position: absolute;
+  top: 3px; right: 3px;
+  width: 20px; height: 20px;
+  border-radius: 50%; border: none;
+  background: rgba(239, 68, 68, 0.92); color: #fff;
+  font-size: 11px; font-weight: 900; line-height: 20px;
+  padding: 0; cursor: pointer; z-index: 3;
+}
+.avatar-lib-del:hover { transform: scale(1.12); }

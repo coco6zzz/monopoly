@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>萬界大富豪：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v3.3.0" />
+  <link rel="stylesheet" href="css/style.css?v=v3.4.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -20,11 +20,12 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v3.3.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v3.4.0</span></div>
           <h1 class="lobby-title">萬界大富豪</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
         <div class="lobby-top-actions">
+          <button id="btn-fullscreen-lobby" class="btn btn-outline btn-sm" title="切換全螢幕">⛶ 全螢幕</button>
           <button id="btn-audio-lobby" class="btn btn-outline btn-sm" title="背景音樂與音效音量">🎵 音樂</button>
           <div class="scale-ctrl-group" title="調整 UI 與字體大小">
             <button id="btn-scale-down-lobby" class="btn btn-outline btn-xs">➖</button>
@@ -191,6 +192,7 @@
           <span id="lbl-scale-game" class="scale-lbl">100%</span>
           <button id="btn-scale-up-game" class="btn btn-xs btn-outline">➕</button>
         </div>
+        <button id="btn-fullscreen-game" class="btn-icon" title="切換全螢幕">⛶</button>
         <button id="btn-theme-game" class="btn-icon" title="深淺色切換">🌙</button>
         <div class="audio-menu-wrap">
           <button id="btn-bgm-toggle" class="btn-icon" title="背景音樂開關">🎵</button>
@@ -342,11 +344,11 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v3.3.0"></script>
-  <script src="js/data.js?v=v3.3.0"></script>
-  <script src="js/audio.js?v=v3.3.0"></script>
-  <script src="js/board3d.js?v=v3.3.0"></script>
-  <script src="js/network.js?v=v3.3.0"></script>
-  <script src="js/game.js?v=v3.3.0"></script>
+  <script src="js/config.js?v=v3.4.0"></script>
+  <script src="js/data.js?v=v3.4.0"></script>
+  <script src="js/audio.js?v=v3.4.0"></script>
+  <script src="js/board3d.js?v=v3.4.0"></script>
+  <script src="js/network.js?v=v3.4.0"></script>
+  <script src="js/game.js?v=v3.4.0"></script>
 </body>
 </html>

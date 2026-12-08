@@ -273,6 +273,34 @@ window.Network = (function () {
     }
   }
 
+  async function deleteAvatarFromLibrary(key, url) {
+    // 1. 移除本機備份
+    try {
+      const localList = JSON.parse(localStorage.getItem('monopoly_avatar_lib') || '[]');
+      const filtered = localList.filter(x => x && x.url !== url);
+      localStorage.setItem('monopoly_avatar_lib', JSON.stringify(filtered));
+    } catch (e) {}
+    // 2. 移除 Firebase 雲端節點
+    if (!fb) return;
+    try {
+      if (key) {
+        await fb.set(fb.ref(fb.db, `avatarLibrary/${key}`), null);
+      } else if (url) {
+        const snap = await fb.get(fb.ref(fb.db, 'avatarLibrary'));
+        if (snap.exists()) {
+          const entries = Object.entries(snap.val() || {});
+          for (const [k, v] of entries) {
+            if (v && v.url === url) {
+              await fb.set(fb.ref(fb.db, `avatarLibrary/${k}`), null);
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('deleteAvatarFromLibrary failed:', e);
+    }
+  }
+
   async function fetchAvatarLibrary() {
     const merged = [];
     const seen = new Set();
@@ -285,7 +313,8 @@ window.Network = (function () {
       try {
         const snap = await fb.get(fb.ref(fb.db, 'avatarLibrary'));
         if (snap.exists()) {
-          Object.values(snap.val() || {})
+          Object.entries(snap.val() || {})
+            .map(([k, v]) => ({ ...(v || {}), key: k }))
             .sort((a, b) => (b.ts || 0) - (a.ts || 0))
             .forEach(pushItem);
         }
@@ -332,7 +361,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyReadyState,
-    addRoomBot, removeRoomBot, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, pushGameState, endRoom, leaveRoom, sendBarrage,
+    addRoomBot, removeRoomBot, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

@@ -63,6 +63,23 @@ window.Game = (function () {
     SFX.click();
     applyTheme(!document.body.classList.contains('dark-theme'));
   }
+  // ========== 一鍵全螢幕切換 ==========
+  function toggleFullscreen() {
+    SFX.click();
+    const docEl = document.documentElement;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (req) {
+        req.call(docEl).catch(() => Board3D.showBanner('📱 iOS Safari 請點瀏覽器「分享 → 加入主畫面」即可全螢幕遊玩！'));
+      } else {
+        Board3D.showBanner('📱 此瀏覽器不支援網頁全螢幕，建議「加入主畫面」開啟！');
+      }
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document).catch(() => {});
+    }
+  }
+
   // ========== UI 放大縮小系統（80%–140% 自由縮放） ==========
   let currentUiScale = 100;
 
@@ -127,6 +144,7 @@ window.Game = (function () {
       html += `<div style="font-size:12px;font-weight:900;margin-bottom:4px;">☁️ 玩家上傳紀錄（${cloudList.length} 張）</div>
         <div class="avatar-lib-grid">${cloudList.map((item, idx) => `
           <div class="avatar-lib-item" data-lib-idx="${idx}">
+            <button class="avatar-lib-del" data-del-idx="${idx}" title="刪除此頭像">✕</button>
             <img src="${item.url}" alt="avatar" />
             <span>${item.uploader || '玩家'}</span>
           </div>`).join('')}</div>`;
@@ -155,6 +173,17 @@ window.Game = (function () {
       { text: '關閉', cls: 'btn-outline' }
     ], true);
 
+    $('modal-body').querySelectorAll('[data-del-idx]').forEach(btn => {
+      btn.onclick = async (e) => {
+        e.stopPropagation();
+        SFX.click();
+        const item = cloudList[parseInt(btn.dataset.delIdx, 10)];
+        if (!item) return;
+        await Network.deleteAvatarFromLibrary(item.key, item.url);
+        Board3D.showBanner('🗑️ 已從線上頭像庫刪除照片！');
+        openAvatarLibraryModal(onPick);
+      };
+    });
     $('modal-body').querySelectorAll('[data-lib-idx]').forEach(el => {
       el.onclick = () => {
         const item = cloudList[parseInt(el.dataset.libIdx, 10)];
@@ -1472,6 +1501,215 @@ window.Game = (function () {
   }
 
   // ⚔️ 高額過路費「跟他拚了！」多元動態對決（隨機：硬幣翻轉 / 系統比大小 / 極速猜拳）
+  // ========== 多元動態互動對決引擎（🪙 3D硬幣翻轉 / 🎲 系統比大小 / ✊ 猜拳） ==========
+  function runInteractiveChallenge({ title, subtitle, gradient, winLabel, loseLabel, forcedMode = null }, onDone) {
+    let finished = false;
+    const safeDone = (win, summary) => {
+      if (finished) return;
+      finished = true;
+      closeModal();
+      if (onDone) onDone(win, summary);
+    };
+
+    const modes = ['coin', 'highlow', 'rps'];
+    const mode = forcedMode || modes[Math.floor(Math.random() * modes.length)];
+
+    if (mode === 'coin') {
+      const flipCoin = (pick) => {
+        if (finished) return;
+        clearModalTimer();
+        const coinEl = $('mg-coin-el');
+        const msgEl = $('mg-coin-msg');
+        $('modal-footer').innerHTML = '';
+        if (coinEl) {
+          coinEl.classList.add('spinning');
+          coinEl.innerHTML = '✨<span class="coin-3d-sub">翻轉中</span>';
+        }
+        if (msgEl) msgEl.textContent = '🪙 黃金硬幣高速翻轉中...';
+        SFX.dice();
+
+        const res = Math.random() < 0.5 ? 'heads' : 'tails';
+        const win = (pick === res);
+        setTimeout(() => {
+          if (coinEl) {
+            coinEl.classList.remove('spinning');
+            coinEl.innerHTML = res === 'heads'
+              ? '👑<span class="coin-3d-sub">正面</span>'
+              : '🦅<span class="coin-3d-sub">反面</span>';
+          }
+          if (msgEl) {
+            msgEl.innerHTML = win
+              ? `<span style="color:#2ecc71;">🎉 開出${res === 'heads' ? '正面(皇冠)' : '反面(神鷹)'}！${winLabel}</span>`
+              : `<span style="color:#ff5e5e;">😅 開出${res === 'heads' ? '正面(皇冠)' : '反面(神鷹)'}！${loseLabel}</span>`;
+          }
+          if (win) SFX.fanfare(); else SFX.pay();
+          setTimeout(() => safeDone(win, `硬幣開出${res === 'heads' ? '正面' : '反面'}`), 1150);
+        }, 1100);
+      };
+
+      openTimedModal(
+        `🪙 ${title}（硬幣正反面）`,
+        `<div class="deed-card">
+          <div class="deed-banner" style="background:${gradient};">
+            <div class="deed-banner-icon">🪙</div>
+            <div>
+              <div class="deed-banner-title">${title}</div>
+              <div class="deed-banner-sub">${subtitle}</div>
+            </div>
+          </div>
+          <div class="deed-body">
+            <div class="minigame-arena">
+              <div class="coin-3d-wrap">
+                <div id="mg-coin-el" class="coin-3d">🪙<span class="coin-3d-sub">選一面</span></div>
+              </div>
+              <div id="mg-coin-msg" style="font-size:13px;font-weight:800;text-align:center;">選擇正面或反面，點擊拋出黃金硬幣！</div>
+            </div>
+          </div>
+        </div>`,
+        [
+          { text: '👑 猜正面 (皇冠)', cls: 'btn-gold', close: false, onClick: () => flipCoin('heads') },
+          { text: '🦅 猜反面 (神鷹)', cls: 'btn-primary', close: false, onClick: () => flipCoin('tails') }
+        ],
+        25,
+        () => safeDone(false, '超時未選擇')
+      );
+      return;
+    }
+
+    if (mode === 'highlow') {
+      const diceFaces = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+      const startRoll = () => {
+        if (finished) return;
+        clearModalTimer();
+        $('modal-footer').innerHTML = '';
+        const myBox = $('mg-my-die');
+        const sysBox = $('mg-sys-die');
+        const msgEl = $('mg-hl-msg');
+        if (myBox) myBox.classList.add('shaking');
+        if (sysBox) sysBox.classList.add('shaking');
+        if (msgEl) msgEl.textContent = '🎲 雙方擲骰比大小中...';
+        SFX.dice();
+
+        setTimeout(() => {
+          const myRoll = Math.floor(Math.random() * 6) + 1;
+          const sysRoll = Math.floor(Math.random() * 6) + 1;
+          if (myBox) { myBox.classList.remove('shaking'); myBox.querySelector('.duel-big').textContent = `${diceFaces[myRoll]} ${myRoll}`; }
+          if (sysBox) { sysBox.classList.remove('shaking'); sysBox.querySelector('.duel-big').textContent = `${diceFaces[sysRoll]} ${sysRoll}`; }
+
+          if (myRoll === sysRoll) {
+            if (msgEl) msgEl.innerHTML = `<span style="color:#f39c12;">🤝 同為 ${myRoll} 點平手！立刻重擲一次！</span>`;
+            setTimeout(() => startRoll(), 900);
+            return;
+          }
+          const win = myRoll > sysRoll;
+          if (msgEl) {
+            msgEl.innerHTML = win
+              ? `<span style="color:#2ecc71;">🎉 你擲出 ${myRoll} 點大勝系統 ${sysRoll} 點！${winLabel}</span>`
+              : `<span style="color:#ff5e5e;">😱 你擲出 ${myRoll} 點輸給系統 ${sysRoll} 點！${loseLabel}</span>`;
+          }
+          if (win) SFX.fanfare(); else SFX.pay();
+          setTimeout(() => safeDone(win, `比大小 ${myRoll} vs ${sysRoll}`), 1200);
+        }, 1050);
+      };
+
+      openTimedModal(
+        `🎲 ${title}（與系統比大小）`,
+        `<div class="deed-card">
+          <div class="deed-banner" style="background:${gradient};">
+            <div class="deed-banner-icon">🎲</div>
+            <div>
+              <div class="deed-banner-title">${title}</div>
+              <div class="deed-banner-sub">${subtitle}</div>
+            </div>
+          </div>
+          <div class="deed-body">
+            <div class="minigame-arena">
+              <div class="duel-versus-row">
+                <div id="mg-my-die" class="duel-side-box"><small>你的點數</small><div class="duel-big">🎲 ?</div></div>
+                <div class="duel-vs-badge">VS</div>
+                <div id="mg-sys-die" class="duel-side-box"><small>系統點數</small><div class="duel-big">🤖 ?</div></div>
+              </div>
+              <div id="mg-hl-msg" style="font-size:13px;font-weight:800;text-align:center;">點數大者獲勝，平手自動重擲！</div>
+            </div>
+          </div>
+        </div>`,
+        [{ text: '🎲 立刻擲骰比大小！', cls: 'btn-gold', close: false, onClick: startRoll }],
+        25,
+        () => safeDone(false, '超時未擲骰')
+      );
+      return;
+    }
+
+    // Default: 'rps' 動態猜拳
+    const choices = [
+      { id: 'rock', icon: '✊', name: '石頭' },
+      { id: 'scissors', icon: '✌️', name: '剪刀' },
+      { id: 'paper', icon: '🖐️', name: '布' }
+    ];
+    let rpsLocked = false;
+    const renderRps = (noteHtml = '') => {
+      rpsLocked = false;
+      openTimedModal(
+        `✊ ${title}（極速猜拳）`,
+        `<div class="deed-card">
+          <div class="deed-banner" style="background:${gradient};">
+            <div class="deed-banner-icon">✊</div>
+            <div>
+              <div class="deed-banner-title">${title}</div>
+              <div class="deed-banner-sub">${subtitle}</div>
+            </div>
+          </div>
+          <div class="deed-body">
+            <div class="minigame-arena">
+              <div class="duel-versus-row">
+                <div id="mg-rps-me" class="duel-side-box shaking"><small>你</small><div class="duel-big">✊</div></div>
+                <div class="duel-vs-badge">VS</div>
+                <div id="mg-rps-opp" class="duel-side-box shaking"><small>對手</small><div class="duel-big">🤖</div></div>
+              </div>
+              <div id="mg-rps-msg" style="font-size:13px;font-weight:800;text-align:center;">${noteHtml || '請選擇你要出的拳，平手立刻重賽！'}</div>
+            </div>
+          </div>
+        </div>`,
+        choices.map(ch => ({
+          text: `${ch.icon} 出${ch.name}`,
+          cls: 'btn-gold',
+          close: false,
+          onClick: () => {
+            if (rpsLocked || finished) return;
+            rpsLocked = true;
+            clearModalTimer();
+            const opp = choices[Math.floor(Math.random() * 3)];
+            const meEl = $('mg-rps-me');
+            const oppEl = $('mg-rps-opp');
+            if (meEl) { meEl.classList.remove('shaking'); meEl.querySelector('.duel-big').textContent = ch.icon; }
+            if (oppEl) { oppEl.classList.remove('shaking'); oppEl.querySelector('.duel-big').textContent = opp.icon; }
+
+            if (ch.id === opp.id) {
+              SFX.click();
+              setTimeout(() => renderRps(`<span style="color:#f39c12;">🤝 同出 ${ch.icon}${ch.name} 平手！立刻再猜一次！</span>`), 600);
+              return;
+            }
+            const win = (ch.id === 'rock' && opp.id === 'scissors') ||
+                        (ch.id === 'scissors' && opp.id === 'paper') ||
+                        (ch.id === 'paper' && opp.id === 'rock');
+            $('modal-footer').innerHTML = '';
+            const msgEl = $('mg-rps-msg');
+            if (msgEl) {
+              msgEl.innerHTML = win
+                ? `<span style="color:#2ecc71;">🎉 ${ch.icon} 勝 ${opp.icon}！${winLabel}</span>`
+                : `<span style="color:#ff5e5e;">😅 ${ch.icon} 負 ${opp.icon}！${loseLabel}</span>`;
+            }
+            if (win) SFX.fanfare(); else SFX.pay();
+            setTimeout(() => safeDone(win, `${ch.icon} vs ${opp.icon}`), 1150);
+          }
+        })),
+        25,
+        () => safeDone(false, '超時未出拳')
+      );
+    };
+    renderRps();
+  }
+
   function openRpsDuelModal(p, owner, baseRent, onResult) {
     runInteractiveChallenge({
       title: `高額過路費對決：${p.name} VS ${owner.name}`,
@@ -2092,57 +2330,38 @@ window.Game = (function () {
             return;
           }
         } else if (tile.type === 'prop' && bs.level < 5 && !bs.mortgaged) {
-          // 踩回自己的地產：可不限次數連續蓋房升級直至 Lv.5（只要現金足夠）！
+          // 平衡規則：下次重新踩回自己地產，每次最多升級 1 級！
+          const nextLvl = (bs.level || 0) + 1;
+          const cost = getUpgradeCost(tile, nextLvl);
           if (p.isAI) {
-            while (bs.level < 5) {
-              const c = getUpgradeCost(tile, bs.level + 1);
-              if (p.cash >= c + 1200) upgradeTile(p, tile.id);
-              else break;
-            }
+            if (p.cash >= cost + 1200) upgradeTile(p, tile.id);
             endTurn();
             return;
           }
-          const openMultiUpgrade = () => {
-            if (!state || state.finished) return;
-            const curLv = bs.level || 0;
-            if (curLv >= 5) {
-              pushBroadcast('🏰', `${p.name} 將 ${tile.name} 蓋到滿等 Lv.5！`, '已達最高建築等級！', 'gain');
-              endTurn();
-              return;
-            }
-            const nextLvl = curLv + 1;
-            const cost = getUpgradeCost(tile, nextLvl);
-            const canAfford = p.cash >= cost;
-            const upgExtra = `<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;padding:4px 2px;">
-              <span>目前等級：Lv.${curLv} → <strong style="color:#f59e0b;">Lv.${nextLvl}</strong>（本回合不限次數連蓋）</span>
-              <span>現金：${fmt(p.cash)}</span>
-            </div>`;
-            const btns = [];
-            if (canAfford) {
-              btns.push({
-                text: `🏗️ 蓋房升級 Lv.${nextLvl} (${fmt(cost)})`,
-                cls: 'btn-gold',
-                close: false,
-                onClick: () => {
-                  upgradeTile(p, tile.id);
-                  openMultiUpgrade();
-                }
-              });
-            }
+          const canAfford = p.cash >= cost;
+          const upgExtra = `<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;padding:4px 2px;">
+            <span>升級：Lv.${bs.level || 0} → <strong style="color:#f59e0b;">Lv.${nextLvl}</strong>（每次踩回限升 1 級）</span>
+            <span>現金：${fmt(p.cash)}</span>
+          </div>`;
+          const btns = [];
+          if (canAfford) {
             btns.push({
-              text: curLv > 0 ? '✅ 完成蓋房・結束回合' : '先不蓋房',
-              cls: 'btn-outline',
-              onClick: endTurn
+              text: `🏗️ 蓋房升級 Lv.${nextLvl} (${fmt(cost)})`,
+              cls: 'btn-gold',
+              onClick: () => {
+                upgradeTile(p, tile.id);
+                endTurn();
+              }
             });
-            openTimedModal(
-              `🏗️ 回到自家領地・自由連蓋：${tile.name}`,
-              buildDeedCardHtml(tile, upgExtra),
-              btns,
-              25,
-              endTurn
-            );
-          };
-          openMultiUpgrade();
+          }
+          btns.push({ text: '先不蓋房', cls: 'btn-outline', onClick: endTurn });
+          openTimedModal(
+            `🏗️ 回到自家領地・升級 1 級：${tile.name}`,
+            buildDeedCardHtml(tile, upgExtra),
+            btns,
+            25,
+            endTurn
+          );
           return;
         }
         endTurn();
@@ -3665,6 +3884,8 @@ window.Game = (function () {
 
     // 大廳按鈕
     $('btn-theme-lobby').onclick = toggleTheme;
+    if ($('btn-fullscreen-lobby')) $('btn-fullscreen-lobby').onclick = toggleFullscreen;
+    if ($('btn-fullscreen-game')) $('btn-fullscreen-game').onclick = toggleFullscreen;
     if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
     if ($('btn-scale-down-lobby')) $('btn-scale-down-lobby').onclick = () => adjustUiScale(-10);
     if ($('btn-scale-up-lobby')) $('btn-scale-up-lobby').onclick = () => adjustUiScale(10);
@@ -3953,6 +4174,7 @@ window.Game = (function () {
             applyDeviceMode(next, true);
           }
         },
+        { text: '⛶ 切換全螢幕顯示', cls: 'btn-outline', onClick: toggleFullscreen },
         { text: '🌙 切換深色／淺色主題', cls: 'btn-outline', onClick: toggleTheme },
         { text: '🎵 音樂與音效音量', cls: 'btn-outline', onClick: openAudioSettingsModal },
         {
