@@ -3405,79 +3405,117 @@ window.Board3D = (function () {
     setTimeout(() => stage.remove(), 1950);
   }
 
+  // 全 28 種道具專屬 3D+2D 動畫（回傳 Promise，確保動畫播完再交棒，全體玩家同步！）
   function playItemFX(itemId, actorName, targetName, tileId = 0) {
-    const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
-    if (!it) return;
-    const cap = targetName ? `${actorName} 對 ${targetName} 使出【${it.name}】！` : `${actorName} 啟動【${it.name}】！`;
-    const styleMap = {
-      pigeon:   { flash: 'rgba(255,234,167,0.5)', burst: '🕊️', col: 0xffeaa7 },
-      glasses:  { flash: 'rgba(116,185,255,0.45)', burst: '👓', col: 0x74b9ff },
-      agenda:   { flash: 'rgba(241,196,15,0.5)', burst: '👑', col: 0xf1c40f },
-      fingers:  { flash: 'rgba(231,76,60,0.55)', burst: '💥', col: 0xe74c3c },
-      iphone6:  { flash: 'rgba(99,110,114,0.5)', burst: '📱', col: 0x74b9ff },
-      scooter:  { flash: 'rgba(232,67,147,0.45)', burst: '💨', col: 0xe84393 },
-      haircut:  { flash: 'rgba(225,112,85,0.5)', burst: '✂️', col: 0xe17055 },
-      exam:     { flash: 'rgba(214,48,49,0.55)', burst: '📝', col: 0xd63031 },
-      hotpot:   { flash: 'rgba(255,94,94,0.6)', burst: '🔥', col: 0xff5e5e },
-      bread:        { flash: 'rgba(225,177,44,0.55)', burst: '🍞', col: 0xe1b12c },
-      roadblock:    { flash: 'rgba(255,118,38,0.5)', burst: '🚧', col: 0xff7626 },
-      landmine:     { flash: 'rgba(231,76,60,0.6)', burst: '💣', col: 0xe74c3c },
-      zhewei_fist:  { flash: 'rgba(231,76,60,0.65)', burst: '👊', col: 0xe17055 },
-      chali_shield: { flash: 'rgba(46,204,113,0.55)', burst: '🛡️', col: 0x2ecc71 },
-      curry_bat:    { flash: 'rgba(243,156,18,0.6)', burst: '🏏', col: 0xd35400 }
-    };
-    const cfg = styleMap[itemId] || { flash: 'rgba(247,201,87,0.4)', burst: '✨', col: 0xffd700 };
-    spawn2DFlash(cfg.flash);
-    spawn2DCenterEmblem(it.svg, cap);
-    spawn2DBurst(cfg.burst, 10);
-    playShockwave(tileId, cfg.col);
-    const p = getTileCoords(tileId || 0);
-    spawnParticles(new THREE.Vector3(p.x, 1.0, p.z), cfg.col, 18);
+    return new Promise((resolve) => {
+      const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
+      if (!it) { resolve(); return; }
+      const cap = targetName ? `${actorName} 對 ${targetName} 使出【${it.name}】！` : `${actorName} 啟動【${it.name}】！`;
+
+      const styleMap = {
+        pigeon:       { flash: 'rgba(255,234,167,0.52)', burst: '🕊️', col: 0xffeaa7, mode: 'beam',      shake: 0 },
+        glasses:      { flash: 'rgba(116,185,255,0.48)', burst: '👓', col: 0x74b9ff, mode: 'shockwave', shake: 0 },
+        agenda:       { flash: 'rgba(241,196,15,0.55)',  burst: '👑', col: 0xf1c40f, mode: 'beam',      shake: 0.45 },
+        fingers:      { flash: 'rgba(231,76,60,0.58)',   burst: '🖕', col: 0xe74c3c, mode: 'shockwave', shake: 0.5 },
+        iphone6:      { flash: 'rgba(99,110,114,0.52)',  burst: '📱', col: 0x74b9ff, mode: 'rain',      shake: 0 },
+        scooter:      { flash: 'rgba(46,204,113,0.48)',  burst: '🛵', col: 0x2ecc71, mode: 'shockwave', shake: 0.35 },
+        haircut:      { flash: 'rgba(232,67,147,0.58)',  burst: '✂️', col: 0xe84393, mode: 'beam',      shake: 0.65 },
+        exam:         { flash: 'rgba(214,48,49,0.58)',   burst: '📝', col: 0xd63031, mode: 'rain',      shake: 0.45 },
+        hotpot:       { flash: 'rgba(255,82,82,0.62)',   burst: '🍲', col: 0xff5252, mode: 'shockwave', shake: 0.7 },
+        bread:        { flash: 'rgba(245,176,65,0.52)',  burst: '🍞', col: 0xf5b041, mode: 'shockwave', shake: 0.35 },
+        roadblock:    { flash: 'rgba(230,126,34,0.52)',  burst: '🚧', col: 0xe67e22, mode: 'shockwave', shake: 0.35 },
+        landmine:     { flash: 'rgba(192,57,43,0.62)',   burst: '💣', col: 0xc0392b, mode: 'shockwave', shake: 0.6 },
+        zhewei_fist:  { flash: 'rgba(255,60,40,0.68)',   burst: '👊', col: 0xff3838, mode: 'beam',      shake: 0.85 },
+        chali_shield: { flash: 'rgba(46,204,113,0.52)',  burst: '🍵', col: 0x2ecc71, mode: 'beam',      shake: 0 },
+        curry_bat:    { flash: 'rgba(243,156,18,0.62)',  burst: '🏏', col: 0xf39c12, mode: 'shockwave', shake: 0.75 },
+        stinky_poop:  { flash: 'rgba(123,75,33,0.58)',   burst: '💩', col: 0x7b4b21, mode: 'rain',      shake: 0.4 },
+        // v5.2.0 新增 12 種策略道具專屬動畫
+        remote_dice:  { flash: 'rgba(37,99,235,0.52)',   burst: '🎲', col: 0x3b82f6, mode: 'beam',      shake: 0 },
+        magnet:       { flash: 'rgba(239,68,68,0.58)',   burst: '🧲', col: 0xef4444, mode: 'shockwave', shake: 0.65 },
+        swap_pos:     { flash: 'rgba(99,102,241,0.58)',  burst: '🔄', col: 0x6366f1, mode: 'beam',      shake: 0.5 },
+        free_pass:    { flash: 'rgba(16,185,129,0.52)',  burst: '🛡️', col: 0x10b981, mode: 'beam',      shake: 0 },
+        credit_card:  { flash: 'rgba(251,191,36,0.55)',  burst: '💳', col: 0xfbbf24, mode: 'rain',      shake: 0.4 },
+        rent_double:  { flash: 'rgba(245,158,11,0.55)',  burst: '📈', col: 0xf59e0b, mode: 'beam',      shake: 0.4 },
+        shop_seal:    { flash: 'rgba(220,38,38,0.58)',   burst: '🚧', col: 0xdc2626, mode: 'shockwave', shake: 0.55 },
+        free_build:   { flash: 'rgba(250,204,21,0.55)',  burst: '🔨', col: 0xfacc15, mode: 'beam',      shake: 0.45 },
+        force_buy:    { flash: 'rgba(180,83,9,0.62)',    burst: '📜', col: 0xd97706, mode: 'beam',      shake: 0.65 },
+        banana_peel:  { flash: 'rgba(250,204,21,0.52)',  burst: '🍌', col: 0xfacc15, mode: 'shockwave', shake: 0.35 },
+        water_meter:  { flash: 'rgba(14,165,233,0.58)',  burst: '📢', col: 0x0ea5e9, mode: 'shockwave', shake: 0.6 },
+        fate_shuffle: { flash: 'rgba(139,92,246,0.62)',  burst: '🌪️', col: 0x8b5cf6, mode: 'rain',      shake: 0.65 }
+      };
+      const st = styleMap[itemId] || { flash: 'rgba(247,201,87,0.48)', burst: '✨', col: 0xf7c957, mode: 'shockwave', shake: 0 };
+
+      spawn2DFlash(st.flash);
+      spawn2DCenterEmblem(st.burst, cap);
+      if (st.mode === 'rain') spawn2DRain(st.burst, 16);
+      else spawn2DBurst(st.burst, 12);
+
+      if (st.mode === 'beam') playBeam(tileId, st.col);
+      else playShockwave(tileId, st.col);
+
+      if (st.shake > 0) shakeCamera(st.shake, 0.3);
+      const pos = getTileCoords(tileId);
+      spawnParticles(new THREE.Vector3(pos.x, 1.3, pos.z), st.col, 18);
+
+      setTimeout(resolve, Math.round(1250 * animSpeedMul));
+    });
   }
 
+  // 全 30 張事件卡專屬 3D+2D 動畫（回傳 Promise，確保動畫播完再交棒，全體玩家同步！）
   function playEventFX(eventId, actorName, tileId = 0) {
-    const ev = GAME_DATA.EVENTS.find(x => x.id === eventId);
-    if (!ev) return;
-    const cap = `${actorName} 觸發事件【${ev.name}】！`;
-    spawn2DCenterEmblem(ev.icon || '🎴', cap);
+    return new Promise((resolve) => {
+      const ev = GAME_DATA.EVENTS.find(x => x.id === eventId);
+      if (!ev) { resolve(); return; }
+      const cap = `${actorName} 觸發事件【${ev.name}】！`;
+      spawn2DCenterEmblem(ev.icon || '🎴', cap);
 
-    if (eventId === 11) { // 又是一年冬
-      spawn2DFlash('rgba(180,225,255,0.55)');
-      spawn2DRain('❄️', 22);
-    } else if (eventId === 15) { // 雅玲的威壓
-      spawn2DFlash('rgba(155,89,182,0.65)');
-      spawn2DBurst('⚡', 14);
-      playShockwave(tileId, 0x9b59b6);
-    } else if (eventId === 1 || eventId === 8 || eventId === 21) { // 聚富第 / 大餅兌現 / 嚕一發
-      spawn2DFlash('rgba(255,215,0,0.5)');
-      spawn2DRain('💰', 18);
-      playBeam(tileId, 0xffd700);
-    } else if (eventId === 13) { // 翊起來嗨
-      spawn2DFlash('rgba(232,67,147,0.45)');
-      spawn2DRain('🎉', 20);
-    } else if (eventId === 17) { // 廁所是你的歸宿
-      spawn2DFlash('rgba(231,76,60,0.55)');
-      spawn2DBurst('🚨', 10);
-    } else if (eventId === 19) { // 愚人節笑話
-      spawn2DRain('😂', 18);
-    } else if (eventId === 24) { // 捶爆你的麵包
-      spawn2DFlash('rgba(225,177,44,0.55)');
-      spawn2DBurst('👊', 10);
-      playShockwave(tileId, 0xe1b12c);
-    } else if (eventId === 25) { // 你不該有褲子
-      spawn2DRain('👖', 14);
-    } else if (eventId === 26) { // 去操場舉柑橘
-      spawn2DRain('🍊', 16);
-      playBeam(tileId, 0xff8c00);
-    } else if (eventId === 27) { // 抱垃圾桶跑一圈
-      spawn2DBurst('🗑️', 12);
-    } else {
-      spawn2DBurst(ev.icon || '✨', 10);
-      playShockwave(tileId, 0xf39c12);
-    }
+      const evStyles = {
+        1:  { flash: 'rgba(255,215,0,0.58)',   icon: '🏯', col: 0xffd700, mode: 'beam',      rain: true,  shake: 0.6 },
+        2:  { flash: 'rgba(123,75,33,0.58)',   icon: '💩', col: 0x7b4b21, mode: 'shockwave', rain: false, shake: 0.5 },
+        3:  { flash: 'rgba(255,107,129,0.52)', icon: '❤️', col: 0xff6b81, mode: 'shockwave', rain: true,  shake: 0 },
+        4:  { flash: 'rgba(243,156,18,0.52)',  icon: '🍢', col: 0xf39c12, mode: 'shockwave', rain: true,  shake: 0 },
+        5:  { flash: 'rgba(52,152,219,0.48)',  icon: '💼', col: 0x3498db, mode: 'shockwave', rain: false, shake: 0 },
+        6:  { flash: 'rgba(241,196,15,0.58)',  icon: '⚖️', col: 0xf1c40f, mode: 'beam',      rain: true,  shake: 0.45 },
+        7:  { flash: 'rgba(231,76,60,0.60)',   icon: '📉', col: 0xe74c3c, mode: 'shockwave', rain: true,  shake: 0.65 },
+        8:  { flash: 'rgba(255,215,0,0.55)',   icon: '💰', col: 0xffd700, mode: 'beam',      rain: true,  shake: 0.35 },
+        9:  { flash: 'rgba(231,76,60,0.55)',   icon: '🛒', col: 0xe74c3c, mode: 'shockwave', rain: false, shake: 0.45 },
+        10: { flash: 'rgba(155,89,182,0.58)',  icon: '🚚', col: 0x9b59b6, mode: 'beam',      rain: false, shake: 0.5 },
+        11: { flash: 'rgba(180,225,255,0.58)', icon: '❄️', col: 0x74b9ff, mode: 'shockwave', rain: true,  shake: 0 },
+        12: { flash: 'rgba(46,204,113,0.52)',  icon: '🎯', col: 0x2ecc71, mode: 'beam',      rain: false, shake: 0 },
+        13: { flash: 'rgba(253,121,168,0.55)', icon: '🎉', col: 0xfd79a8, mode: 'shockwave', rain: true,  shake: 0.4 },
+        14: { flash: 'rgba(253,203,110,0.52)', icon: '🦆', col: 0xfdcb6e, mode: 'shockwave', rain: false, shake: 0.35 },
+        15: { flash: 'rgba(155,89,182,0.68)',  icon: '⚡', col: 0x9b59b6, mode: 'beam',      rain: false, shake: 0.8 },
+        16: { flash: 'rgba(46,204,113,0.52)',  icon: '🌳', col: 0x2ecc71, mode: 'shockwave', rain: true,  shake: 0 },
+        17: { flash: 'rgba(231,76,60,0.58)',   icon: '🚽', col: 0xe74c3c, mode: 'shockwave', rain: false, shake: 0.55 },
+        18: { flash: 'rgba(241,196,15,0.55)',  icon: '👨‍👦', col: 0xf1c40f, mode: 'beam',      rain: false, shake: 0 },
+        19: { flash: 'rgba(255,159,67,0.52)',  icon: '🤡', col: 0xff9f43, mode: 'shockwave', rain: true,  shake: 0 },
+        20: { flash: 'rgba(238,82,83,0.60)',   icon: '💢', col: 0xee5253, mode: 'shockwave', rain: false, shake: 0.6 },
+        21: { flash: 'rgba(255,215,0,0.55)',   icon: '🎰', col: 0xffd700, mode: 'beam',      rain: true,  shake: 0.4 },
+        22: { flash: 'rgba(255,107,107,0.58)', icon: '🥊', col: 0xff6b6b, mode: 'beam',      rain: false, shake: 0.6 },
+        23: { flash: 'rgba(232,67,147,0.58)',  icon: '👀', col: 0xe84393, mode: 'shockwave', rain: false, shake: 0.45 },
+        24: { flash: 'rgba(245,176,65,0.52)',  icon: '🍞', col: 0xf5b041, mode: 'shockwave', rain: false, shake: 0.35 },
+        25: { flash: 'rgba(9,132,227,0.55)',   icon: '👖', col: 0x0984e3, mode: 'shockwave', rain: false, shake: 0.4 },
+        26: { flash: 'rgba(255,140,0,0.55)',   icon: '🍊', col: 0xff8c00, mode: 'shockwave', rain: true,  shake: 0.35 },
+        27: { flash: 'rgba(46,204,113,0.58)',  icon: '🗑️', col: 0x2ecc71, mode: 'beam',      rain: false, shake: 0.5 },
+        28: { flash: 'rgba(231,76,60,0.65)',   icon: '🏫', col: 0xe74c3c, mode: 'beam',      rain: false, shake: 0.7 },
+        29: { flash: 'rgba(255,234,167,0.52)', icon: '🙇', col: 0xffeaa7, mode: 'beam',      rain: false, shake: 0 },
+        30: { flash: 'rgba(231,76,60,0.60)',   icon: '🎮', col: 0xe74c3c, mode: 'shockwave', rain: false, shake: 0.55 }
+      };
+      const st = evStyles[eventId] || { flash: 'rgba(247,201,87,0.48)', icon: ev.icon || '✨', col: 0xf7c957, mode: 'shockwave', rain: false, shake: 0 };
 
-    const p = getTileCoords(tileId || 0);
-    spawnParticles(new THREE.Vector3(p.x, 1.1, p.z), 0xffd700, 18);
+      spawn2DFlash(st.flash);
+      if (st.rain) spawn2DRain(st.icon, 16);
+      else spawn2DBurst(st.icon, 12);
+
+      if (st.mode === 'beam') playBeam(tileId, st.col);
+      else playShockwave(tileId, st.col);
+
+      if (st.shake > 0) shakeCamera(st.shake, 0.32);
+      const pos = getTileCoords(tileId);
+      spawnParticles(new THREE.Vector3(pos.x, 1.4, pos.z), st.col, 20);
+
+      setTimeout(resolve, Math.round(1350 * animSpeedMul));
+    });
   }
 
   function playSpecialFX(fxType, label, fromTile = 0, toTile = 0) {
@@ -3982,24 +4020,30 @@ window.Board3D = (function () {
     lowPitch = !lowPitch;
     camPolar = lowPitch ? 1.18 : getDefaultPolar();
   }
-  // 🎬 開局 3D 電影環繞運鏡（2.1 秒高空 150° 環繞俯衝＋開局徽章，回傳 Promise 等播完才開骰！）
+  // 🎬 開局 3D 高空螺旋俯衝運鏡（從正上方高空 180° 螺旋俯衝降落，單機／線上全體玩家同步演出！）
   function playIntroFlyover() {
     return new Promise((resolve) => {
-      if (powerSave) { resolve(); return; }
       userCameraHoldUntil = 0;
       userControllingCam = false;
       camGoals = null;
       const fitD = computeFitDist();
       const defP = getDefaultPolar();
-      const startAz = -2.4;
+      const startAz = -Math.PI;
       const endAz = 0;
-      const startPolar = 0.36;
-      const startDist = fitD * 1.55;
+      const startPolar = 0.12;
+      const startDist = fitD * 1.92;
 
-      spawn2DCenterEmblem('👑', '萬界大富豪 3D・對局開始！', 'linear-gradient(135deg,#fbbf24,#2563eb)');
+      camAzimuth = startAz;
+      camPolar = startPolar;
+      camDist = startDist;
+      camTarget.set(0, 18, 0);
+      targetGoal.set(0, 18, 0);
+
+      spawn2DCenterEmblem('👑', '萬界大富豪 3D・降臨星環！', 'linear-gradient(135deg,#fbbf24,#2563eb)');
+      spawnParticles(new THREE.Vector3(0, 4, 0), 0xffd700, 22);
 
       runningAnimations.push({
-        t: 0, dur: 2.1,
+        t: 0, dur: 2.25,
         update(k) {
           if (userControllingCam) {
             this.t = this.dur;
@@ -4009,8 +4053,9 @@ window.Board3D = (function () {
           camAzimuth = startAz + (endAz - startAz) * ease;
           camPolar = startPolar + (defP - startPolar) * ease;
           camDist = startDist + (fitD - startDist) * ease;
-          camTarget.set(0, (1 - ease) * 3.5, 0);
-          targetGoal.set(0, 0, 0);
+          const yOff = (1 - ease) * 18;
+          camTarget.set(0, yOff, 0);
+          targetGoal.set(0, yOff, 0);
         },
         done() {
           if (!userControllingCam) {

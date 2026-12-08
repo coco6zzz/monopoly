@@ -329,6 +329,29 @@ window.Network = (function () {
     return merged.slice(0, 48);
   }
 
+  let heartbeatTimer = null;
+
+  function startPresenceHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    const beat = () => {
+      if (!fb || !isOnline || !roomCode || !myUid) return;
+      fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${myUid}`), {
+        lastSeen: Date.now()
+      }).catch(() => {});
+    };
+    beat();
+    heartbeatTimer = setInterval(beat, 5000);
+  }
+
+  function stopPresenceHeartbeat() {
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+  }
+
+  async function kickMember(targetUid) {
+    if (!fb || !isOnline || !roomCode || !isHost || !targetUid || targetUid === myUid) return;
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/members/${targetUid}`), null);
+  }
+
   async function updateMyName(newName) {
     const clean = String(newName || '').trim() || '旅人';
     return updateMyProfile({ name: clean });
@@ -361,7 +384,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyReadyState,
-    addRoomBot, removeRoomBot, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage,
+    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

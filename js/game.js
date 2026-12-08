@@ -962,14 +962,16 @@ window.Game = (function () {
   }
 
   function playFxObj(fx) {
-    if (!fx) return;
+    if (!fx) return Promise.resolve();
     if (fx.kind === 'item') {
-      Board3D.playItemFX(fx.itemId, fx.actorName, fx.targetName, fx.tileId || 0);
+      return Promise.resolve(Board3D.playItemFX(fx.itemId, fx.actorName, fx.targetName, fx.tileId || 0));
     } else if (fx.kind === 'event') {
-      Board3D.playEventFX(fx.eventId, fx.actorName, fx.tileId || 0);
+      return Promise.resolve(Board3D.playEventFX(fx.eventId, fx.actorName, fx.tileId || 0));
     } else if (fx.kind === 'special') {
       Board3D.playSpecialFX(fx.fxType, fx.label, fx.fromTile || 0, fx.toTile || 0);
+      return Promise.resolve();
     }
+    return Promise.resolve();
   }
 
   let remoteActionQueue = [];
@@ -986,14 +988,14 @@ window.Game = (function () {
   }
 
   function emitFx(fx) {
-    if (!state) return;
+    if (!state) return Promise.resolve();
     const id = Date.now() + Math.floor(Math.random() * 10000);
     const full = { ...fx, id };
     lastPlayedFxId = id;
     state.lastFx = full;
-    playFxObj(full);
-    // 線上模式立即同步特效到雲端，不再等到回合結束才讓別人看到！
+    // 線上模式立即同步特效到雲端，讓全場所有人同步播放動畫！
     if (Network.isOnline()) syncCloud();
+    return playFxObj(full);
   }
 
   // ========== 大廳初始化與玩家清單 ==========
@@ -3056,7 +3058,7 @@ window.Game = (function () {
       title: evTitle
     });
     await Board3D.playDrawCardAnim('event', ev.icon || '🎴', evTitle);
-    emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
+    await emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
     addLog(`🎴 ${p.name} 抽中事件【${ev.icon} ${ev.name}】`);
     pushBroadcast(ev.icon || '🎴', `[${getRarityMeta(ev.rarity).name}] ${p.name} 觸發：${ev.name}`, ev.desc, 'event');
 
@@ -3554,12 +3556,75 @@ window.Game = (function () {
         </div>`;
       }).join('');
     } else if (activeDrawerTab === 'props') {
-      const owned = Object.entries(state.boardState);
-      body.innerHTML = owned.length === 0 ? '<p>目前尚無玩家購買地產。</p>' : owned.map(([tid, bs]) => {
-        const t = state.tiles[tid];
-        const o = state.players[bs.owner];
-        return `<div class="list-card list-card-row"><span>${t.icon} <strong>${t.name}</strong> (Lv.${bs.level})</span><span style="color:${o.color};font-weight:800;">${o.name}</span></div>`;
-      }).join('');
+      const me = state.players[viewerId];
+      const canBankAct = me && !me.bankrupt && !state.finished && (!Network.isOnline() || canControlCurrentTurn());
+      const owned = Object.entries(state.boardState).filter(([_, bs]) => bs && bs.owner != null);
+      if (owned.length === 0) {
+        body.innerHTML = '<div class="list-card">目前尚無玩家購買地產。</div>';
+      } else {
+        body.innerHTML = owned.map(([tid, bs]) => {
+          const t = state.tiles[tid];
+          const o = state.players[bs.owner];
+          const isMine = (bs.owner === viewerId);
+          const mortVal = Math.round((t.price || 0) * 0.5);
+          const redeemCost = Math.round((t.price || 0) * 0.6);
+          let rightHtml = `<span style="color:${o ? o.color : '#fff'};font-weight:800;">${o ? o.name : ''}</span>`;
+          if (isMine && canBankAct) {
+            if (bs.mortgaged) {
+              rightHtml = `<button class="btn btn-xs btn-gold" data-redeem-tid="${tid}">💎 贖回 (${fmt(redeemCost)})</button>`;
+            } else if ((bs.level || 0) === 0) {
+              rightHtml = `<button class="btn btn-xs btn-outline" data-mort-tid="${tid}">🏦 抵押 (+${fmt(mortVal)})</button>`;
+            }
+          }
+          return `<div class="list-card list-card-row">
+            <div>
+              <strong>${t.icon} ${t.name}</strong> (Lv.${bs.level || 0})
+              <div style="font-size:11px;color:var(--text-sub);">過路費 ${fmt(calcRent(tid))}｜${bs.mortgaged ? '🏦 已抵押（停租）' : '✅ 收租中'}</div>
+            </div>
+            <div>${rightHtml}</div>
+          </div>`;
+        }).join('');
+
+        // 銀行抵押（換取 50% 地價現金）
+        body.querySelectorAll('[data-mort-tid]').forEach(btn => {
+          btn.onclick = () => {
+            const tid = parseInt(btn.dataset.mortTid, 10);
+            const bs = state.boardState[tid];
+            const t = state.tiles[tid];
+            if (!bs || bs.owner !== me.id || bs.mortgaged || (bs.level || 0) > 0) return;
+            const val = Math.round((t.price || 0) * 0.5);
+            bs.mortgaged = true;
+            me.cash += val;
+            SFX.coin();
+            Board3D.spawnFloatingCash(me.id, val);
+            pushBroadcast('🏦', `${me.name} 向銀行抵押【${t.name}】`, '換取 50% 救命現金（抵押期間不可收租）', 'gain', val);
+            addLog(`🏦 ${me.name} 抵押 ${t.name} 獲得 ${fmt(val)}！`);
+            renderHUD(); renderDrawer(); syncCloud();
+          };
+        });
+
+        // 銀行贖回（支付 60% 地價贖回）
+        body.querySelectorAll('[data-redeem-tid]').forEach(btn => {
+          btn.onclick = () => {
+            const tid = parseInt(btn.dataset.redeemTid, 10);
+            const bs = state.boardState[tid];
+            const t = state.tiles[tid];
+            if (!bs || bs.owner !== me.id || !bs.mortgaged) return;
+            const cost = Math.round((t.price || 0) * 0.6);
+            if (me.cash < cost) {
+              Board3D.showBanner(`⚠️ 現金不足！贖回【${t.name}】需要 ${fmt(cost)}！`);
+              return;
+            }
+            me.cash -= cost;
+            bs.mortgaged = false;
+            SFX.build();
+            Board3D.spawnFloatingCash(me.id, -cost);
+            pushBroadcast('💎', `${me.name} 贖回【${t.name}】！`, '恢復正常收租資格！', 'loss', -cost);
+            addLog(`💎 ${me.name} 花費 ${fmt(cost)} 贖回了 ${t.name}！`);
+            renderHUD(); renderDrawer(); syncCloud();
+          };
+        });
+      }
     } else if (activeDrawerTab === 'items') {
       const me = state.players[viewerId];
       body.innerHTML = me.items.length === 0 ? '<p>你的道具欄目前是空的。</p>' : me.items.map(id => {
@@ -3869,10 +3934,24 @@ window.Game = (function () {
       if (!state || state.finished) return;
       if (!Network.isOnline() || !Network.isHost()) return;
       const cur = state.players[state.turnIndex];
-      if (!cur || cur.bankrupt || !cur.isAI) return;
-      // 若輪到 AI 且目前沒有正在執行的動畫或排程，房主自動喚醒 AI 行動！
-      if (!isBusy && !aiTurnTimerId && !endTurnTimerId && !skipTurnTimerId) {
-        startTurn();
+      if (!cur || cur.bankrupt) return;
+      if (cur.isAI) {
+        if (!isBusy && !turnEnding && !aiTurnTimerId && !endTurnTimerId && !skipTurnTimerId) {
+          startTurn();
+        }
+        return;
+      }
+      // 線上真人斷線 10 秒自動託管：若該玩家最後心跳超過 10 秒，房主暫時以 AI 代打本回合！
+      if (cur.uid && cur.uid !== Network.getUid()) {
+        const mem = latestRoomMembers.find(m => m.uid === cur.uid);
+        const offlineMs = mem && mem.lastSeen ? (Date.now() - mem.lastSeen) : 0;
+        if (offlineMs >= 10000 && !isBusy && !turnEnding && !aiTurnTimerId && !endTurnTimerId) {
+          pushBroadcast('📡', `【${cur.name}】斷線超過 10 秒`, '已由房主啟動 AI 自動代打託管本回合！', 'event');
+          addLog(`📡 ${cur.name} 斷線超過 10 秒，由房主自動代打託管！`);
+          const wasAI = cur.isAI;
+          cur.isAI = true;
+          doRollDice().finally(() => { cur.isAI = wasAI; });
+        }
       }
     }, 2800);
   }
@@ -3978,14 +4057,19 @@ window.Game = (function () {
         const rs = m.readyState || 'idle';
         const rsLabel = rs === 'ready' ? '✅ 已準備' : (rs === 'wait' ? '⏳ 等等我！' : '🕒 準備中');
         const isRoomHost = m.uid === hostUid;
+        const isOnlineNow = m.online !== false && (!m.lastSeen || (Date.now() - m.lastSeen <= 12000));
+        const kickBtn = (Network.isHost() && m.uid !== myUid)
+          ? `<button class="btn btn-xs btn-danger" data-kick-uid="${m.uid}" style="margin-top:4px;padding:2px 8px;">🥾 踢除</button>`
+          : '';
         return `<div class="seat-card ${rs}">
           ${isRoomHost ? '<span class="seat-host-crown" title="房主">👑</span>' : ''}
           <div class="seat-avatar-wrap">
             <img class="seat-avatar" src="${av}" />
-            <span class="seat-online-dot ${m.online ? '' : 'off'}"></span>
+            <span class="seat-online-dot ${isOnlineNow ? '' : 'off'}"></span>
           </div>
           <div class="seat-name">${m.name || '旅人'}${m.uid === myUid ? ' (你)' : ''}</div>
-          <span class="seat-status-tag ${rs}">${rsLabel}</span>
+          <span class="seat-status-tag ${rs}">${isOnlineNow ? rsLabel : '🔴 已離線'}</span>
+          ${kickBtn}
         </div>`;
       }).join('');
 
@@ -4051,6 +4135,13 @@ window.Game = (function () {
           avatar: GAME_DATA.DEFAULT_AVATARS[(members.length + bots.length) % 10]
         }).catch(() => {});
       };
+      info.querySelectorAll('[data-kick-uid]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          Network.kickMember(btn.dataset.kickUid).catch(() => {});
+          Board3D.showBanner('🥾 已將該成員移出房間！');
+        };
+      });
       info.querySelectorAll('button[data-rm-bot]').forEach(btn => {
         btn.onclick = () => {
           SFX.click();
@@ -4115,11 +4206,22 @@ window.Game = (function () {
         }
 
         if (firstEnter) {
-          isBusy = false;
+          isBusy = true;
           if (state.lastAction && state.lastAction.id) lastPlayedActionId = state.lastAction.id;
           devMode = Boolean($('opt-dev-mode') && $('opt-dev-mode').checked);
-    enterGameScreen();
-          startTurn();
+          enterGameScreen();
+          const sId = gameSessionId;
+          const finishJoinIntro = () => {
+            if (state && !state.finished && sId === gameSessionId) {
+              isBusy = false;
+              startTurn();
+            }
+          };
+          if (Board3D.playIntroFlyover) {
+            Board3D.playIntroFlyover().then(() => setTimeout(finishJoinIntro, 300));
+          } else {
+            finishJoinIntro();
+          }
         } else {
           const act = state.lastAction;
           const turnChanged = (state.turnIndex !== prevTurn);
