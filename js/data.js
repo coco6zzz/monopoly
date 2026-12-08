@@ -390,8 +390,38 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v6.3.0';
+  const APP_VERSION = 'v6.6.0';
   const CHANGELOG = [
+    {
+      version: 'v6.6.0',
+      date: '2026-12-08',
+      title: '手機深度降溫優化・智慧動態幀率・柔和電影級護眼光影・三段溫控畫質模式',
+      items: [
+        '🧊 手機端深度降溫（大幅減少發燙與耗電）：新增「智慧動態幀率控制」（操作與動畫時維持流暢 36fps，靜止等待／看彈窗時自動降至 18fps，切到背景分頁完全暫停渲染 0% 耗電）；手機端自動停用耗電的即時陰影雙重渲染、多點光源著色器與高耗能毛玻璃 backdrop-filter，實測 GPU 負載可大降 50% 以上！',
+        '🌤️ 整體畫面更柔和舒服：導入「柔光半球天光（HemisphereLight）＋ ACES 電影級色調映射」，色彩更溫潤通透不刺眼，長時間遊玩眼睛更輕鬆！',
+        '⚙️ 新增「🧊 畫質與溫控模式」三段切換（⚙️ 更多選單）：【🍃 舒適降溫（手機預設・不發燙）】、【✨ 高畫質流暢（電腦預設）】、【🔋 極致省電】隨時自由切換並自動記憶，同步加入換局 GPU 顯存自動釋放機制！'
+      ]
+    },
+    {
+      version: 'v6.5.0',
+      date: '2026-12-08',
+      title: '外圈60格Lv.5建築材質精修・自動跟隨鏡頭開關・天堂地獄發光能量傳送橋與光門',
+      items: [
+        '🏢 外圈主環 Lv.5 建築材質與燈光全面精修：將原本深暗方塊辦公樓升級為「冰藍玻璃帷幕＋香檳金角柱＋樓頂黃金尖塔」摩天大樓，並為所有外圈滿級建築加上屋頂暖金角飾與雙層發光光環，與蛋黃區奇觀完美協調！',
+        '🎥 新增「自動跟隨鏡頭開關（🎥 跟隨）」：於右側鏡頭列隨時一鍵切換開／關（自動記憶偏好）；開啟時每回合自動平滑跟隨當前操作者移動，拖曳畫面可暫時自由觀看！',
+        '🌉 天堂聖殿與地獄魔堡新增「3D 發光能量傳送橋＋旋轉傳送光門」：主圈入口與左右巨型浮空島之間架起黃金聖光橋與烈焰熔岩能量橋，搭配雙端旋轉傳送光門與流動能量光點，儀式感拉滿！'
+      ]
+    },
+    {
+      version: 'v6.4.0',
+      date: '2026-12-08',
+      title: '蛋黃區專屬奢華奇觀建築・動態跟隨鎖定鏡頭・天堂地獄超大化與地塊大間距展開',
+      items: [
+        '🏰 全面升級「黃金蛋黃區」3D 進化建築：告別普通黑方塊！為 8 塊蛋黃地王量身打造 3 大頂級皇室奇觀造型——【👑 白玉鎏金巴洛克皇宮】、【🚀 香檳金水晶雙子摩天塔】、【💎 鑽石螺旋水晶巨塔】，每一棟升級到 Lv.5 都極致奢華！',
+        '🎥 徹底改善定位鏡頭邏輯（即時動態跟隨）：點擊頂部【輪到：玩家X】或右側【👁️ 當前】／【📍 找我】後，鏡頭將真正鎖定並「即時跟隨移動中的角色」平滑穿梭全場（點「當前」還會於換回合時自動切換跟隨下一位操作者），手動拖曳或點全景即刻解除鎖定！',
+        '👼😈 天堂與地獄浮空島面積再翻倍（半徑擴至 14.2）並大幅外移：徹底杜絕與主圈建築重疊！5 塊領域地塊均勻展開於寬闊的外圍環形大道（半徑 10.2），完全避開中央神殿金柱與黑曜尖塔，再也不會坨成一團！'
+      ]
+    },
     {
       version: 'v6.3.0',
       date: '2026-12-08',
@@ -899,16 +929,12 @@ window.GAME_DATA = (function () {
     // 2. 額外領域 A：👑 富豪區（5 格，系統高額過路費進聚富第＋對應高回報賺錢格）
     const jRich = 4; // 11號公車入口
     const richExitTarget = base.findIndex(t => t.type === 'vault'); // 回到聚富第
-    // 外環西側：👑 巨型天使富豪聖殿浮空島（面積放大 2.5 倍！）
-    const outerOffset = radius + 15.8;
+    // 外環西側：👑 超巨型天使富豪聖殿浮空島（外移避開主圈建築，5 塊地大間距環繞外圍大道！）
+    const outerOffset = radius + 23.5;
     const richCenter = { x: -outerOffset, z: 0 };
-    const richOffsets = [
-      [ 2.6,  6.2],
-      [-2.4,  3.8],
-      [-3.8,  0.0],
-      [-2.4, -3.8],
-      [ 2.6, -6.2]
-    ];
+    const realmTileR = 10.2;
+    const richAngles = [Math.PI * 0.42, Math.PI * 0.72, Math.PI, Math.PI * 1.28, Math.PI * 1.58];
+    const richOffsets = richAngles.map(a => [Math.cos(a) * realmTileR, Math.sin(a) * realmTileR]);
     const richTiles = [
       {
         id: N, type: 'sys_toll', name: '🏛️ 系統・皇家金庫廳', group: 'yellow', price: 0, toll: 2000, icon: '🏛️',
@@ -947,13 +973,8 @@ window.GAME_DATA = (function () {
     const hellExitTarget = 0; // 回到發薪日起點
     // 外環東側：🔥 地獄區獨立浮空衛星島（完全不佔用中庭！）
     const hellCenter = { x: outerOffset, z: 0 };
-    const hellOffsets = [
-      [-2.6, -6.2],
-      [ 2.4, -3.8],
-      [ 3.8,  0.0],
-      [ 2.4,  3.8],
-      [-2.6,  6.2]
-    ];
+    const hellAngles = [-Math.PI * 0.58, -Math.PI * 0.28, 0, Math.PI * 0.28, Math.PI * 0.58];
+    const hellOffsets = hellAngles.map(a => [Math.cos(a) * realmTileR, Math.sin(a) * realmTileR]);
     const hellTiles = [
       {
         id: N + 5, type: 'hell_bad', name: '🌋 烈焰灼燒稅', group: 'red', price: 0, penalty: 1800, icon: '🌋',

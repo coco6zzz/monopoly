@@ -5126,9 +5126,29 @@ window.Game = (function () {
       const cur = state.players[state.turnIndex];
       if (!cur) return;
       SFX.click();
-      Board3D.focusOnPlayer(cur.id);
-      Board3D.showBanner(`👁️ 已將視角移至當前操作者【${cur.name}】！`);
+      Board3D.focusOnPlayer(cur.id, true);
+      Board3D.showBanner(`🎥 已鎖定動態跟隨【${cur.name}】（換回合自動切換・拖曳解除）！`);
     };
+    const syncAutoFollowBtn = () => {
+      const fb = $('btn-cam-follow');
+      if (!fb || !Board3D.isAutoFollow) return;
+      const on = Board3D.isAutoFollow();
+      fb.classList.toggle('active-follow', on);
+      fb.title = on ? '自動跟隨已開啟（點擊關閉）' : '自動跟隨已關閉（點擊開啟）';
+    };
+    const savedAutoFollow = localStorage.getItem('monopoly_auto_follow') === '1';
+    if (Board3D.setAutoFollow) Board3D.setAutoFollow(savedAutoFollow);
+    syncAutoFollowBtn();
+    if ($('btn-cam-follow')) {
+      $('btn-cam-follow').onclick = () => {
+        SFX.click();
+        const next = !(Board3D.isAutoFollow && Board3D.isAutoFollow());
+        localStorage.setItem('monopoly_auto_follow', next ? '1' : '0');
+        if (Board3D.setAutoFollow) Board3D.setAutoFollow(next);
+        syncAutoFollowBtn();
+        Board3D.showBanner(next ? '🎥 已開啟【自動跟隨鏡頭】（每回合自動追蹤操作者）！' : '🎥 已關閉【自動跟隨鏡頭】（自由視角模式）！');
+      };
+    }
     if ($('btn-cam-active')) $('btn-cam-active').onclick = focusActivePlayer;
     if ($('btn-turn-focus')) $('btn-turn-focus').onclick = focusActivePlayer;
 
@@ -5136,7 +5156,7 @@ window.Game = (function () {
       $('btn-cam-me').onclick = () => {
         if (!state) return;
         SFX.click();
-        Board3D.focusOnPlayer(viewerId);
+        Board3D.focusOnPlayer(viewerId, false);
         Board3D.showBanner('📍 已將鏡頭飛向你的所在位置！');
       };
     }
@@ -5222,9 +5242,26 @@ window.Game = (function () {
         { text: '📢 查看更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
         { text: '📖 完整圖鑑 (33事件/28道具)', cls: 'btn-primary', onClick: openEncyclopedia },
         {
-          text: powerSave ? '⚡ 省電模式：已開啟（點擊關閉）' : '⚡ 省電模式：關閉（點擊開啟）',
+          text: (() => {
+            const qm = Board3D.getQualityMode ? Board3D.getQualityMode() : 'balanced';
+            if (qm === 'eco') return '🔋 畫質與溫控：極致省電降溫（點擊切換）';
+            if (qm === 'balanced') return '🍃 畫質與溫控：舒適降溫護航（手機推薦）';
+            return '✨ 畫質與溫控：高畫質流暢（電腦推薦）';
+          })(),
           cls: 'btn-outline',
-          onClick: () => { powerSave = !powerSave; Board3D.setPowerSave(powerSave); Board3D.showBanner(powerSave ? '⚡ 已開啟省電模式' : '✨ 已恢復高畫質模式'); }
+          onClick: () => {
+            const order = ['balanced', 'eco', 'high'];
+            const cur = Board3D.getQualityMode ? Board3D.getQualityMode() : 'balanced';
+            const next = order[(order.indexOf(cur) + 1) % order.length];
+            powerSave = (next === 'eco');
+            if (Board3D.setQualityMode) Board3D.setQualityMode(next);
+            const labels = {
+              balanced: '🍃 已切換【舒適降溫護航】（手機不發燙・動態幀率）',
+              eco: '🔋 已切換【極致省電降溫】（最低耗電・超涼爽）',
+              high: '✨ 已切換【高畫質流暢】（完整光影與 60fps）'
+            };
+            Board3D.showBanner(labels[next]);
+          }
         },
         { text: '🏁 立即結算稱號牆', cls: 'btn-gold', onClick: () => finishGame() },
         { text: '🏠 結束遊戲並返回大廳', cls: 'btn-danger', onClick: () => returnToLobby(true) }
