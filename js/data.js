@@ -387,8 +387,17 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v5.6.0';
+  const APP_VERSION = 'v5.6.1';
   const CHANGELOG = [
+    {
+      version: 'v5.6.1',
+      date: '2026-12-08',
+      title: '緊急熱修復：修復所有按鈕點擊失效與線上心跳變數錯誤',
+      items: [
+        '🔧 徹底修復 v5.6.0 載入時因 js/network.js 遺漏 updateMyPawnStyle 函式定義，導致腳本初始化中斷、所有按鈕點擊失效的致命 Bug！',
+        '📡 同步修復線上心跳偵測與房主踢人函式中誤用 myUid 的變數名稱（統一修正為 clientId），確保線上連線與斷線託管完全正常！'
+      ]
+    },
     {
       version: 'v5.6.0',
       date: '2026-12-08',

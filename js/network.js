@@ -334,8 +334,8 @@ window.Network = (function () {
   function startPresenceHeartbeat() {
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     const beat = () => {
-      if (!fb || !isOnline || !roomCode || !myUid) return;
-      fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${myUid}`), {
+      if (!fb || !isOnline || !roomCode || !clientId) return;
+      fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}`), {
         lastSeen: Date.now()
       }).catch(() => {});
     };
@@ -348,7 +348,7 @@ window.Network = (function () {
   }
 
   async function kickMember(targetUid) {
-    if (!fb || !isOnline || !roomCode || !isHost || !targetUid || targetUid === myUid) return;
+    if (!fb || !isOnline || !roomCode || !isHost || !targetUid || targetUid === clientId) return;
     await fb.set(fb.ref(fb.db, `rooms/${roomCode}/members/${targetUid}`), null);
   }
 
@@ -359,6 +359,10 @@ window.Network = (function () {
 
   async function updateMyAvatar(avatarDataUrl) {
     return updateMyProfile({ avatar: avatarDataUrl || '' });
+  }
+
+  async function updateMyPawnStyle(pawnStyle) {
+    return updateMyProfile({ pawnStyle: pawnStyle || 'classic' });
   }
 
   async function updateMyReadyState(readyState) {
