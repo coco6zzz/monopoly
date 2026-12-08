@@ -10,6 +10,7 @@ window.SFX = (function () {
   let bgmTimer = null;
   let bgmStep = 0;
   let bgmTempoMs = 250;
+  let bgmTheme = 'classic';
   let bgmStarted = false;
 
   // 從 localStorage 載入設定
@@ -75,21 +76,51 @@ window.SFX = (function () {
     playNote(freq, dur, type, baseVol * sfxVol, delay);
   }
 
+  // 賽博霓虹（A小調合成器電音）
+  const CYBER_MELODY = [
+    440.00, 0, 523.25, 659.25, 587.33, 0, 523.25, 440.00,
+    392.00, 0, 493.88, 587.33, 523.25, 493.88, 440.00, 0
+  ];
+  const CYBER_BASS = [
+    110.00, 110.00, 130.81, 130.81, 146.83, 146.83, 98.00, 98.00
+  ];
+  // 修仙仙界（中國五聲音階 C D E G A 古箏撥弦感）
+  const XIANXIA_MELODY = [
+    523.25, 587.33, 659.25, 783.99, 880.00, 783.99, 659.25, 0,
+    783.99, 659.25, 587.33, 523.25, 440.00, 523.25, 587.33, 0
+  ];
+  const XIANXIA_BASS = [
+    130.81, 0, 196.00, 0, 164.81, 0, 146.83, 0
+  ];
+
   function tickBgm() {
     if (!bgmEnabled || bgmVol <= 0.001) return;
     if (!ctx || ctx.state !== 'running') return;
     const idx = bgmStep % MELODY_NOTES.length;
-    const mFreq = MELODY_NOTES[idx];
-    const bFreq = BASS_NOTES[idx];
 
-    if (mFreq > 0) {
-      // 柔和木琴主旋律
-      playNote(mFreq, 0.21, 'triangle', 0.11 * bgmVol, 0);
-      playNote(mFreq * 2, 0.10, 'sine', 0.025 * bgmVol, 0);
-    }
-    if (bFreq > 0) {
-      // 暖色低音伴奏
-      playNote(bFreq, 0.28, 'sine', 0.13 * bgmVol, 0);
+    if (bgmTheme === 'cyber') {
+      const mFreq = CYBER_MELODY[bgmStep % CYBER_MELODY.length];
+      const bFreq = CYBER_BASS[bgmStep % CYBER_BASS.length];
+      if (mFreq > 0) playNote(mFreq, 0.16, 'square', 0.065 * bgmVol, 0);
+      if (bFreq > 0) playNote(bFreq, 0.19, 'sawtooth', 0.08 * bgmVol, 0);
+    } else if (bgmTheme === 'xianxia') {
+      const mFreq = XIANXIA_MELODY[bgmStep % XIANXIA_MELODY.length];
+      const bFreq = XIANXIA_BASS[bgmStep % XIANXIA_BASS.length];
+      if (mFreq > 0) {
+        playNote(mFreq, 0.34, 'sine', 0.11 * bgmVol, 0);
+        playNote(mFreq * 2, 0.16, 'triangle', 0.025 * bgmVol, 0.02);
+      }
+      if (bFreq > 0) playNote(bFreq, 0.42, 'triangle', 0.10 * bgmVol, 0);
+    } else {
+      const mFreq = MELODY_NOTES[idx];
+      const bFreq = BASS_NOTES[idx];
+      if (mFreq > 0) {
+        playNote(mFreq, 0.21, 'triangle', 0.11 * bgmVol, 0);
+        playNote(mFreq * 2, 0.10, 'sine', 0.025 * bgmVol, 0);
+      }
+      if (bFreq > 0) {
+        playNote(bFreq, 0.28, 'sine', 0.13 * bgmVol, 0);
+      }
     }
     if (idx % 2 === 1) {
       // 輕快反拍節奏點
@@ -170,6 +201,29 @@ window.SFX = (function () {
       if (bgmTimer) {
         clearInterval(bgmTimer);
         bgmTimer = setInterval(tickBgm, bgmTempoMs);
+      }
+    },
+    setBgmTheme(themeId) {
+      const valid = ['classic', 'cyber', 'xianxia'];
+      bgmTheme = valid.includes(themeId) ? themeId : 'classic';
+    },
+    payTiered(amount) {
+      const val = Math.abs(Number(amount) || 0);
+      if (val >= 1200) {
+        // 破千天價過路費：收銀機重擊＋警報雙音
+        tone(1174, 0.10, 'square', 0.14, 0);
+        tone(1568, 0.14, 'square', 0.14, 0.08);
+        tone(220, 0.28, 'sawtooth', 0.18, 0.16);
+        tone(165, 0.36, 'sawtooth', 0.18, 0.34);
+      } else if (val >= 400) {
+        // 中額刷卡扣款聲
+        tone(880, 0.08, 'triangle', 0.13, 0);
+        tone(620, 0.14, 'triangle', 0.13, 0.08);
+        tone(440, 0.18, 'sine', 0.12, 0.17);
+      } else {
+        // 小額清脆銅板
+        tone(740, 0.09, 'sine', 0.12, 0);
+        tone(520, 0.12, 'sine', 0.11, 0.07);
       }
     },
     emote() {

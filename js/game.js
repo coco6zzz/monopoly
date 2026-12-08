@@ -1210,7 +1210,9 @@ window.Game = (function () {
     Board3D.setMapTheme(state.mapTheme || 'classic');
     Board3D.buildBoard(state.tiles);
     Board3D.setWeather('clear');
+    if (SFX.setBgmTheme) SFX.setBgmTheme(state.mapTheme || 'classic');
     if (SFX.setBgmTempo) SFX.setBgmTempo(250);
+    if (Board3D.playIntroFlyover) Board3D.playIntroFlyover();
     rebuildAll3DState();
     renderHUD();
   }
@@ -1293,7 +1295,9 @@ window.Game = (function () {
     if ($('broadcast-feed')) $('broadcast-feed').innerHTML = '';
     Board3D.clearVictoryPodium();
     Board3D.setWeather('clear');
+    if (SFX.setBgmTheme) SFX.setBgmTheme(state.mapTheme || 'classic');
     if (SFX.setBgmTempo) SFX.setBgmTempo(250);
+    if (Board3D.playIntroFlyover) Board3D.playIntroFlyover();
     $('lobby-screen').classList.remove('hidden');
     updateHostLobbyPermissions();
     Board3D.showBanner('🏠 已結束遊戲並返回大廳');
@@ -3806,6 +3810,7 @@ window.Game = (function () {
       const el = $(id);
       if (el) el.disabled = locked;
     });
+    document.querySelectorAll('.preset-btn').forEach(b => { b.disabled = locked; });
     const startBtn = $('btn-start-game');
     if (startBtn) {
       startBtn.disabled = locked;
@@ -4274,6 +4279,49 @@ window.Game = (function () {
           Network.updateRoomSettings(collectLobbySettings()).catch(() => {});
         }
       });
+    });
+
+    // 一鍵開局模式預設按鈕
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (Network.isOnline() && !Network.isHost()) return;
+        SFX.click();
+        const mode = btn.dataset.preset;
+        const setVal = (id, val) => { const el = $(id); if (el) el.value = String(val); };
+        const setChk = (id, val) => { const el = $(id); if (el) el.checked = Boolean(val); };
+        if (mode === 'speed') {
+          setVal('opt-board-size', '32');
+          setVal('opt-start-cash', '9000');
+          setVal('opt-win-mode', 'rounds_10');
+          setVal('opt-turn-timer', '30');
+          setChk('opt-fast-start', true);
+          setChk('opt-buyout', true);
+          setChk('opt-worldline', true);
+          Board3D.showBanner('⚡ 已套用【15分鐘極速局】預設！');
+        } else if (mode === 'chaos') {
+          setVal('opt-board-size', '40');
+          setVal('opt-start-cash', '6000');
+          setVal('opt-win-mode', 'rounds_20');
+          setVal('opt-turn-timer', '45');
+          setChk('opt-fast-start', true);
+          setChk('opt-buyout', true);
+          setChk('opt-worldline', true);
+          setChk('opt-roles', true);
+          Board3D.showBanner('😈 已套用【純互害修羅場】預設！');
+        } else if (mode === 'tycoon') {
+          setVal('opt-board-size', '60');
+          setVal('opt-start-cash', '4500');
+          setVal('opt-win-mode', 'lastman');
+          setVal('opt-turn-timer', '45');
+          setChk('opt-fast-start', false);
+          setChk('opt-auction', true);
+          setChk('opt-buyout', false);
+          Board3D.showBanner('🏗️ 已套用【硬核房產大亨】預設！');
+        }
+        if (Network.isOnline() && Network.isHost()) {
+          Network.updateRoomSettings(collectLobbySettings()).catch(() => {});
+        }
+      };
     });
 
     $('btn-start-game').onclick = () => {

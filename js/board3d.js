@@ -2687,10 +2687,25 @@ window.Board3D = (function () {
           update(k) {
             const smooth = k * k * (3 - 2 * k);
             obj.position.lerpVectors(start, end, smooth);
-            obj.position.y = end.y + Math.sin(smooth * Math.PI) * 1.15;
+            obj.position.y = end.y + Math.sin(smooth * Math.PI) * 1.18;
+            // 蓄力擠壓與空中拉伸（Squash & Stretch）
+            let sx = 1, sy = 1;
+            if (k < 0.18) {
+              const p = Math.sin((k / 0.18) * Math.PI);
+              sx = 1 + p * 0.16; sy = 1 - p * 0.18;
+            } else if (k > 0.82) {
+              const p = Math.sin(((k - 0.82) / 0.18) * Math.PI);
+              sx = 1 + p * 0.18; sy = 1 - p * 0.20;
+            } else {
+              const air = Math.sin(((k - 0.18) / 0.64) * Math.PI);
+              sx = 1 - air * 0.10; sy = 1 + air * 0.16;
+            }
+            obj.scale.set(sx, sy, sx);
           },
           done() {
             obj.position.copy(end);
+            obj.scale.set(1, 1, 1);
+            if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 0.15, end.z), 0xfef3c7, 4);
             i++;
             nextHop();
           }
@@ -3965,6 +3980,21 @@ window.Board3D = (function () {
     lowPitch = !lowPitch;
     camPolar = lowPitch ? 1.18 : getDefaultPolar();
   }
+  // 🎬 開局 3D 電影環繞運鏡（從高空俯衝環繞星環至全景視角，手動拖曳立刻交回控制權）
+  function playIntroFlyover() {
+    if (powerSave) return;
+    userCameraHoldUntil = 0;
+    userControllingCam = false;
+    const fitD = computeFitDist();
+    const defP = getDefaultPolar();
+    camAzimuth = -0.95;
+    camPolar = 0.42;
+    camDist = fitD * 1.38;
+    targetGoal.set(0, 0, 0);
+    camTarget.set(0, 2.5, 0);
+    camGoals = { azimuth: 0, polar: defP, dist: fitD };
+  }
+
   function resetCamera() {
     lowPitch = false;
     userCameraHoldUntil = 0;
