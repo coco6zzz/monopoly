@@ -7,7 +7,7 @@
  */
 window.Board3D = (function () {
   let scene, camera, renderer, raycaster;
-  let boardGroup, tileMeshes = [], houseMeshes = {}, landmarkMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, poopMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
+  let boardGroup, tileMeshes = [], houseMeshes = {}, landmarkMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, poopMeshes = {}, bananaMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
   let playerMeshes = {};
   let treeGroup, treeCoins = [], mansionGroup, vaultCounterSprite, jailhouseGroup, jailSirenRed, jailSirenBlue, officeGroup;
   let eventDeckGroup = null, itemDeckGroup = null;
@@ -375,6 +375,7 @@ window.Board3D = (function () {
     ownerFlagMeshes = {};
     breadMeshes = {};
     poopMeshes = {};
+    bananaMeshes = {};
     playerMeshes = {};
     landmarkAnimItems = [];
 
@@ -2307,6 +2308,43 @@ window.Board3D = (function () {
   }
 
   // 3D 實體三角錐路障
+
+  // 3D 實體「🍌 滑溜香蕉皮」陷阱模型
+  function setBananaPeel(tileId, exists) {
+    if (bananaMeshes[tileId]) {
+      boardGroup.remove(bananaMeshes[tileId]);
+      delete bananaMeshes[tileId];
+    }
+    if (!exists) return;
+    const p = getTileCoords(tileId);
+    const g = new THREE.Group();
+    const peelMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.8 });
+
+    // 三片展開的黃色香蕉皮瓣
+    for (let i = 0; i < 3; i++) {
+      const ang = (i / 3) * Math.PI * 2;
+      const petal = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.62), peelMat);
+      petal.position.set(Math.cos(ang) * 0.24, 0.12, Math.sin(ang) * 0.24);
+      petal.rotation.y = -ang + Math.PI / 2;
+      petal.rotation.x = 0.28;
+      g.add(petal);
+    }
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.24, 8), stemMat);
+    stem.position.y = 0.28;
+    g.add(stem);
+
+    const tag = makeTextSprite('🍌 香蕉皮', '#1c1002', '#fde047', false);
+    tag.position.y = 1.2;
+    tag.scale.set(1.6, 0.44, 1);
+    g.add(tag);
+
+    const baseY = (mapTiles[tileId] && mapTiles[tileId].isBranch) ? 0.42 : 0.18;
+    g.position.set(p.x, baseY, p.z);
+    boardGroup.add(g);
+    bananaMeshes[tileId] = g;
+  }
+
   function setRoadblock(tileId, exists) {
     if (roadblockMeshes[tileId]) {
       boardGroup.remove(roadblockMeshes[tileId]);
@@ -4107,7 +4145,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile,
-    updateHouse, setDroppedBread, setDroppedPoop, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer,
+    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera

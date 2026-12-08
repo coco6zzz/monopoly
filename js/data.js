@@ -250,6 +250,66 @@ window.GAME_DATA = (function () {
       id: 'stinky_poop', rarity: 'epic', name: '臭烘烘的翔', type: '詛咒佔格', target: 'self', unremovable: true,
       desc: '踩到大冰奶遺留物強制拾取！死死佔據 1 個道具欄位，期間無法使用也無法丟棄，必須累積行走滿 35 格才會自動消失！',
       svg: '<svg viewBox="0 0 64 64"><path d="M16 50 C10 50 10 38 20 38 C16 32 20 24 28 24 C26 16 34 10 36 16 C40 16 44 22 40 26 C48 26 50 36 44 38 C54 38 54 50 48 50 Z" fill="#8b5a2b" stroke="#4a2c11" stroke-width="3"/><circle cx="26" cy="40" r="2.5" fill="#fff"/><circle cx="38" cy="40" r="2.5" fill="#fff"/><path d="M20 14 Q18 8 22 4 M32 10 Q30 5 34 2 M44 14 Q42 8 46 4" stroke="#7bed9f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'
+    },
+    {
+      id: 'remote_dice', rarity: 'rare', name: '遙控骰子', type: '控步位移', target: 'self',
+      desc: '精準遙控骰子點數（1～6 任選），立刻前進指定步數，搶地避雷必備！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="12" y="12" width="40" height="40" rx="8" fill="#fffdf5" stroke="#2563eb" stroke-width="4"/><circle cx="24" cy="24" r="4" fill="#ef4444"/><circle cx="40" cy="40" r="4" fill="#ef4444"/><circle cx="32" cy="32" r="4" fill="#2563eb"/></svg>'
+    },
+    {
+      id: 'magnet', rarity: 'epic', name: '強力磁鐵', type: '控步位移', target: 'other',
+      desc: '隨機將 1 位對手直接吸到你目前所在的格子（若你在自家地王上，對方立刻踩雷付租）！',
+      svg: '<svg viewBox="0 0 64 64"><path d="M16 14 V34 A16 16 0 0 0 48 34 V14 H38 V34 A6 6 0 0 1 26 34 V14 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="3"/><rect x="16" y="14" width="10" height="9" fill="#cbd5e1"/><rect x="38" y="14" width="10" height="9" fill="#cbd5e1"/></svg>'
+    },
+    {
+      id: 'swap_pos', rarity: 'legendary', name: '乾坤大挪移', type: '控步位移', target: 'other',
+      desc: '隨機與 1 位對手互換棋盤位置，瞬間把對方丟進險境！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#4f46e5" stroke="#fde047" stroke-width="3"/><path d="M20 26 H44 L38 20 M44 38 H20 L26 44" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    },
+    {
+      id: 'free_pass', rarity: 'rare', name: '免費通行證', type: '防禦反制', target: 'self',
+      desc: '獲得 1 次免付過路費護盾，下次踩到對手地產時自動亮證免單！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="6" fill="#10b981" stroke="#064e3b" stroke-width="3"/><path d="M22 32 L29 39 L43 24" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    },
+    {
+      id: 'credit_card', rarity: 'epic', name: '信用卡盜刷', type: '經濟反制', target: 'other',
+      desc: '直接盜刷全場現金首富 12% 現金（最高 $2,000）匯入自己口袋！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/><rect x="8" y="24" width="48" height="7" fill="#fbbf24"/><rect x="15" y="36" width="14" height="5" rx="2" fill="#38bdf8"/></svg>'
+    },
+    {
+      id: 'rent_double', rarity: 'rare', name: '租金翻倍券', type: '地產增益', target: 'self',
+      desc: '隨機強化你名下 1 塊最高價地產，接下來 3 回合該地過路費直接 ×2 倍！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="40" rx="8" fill="#fef08a" stroke="#d97706" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="24" font-weight="900" fill="#b45309">×2</text></svg>'
+    },
+    {
+      id: 'shop_seal', rarity: 'rare', name: '強制封店貼條', type: '地產攻防', target: 'other',
+      desc: '隨機查封對手 1 塊最高價地產，接下來 2 回合該地無法收租、無法蓋房！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="10" y="22" width="44" height="20" rx="3" fill="#ef4444" stroke="#7f1d1d" stroke-width="3" transform="rotate(-14 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="14" font-weight="900" fill="#fff" transform="rotate(-14 32 32)">封條</text></svg>'
+    },
+    {
+      id: 'free_build', rarity: 'epic', name: '免費違建包', type: '地產增益', target: 'self',
+      desc: '立刻將你名下 1 塊未滿級地產免費升級 +1 級（直接觸發 3D 主題建築進化）！',
+      svg: '<svg viewBox="0 0 64 64"><path d="M18 46 L42 22 L48 28 L24 52 Z" fill="#b45309"/><rect x="34" y="12" width="18" height="10" rx="2" fill="#64748b" transform="rotate(45 43 17)"/></svg>'
+    },
+    {
+      id: 'force_buy', rarity: 'legendary', name: '強制徵收令', type: '地產攻防', target: 'other',
+      desc: '以「原價 1.5 倍」強行徵收對手名下 1 塊 Lv.2 以下的地產，打破對方壟斷！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="14" y="10" width="36" height="44" rx="4" fill="#fff8dc" stroke="#b45309" stroke-width="3"/><circle cx="40" cy="42" r="8" fill="#dc2626"/><path d="M22 22 H42 M22 30 H36" stroke="#78350f" stroke-width="3"/></svg>'
+    },
+    {
+      id: 'banana_peel', rarity: 'common', name: '滑溜香蕉皮', type: '實體陷阱', target: 'self',
+      desc: '在目前腳下放置 3D 香蕉皮，下個路過者滑倒多衝 3 格並掉 $300 進聚富第！',
+      svg: '<svg viewBox="0 0 64 64"><path d="M32 14 C36 28 50 38 54 44 C44 46 36 42 32 34 C28 42 20 46 10 44 C14 38 28 28 32 14 Z" fill="#facc15" stroke="#a16207" stroke-width="3"/></svg>'
+    },
+    {
+      id: 'water_meter', rarity: 'epic', name: '查水表通報', type: '派對搞怪', target: 'other',
+      desc: '立刻讓全場擁有最多地產的玩家進小黑屋「配合調查」1 回合！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="#38bdf8" stroke="#0369a1" stroke-width="4"/><path d="M32 34 L42 24" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="34" r="3" fill="#0f172a"/></svg>'
+    },
+    {
+      id: 'fate_shuffle', rarity: 'legendary', name: '命運大洗牌', type: '派對搞怪', target: 'self',
+      desc: '隨機打亂全場所有玩家的非詛咒道具並重新分配，瞬間逆轉全場局勢！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#8b5cf6" stroke="#fde047" stroke-width="3"/><path d="M22 22 C32 16 44 24 42 34 C40 44 24 46 20 36" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>'
     }
   ];
 
@@ -327,8 +387,28 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v5.0.0';
+  const APP_VERSION = 'v5.2.0';
   const CHANGELOG = [
+    {
+      version: 'v5.2.0',
+      date: '2026-12-08',
+      title: '第一階段重構：獨立 js/items.js 道具模組＋一口氣新增 12 種全新策略／互害道具！',
+      items: [
+        '🧩 底層架構解耦：將所有道具執行邏輯抽離為獨立模組 js/items.js（ITEM_ENGINE），大幅降低 game.js 複雜度，未來擴充零風險！',
+        '🎒 道具庫大擴充（總計 28 種）：全新實裝 12 種高策略與派對道具——🎲遙控骰子、🧲強力磁鐵、🔄乾坤大挪移、🛡️免費通行證、💳信用卡盜刷、📈租金翻倍券、🚧強制封店貼條、🔨免費違建包、📜強制徵收令、🍌滑溜香蕉皮（附 3D 實體模型）、📢查水表通報、🌪️命運大洗牌！',
+        '🔍 同步更新圖鑑與「🛠️ 開發者模式 → 全道具自動巡檢」，一鍵驗證全部 27 種可使用道具！'
+      ]
+    },
+    {
+      version: 'v5.1.0',
+      date: '2026-12-08',
+      title: '全程式碼全面除錯：徹底修復走 4 步卡死・防卡死保護機制・事件與地圖編輯器修正',
+      items: [
+        '🐛 徹底修復「擲出 4+3 走 4 步卡住不動」的致命 Bug：補回經過第 4 格天使聖域入口時遺失的 askRealmPortalChoice()、grantRealmTitle() 與 askBranchChoice() 函式，並修復岔路分支 segFrom 未定義錯誤！',
+        '🛡️ 全面加上防卡死保護：將整個擲骰與移動流程納入安全例外保護（try/catch），確保任何狀況都不會鎖死 isBusy 導致整局卡住。',
+        '🔧 同步修復多處邏輯細節：修正事件 #13/#14 移動時避免誤闖外環領域、事件 #17 改為完整等待飛入小黑屋動畫、事件 #12/#25 加上 25 秒防掛機倒數並修正金額文字一致、清理重複的看門狗排程、支援 60 格地圖編輯器！'
+      ]
+    },
     {
       version: 'v5.0.0',
       date: '2026-12-08',
