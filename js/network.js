@@ -383,7 +383,7 @@ window.Network = (function () {
   }
 
   return {
-    init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyReadyState,
+    init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyPawnStyle, updateMyReadyState,
     addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },

@@ -2262,3 +2262,85 @@ html, body {
   gap: 6px;
   margin-top: 10px;
 }
+
+/* =========================================================
+   v5.6.0 護眼低眩光圖鑑配色 ＋ 稀有度篩選列 ＋ 棋子樣式選單
+   ========================================================= */
+.enc-rarity-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.enc-rfilter {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  transition: all 0.15s ease;
+}
+.enc-rfilter.active {
+  background: #334155;
+  color: #f3e8c8;
+  border-color: #d4a23a;
+}
+
+/* 護眼圖鑑卡片：柔和暖米白字＋低飽和霧面底，徹底告別刺眼純白與高飽和漸層 */
+.enc-card {
+  background: #172030 !important;
+  border: 1.5px solid rgba(148, 163, 184, 0.24) !important;
+  border-top-width: 3px !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.enc-card.r-legendary { border-top-color: #d4a23a !important; }
+.enc-card.r-epic      { border-top-color: #9b72cf !important; }
+.enc-card.r-rare      { border-top-color: #4fa3e0 !important; }
+.enc-card.r-common    { border-top-color: #64748b !important; }
+
+.enc-card-head {
+  background: rgba(30, 41, 59, 0.75) !important;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 10px 12px !important;
+}
+.enc-card.r-legendary .enc-card-head { background: linear-gradient(135deg, rgba(180, 130, 35, 0.24), rgba(30, 41, 59, 0.88)) !important; }
+.enc-card.r-epic .enc-card-head      { background: linear-gradient(135deg, rgba(124, 58, 237, 0.22), rgba(30, 41, 59, 0.88)) !important; }
+.enc-card.r-rare .enc-card-head      { background: linear-gradient(135deg, rgba(14, 165, 233, 0.20), rgba(30, 41, 59, 0.88)) !important; }
+
+.enc-card-icon {
+  background: rgba(15, 23, 42, 0.55) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+}
+.enc-card-title {
+  color: #ede6d6 !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+}
+.enc-card-badge {
+  background: rgba(15, 23, 42, 0.55) !important;
+  color: #cbd5e1 !important;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.enc-card-body {
+  background: #141c2b !important;
+  color: #c7d0df !important;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+/* 棋子樣式選單 */
+.pawn-style-select {
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--input-bg);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}

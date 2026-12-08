@@ -701,6 +701,7 @@ window.Game = (function () {
       if (p.realmTitle == null) p.realmTitle = '';
       if (p.poopStepsLeft == null) p.poopStepsLeft = 0;
       if (p.freePassShield == null) p.freePassShield = 0;
+      if (!p.pawnStyle) p.pawnStyle = 'classic';
       if (!p.avatar) p.avatar = GAME_DATA.DEFAULT_AVATARS[idx % 10];
     });
     return s;
@@ -1010,9 +1011,16 @@ window.Game = (function () {
     lobbyPlayers.forEach((p, i) => {
       const row = document.createElement('div');
       row.className = 'player-setup-row';
+      const curStyle = p.pawnStyle || 'classic';
       row.innerHTML = `
-        <img class="avatar-thumb" src="${p.avatar}" title="點擊上傳自訂頭像" />
+        <img class="avatar-thumb" src="${p.avatar}" title="點擊選擇頭像" />
         <input type="text" value="${p.name}" maxlength="10" />
+        <select class="pawn-style-select" title="選擇 3D 棋子模型樣式">
+          <option value="classic" ${curStyle === 'classic' ? 'selected' : ''}>♟️立牌</option>
+          <option value="cube" ${curStyle === 'cube' ? 'selected' : ''}>🧊方塊</option>
+          <option value="human" ${curStyle === 'human' ? 'selected' : ''}>🧍人形</option>
+          <option value="chess" ${curStyle === 'chess' ? 'selected' : ''}>👑皇冠</option>
+        </select>
         <span class="tag-type ${p.isAI ? 'ai' : ''}">${p.isAI ? 'AI' : '真人'}</span>
         ${lobbyPlayers.length > 2 ? '<button class="btn btn-xs btn-danger">✕</button>' : ''}
       `;
@@ -1023,6 +1031,7 @@ window.Game = (function () {
         });
       };
       row.querySelector('input').oninput = (e) => { lobbyPlayers[i].name = e.target.value; };
+      row.querySelector('.pawn-style-select').onchange = (e) => { lobbyPlayers[i].pawnStyle = e.target.value; SFX.click(); };
       const delBtn = row.querySelector('.btn-danger');
       if (delBtn) delBtn.onclick = () => { lobbyPlayers.splice(i, 1); renderLobbyPlayers(); };
       box.appendChild(row);
@@ -1188,7 +1197,8 @@ window.Game = (function () {
         uid: m.uid,
         name: m.name,
         isAI: Boolean(m.isAI),
-        avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10]
+        avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10],
+        pawnStyle: m.pawnStyle || 'classic'
       }));
     }
 
@@ -3957,16 +3967,23 @@ window.Game = (function () {
 
   // ========== 收藏卡片式豪華圖鑑（事件 / 道具 / 三大神明 + 即時搜尋） ==========
   function openEncyclopedia() {
-    let tab = 'events';
+    let tab = 'items';
+    let rarityFilter = 'all';
     let keyword = '';
+    const rarityRank = { legendary: 0, epic: 1, rare: 2, common: 3 };
 
     const buildGridHtml = () => {
       const kw = keyword.trim().toLowerCase();
+      const matchRarity = (r) => rarityFilter === 'all' || (r || 'common') === rarityFilter;
+      const sortByRarity = (arr) => [...arr].sort((a, b) => (rarityRank[a.rarity] ?? 9) - (rarityRank[b.rarity] ?? 9));
+
       if (tab === 'events') {
-        const list = GAME_DATA.EVENTS.filter(e => !kw || e.name.toLowerCase().includes(kw) || e.desc.toLowerCase().includes(kw));
+        const list = sortByRarity(GAME_DATA.EVENTS.filter(e =>
+          matchRarity(e.rarity) && (!kw || e.name.toLowerCase().includes(kw) || e.desc.toLowerCase().includes(kw))
+        ));
         return list.map(e => `
-          <div class="enc-card">
-            <div class="enc-card-head" style="background:linear-gradient(135deg,#6a5acd,#d98e1e);">
+          <div class="enc-card r-${e.rarity || 'common'}">
+            <div class="enc-card-head">
               <div class="enc-card-icon">${e.icon || '🎴'}</div>
               <div>
                 <div class="enc-card-title">${e.name}</div>
@@ -3974,13 +3991,15 @@ window.Game = (function () {
               </div>
             </div>
             <div class="enc-card-body">${e.desc}</div>
-          </div>`).join('') || '<p>找不到符合的事件卡。</p>';
+          </div>`).join('') || '<p style="color:#94a3b8;">找不到符合的事件卡。</p>';
       }
       if (tab === 'items') {
-        const list = GAME_DATA.ITEMS.filter(it => !kw || it.name.toLowerCase().includes(kw) || it.desc.toLowerCase().includes(kw) || it.type.toLowerCase().includes(kw));
+        const list = sortByRarity(GAME_DATA.ITEMS.filter(it =>
+          matchRarity(it.rarity) && (!kw || it.name.toLowerCase().includes(kw) || it.desc.toLowerCase().includes(kw) || it.type.toLowerCase().includes(kw))
+        ));
         return list.map(it => `
-          <div class="enc-card">
-            <div class="enc-card-head" style="background:linear-gradient(135deg,#0984e3,#6c5ce7);">
+          <div class="enc-card r-${it.rarity || 'common'}">
+            <div class="enc-card-head">
               <div class="enc-card-icon">${it.svg}</div>
               <div>
                 <div class="enc-card-title">${it.name}</div>
@@ -3988,12 +4007,14 @@ window.Game = (function () {
               </div>
             </div>
             <div class="enc-card-body">${it.desc}</div>
-          </div>`).join('') || '<p>找不到符合的道具。</p>';
+          </div>`).join('') || '<p style="color:#94a3b8;">找不到符合的道具。</p>';
       }
-      const list = GAME_DATA.DEITIES.filter(d => !kw || d.name.toLowerCase().includes(kw) || d.desc.toLowerCase().includes(kw));
+      const list = sortByRarity(GAME_DATA.DEITIES.filter(d =>
+        matchRarity(d.rarity) && (!kw || d.name.toLowerCase().includes(kw) || d.desc.toLowerCase().includes(kw))
+      ));
       return list.map(d => `
-        <div class="enc-card">
-          <div class="enc-card-head" style="background:linear-gradient(135deg,${d.color},#16203a);">
+        <div class="enc-card r-${d.rarity || 'common'}">
+          <div class="enc-card-head">
             <div class="enc-card-icon">${d.icon}</div>
             <div>
               <div class="enc-card-title">${d.name}</div>
@@ -4001,27 +4022,45 @@ window.Game = (function () {
             </div>
           </div>
           <div class="enc-card-body">${d.desc}</div>
-        </div>`).join('');
+        </div>`).join('') || '<p style="color:#94a3b8;">找不到符合的神明。</p>';
     };
 
     const render = () => {
+      const rOpts = [
+        { id: 'all', label: '✨ 全部' },
+        { id: 'legendary', label: '👑 傳說' },
+        { id: 'epic', label: '💜 史詩' },
+        { id: 'rare', label: '💎 稀有' },
+        { id: 'common', label: '⚪ 普通' }
+      ];
       const html = `
         <div class="enc-toolbar">
           <div class="enc-tabs">
-            <button class="enc-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 事件 (${GAME_DATA.EVENTS.length})</button>
             <button class="enc-tab ${tab === 'items' ? 'active' : ''}" id="enc-it">🎒 道具 (${GAME_DATA.ITEMS.length})</button>
+            <button class="enc-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 事件 (${GAME_DATA.EVENTS.length})</button>
             <button class="enc-tab ${tab === 'deities' ? 'active' : ''}" id="enc-de">🧧 神明 (${GAME_DATA.DEITIES.length})</button>
           </div>
-          <input id="enc-search-inp" class="enc-search" type="text" placeholder="🔍 搜尋事件、道具或關鍵字..." value="${keyword}" />
+          <div class="enc-rarity-bar">
+            ${rOpts.map(o => `<button class="enc-rfilter ${rarityFilter === o.id ? 'active' : ''}" data-rf="${o.id}">${o.label}</button>`).join('')}
+          </div>
+          <input id="enc-search" class="enc-search" placeholder="🔍 搜尋道具、事件或關鍵字..." value="${keyword}" />
         </div>
-        <div id="enc-grid-box" class="enc-grid">${buildGridHtml()}</div>`;
-      openModal('📖 萬界大富豪・收藏圖鑑畫廊', html, [{ text: '關閉', cls: 'btn-gold' }], true);
+        <div id="enc-grid" class="enc-grid">${buildGridHtml()}</div>
+      `;
+      openModal('📖 萬界大富豪・護眼圖鑑畫廊', html, [{ text: '關閉', cls: 'btn-gold' }], true);
       $('enc-ev').onclick = () => { tab = 'events'; render(); };
       $('enc-it').onclick = () => { tab = 'items'; render(); };
       $('enc-de').onclick = () => { tab = 'deities'; render(); };
-      $('enc-search-inp').oninput = (e) => {
+      $('modal-body').querySelectorAll('[data-rf]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          rarityFilter = btn.dataset.rf;
+          render();
+        };
+      });
+      $('enc-search').oninput = (e) => {
         keyword = e.target.value;
-        $('enc-grid-box').innerHTML = buildGridHtml();
+        $('enc-grid').innerHTML = buildGridHtml();
       };
     };
     render();
@@ -4635,6 +4674,19 @@ window.Game = (function () {
     };
 
     // 初始化線上個人頭像預覽與自訂上傳/切換
+    const onlinePawnEl = $('online-pawn-style');
+    if (onlinePawnEl) {
+      onlinePawnEl.value = localStorage.getItem('monopoly_pawn_style') || 'classic';
+      onlinePawnEl.onchange = () => {
+        SFX.click();
+        const st = onlinePawnEl.value || 'classic';
+        localStorage.setItem('monopoly_pawn_style', st);
+        if (lobbyPlayers[0]) { lobbyPlayers[0].pawnStyle = st; renderLobbyPlayers(); }
+        if (Network.isOnline() && Network.updateMyPawnStyle) {
+          Network.updateMyPawnStyle(st).catch(() => {});
+        }
+      };
+    }
     const onlineAvEl = $('online-my-avatar');
     if (onlineAvEl) onlineAvEl.src = myOnlineAvatar;
     const setOnlineAvatar = (url) => {
@@ -4755,7 +4807,8 @@ window.Game = (function () {
             uid: m.uid,
             name: m.name || `玩家${i + 1}`,
             isAI: false,
-            avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10]
+            avatar: m.avatar || GAME_DATA.DEFAULT_AVATARS[i % 10],
+        pawnStyle: m.pawnStyle || 'classic'
           }));
           latestRoomBots.forEach((b, i) => {
             if (onlineSrc.length < 10) {

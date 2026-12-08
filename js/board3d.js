@@ -2521,37 +2521,96 @@ window.Board3D = (function () {
       let obj = playerMeshes[pl.id];
       if (!obj) {
         obj = new THREE.Group();
-        // 精緻立體棋座＋連接頸柱（不再過大疊成一坨大餅，頭像緊貼棋座不飄浮！）
+        // 4 款自訂 3D 棋子模型（頭像會精準呈現在各模型的專屬位置！）
+        const pawnStyle = pl.pawnStyle || 'classic';
         const pawnColor = new THREE.Color(pl.color);
-        const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.34, 0.42, 0.22, 20),
-          new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.35 })
-        );
-        base.position.y = 0.11;
-        obj.add(base);
-
-        const stem = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.14, 0.24, 0.36, 14),
-          new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.4 })
-        );
-        stem.position.y = 0.38;
-        obj.add(stem);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.35, metalness: 0.15 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.75, roughness: 0.22 });
+        const loader = new THREE.TextureLoader();
+        loader.setCrossOrigin('anonymous');
+        const tex = loader.load(pl.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10]);
 
         const baseRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.43, 0.045, 8, 22),
+          new THREE.TorusGeometry(0.44, 0.045, 8, 22),
           new THREE.MeshBasicMaterial({ color: 0xffd700 })
         );
         baseRing.rotation.x = Math.PI / 2;
-        baseRing.position.y = 0.06;
+        baseRing.position.y = 0.05;
         obj.add(baseRing);
 
-        // 緊湊清晰的頭像立牌（緊接在棋座頸柱上方）
-        const tex = new THREE.TextureLoader().load(pl.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10]);
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-        sp.position.y = 0.96;
-        sp.scale.set(1.12, 1.12, 1);
-        obj.add(sp);
-        obj.userData.avatarSprite = sp;
+        if (pawnStyle === 'cube') {
+          // 🧊 潮玩方塊：立體機身＋小天線，頭像直接貼在方塊正面與頂面螢幕上！
+          const avFaceMat = new THREE.MeshBasicMaterial({ map: tex });
+          const cubeMats = [bodyMat, bodyMat, avFaceMat, bodyMat, avFaceMat, avFaceMat];
+          const cube = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.86), cubeMats);
+          cube.position.y = 0.50;
+          cube.castShadow = true;
+          obj.add(cube);
+
+          const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8), goldMat);
+          antStem.position.y = 1.05;
+          obj.add(antStem);
+          const antBall = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), goldMat);
+          antBall.position.y = 1.22;
+          obj.add(antBall);
+        } else if (pawnStyle === 'human') {
+          // 🧍 可愛人形：3D Q版立體小人（雙腿、身體、雙手、圓頭），頭像精準呈現於頭部正前方臉龐！
+          const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.11, 0.32, 10), bodyMat);
+          legL.position.set(-0.14, 0.18, 0); obj.add(legL);
+          const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.11, 0.32, 10), bodyMat);
+          legR.position.set(0.14, 0.18, 0); obj.add(legR);
+
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.48, 12), bodyMat);
+          torso.position.y = 0.56; torso.castShadow = true; obj.add(torso);
+
+          const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.36, 8), bodyMat);
+          armL.position.set(-0.31, 0.58, 0); armL.rotation.z = 0.32; obj.add(armL);
+          const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.36, 8), bodyMat);
+          armR.position.set(0.31, 0.58, 0); armR.rotation.z = -0.32; obj.add(armR);
+
+          const head = new THREE.Mesh(
+            new THREE.SphereGeometry(0.32, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.5 })
+          );
+          head.position.y = 1.08; head.castShadow = true; obj.add(head);
+
+          // 頭像立體臉龐（面向鏡頭貼合在頭部正前方）
+          const faceSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+          faceSp.position.set(0, 1.09, 0);
+          faceSp.scale.set(0.68, 0.68, 1);
+          obj.add(faceSp);
+          obj.userData.avatarSprite = faceSp;
+        } else if (pawnStyle === 'chess') {
+          // 👑 皇冠棋座：西洋棋國王立體造型＋頂部黃金皇冠，頭像鑲嵌在棋身正面圓形黃金徽章！
+          const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.24, 18), bodyMat);
+          cBase.position.y = 0.14; obj.add(cBase);
+          const cBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.72, 16), bodyMat);
+          cBody.position.y = 0.60; cBody.castShadow = true; obj.add(cBody);
+          const cCollar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 8, 18), goldMat);
+          cCollar.rotation.x = Math.PI / 2; cCollar.position.y = 0.96; obj.add(cCollar);
+          const cCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.26, 8), goldMat);
+          cCrown.position.y = 1.14; obj.add(cCrown);
+          const cCross = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat);
+          cCross.position.y = 1.36; obj.add(cCross);
+
+          // 正面圓形黃金頭像徽章
+          const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+          badge.position.set(0, 0.66, 0);
+          badge.scale.set(0.76, 0.76, 1);
+          obj.add(badge);
+          obj.userData.avatarSprite = badge;
+        } else {
+          // ♟️ 經典立牌：精緻底座＋頸柱＋正上方頭像立牌
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.22, 20), bodyMat);
+          base.position.y = 0.11; obj.add(base);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.36, 14), bodyMat);
+          stem.position.y = 0.38; obj.add(stem);
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+          sp.position.y = 0.96;
+          sp.scale.set(1.12, 1.12, 1);
+          obj.add(sp);
+          obj.userData.avatarSprite = sp;
+        }
 
         // 緊湊玩家名稱牌（開啟深度測試，遠近層次自然不亂飄！）
         const nameSp = makeTextSprite(pl.name || `玩家${idx + 1}`, '#101b33', '#fff8dc', false);
