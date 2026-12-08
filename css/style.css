@@ -1735,3 +1735,103 @@ body.device-pc .scale-ctrl-group { display: inline-flex !important; }
   padding: 0; cursor: pointer; z-index: 3;
 }
 .avatar-lib-del:hover { transform: scale(1.12); }
+
+/* =========================================================
+   v3.5.0 手機橫屏／豎屏 UI 零遮擋終極精修
+   ========================================================= */
+/* ----- 手機橫屏精修：頂欄極簡不擠壓、底欄超薄單行、鏡頭列不撞底 ----- */
+body.device-mobile-landscape #hud-worldline,
+body.device-mobile-landscape #btn-theme-game,
+body.device-mobile-landscape #btn-bgm-toggle,
+body.device-mobile-landscape #btn-sound,
+body.device-mobile-landscape #btn-host-end,
+body.device-mobile-landscape .networth-pill {
+  display: none !important;
+}
+body.device-mobile-landscape .hud-top {
+  top: 6px;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  height: 30px;
+}
+body.device-mobile-landscape .hud-subtop {
+  top: 40px;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  align-items: center;
+}
+body.device-mobile-landscape .desktop-spacer { display: none; }
+body.device-mobile-landscape .turn-broadcast-stage { align-items: flex-end; }
+body.device-mobile-landscape .turn-pill-lg {
+  padding: 3px 10px; font-size: 11px; gap: 5px; border-width: 1.5px;
+}
+body.device-mobile-landscape .dot-lg { width: 8px; height: 8px; }
+body.device-mobile-landscape .timer-tag-lg { font-size: 10px; padding: 1px 5px; }
+
+body.device-mobile-landscape .broadcast-feed {
+  top: 40px;
+  width: min(360px, 48vw) !important;
+}
+/* 橫屏鏡頭控制改為 2 欄緊湊方塊，絕不撞到底部主控台！ */
+body.device-mobile-landscape #cam-orbit-pad {
+  right: max(8px, env(safe-area-inset-right));
+  top: 76px;
+  bottom: auto;
+  transform: none;
+  display: grid;
+  grid-template-columns: repeat(2, 28px);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+}
+body.device-mobile-landscape #cam-orbit-pad button {
+  width: 28px; height: 28px; font-size: 12px;
+}
+body.device-mobile-landscape #barrage-dock {
+  left: max(10px, env(safe-area-inset-left));
+  top: auto; bottom: 88px; transform: none;
+}
+body.device-mobile-landscape .btn-dev-float {
+  left: max(10px, env(safe-area-inset-left));
+  top: auto; bottom: 122px; padding: 4px 8px; font-size: 11px;
+}
+body.device-mobile-landscape .hud-bottom {
+  bottom: max(4px, env(safe-area-inset-bottom));
+  gap: 2px;
+}
+body.device-mobile-landscape .news-ticker {
+  font-size: 11px !important; padding: 3px 10px !important;
+  max-width: 440px !important;
+}
+body.device-mobile-landscape .player-dock {
+  padding: 5px 10px; gap: 8px; border-radius: 14px;
+}
+body.device-mobile-landscape .dock-avatar { width: 30px; height: 30px; }
+body.device-mobile-landscape .dock-name-row strong { font-size: 12px; }
+body.device-mobile-landscape .cash-pill { font-size: 12px; padding: 1px 7px; }
+body.device-mobile-landscape .player-dock .btn-roll { min-height: 34px; font-size: 13px; padding: 4px 8px; }
+body.device-mobile-landscape .player-dock .item-slot { min-height: 34px; font-size: 10px; }
+
+/* ----- 手機豎屏精修：拉開播報卡與頂部間距、抬高鏡頭列避免壓到快訊條 ----- */
+body.device-mobile-portrait .hud-top {
+  top: max(8px, env(safe-area-inset-top));
+}
+body.device-mobile-portrait .hud-subtop {
+  top: calc(max(8px, env(safe-area-inset-top)) + 40px);
+}
+body.device-mobile-portrait .broadcast-feed {
+  top: calc(max(8px, env(safe-area-inset-top)) + 90px) !important;
+}
+body.device-mobile-portrait #cam-orbit-pad {
+  bottom: 184px !important;
+  padding: 3px; gap: 3px;
+}
+body.device-mobile-portrait #cam-orbit-pad button {
+  width: 28px !important; height: 28px !important; font-size: 12px;
+}
+body.device-mobile-portrait #barrage-dock {
+  bottom: 184px !important;
+}
+body.device-mobile-portrait .btn-dev-float {
+  bottom: 218px !important;
+}

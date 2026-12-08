@@ -1650,7 +1650,7 @@ window.Board3D = (function () {
 
 
 
-  function makeTextSprite(text, fg, bg) {
+  function makeTextSprite(text, fg, bg, alwaysOnTop = true) {
     const c = document.createElement('canvas');
     c.width = 1024; c.height = 192;
     const ctx = c.getContext('2d');
@@ -1690,9 +1690,9 @@ window.Board3D = (function () {
 
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = 4;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: !alwaysOnTop });
     const sp = new THREE.Sprite(mat);
-    sp.renderOrder = 20;
+    if (alwaysOnTop) sp.renderOrder = 18;
     return sp;
   }
 
@@ -1971,49 +1971,57 @@ window.Board3D = (function () {
       let obj = playerMeshes[pl.id];
       if (!obj) {
         obj = new THREE.Group();
-        // 放大版高辨識度彩色底座＋金邊外環
+        // 精緻立體棋座＋連接頸柱（不再過大疊成一坨大餅，頭像緊貼棋座不飄浮！）
+        const pawnColor = new THREE.Color(pl.color);
         const base = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.72, 0.84, 0.34, 24),
-          new THREE.MeshStandardMaterial({ color: new THREE.Color(pl.color), roughness: 0.35 })
+          new THREE.CylinderGeometry(0.34, 0.42, 0.22, 20),
+          new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.35 })
         );
-        base.position.y = 0.17;
+        base.position.y = 0.11;
         obj.add(base);
 
+        const stem = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.24, 0.36, 14),
+          new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.4 })
+        );
+        stem.position.y = 0.38;
+        obj.add(stem);
+
         const baseRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.86, 0.08, 8, 24),
+          new THREE.TorusGeometry(0.43, 0.045, 8, 22),
           new THREE.MeshBasicMaterial({ color: 0xffd700 })
         );
         baseRing.rotation.x = Math.PI / 2;
-        baseRing.position.y = 0.08;
+        baseRing.position.y = 0.06;
         obj.add(baseRing);
 
-        // 大型頭像立牌 Sprite（放大至 2.15×2.15，一眼就找到！）
+        // 緊湊清晰的頭像立牌（緊接在棋座頸柱上方）
         const tex = new THREE.TextureLoader().load(pl.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10]);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-        sp.position.y = 1.52;
-        sp.scale.set(2.15, 2.15, 1);
+        sp.position.y = 0.96;
+        sp.scale.set(1.12, 1.12, 1);
         obj.add(sp);
         obj.userData.avatarSprite = sp;
 
-        // 永久懸浮玩家名稱牌（深墨字配淺暖底，超清楚！）
-        const nameSp = makeTextSprite(pl.name || `玩家${idx + 1}`, '#101b33', '#fff8dc');
-        nameSp.position.y = 2.95;
-        nameSp.scale.set(2.6, 0.66, 1);
+        // 緊湊玩家名稱牌（開啟深度測試，遠近層次自然不亂飄！）
+        const nameSp = makeTextSprite(pl.name || `玩家${idx + 1}`, '#101b33', '#fff8dc', false);
+        nameSp.position.y = 1.72;
+        nameSp.scale.set(1.75, 0.44, 1);
         obj.add(nameSp);
         obj.userData.nameSprite = nameSp;
 
-        // 專屬「▼ 你在這裡」金色指標牌（僅自己顯示）
-        const meArrow = makeTextSprite('▼ 你在這裡', '#1c1204', '#ffd700');
-        meArrow.position.y = 3.85;
-        meArrow.scale.set(2.8, 0.72, 1);
+        // 專屬「▼ 你」金色小指標（緊貼自己頭頂不擋螢幕）
+        const meArrow = makeTextSprite('▼ 你在這裡', '#1c1204', '#ffd700', false);
+        meArrow.position.y = 2.24;
+        meArrow.scale.set(1.95, 0.48, 1);
         meArrow.visible = false;
         obj.add(meArrow);
         obj.userData.meArrow = meArrow;
 
         // 狀態牌（平時隱藏）
-        const tag = makeTextSprite('', '#101b33', '#ffe58f');
-        tag.position.y = 4.65;
-        tag.scale.set(2.8, 0.68, 1);
+        const tag = makeTextSprite('', '#ffffff', '#d63031', false);
+        tag.position.y = 2.76;
+        tag.scale.set(2.1, 0.5, 1);
         tag.visible = false;
         obj.add(tag);
         obj.userData.statusSprite = tag;
@@ -2081,9 +2089,26 @@ window.Board3D = (function () {
         obj.position.set(Math.cos(ang) * 2.2, 0.35, Math.sin(ang) * 2.2);
       } else if (!obj.userData.isAnimating) {
         const p = getTileCoords(pl.pos);
-        const offsetAng = (idx / Math.max(1, players.length)) * Math.PI * 2;
-        const r = players.length > 1 ? 0.45 : 0;
-        obj.position.set(p.x + Math.cos(offsetAng) * r, 0.16, p.z + Math.sin(offsetAng) * r);
+        const baseY = (mapTiles[pl.pos] && mapTiles[pl.pos].isBranch) ? 0.42 : 0.16;
+        // 統計目前真正站在同一格的存活自由玩家，自動排成整齊 2x2 方陣或環形，絕不疊成一坨！
+        const sameTile = players.filter(o =>
+          !o.bankrupt && !(o.officeTurns > 0) && !(o.inJail > 0) && !(o.hugTreeTurns > 0) && !(o.orangeTurns > 0) && o.pos === pl.pos
+        );
+        const slot = sameTile.findIndex(o => o.id === pl.id);
+        const count = sameTile.length;
+        let ox = 0, oz = 0;
+        if (count === 2) {
+          ox = slot === 0 ? -0.68 : 0.68;
+          oz = 0;
+        } else if (count === 3 || count === 4) {
+          const grid4 = [[-0.68, -0.62], [0.68, -0.62], [-0.68, 0.62], [0.68, 0.62]];
+          [ox, oz] = grid4[slot % 4];
+        } else if (count > 4) {
+          const ang = (slot / count) * Math.PI * 2;
+          ox = Math.cos(ang) * 0.92;
+          oz = Math.sin(ang) * 0.92;
+        }
+        obj.position.set(p.x + ox, baseY, p.z + oz);
       }
     });
   }
