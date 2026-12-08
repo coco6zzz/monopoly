@@ -2489,3 +2489,71 @@ body.dark-theme.device-mobile-portrait .glass-panel,
 body.dark-theme.device-mobile-landscape .glass-panel {
   background: rgba(18, 27, 50, 0.95);
 }
+
+/* =========================================================
+   v6.7.0 常駐式分區設定面板（點擊設定不關閉視窗）
+   ========================================================= */
+.settings-panel-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-group {
+  background: var(--panel-item);
+  border: 1.5px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.settings-group-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--text-sub);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.seg-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.seg-btn {
+  padding: 7px 6px;
+  border-radius: 10px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  text-align: center;
+}
+.seg-btn.active {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  border-color: #fde047;
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.35);
+}
+.settings-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+.settings-quick-btn {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+.settings-quick-btn.is-on {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  color: #ffffff;
+  border-color: #60a5fa;
+}

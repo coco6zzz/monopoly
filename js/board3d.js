@@ -30,6 +30,8 @@ window.Board3D = (function () {
   let qualityMode = localStorage.getItem('monopoly_gfx_mode') || (isTouchMobile() ? 'balanced' : 'high');
   if (!['eco', 'balanced', 'high'].includes(qualityMode)) qualityMode = isTouchMobile() ? 'balanced' : 'high';
   powerSave = (qualityMode === 'eco');
+  let brightnessLevel = localStorage.getItem('monopoly_brightness') || 'bright';
+  if (!['soft', 'bright', 'vivid'].includes(brightnessLevel)) brightnessLevel = 'bright';
   let lastRenderTime = 0;
   let pageHidden = document.hidden;
   document.addEventListener('visibilitychange', () => {
@@ -97,19 +99,19 @@ window.Board3D = (function () {
       powerPreference: mobileInit ? 'low-power' : 'high-performance'
     });
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = brightnessLevel === 'vivid' ? 1.42 : (brightnessLevel === 'soft' ? 1.08 : 1.26);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.type = THREE.BasicShadowMap;
     applyQualitySettings();
 
     raycaster = new THREE.Raycaster();
 
-    // 柔和護眼工作室天光：HemisphereLight（暖奶油天空＋柔翠綠反射）＋柔和主光
-    const hemi = new THREE.HemisphereLight(0xfffdf5, 0x3b7a57, 0.88);
+    // 明亮通透工作室天光：全面提亮環境光與主光，告別畫面偏暗！
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x4ca674, 1.08);
     scene.add(hemi);
-    const amb = new THREE.AmbientLight(0xfff8eb, 0.32);
+    const amb = new THREE.AmbientLight(0xfffdf5, 0.62);
     scene.add(amb);
-    const dir = new THREE.DirectionalLight(0xfff3dc, 0.78);
+    const dir = new THREE.DirectionalLight(0xfff8e7, 0.98);
     dir.position.set(16, 28, 14);
     dir.castShadow = (qualityMode === 'high');
     dir.shadow.mapSize.width = 512;
@@ -192,6 +194,8 @@ window.Board3D = (function () {
 
   function applyQualitySettings() {
     powerSave = (qualityMode === 'eco');
+  let brightnessLevel = localStorage.getItem('monopoly_brightness') || 'bright';
+  if (!['soft', 'bright', 'vivid'].includes(brightnessLevel)) brightnessLevel = 'bright';
     if (!renderer) return;
     const dpr = window.devicePixelRatio || 1;
     if (qualityMode === 'eco') {
@@ -215,6 +219,19 @@ window.Board3D = (function () {
 
   function getQualityMode() {
     return qualityMode;
+  }
+
+  function setBrightness(level) {
+    if (!['soft', 'bright', 'vivid'].includes(level)) return;
+    brightnessLevel = level;
+    localStorage.setItem('monopoly_brightness', level);
+    if (renderer) {
+      renderer.toneMappingExposure = level === 'vivid' ? 1.42 : (level === 'soft' ? 1.08 : 1.26);
+    }
+  }
+
+  function getBrightness() {
+    return brightnessLevel;
   }
 
   function setPowerSave(enabled) {
@@ -5175,6 +5192,6 @@ window.Board3D = (function () {
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
-    setTheme, setPowerSave, setQualityMode, getQualityMode, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
+    setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };
 })();

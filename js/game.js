@@ -5207,66 +5207,138 @@ window.Game = (function () {
 
     if ($('btn-dev-panel')) $('btn-dev-panel').onclick = () => { SFX.click(); openDevPanel(); };
 
-    $('btn-more').onclick = () => {
-      openModal(`⚙️ 更多選項（${GAME_DATA.APP_VERSION}）`, `<p>目前版本：<strong>${GAME_DATA.APP_VERSION}</strong>｜隨時調整效能、查圖鑑或結束本局。</p>`, [
-        {
-          text: `📱 切換裝置介面（目前：${currentDeviceMode === 'mobile-portrait' ? '手機豎屏' : (currentDeviceMode === 'mobile-landscape' ? '手機橫屏' : 'PC電腦')}）`,
-          cls: 'btn-primary',
-          onClick: () => {
-            const order = ['mobile-portrait', 'mobile-landscape', 'pc'];
-            const next = order[(order.indexOf(currentDeviceMode) + 1) % order.length];
-            applyDeviceMode(next, true);
-          }
-        },
-        { text: '⛶ 切換全螢幕顯示', cls: 'btn-outline', onClick: toggleFullscreen },
-        { text: '🌙 切換深色／淺色主題', cls: 'btn-outline', onClick: toggleTheme },
-        { text: '🎵 音樂與音效音量', cls: 'btn-outline', onClick: openAudioSettingsModal },
-        {
-          text: animSpeedMode === 'slow' ? '🐢 演出速度：超慢清晰（點擊切換）' : (animSpeedMode === 'fast' ? '🐇 演出速度：快速（點擊切換）' : '🚶 演出速度：舒適慢速（點擊切換）'),
-          cls: 'btn-outline',
-          onClick: () => {
-            if (animSpeedMode === 'normal') { animSpeedMode = 'slow'; Board3D.setAnimSpeed(1.35); Board3D.showBanner('🐢 已切換為超慢清晰演出速度'); }
-            else if (animSpeedMode === 'slow') { animSpeedMode = 'fast'; Board3D.setAnimSpeed(0.65); Board3D.showBanner('🐇 已切換為快速演出速度'); }
-            else { animSpeedMode = 'normal'; Board3D.setAnimSpeed(1.0); Board3D.showBanner('🚶 已切換為舒適慢速演出速度'); }
-          }
-        },
-        {
-          text: devMode ? '🛠️ 開發者模式：已開啟（點擊關閉）' : '🛠️ 開啟開發者測試模式',
-          cls: devMode ? 'btn-danger' : 'btn-primary',
-          onClick: () => {
-            devMode = !devMode;
-            updateDevFloatBtn();
-            Board3D.showBanner(devMode ? '🛠️ 已開啟開發者模式（點擊左側按鈕開啟面板）' : '🛠️ 已關閉開發者模式');
-          }
-        },
-        { text: '📢 查看更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
-        { text: '📖 完整圖鑑 (33事件/28道具)', cls: 'btn-primary', onClick: openEncyclopedia },
-        {
-          text: (() => {
-            const qm = Board3D.getQualityMode ? Board3D.getQualityMode() : 'balanced';
-            if (qm === 'eco') return '🔋 畫質與溫控：極致省電降溫（點擊切換）';
-            if (qm === 'balanced') return '🍃 畫質與溫控：舒適降溫護航（手機推薦）';
-            return '✨ 畫質與溫控：高畫質流暢（電腦推薦）';
-          })(),
-          cls: 'btn-outline',
-          onClick: () => {
-            const order = ['balanced', 'eco', 'high'];
-            const cur = Board3D.getQualityMode ? Board3D.getQualityMode() : 'balanced';
-            const next = order[(order.indexOf(cur) + 1) % order.length];
-            powerSave = (next === 'eco');
-            if (Board3D.setQualityMode) Board3D.setQualityMode(next);
-            const labels = {
-              balanced: '🍃 已切換【舒適降溫護航】（手機不發燙・動態幀率）',
-              eco: '🔋 已切換【極致省電降溫】（最低耗電・超涼爽）',
-              high: '✨ 已切換【高畫質流暢】（完整光影與 60fps）'
-            };
-            Board3D.showBanner(labels[next]);
-          }
-        },
-        { text: '🏁 立即結算稱號牆', cls: 'btn-gold', onClick: () => finishGame() },
-        { text: '🏠 結束遊戲並返回大廳', cls: 'btn-danger', onClick: () => returnToLobby(true) }
+    const openMoreSettingsModal = () => {
+      const qm = Board3D.getQualityMode ? Board3D.getQualityMode() : 'balanced';
+      const br = Board3D.getBrightness ? Board3D.getBrightness() : 'bright';
+      const isDark = document.body.classList.contains('dark-theme');
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+      const html = `
+        <div class="settings-panel-wrap">
+          <div style="font-size:12px;color:var(--text-sub);">版本：<strong>${GAME_DATA.APP_VERSION}</strong>｜點選以下設定會即時生效，不會自動關閉面板。</div>
+
+          <div class="settings-group">
+            <div class="settings-group-title"><span>🎮 效能與畫質偏好</span><span>${qm === 'high' ? '✨ 畫質體驗優先' : (qm === 'balanced' ? '🚀 性能優先' : '🔋 極致省電')}</span></div>
+            <div class="seg-btn-row">
+              <button type="button" class="seg-btn ${qm === 'high' ? 'active' : ''}" data-set-qm="high">✨ 畫質體驗優先</button>
+              <button type="button" class="seg-btn ${qm === 'balanced' ? 'active' : ''}" data-set-qm="balanced">🚀 性能優先</button>
+              <button type="button" class="seg-btn ${qm === 'eco' ? 'active' : ''}" data-set-qm="eco">🔋 極致省電</button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-title"><span>☀️ 畫面亮度</span><span>${br === 'vivid' ? '超亮' : (br === 'soft' ? '柔和' : '明亮')}</span></div>
+            <div class="seg-btn-row">
+              <button type="button" class="seg-btn ${br === 'soft' ? 'active' : ''}" data-set-br="soft">🌙 柔和</button>
+              <button type="button" class="seg-btn ${br === 'bright' ? 'active' : ''}" data-set-br="bright">☀️ 明亮</button>
+              <button type="button" class="seg-btn ${br === 'vivid' ? 'active' : ''}" data-set-br="vivid">🔆 超亮</button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-title"><span>📱 裝置介面模式</span></div>
+            <div class="seg-btn-row">
+              <button type="button" class="seg-btn ${currentDeviceMode === 'mobile-portrait' ? 'active' : ''}" data-set-dev="mobile-portrait">📱 手機豎屏</button>
+              <button type="button" class="seg-btn ${currentDeviceMode === 'mobile-landscape' ? 'active' : ''}" data-set-dev="mobile-landscape">📲 手機橫屏</button>
+              <button type="button" class="seg-btn ${currentDeviceMode === 'pc' ? 'active' : ''}" data-set-dev="pc">💻 PC電腦</button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-title"><span>⏱️ 動畫演出速度</span></div>
+            <div class="seg-btn-row">
+              <button type="button" class="seg-btn ${animSpeedMode === 'slow' ? 'active' : ''}" data-set-spd="slow">🐢 超慢清晰</button>
+              <button type="button" class="seg-btn ${animSpeedMode === 'normal' ? 'active' : ''}" data-set-spd="normal">🚶 舒適慢速</button>
+              <button type="button" class="seg-btn ${animSpeedMode === 'fast' ? 'active' : ''}" data-set-spd="fast">🐇 快速</button>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <div class="settings-group-title"><span>🔧 快捷開關（點擊不關閉面板）</span></div>
+            <div class="settings-quick-grid">
+              <button type="button" class="settings-quick-btn ${isDark ? 'is-on' : ''}" id="sp-toggle-theme">${isDark ? '🌙 深色主題：開' : '☀️ 淺色主題：開'}</button>
+              <button type="button" class="settings-quick-btn ${isFs ? 'is-on' : ''}" id="sp-toggle-fs">${isFs ? '⛶ 全螢幕：開' : '⛶ 切換全螢幕'}</button>
+              <button type="button" class="settings-quick-btn ${devMode ? 'is-on' : ''}" id="sp-toggle-dev">${devMode ? '🛠️ 開發者模式：開' : '🛠️ 開發者模式：關'}</button>
+              <button type="button" class="settings-quick-btn" id="sp-open-audio">🎵 音樂與音效</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      openModal(`⚙️ 設定面板（${GAME_DATA.APP_VERSION}）`, html, [
+        { text: '📖 圖鑑 (33事件/28道具)', cls: 'btn-primary', onClick: openEncyclopedia },
+        { text: '📢 更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
+        { text: '🏁 立即結算', cls: 'btn-gold', onClick: () => finishGame() },
+        { text: '🏠 返回大廳', cls: 'btn-danger', onClick: () => returnToLobby(true) },
+        { text: '✅ 完成關閉', cls: 'btn-outline' }
       ], true);
+
+      const body = $('modal-body');
+      if (!body) return;
+
+      // 畫質體驗優先 / 性能優先 / 極致省電（點擊原地更新，不關面板！）
+      body.querySelectorAll('[data-set-qm]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          const mode = btn.dataset.setQm;
+          powerSave = (mode === 'eco');
+          if (Board3D.setQualityMode) Board3D.setQualityMode(mode);
+          const msg = mode === 'high'
+            ? '✨ 已切換【畫質體驗優先】（60fps＋完整陰影與光效）'
+            : (mode === 'balanced' ? '🚀 已切換【性能流暢優先】（降溫流暢・推薦手機）' : '🔋 已切換【極致省電降溫】（最低耗電）');
+          Board3D.showBanner(msg);
+          openMoreSettingsModal();
+        };
+      });
+
+      // 畫面亮度
+      body.querySelectorAll('[data-set-br]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          const lv = btn.dataset.setBr;
+          if (Board3D.setBrightness) Board3D.setBrightness(lv);
+          Board3D.showBanner(lv === 'vivid' ? '🔆 畫面亮度：超亮' : (lv === 'soft' ? '🌙 畫面亮度：柔和' : '☀️ 畫面亮度：明亮'));
+          openMoreSettingsModal();
+        };
+      });
+
+      // 裝置介面
+      body.querySelectorAll('[data-set-dev]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          applyDeviceMode(btn.dataset.setDev, true);
+          openMoreSettingsModal();
+        };
+      });
+
+      // 演出速度
+      body.querySelectorAll('[data-set-spd]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          animSpeedMode = btn.dataset.setSpd;
+          Board3D.setAnimSpeed(animSpeedMode === 'slow' ? 1.35 : (animSpeedMode === 'fast' ? 0.65 : 1.0));
+          openMoreSettingsModal();
+        };
+      });
+
+      // 快捷開關
+      const tBtn = $('sp-toggle-theme');
+      if (tBtn) tBtn.onclick = () => { toggleTheme(); openMoreSettingsModal(); };
+      const fBtn = $('sp-toggle-fs');
+      if (fBtn) fBtn.onclick = () => { toggleFullscreen(); setTimeout(openMoreSettingsModal, 180); };
+      const dBtn = $('sp-toggle-dev');
+      if (dBtn) dBtn.onclick = () => {
+        SFX.click();
+        devMode = !devMode;
+        updateDevFloatBtn();
+        Board3D.showBanner(devMode ? '🛠️ 已開啟開發者模式' : '🛠️ 已關閉開發者模式');
+        openMoreSettingsModal();
+      };
+      const aBtn = $('sp-open-audio');
+      if (aBtn) aBtn.onclick = () => { SFX.click(); openAudioSettingsModal(); };
     };
+
+    $('btn-more').onclick = openMoreSettingsModal;
 
     $('btn-modal-close').onclick = closeModal;
     $('btn-pass-confirm').onclick = () => {
