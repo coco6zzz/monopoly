@@ -55,6 +55,10 @@ window.Board3D = (function () {
   let lastBillboardText = '';
   let lastVaultText = '';
   let sharedParticleGeo = null;
+  let oceanTex = null, foamRing = null, starField = null;
+  let weatherType = 'clear', weatherGroup = null, weatherParticles = [], lightningCooldown = 0;
+  let camShakeTime = 0, camShakeIntensity = 0;
+  let previewArcGroup = null;
 
   function init(canvasEl, onTileClick) {
     onTileClickCb = onTileClick;
@@ -387,17 +391,70 @@ window.Board3D = (function () {
       tropical: { grass: 0x45a858, cliff: 0xd4a359, sea: 0x00b4d8, skyDay: 0xcff5ff, skyNight: 0x082032 }
     };
     const tc = themeColors[currentMapTheme] || themeColors.classic;
-    if (scene) scene.background = new THREE.Color(darkMode ? tc.skyNight : tc.skyDay);
+    const skyC = darkMode ? tc.skyNight : tc.skyDay;
+    if (scene) { scene.background = new THREE.Color(skyC); scene.fog = new THREE.FogExp2(skyC, darkMode ? 0.0042 : 0.0026); }
 
-    // 1. 動態波浪 3D 大海（取代無聊單色背景）
-    const oceanGeo = new THREE.PlaneGeometry(ringRadius * 2 + 130, ringRadius * 2 + 130, 18, 18);
+    // 1. 動態波光海面（程式化水波紋理＋UV流動＋島嶼外圍浪花環＋夜景星空）
+    const makeOceanTexture = (hex) => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#' + hex.toString(16).padStart(6, '0');
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 4;
+      for (let y = 16; y < 256; y += 32) {
+        ctx.beginPath();
+        for (let x = 0; x <= 256; x += 16) {
+          const wy = y + Math.sin((x / 256) * Math.PI * 4 + y) * 6;
+          if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+        }
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      return tex;
+    };
+    if (oceanTex) oceanTex.dispose();
+    oceanTex = makeOceanTexture(tc.sea);
+
+    const oceanGeo = new THREE.PlaneGeometry(ringRadius * 2 + 140, ringRadius * 2 + 140, 18, 18);
     const oceanMat = new THREE.MeshStandardMaterial({
-      color: tc.sea, roughness: 0.25, metalness: 0.2, transparent: true, opacity: 0.92
+      map: oceanTex, roughness: 0.22, metalness: 0.28, transparent: true, opacity: 0.94
     });
     oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
     oceanMesh.rotation.x = -Math.PI / 2;
     oceanMesh.position.y = -2.2;
     boardGroup.add(oceanMesh);
+
+    // 島嶼外圍呼吸浪花環
+    foamRing = new THREE.Mesh(
+      new THREE.RingGeometry(ringRadius + 7.2, ringRadius + 8.6, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+    );
+    foamRing.rotation.x = -Math.PI / 2;
+    foamRing.position.y = -2.05;
+    boardGroup.add(foamRing);
+
+    // 夜景繁星穹頂（深色主題自動顯現）
+    const starCount = 160;
+    const starPos = new Float32Array(starCount * 3);
+    for (let si = 0; si < starCount; si++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 55 + Math.random() * 85;
+      starPos[si * 3] = Math.cos(ang) * rad;
+      starPos[si * 3 + 1] = 20 + Math.random() * 55;
+      starPos[si * 3 + 2] = Math.sin(ang) * rad;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starField = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xfff8dc, size: 0.9, transparent: true, opacity: darkMode ? 0.85 : 0.0 })
+    );
+    boardGroup.add(starField);
 
     // 2. 非四方格「八角星環 3D 浮空群島」主體（草地頂層＋錐形岩壁底層＋鎏金島緣）
     const islandRadius = ringRadius + 7.6;
@@ -2385,9 +2442,26 @@ window.Board3D = (function () {
     const obj = playerMeshes[playerId];
     if (!obj || !obj.visible) return;
     userCameraHoldUntil = Date.now() + 8000;
-    targetGoal.set(obj.position.x, 0.6, obj.position.z);
-    camGoals = { azimuth: camAzimuth, polar: 0.78, dist: 19 };
-    playShockwave(0, 0xffd700);
+    targetGoal.set(obj.position.x, 0.7, obj.position.z);
+    camGoals = { azimuth: camAzimuth, polar: 0.76, dist: 19 };
+    // 在該玩家腳下直接打出金色定位光環與粒子，一眼就能鎖定！
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.45, 0.85, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd700, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(obj.position.x, obj.position.y + 0.12, obj.position.z);
+    boardGroup.add(ring);
+    runningAnimations.push({
+      t: 0, dur: 0.75,
+      update(k) {
+        const s = 1 + k * 3.8;
+        ring.scale.set(s, s, 1);
+        ring.material.opacity = 1 - k;
+      },
+      done() { boardGroup.remove(ring); }
+    });
+    spawnParticles(new THREE.Vector3(obj.position.x, obj.position.y + 1.2, obj.position.z), 0xffd700, 14);
   }
 
   function setActiveTurnPlayer(playerId) {
@@ -3042,7 +3116,30 @@ window.Board3D = (function () {
     }
   }
 
-  function rollDiceAnim(d1, d2) {
+  const PIP_MAP = {
+    1: [4],
+    2: [2, 6],
+    3: [2, 4, 6],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  function buildDieFaceHtml(val, extraCls = '') {
+    const active = PIP_MAP[val] || PIP_MAP[1];
+    const isRed = (val === 1 || val === 4);
+    let pips = '';
+    for (let i = 0; i < 9; i++) {
+      const on = active.includes(i);
+      pips += `<span class="ds-pip ${on ? 'on' : ''} ${on && isRed ? 'red' : ''}"></span>`;
+    }
+    return `<div class="ds-die ${extraCls}">${pips}</div>`;
+  }
+
+  let diceSpotlightTimer = null;
+  let diceRollShuffleIv = null;
+
+  function rollDiceAnim(d1, d2, actorInfo = null) {
     return new Promise((resolve) => {
       SFX.dice();
       const single = (d2 === 0);
@@ -3051,8 +3148,37 @@ window.Board3D = (function () {
       const e1 = getDiceEuler(d1);
       const e2 = getDiceEuler(d2 || 1);
 
+      // 啟動「全場焦點立體擲骰舞台」，不論鏡頭在哪，每個人都看得一清二楚！
+      const spot = document.getElementById('dice-spotlight');
+      if (diceSpotlightTimer) { clearTimeout(diceSpotlightTimer); diceSpotlightTimer = null; }
+      if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
+
+      const actorName = (actorInfo && actorInfo.name) ? actorInfo.name : '玩家';
+      const actorAv = (actorInfo && actorInfo.avatar) ? `<img class="ds-avatar" src="${actorAvSafe(actorInfo.avatar)}" />` : '';
+
+      function actorAvSafe(url) { return String(url || '').replace(/"/g, '&quot;'); }
+
+      if (spot) {
+        spot.classList.remove('hidden', 'fade-out');
+        spot.innerHTML = `
+          <div class="ds-actor">${actorAv}<span>${actorName} 正在擲骰...</span></div>
+          <div class="ds-dice-row" id="ds-dice-row">
+            ${buildDieFaceHtml(1, 'rolling')}
+            ${single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(6, 'rolling')}
+          </div>
+          <div class="ds-result is-rolling" id="ds-result-tag">🎲 骰子高速翻滾中...</div>
+        `;
+        diceRollShuffleIv = setInterval(() => {
+          const row = document.getElementById('ds-dice-row');
+          if (!row) return;
+          const r1 = Math.floor(Math.random() * 6) + 1;
+          const r2 = Math.floor(Math.random() * 6) + 1;
+          row.innerHTML = buildDieFaceHtml(r1, 'rolling') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(r2, 'rolling'));
+        }, 95);
+      }
+
       runningAnimations.push({
-        t: 0, dur: 1.45 * animSpeedMul,
+        t: 0, dur: 1.25 * animSpeedMul,
         update(k) {
           const spin = (1 - k) * Math.PI * 6;
           const bounce = Math.abs(Math.sin(k * Math.PI * 2.5)) * (1 - k) * 3.4;
@@ -3070,7 +3196,34 @@ window.Board3D = (function () {
             dice2.position.y = 0.8;
             dice2.rotation.copy(e2);
           }
-          setTimeout(resolve, Math.round(850 * animSpeedMul));
+          if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
+          if (spot) {
+            const total = single ? d1 : (d1 + d2);
+            const isDouble = (!single && d1 === d2);
+            const row = document.getElementById('ds-dice-row');
+            const res = document.getElementById('ds-result-tag');
+            const actEl = spot.querySelector('.ds-actor span');
+            if (actEl) actEl.textContent = `${actorName} 擲出結果！`;
+            if (row) {
+              row.innerHTML = buildDieFaceHtml(d1, 'landed') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(d2, 'landed'));
+            }
+            if (res) {
+              res.className = 'ds-result' + (isDouble ? ' is-double' : '');
+              res.textContent = single
+                ? `🎲 單骰 ${d1} 點！`
+                : (isDouble ? `🔥 豹子 ${d1} + ${d2} = ${total} 步！` : `✨ ${d1} + ${d2} = ${total} 步！`);
+            }
+            SFX.click();
+          }
+
+          const holdMs = Math.round(950 * animSpeedMul);
+          diceSpotlightTimer = setTimeout(() => {
+            if (spot) {
+              spot.classList.add('fade-out');
+              setTimeout(() => spot.classList.add('hidden'), 320);
+            }
+            resolve();
+          }, holdMs);
         }
       });
     });
@@ -3422,6 +3575,169 @@ window.Board3D = (function () {
     setTimeout(() => div.remove(), 4200);
   }
 
+  // ========== v5.0.0 精品視覺與打擊感系統 ==========
+  // 1. 微幅鏡頭震動 (Camera Shake)
+  function shakeCamera(intensity = 0.55, duration = 0.28) {
+    if (powerSave) return;
+    camShakeIntensity = Math.max(camShakeIntensity, intensity);
+    camShakeTime = Math.max(camShakeTime, duration);
+  }
+
+  // 2. 3D 飄浮金錢數字 (+$1,000 / -$1,500) 直接從角色頭頂彈出！
+  function spawnFloatingCash(playerId, amount) {
+    if (!amount || amount === 0) return;
+    const obj = playerMeshes[playerId];
+    if (!obj || !obj.visible) return;
+    const isPos = amount > 0;
+    const txt = `${isPos ? '+' : '-'}$${Math.abs(Math.round(amount)).toLocaleString()}`;
+    const sp = makeTextSprite(txt, '#ffffff', isPos ? '#10b981' : '#ef4444', true);
+    const startX = obj.position.x + (Math.random() - 0.5) * 0.6;
+    const startZ = obj.position.z + (Math.random() - 0.5) * 0.6;
+    const startY = obj.position.y + 2.5;
+    sp.position.set(startX, startY, startZ);
+    sp.scale.set(2.5, 0.65, 1);
+    boardGroup.add(sp);
+
+    runningAnimations.push({
+      t: 0, dur: 1.55,
+      update(k) {
+        const ease = 1 - Math.pow(1 - k, 3);
+        sp.position.y = startY + ease * 3.1;
+        sp.material.opacity = k < 0.65 ? 1 : (1 - (k - 0.65) / 0.35);
+      },
+      done() {
+        boardGroup.remove(sp);
+        if (sp.material && sp.material.map) sp.material.map.dispose();
+        if (sp.material) sp.material.dispose();
+      }
+    });
+  }
+
+  // 3. 3D 角色頭頂即時大表情氣泡
+  function showPlayerEmote(playerId, emoji) {
+    const obj = playerMeshes[playerId];
+    if (!obj || !obj.visible) return;
+    const sp = makeTextSprite(emoji, '#101b33', '#ffffff', true);
+    const startY = obj.position.y + 2.8;
+    sp.position.set(obj.position.x, startY, obj.position.z);
+    sp.scale.set(2.1, 1.05, 1);
+    boardGroup.add(sp);
+    if (SFX.emote) SFX.emote();
+
+    runningAnimations.push({
+      t: 0, dur: 3.2,
+      update(k) {
+        const pObj = playerMeshes[playerId];
+        if (pObj) {
+          sp.position.x = pObj.position.x;
+          sp.position.z = pObj.position.z;
+          sp.position.y = pObj.position.y + 2.85 + Math.sin(k * Math.PI * 5) * 0.22;
+        }
+        const s = k < 0.12 ? (k / 0.12) : (k > 0.85 ? (1 - k) / 0.15 : 1);
+        sp.scale.set(2.1 * s, 1.05 * s, 1);
+      },
+      done() {
+        boardGroup.remove(sp);
+        if (sp.material && sp.material.map) sp.material.map.dispose();
+        if (sp.material) sp.material.dispose();
+      }
+    });
+  }
+
+  // 4. 3D 行動落點預覽發光弧線（起跳前先預告落點！）
+  function showMovePreviewArc(fromTileId, toTileId) {
+    if (previewArcGroup) {
+      boardGroup.remove(previewArcGroup);
+      previewArcGroup = null;
+    }
+    if (fromTileId === toTileId) return;
+    const p1 = getTileCoords(fromTileId);
+    const p2 = getTileCoords(toTileId);
+    const mid = new THREE.Vector3((p1.x + p2.x) / 2, Math.min(8.5, 2.8 + p1.distanceTo(p2) * 0.22), (p1.z + p2.z) / 2);
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(p1.x, p1.y + 0.45, p1.z),
+      mid,
+      new THREE.Vector3(p2.x, p2.y + 0.45, p2.z)
+    );
+
+    const g = new THREE.Group();
+    const pts = curve.getPoints(22);
+    const dotGeo = new THREE.SphereGeometry(0.14, 6, 6);
+    const dotMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.92 });
+    pts.forEach((pt, idx) => {
+      if (idx % 2 === 0) {
+        const d = new THREE.Mesh(dotGeo, dotMat);
+        d.position.copy(pt);
+        g.add(d);
+      }
+    });
+
+    // 落點目標閃爍光圈
+    const targetRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.85, 1.35, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    targetRing.rotation.x = -Math.PI / 2;
+    targetRing.position.set(p2.x, p2.y + 0.25, p2.z);
+    g.add(targetRing);
+
+    boardGroup.add(g);
+    previewArcGroup = g;
+
+    runningAnimations.push({
+      t: 0, dur: 1.6 * animSpeedMul,
+      update(k) {
+        const pulse = 1 + Math.sin(k * Math.PI * 6) * 0.16;
+        targetRing.scale.set(pulse, pulse, 1);
+        const fade = k < 0.75 ? 1 : (1 - (k - 0.75) / 0.25);
+        dotMat.opacity = 0.92 * fade;
+        targetRing.material.opacity = 0.9 * fade;
+      },
+      done() {
+        boardGroup.remove(g);
+        if (previewArcGroup === g) previewArcGroup = null;
+      }
+    });
+  }
+
+  // 5. 全場 3D 動態天氣粒子系統（clear / snow / storm / gold）
+  function setWeather(type) {
+    weatherType = type || 'clear';
+    if (weatherGroup) {
+      boardGroup.remove(weatherGroup);
+      weatherGroup = null;
+    }
+    weatherParticles = [];
+    if (weatherType === 'clear' || powerSave) return;
+
+    weatherGroup = new THREE.Group();
+    const count = weatherType === 'storm' ? 95 : 70;
+    const span = ringRadius * 2 + 22;
+
+    const geo = weatherType === 'storm'
+      ? new THREE.BoxGeometry(0.06, 0.9, 0.06)
+      : (weatherType === 'gold' ? new THREE.BoxGeometry(0.32, 0.18, 0.06) : new THREE.SphereGeometry(0.14, 6, 6));
+    const col = weatherType === 'storm' ? 0x7dd3fc : (weatherType === 'gold' ? 0xfbbf24 : 0xffffff);
+    const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 });
+
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(
+        (Math.random() - 0.5) * span,
+        2 + Math.random() * 24,
+        (Math.random() - 0.5) * span
+      );
+      m.userData = {
+        vy: weatherType === 'storm' ? (16 + Math.random() * 8) : (2.2 + Math.random() * 2.2),
+        vx: weatherType === 'storm' ? -2.2 : (Math.random() - 0.5) * 1.4,
+        phase: Math.random() * Math.PI * 2
+      };
+      weatherGroup.add(m);
+      weatherParticles.push(m);
+    }
+    boardGroup.add(weatherGroup);
+  }
+
   function spawnBarrage(text) {
     const layer = document.getElementById('barrage-layer');
     if (!layer) return;
@@ -3654,9 +3970,33 @@ window.Board3D = (function () {
 
     animClock += dt;
 
-    // 動態海面起伏與迷你小火車繞行中央發財樹
+    // 動態海面波光流動、浪花呼吸與 3D 動態天氣粒子
     if (oceanMesh && !powerSave) {
       oceanMesh.position.y = -2.2 + Math.sin(animClock * 1.4) * 0.14;
+      if (oceanTex) {
+        oceanTex.offset.x += dt * 0.08;
+        oceanTex.offset.y += dt * 0.05;
+      }
+    }
+    if (foamRing && !powerSave) {
+      const fScale = 1 + Math.sin(animClock * 2.0) * 0.025;
+      foamRing.scale.set(fScale, fScale, 1);
+      foamRing.material.opacity = 0.25 + (Math.sin(animClock * 2.0) + 1) * 0.12;
+    }
+    if (weatherParticles.length > 0 && !powerSave) {
+      weatherParticles.forEach(wp => {
+        wp.position.y -= wp.userData.vy * dt;
+        wp.position.x += (wp.userData.vx + Math.sin(animClock * 2 + wp.userData.phase) * 0.6) * dt;
+        if (weatherType === 'gold') wp.rotation.y += dt * 3.5;
+        if (wp.position.y < -1) wp.position.y = 24 + Math.random() * 4;
+      });
+      if (weatherType === 'storm') {
+        lightningCooldown -= dt;
+        if (lightningCooldown <= 0) {
+          lightningCooldown = 4.5 + Math.random() * 5;
+          spawn2DFlash('rgba(220, 238, 255, 0.42)');
+        }
+      }
     }
     // 天使與惡魔 3D 角色展翅懸浮動畫
     if (angelGuardian) {
@@ -3750,7 +4090,16 @@ window.Board3D = (function () {
     const cx = camTarget.x + camDist * Math.sin(camPolar) * Math.sin(camAzimuth);
     const cy = camTarget.y + camDist * Math.cos(camPolar);
     const cz = camTarget.z + camDist * Math.sin(camPolar) * Math.cos(camAzimuth);
-    camera.position.set(cx, cy, cz);
+    let sx = 0, sy = 0, sz = 0;
+    if (camShakeTime > 0) {
+      camShakeTime = Math.max(0, camShakeTime - dt);
+      const amt = camShakeIntensity * (camShakeTime > 0 ? 1 : 0);
+      sx = (Math.random() - 0.5) * amt;
+      sy = (Math.random() - 0.5) * amt;
+      sz = (Math.random() - 0.5) * amt;
+      if (camShakeTime <= 0) camShakeIntensity = 0;
+    }
+    camera.position.set(cx + sx, cy + sy, cz + sz);
     camera.lookAt(camTarget);
 
     renderer.render(scene, camera);
@@ -3760,7 +4109,7 @@ window.Board3D = (function () {
     init, buildBoard, refreshTile, highlightTile,
     updateHouse, setDroppedBread, setDroppedPoop, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
-    spawnParticles, showBanner, spawnBarrage, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
+    spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };
 })();

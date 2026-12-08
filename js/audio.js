@@ -9,6 +9,7 @@ window.SFX = (function () {
   let ctx = null;
   let bgmTimer = null;
   let bgmStep = 0;
+  let bgmTempoMs = 250;
   let bgmStarted = false;
 
   // 從 localStorage 載入設定
@@ -101,7 +102,7 @@ window.SFX = (function () {
     ensureCtx();
     if (bgmTimer) return;
     bgmStarted = true;
-    bgmTimer = setInterval(tickBgm, 250); // 120 BPM 八分音符
+    bgmTimer = setInterval(tickBgm, bgmTempoMs);
   }
 
   function stopBgm() {
@@ -161,6 +162,19 @@ window.SFX = (function () {
     },
     ensureBgmStarted() {
       if (bgmEnabled && !bgmTimer) startBgm();
+    },
+    setBgmTempo(ms) {
+      const nextMs = Math.max(150, Math.min(320, Number(ms) || 250));
+      if (nextMs === bgmTempoMs) return;
+      bgmTempoMs = nextMs;
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = setInterval(tickBgm, bgmTempoMs);
+      }
+    },
+    emote() {
+      tone(660, 0.08, 'sine', 0.12, 0);
+      tone(990, 0.12, 'triangle', 0.12, 0.07);
     },
 
     // 各類遊戲音效

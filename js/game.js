@@ -684,6 +684,9 @@ window.Game = (function () {
       if (!p.stats) p.stats = { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0, angelVisits: 0, demonVisits: 0 };
       if (p.stats.angelVisits == null) p.stats.angelVisits = 0;
       if (p.stats.demonVisits == null) p.stats.demonVisits = 0;
+      if (p.stats.jailVisits == null) p.stats.jailVisits = 0;
+      if (p.stats.officeVisits == null) p.stats.officeVisits = 0;
+      if (p.stats.poopCount == null) p.stats.poopCount = 0;
       if (p.realmTitle == null) p.realmTitle = '';
       if (p.poopStepsLeft == null) p.poopStepsLeft = 0;
       if (!p.avatar) p.avatar = GAME_DATA.DEFAULT_AVATARS[idx % 10];
@@ -828,6 +831,11 @@ window.Game = (function () {
     return all.every(t => state.boardState[t.id] && state.boardState[t.id].owner === playerId);
   }
 
+  function isFinalLap() {
+    if (!state || !state.opts || state.opts.winMode !== 'rounds' || !state.opts.maxRounds) return false;
+    return state.round >= Math.max(1, state.opts.maxRounds - 2);
+  }
+
   function calcRent(tileId) {
     const tile = state.tiles[tileId];
     const bs = state.boardState[tileId];
@@ -849,6 +857,7 @@ window.Game = (function () {
     }
 
     if (state.worldline === 'inflation') rent *= 2;
+    if (isFinalLap()) rent = Math.round(rent * 1.5);
     if (state.kingLaw === 'double_rent') rent *= 2;
     if (state.isFrenzy) rent = Math.round(rent * 1.5);
     return rent;
@@ -1102,7 +1111,7 @@ window.Game = (function () {
         fatherId: null,
         fatherTurns: 0,
         realmTitle: '',
-        stats: { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0, angelVisits: 0, demonVisits: 0 }
+        stats: { rentPaid: 0, rentGot: 0, events: 0, itemsUsed: 0, angelVisits: 0, demonVisits: 0, jailVisits: 0, officeVisits: 0, poopCount: 0 }
       };
     });
 
@@ -1196,6 +1205,8 @@ window.Game = (function () {
     Board3D.clearVictoryPodium();
     Board3D.setMapTheme(state.mapTheme || 'classic');
     Board3D.buildBoard(state.tiles);
+    Board3D.setWeather('clear');
+    if (SFX.setBgmTempo) SFX.setBgmTempo(250);
     rebuildAll3DState();
     renderHUD();
   }
@@ -1276,6 +1287,8 @@ window.Game = (function () {
     if ($('btn-dev-panel')) $('btn-dev-panel').classList.add('hidden');
     if ($('broadcast-feed')) $('broadcast-feed').innerHTML = '';
     Board3D.clearVictoryPodium();
+    Board3D.setWeather('clear');
+    if (SFX.setBgmTempo) SFX.setBgmTempo(250);
     $('lobby-screen').classList.remove('hidden');
     updateHostLobbyPermissions();
     Board3D.showBanner('🏠 已結束遊戲並返回大廳');
@@ -1314,6 +1327,10 @@ window.Game = (function () {
     const maxR = state.opts.maxRounds ? `/${state.opts.maxRounds}` : '';
     $('hud-round').textContent = `${state.round}${maxR}`;
     $('hud-vault').textContent = fmt(state.vault);
+    const flPill = $('hud-final-lap');
+    const inFinal = isFinalLap();
+    if (flPill) flPill.classList.toggle('hidden', !inFinal);
+    if (SFX.setBgmTempo) SFX.setBgmTempo(inFinal ? 185 : 250);
     const wl = GAME_DATA.WORLDLINES.find(w => w.id === state.worldline) || GAME_DATA.WORLDLINES[0];
     $('hud-worldline').textContent = wl.name;
     $('hud-frenzy').classList.toggle('hidden', !state.isFrenzy);
@@ -1851,7 +1868,7 @@ window.Game = (function () {
       // 擲骰瞬間立即推送到雲端，讓全場對手當下同步看到 3D 骰子翻滾！
       syncCloud();
       showRollCallout(liveRollMsg);
-      await Board3D.rollDiceAnim(d1, d2);
+      await Board3D.rollDiceAnim(d1, d2, { name: p.name, avatar: p.avatar });
       if (!state || state.finished || mySession !== gameSessionId) return;
     }
 
@@ -1904,7 +1921,8 @@ window.Game = (function () {
           const segTo = segmentPath[segmentPath.length - 1];
           const segFrom = fullPath.length > segmentPath.length ? fullPath[fullPath.length - segmentPath.length - 1] : oldPos;
           emitActionLive({ type: 'move_only', playerId: p.id, playerName: p.name, fromPos: segFrom, toPos: segTo, path: [...segmentPath], dir, msg: diceMsg });
-          await Board3D.animatePlayerPath(p.id, segmentPath);
+          Board3D.showMovePreviewArc(segFrom, curTileId);
+      await Board3D.animatePlayerPath(p.id, segmentPath);
           segmentPath = [];
         }
         const enterRealm = await askRealmPortalChoice(p, curTile);
@@ -1936,7 +1954,8 @@ window.Game = (function () {
       if (dir === 1 && curTile && Array.isArray(curTile.next) && curTile.next.length > 0) {
         if (curTile.next.length > 1) {
           if (segmentPath.length > 0) {
-            await Board3D.animatePlayerPath(p.id, segmentPath);
+            Board3D.showMovePreviewArc(segFrom, curTileId);
+      await Board3D.animatePlayerPath(p.id, segmentPath);
             segmentPath = [];
           }
           nextId = await askBranchChoice(p, curTile);
@@ -1961,6 +1980,7 @@ window.Game = (function () {
           p.cash += salary;
           SFX.coin();
           addLog(`💰 ${p.name} 經過發薪日，領取薪水 ${fmt(salary)}！`);
+          Board3D.spawnFloatingCash(p.id, salary);
           pushBroadcast('💰', `${p.name} 經過發薪日！`, '領取基本薪水', 'gain', salary);
         }
       }
@@ -1985,6 +2005,7 @@ window.Game = (function () {
       if (state.droppedPoops && state.droppedPoops[curTileId]) {
         delete state.droppedPoops[curTileId];
         Board3D.setDroppedPoop(curTileId, false);
+        if (p.stats) p.stats.poopCount = (p.stats.poopCount || 0) + 1;
         const discarded = forceGiveStinkyPoop(p);
         SFX.alert();
         const dropNote = discarded ? `道具欄已滿，強制隨機丟棄了【${discarded}】！` : '已強制佔據 1 個道具欄位！';
@@ -2054,6 +2075,7 @@ window.Game = (function () {
         dir: dir,
         msg: diceMsg
       });
+      Board3D.showMovePreviewArc(segFrom, curTileId);
       await Board3D.animatePlayerPath(p.id, segmentPath);
       if (!state || state.finished || mySession !== gameSessionId) return;
     } else {
@@ -2081,6 +2103,8 @@ window.Game = (function () {
       SFX.alert();
       p.cash -= 1400;
       addToVault(1400, true);
+      Board3D.shakeCamera(0.95, 0.4);
+      Board3D.spawnFloatingCash(p.id, -1400);
       emitFx({ kind: 'special', fxType: 'jail', label: `💥 轟隆！${p.name} 踩到地雷炸飛進小黑屋並重罰 $1,400！`, fromTile: p.pos });
       addLog(`💣 ${p.name} 踩到實體地雷，罰款 $600 進聚富第並被炸進小黑屋！`);
       await sendToJail(p);
@@ -2108,13 +2132,14 @@ window.Game = (function () {
       SFX.coin();
       Board3D.showBanner(`💰 精準停在起點！爽領 ${fmt(bonus)}！`);
       addLog(`💰 ${p.name} 剛好停在發薪日，領取薪水＋加班費 ${fmt(bonus)}！`);
+      Board3D.spawnFloatingCash(p.id, bonus);
       pushBroadcast('💰', `${p.name} 精準停在起點！`, '領取薪水＋加班費', 'gain', bonus);
       endTurn();
       return;
     }
 
     if (tile.realm === 'rich') SFX.angelAmbience();
-    else if (tile.realm === 'hell') SFX.demonAmbience();
+    else if (tile.realm === 'hell') { SFX.demonAmbience(); Board3D.setWeather('storm'); }
 
     if (tile.type === 'sys_toll') {
       const toll = tile.toll || 1200;
@@ -2348,6 +2373,7 @@ window.Game = (function () {
       SFX.pay();
       Board3D.showBanner(`💸 繳交 ${tile.name} ${fmt(tax)}！`);
       addLog(`💸 ${p.name} 繳納 ${tile.name} ${fmt(tax)}（70% 匯入聚富第）！`);
+      Board3D.spawnFloatingCash(p.id, -tax);
       pushBroadcast('💸', `${p.name} 繳納 ${tile.name}`, '70% 已匯入聚富第金庫', 'loss', -tax);
       checkBankruptcy(p, endTurn);
       return;
@@ -2360,6 +2386,9 @@ window.Game = (function () {
       SFX.fanfare();
       emitFx({ kind: 'special', fxType: 'vault', label: `✨ ${p.name} 抱走聚富第 ${fmt(prize)}！`, fromTile: p.pos });
       addLog(`✨ ${p.name} 踩中【聚富第】抱走全部金庫 ${fmt(prize)}，並額外獲得 1 個道具！`);
+      Board3D.spawnFloatingCash(p.id, prize);
+      Board3D.shakeCamera(0.75, 0.35);
+      Board3D.setWeather('gold');
       pushBroadcast('🏯', `${p.name} 踩中【聚富第】大爆發！`, '抱走全部金庫＋隨機道具 1 個', 'gain', prize);
       giveRandomItem(p);
       endTurn();
@@ -2595,6 +2624,9 @@ window.Game = (function () {
               owner.cash += finalRent;
               owner.stats.rentGot += finalRent;
               addLog(`💸 ${p.name} 踩到 ${owner.name} 的 ${tile.name}，支付過路費 ${fmt(finalRent)}！`);
+              Board3D.spawnFloatingCash(p.id, -finalRent);
+              Board3D.spawnFloatingCash(owner.id, finalRent);
+              if (finalRent >= 1200) Board3D.shakeCamera(0.55, 0.25);
               pushBroadcast('💸', `${p.name} 支付過路費給 ${owner.name}`, `踩到 ${tile.name}`, 'loss', -finalRent);
             }
           }
@@ -2675,6 +2707,7 @@ window.Game = (function () {
     Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null, p.name, (state.boardState[tileId] && state.boardState[tileId].level) || 0);
     emitFx({ kind: 'special', fxType: 'buy', fromTile: tileId });
     addLog(`🏠 ${p.name} 以 ${fmt(cost)} 買下了 ${state.tiles[tileId].name}！`);
+    Board3D.spawnFloatingCash(p.id, -cost);
     pushBroadcast('🏠', `${p.name} 買下 ${state.tiles[tileId].name}`, '成為新地主！', 'loss', -cost);
     renderHUD();
     syncCloud();
@@ -2692,12 +2725,15 @@ window.Game = (function () {
     Board3D.updateHouse(tileId, bs.level, p.color);
     Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null, p.name, bs.level);
     addLog(`🏗️ ${p.name} 將 ${tile.name} 升級為 Lv.${bs.level} 建築！`);
+    Board3D.spawnFloatingCash(p.id, -cost);
     pushBroadcast('🏗️', `${p.name} 升級 ${tile.name}`, `建築升至 Lv.${bs.level}`, 'loss', -cost);
     renderHUD();
     syncCloud();
   }
 
   async function sendToJail(p) {
+    if (p.stats) p.stats.jailVisits = (p.stats.jailVisits || 0) + 1;
+    Board3D.shakeCamera(0.65, 0.3);
     const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
     p.pos = jailIdx;
     p.inJail = 2;
@@ -2707,6 +2743,8 @@ window.Game = (function () {
   }
 
   async function sendToOffice(p, turns = 1, oneDieAfter = false) {
+    if (p.stats) p.stats.officeVisits = (p.stats.officeVisits || 0) + 1;
+    Board3D.shakeCamera(0.65, 0.3);
     p.officeTurns = (p.officeTurns || 0) + turns;
     if (oneDieAfter) p.postOfficeOneDie = true;
     emitActionLive({ type: 'office_enter', playerId: p.id, playerName: p.name });
@@ -3007,7 +3045,8 @@ window.Game = (function () {
           Board3D.syncPlayers(state.players); done();
         });
         return;
-      case 15: // 雅玲的威壓
+      case 15: // 雅玲的威壓 -> 全場暴雨閃電！
+        Board3D.setWeather('storm'); Board3D.shakeCamera(0.75, 0.35);
         state.players.forEach(o => {
           if (!o.bankrupt) { const f = Math.max(600, Math.round(Math.max(0, o.cash) * 0.2)); o.cash -= f; addToVault(f, false); }
         });
@@ -3382,6 +3421,13 @@ window.Game = (function () {
     // 進入新一大回合
     if (state.turnIndex <= prevIdx) {
       state.round++;
+      if (state.opts.winMode === 'rounds' && state.round === Math.max(1, state.opts.maxRounds - 2)) {
+        Board3D.setWeather('gold');
+        Board3D.shakeCamera(0.6, 0.3);
+        SFX.fanfare();
+        pushBroadcast('🔥', '最後 3 回合・熱血衝刺模式開啟！', 'BGM 加速！全場過路費 ×1.5 倍大決戰！', 'event');
+        addLog('🔥 進入最後 3 回合衝刺模式！全場過路費 ×1.5！');
+      }
       if (state.truceTurns > 0) state.truceTurns--;
       if (state.kingLawTurns > 0) { state.kingLawTurns--; if (state.kingLawTurns === 0) state.kingLaw = null; }
 
@@ -3400,6 +3446,8 @@ window.Game = (function () {
         const pool = GAME_DATA.WORLDLINES.filter(w => state.opts.buyout || w.id !== 'buyout');
         const nextW = pool[Math.floor(Math.random() * pool.length)];
         state.worldline = nextW.id;
+        if (nextW.id === 'inflation') Board3D.setWeather('gold');
+        else if (nextW.id === 'normal' && !isFinalLap()) Board3D.setWeather('clear');
         Board3D.showBanner(`🌀 世界線突變：${nextW.name}！`);
         addLog(`🌀 世界線切換為【${nextW.name}】：${nextW.desc}`);
       }
@@ -3457,16 +3505,37 @@ window.Game = (function () {
       </div>`;
     }).join('')}</div>`;
 
-    const rows = scored.map((item, idx) => {
-      const r = GAME_DATA.ROLES.find(x => x.id === item.p.roleId);
+    // 自動頒發個人趣味成就稱號（打造可截圖炫耀的戰報卡！）
+    const pickAward = (pl, rankIdx) => {
+      const st = pl.stats || {};
+      if (pl.bankrupt) return '💀 專業破產慈善家';
+      if ((st.poopCount || 0) >= 1) return '💩 踩翔大王';
+      if ((st.officeVisits || 0) >= 2) return '🏫 教務處常客';
+      if ((st.jailVisits || 0) >= 2) return '⛓️ 小黑屋VIP';
+      if ((st.rentGot || 0) >= 2500) return '🧛 收租吸血鬼';
+      if ((st.rentPaid || 0) >= 2500) return '💸 財神散財童子';
+      if ((st.itemsUsed || 0) >= 3) return '🎒 道具狂魔';
+      if ((st.events || 0) >= 4) return '🎴 命運事件磁鐵';
+      if (rankIdx === 0) return '👑 萬界終極地王';
+      return '🌟 佛系理財旅人';
+    };
+
+    const reportHeader = `<div class="report-card-banner">📸 萬界大富豪・本局戰報卡（共進行 ${state.round} 回合｜聚富第剩餘 ${fmt(state.vault)}）— 歡迎直接截圖分享給群組！</div>`;
+
+    const rows = reportHeader + scored.map((item, idx) => {
+      const pl = item.p;
+      const st = pl.stats || {};
+      const r = GAME_DATA.ROLES.find(x => x.id === pl.roleId);
       const roleHtml = state.opts.roles ? `<span class="role-tag">${r ? r.name : ''}</span>` : '';
-      const realmTitleHtml = item.p.realmTitle ? `<span class="role-tag" style="background:rgba(247,201,87,0.26);color:var(--gold-2);">${item.p.realmTitle}</span>` : '';
-      const av = (item.p.stats && item.p.stats.angelVisits) || 0;
-      const dv = (item.p.stats && item.p.stats.demonVisits) || 0;
-      const visitNote = (av || dv) ? `（👼聖域 ${av} 次｜😈地獄 ${dv} 次）` : '';
+      const realmTitleHtml = pl.realmTitle ? `<span class="role-tag" style="background:rgba(247,201,87,0.26);color:var(--gold-2);">${pl.realmTitle}</span>` : '';
+      const awardHtml = `<span class="award-badge-pill">${pickAward(pl, idx)}</span>`;
+      const statLine = `收租 ${fmt(st.rentGot || 0)}｜付租 ${fmt(st.rentPaid || 0)}｜事件 ${st.events || 0} 次｜道具 ${st.itemsUsed || 0} 次`;
       return `<div class="list-card list-card-row">
-        <div><strong>#${idx + 1} ${item.p.name}</strong> ${roleHtml} ${realmTitleHtml}<div style="font-size:11px;color:var(--text-sub);">${item.bonusNote}${visitNote}</div></div>
-        <strong>${item.p.bankrupt && forceWinnerId !== item.p.id ? '💀 破產' : fmt(item.score)}</strong>
+        <div>
+          <div><strong>#${idx + 1} ${pl.name}</strong> ${awardHtml} ${roleHtml} ${realmTitleHtml}</div>
+          <div class="stat-mini-strip">${statLine}${item.bonusNote ? '｜' + item.bonusNote : ''}</div>
+        </div>
+        <strong style="font-size:15px;">${pl.bankrupt && forceWinnerId !== pl.id ? '💀 破產' : fmt(item.score)}</strong>
       </div>`;
     }).join('');
 
@@ -3842,9 +3911,28 @@ window.Game = (function () {
     renderLobbyPlayers();
     startHostAiWatchdog();
 
-    // 快捷吐槽彈幕選單（防連點冷卻＋雲端去重，絕不重複發送）
+    // 快捷吐槽彈幕選單 + 6 顆 3D 角色頭頂即時大表情氣泡（同步全場！）
     const bMenu = $('barrage-menu');
     let lastBarrageClick = 0;
+
+    const emoteRow = document.createElement('div');
+    emoteRow.className = 'emote-quick-bar';
+    ['😂', '😱', '😡', '💸', '🙏', '🔥'].forEach(em => {
+      const eb = document.createElement('button');
+      eb.className = 'emote-quick-btn';
+      eb.textContent = em;
+      eb.title = `角色頭頂冒出 ${em}`;
+      eb.onclick = () => {
+        const now = Date.now();
+        if (now - lastBarrageClick < 500) return;
+        lastBarrageClick = now;
+        Board3D.showPlayerEmote(viewerId, em);
+        if (Network.isOnline()) Network.sendBarrage('__EMOTE__', `${viewerId}|${em}`);
+        bMenu.classList.add('hidden');
+      };
+      emoteRow.appendChild(eb);
+    });
+    bMenu.appendChild(emoteRow);
     GAME_DATA.BARRAGE_PRESETS.forEach(txt => {
       const btn = document.createElement('button');
       btn.textContent = txt;
@@ -3879,7 +3967,14 @@ window.Game = (function () {
       $('online-panel').classList.remove('hidden');
     }
 
-    Network.onBarrage((b) => Board3D.spawnBarrage(`${b.sender}：${b.text}`));
+    Network.onBarrage((b) => {
+      if (b.sender === '__EMOTE__' && typeof b.text === 'string' && b.text.includes('|')) {
+        const [pidStr, em] = b.text.split('|');
+        Board3D.showPlayerEmote(parseInt(pidStr, 10) || 0, em);
+      } else {
+        Board3D.spawnBarrage(`${b.sender}：${b.text}`);
+      }
+    });
     function renderOnlineRoomUI(roomData) {
       const members = Object.values(roomData.members || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
       const bots = Object.values(roomData.bots || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
@@ -4070,7 +4165,7 @@ window.Game = (function () {
                   showRollCallout(a.msg || `🎲 ${a.playerName} 正在擲骰！`);
                   Board3D.showBanner(a.msg || `🎲 ${a.playerName} 擲出點數！`);
                   renderHUD();
-                  if (a.d1 > 0) await Board3D.rollDiceAnim(a.d1, a.d2 || 0);
+                  if (a.d1 > 0) { const rp = state.players[a.playerId]; await Board3D.rollDiceAnim(a.d1, a.d2 || 0, { name: a.playerName || (rp && rp.name), avatar: rp && rp.avatar }); }
                 } else if (a.type === 'move_only' || a.type === 'move') {
                   const targetPlayer = state.players[a.playerId];
                   const savedPos = targetPlayer ? targetPlayer.pos : a.toPos;
@@ -4080,6 +4175,7 @@ window.Game = (function () {
                   if (a.msg) showRollCallout(a.msg);
                   if (a.type === 'move' && a.d1 > 0) await Board3D.rollDiceAnim(a.d1, a.d2 || 0);
                   if (Array.isArray(a.path) && a.path.length > 0) {
+                    Board3D.showMovePreviewArc(a.fromPos ?? 0, a.toPos ?? a.path[a.path.length - 1]);
                     await Board3D.animatePlayerPath(a.playerId, a.path);
                   } else {
                     await Board3D.animatePlayerMove(a.playerId, a.fromPos, a.toPos, state.tiles.length, a.dir || 1);
@@ -4364,6 +4460,17 @@ window.Game = (function () {
     $('btn-cam-left').onclick = () => Board3D.rotateStep(-90);
     $('btn-cam-right').onclick = () => Board3D.rotateStep(90);
     $('btn-cam-pitch').onclick = () => Board3D.togglePitch();
+    const focusActivePlayer = () => {
+      if (!state) return;
+      const cur = state.players[state.turnIndex];
+      if (!cur) return;
+      SFX.click();
+      Board3D.focusOnPlayer(cur.id);
+      Board3D.showBanner(`👁️ 已將視角移至當前操作者【${cur.name}】！`);
+    };
+    if ($('btn-cam-active')) $('btn-cam-active').onclick = focusActivePlayer;
+    if ($('btn-turn-focus')) $('btn-turn-focus').onclick = focusActivePlayer;
+
     if ($('btn-cam-me')) {
       $('btn-cam-me').onclick = () => {
         if (!state) return;
