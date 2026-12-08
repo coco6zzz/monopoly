@@ -387,8 +387,17 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v5.5.0';
+  const APP_VERSION = 'v5.5.1';
   const CHANGELOG = [
+    {
+      version: 'v5.5.1',
+      date: '2026-12-08',
+      title: '修復遊戲結束無法返回大廳・新增一鍵「生成戰報圖片卡」下載與分享按鈕',
+      items: [
+        '🔧 徹底修復遊戲結束點擊「結束並返回大廳」卡住回不去大廳的 Bug（修復 returnToLobby() 在 state 清空後誤讀 state.mapTheme 導致拋出例外，並加上網路例外防護）！',
+        '🖼️ 結算榜單新增「🖼️ 生成戰報圖片卡」按鈕：一鍵自動繪製高解析度精美 PNG 戰報卡（含冠亞季軍頒獎台、全體玩家趣味稱號與完整收租／事件統計），支援一鍵下載 PNG、手機長按存相簿與直接分享給群組！'
+      ]
+    },
     {
       version: 'v5.5.0',
       date: '2026-12-08',

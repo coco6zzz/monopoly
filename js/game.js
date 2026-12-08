@@ -1293,10 +1293,14 @@ window.Game = (function () {
     if ($('audio-mixer-popover')) $('audio-mixer-popover').classList.add('hidden');
 
     if (Network.isOnline()) {
-      if (broadcastEnd && Network.isHost()) {
-        await Network.endRoom();
+      try {
+        if (broadcastEnd && Network.isHost()) {
+          await Network.endRoom();
+        }
+        await Network.leaveRoom(true);
+      } catch (e) {
+        console.warn('returnToLobby network cleanup warning:', e);
       }
-      await Network.leaveRoom(true);
     }
 
     state = null;
@@ -1318,7 +1322,7 @@ window.Game = (function () {
     if ($('broadcast-feed')) $('broadcast-feed').innerHTML = '';
     Board3D.clearVictoryPodium();
     Board3D.setWeather('clear');
-    if (SFX.setBgmTheme) SFX.setBgmTheme(state.mapTheme || 'classic');
+    if (SFX.setBgmTheme) SFX.setBgmTheme('classic');
     if (SFX.setBgmTempo) SFX.setBgmTempo(250);
     $('lobby-screen').classList.remove('hidden');
     updateHostLobbyPermissions();
@@ -3538,8 +3542,188 @@ window.Game = (function () {
       </div>`;
     }).join('');
 
+    // 繪製高解析度精美 PNG 戰報分享卡（支援下載、手機長按存圖與原生分享）
+    const generateReportCardImage = async () => {
+      const W = 900;
+      const rowH = 98;
+      const H = 430 + scored.length * rowH + 64;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+
+      // 1. 深邃派對星空漸層背景
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#0b1120');
+      bg.addColorStop(0.5, '#172554');
+      bg.addColorStop(1, '#0f172a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // 星光點綴
+      for (let i = 0; i < 60; i++) {
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.12 + (i % 5) * 0.08).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc((i * 157) % W, (i * 223) % H, 1.5 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. 雙層鎏金外框
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(18, 18, W - 36, H - 36);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(30, 30, W - 60, H - 60);
+
+      // 3. 標題區
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 42px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText('🏆 萬界大富豪 3D・終極戰報卡', W / 2, 92);
+
+      const dateStr = new Date().toLocaleDateString('zh-TW');
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '700 20px "Noto Sans TC", sans-serif';
+      ctx.fillText(`共進行 ${state.round} 回合 ｜ 聚富第剩餘 ${fmt(state.vault)} ｜ ${dateStr}`, W / 2, 132);
+
+      // 預載頭像（忽略跨域失敗）
+      const loadAv = (url) => new Promise(res => {
+        if (!url) { res(null); return; }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => res(img);
+        img.onerror = () => res(null);
+        img.src = url;
+      });
+      const avImgs = await Promise.all(scored.map(item => loadAv(item.p.avatar)));
+
+      // 4. 冠亞季軍頒獎台（Top 3）
+      const topLayout = [
+        { rankIdx: 1, cx: 210, cy: 255, r: 44, medal: '🥈 第 2 名', col: '#cbd5e1' },
+        { rankIdx: 0, cx: 450, cy: 230, r: 56, medal: '👑 總冠軍', col: '#fbbf24' },
+        { rankIdx: 2, cx: 690, cy: 262, r: 42, medal: '🥉 第 3 名', col: '#f59e0b' }
+      ];
+      topLayout.forEach(slot => {
+        const item = scored[slot.rankIdx];
+        if (!item) return;
+        const img = avImgs[slot.rankIdx];
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(slot.cx, slot.cy, slot.r, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.fillStyle = item.p.color || '#3b82f6';
+        ctx.fill();
+        ctx.clip();
+        if (img) ctx.drawImage(img, slot.cx - slot.r, slot.cy - slot.r, slot.r * 2, slot.r * 2);
+        ctx.restore();
+
+        ctx.strokeStyle = slot.col;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(slot.cx, slot.cy, slot.r + 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = slot.col;
+        ctx.font = '900 20px "Noto Sans TC", sans-serif';
+        ctx.fillText(slot.medal, slot.cx, slot.cy + slot.r + 28);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 24px "Noto Sans TC", sans-serif';
+        ctx.fillText(item.p.name, slot.cx, slot.cy + slot.r + 58);
+
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 22px "Noto Sans TC", sans-serif';
+        const valTxt = item.p.bankrupt && forceWinnerId !== item.p.id ? '💀 破產' : fmt(item.score);
+        ctx.fillText(valTxt, slot.cx, slot.cy + slot.r + 86);
+      });
+
+      // 5. 全體玩家詳細榜單與稱號
+      const startY = 415;
+      scored.forEach((item, idx) => {
+        const y = startY + idx * rowH;
+        const pl = item.p;
+        const st = pl.stats || {};
+        const award = pickAward(pl, idx);
+
+        ctx.fillStyle = idx === 0 ? 'rgba(251, 191, 36, 0.16)' : 'rgba(30, 41, 59, 0.86)';
+        ctx.beginPath();
+        ctx.roundRect(54, y, W - 108, rowH - 14, 16);
+        ctx.fill();
+        ctx.strokeStyle = idx === 0 ? '#fbbf24' : '#334155';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 24px "Noto Sans TC", sans-serif';
+        const realmTxt = pl.realmTitle ? `｜${pl.realmTitle}` : '';
+        ctx.fillText(`#${idx + 1}  ${pl.name}   【${award}】${realmTxt}`, 80, y + 36);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '700 17px "Noto Sans TC", sans-serif';
+        const statTxt = `收租 ${fmt(st.rentGot || 0)} ｜ 付租 ${fmt(st.rentPaid || 0)} ｜ 事件 ${st.events || 0} 次 ｜ 道具 ${st.itemsUsed || 0} 次`;
+        ctx.fillText(statTxt, 80, y + 66);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = pl.bankrupt && forceWinnerId !== pl.id ? '#f87171' : '#fde047';
+        ctx.font = '900 26px "Noto Sans TC", sans-serif';
+        ctx.fillText(pl.bankrupt && forceWinnerId !== pl.id ? '💀 破產' : fmt(item.score), W - 78, y + 52);
+      });
+
+      // 6. 頁尾浮水印
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '700 16px "Noto Sans TC", sans-serif';
+      ctx.fillText(`萬界大富豪 3D ${GAME_DATA.APP_VERSION} ・ 掃碼或分享與好友再戰一局！`, W / 2, H - 36);
+
+      return c.toDataURL('image/png');
+    };
+
+    const openReportCardPreview = async () => {
+      SFX.click();
+      openModal('🖼️ 正在生成專屬戰報圖片卡...', '<p style="text-align:center;padding:20px 0;">✨ 正在繪製高解析度戰報卡，請稍候...</p>', [], false);
+      try {
+        const dataUrl = await generateReportCardImage();
+        const btns = [
+          {
+            text: '💾 下載戰報圖 (.png)',
+            cls: 'btn-gold',
+            close: false,
+            onClick: () => {
+              const a = document.createElement('a');
+              a.href = dataUrl;
+              a.download = `萬界大富豪戰報卡_${Date.now()}.png`;
+              a.click();
+              Board3D.showBanner('✅ 已下載戰報圖片卡！');
+            }
+          },
+          { text: '⬅️ 返回結算榜單', cls: 'btn-outline', close: false, onClick: openSettlementModal },
+          { text: '🔄 結束並返回大廳', cls: 'btn-primary', onClick: () => returnToLobby(true) }
+        ];
+        openModal(
+          '📸 專屬戰報分享卡（可下載或長按存相簿）',
+          `<div style="text-align:center;">
+            <img src="${dataUrl}" alt="戰報卡" style="width:100%;max-height:56vh;object-fit:contain;border-radius:14px;border:2px solid var(--gold-1);box-shadow:0 8px 24px rgba(0,0,0,0.45);" />
+            <div style="font-size:12px;color:var(--text-sub);margin-top:8px;">📱 手機玩家可直接「長按上方圖片 → 儲存到照片」分享到群組！</div>
+          </div>`,
+          btns,
+          true
+        );
+      } catch (err) {
+        console.error('generateReportCardImage error:', err);
+        Board3D.showBanner('⚠️ 戰報圖生成失敗，請直接截圖榜單！');
+        openSettlementModal();
+      }
+    };
+
     const openSettlementModal = () => {
       openModal('🏆 頒獎典禮・最終結算稱號牆', podiumHtml + rows, [
+        {
+          text: '🖼️ 生成戰報圖片卡',
+          cls: 'btn-primary',
+          close: false,
+          onClick: openReportCardPreview
+        },
         {
           text: '👀 欣賞 3D 頒獎台',
           cls: 'btn-outline',
