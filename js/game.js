@@ -2389,6 +2389,11 @@ window.Game = (function () {
         if (p.isAI) {
           if (p.cash >= tile.price + 800) {
             buyTile(p, tile.id, tile.price);
+            // AI 剛買下地產後若餘額充裕，順手蓋第 1 棟房（限 1 次）
+            if (tile.type === 'prop') {
+              const lv1Cost = getUpgradeCost(tile, 1);
+              if (p.cash >= lv1Cost + 1200) upgradeTile(p, tile.id);
+            }
             endTurn();
           } else if (state.opts.auction) {
             startAuction(tile.id, endTurn);
@@ -2416,7 +2421,36 @@ window.Game = (function () {
               onClick: () => {
                 if (p.cash >= tile.price) {
                   buyTile(p, tile.id, tile.price);
-                  endTurn();
+                  // 剛買下土地的當下回合，立即彈出對話框詢問是否順手蓋第 1 棟房（本回合限蓋 1 次）
+                  if (tile.type === 'prop') {
+                    const lv1Cost = getUpgradeCost(tile, 1);
+                    const afterBuild = p.cash - lv1Cost;
+                    const buildExtra = `<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:900;padding:4px 2px;">
+                      <span>施工項目：空地 → <strong style="color:#f59e0b;">Lv.1 建築</strong>（每回合限蓋 1 次）</span>
+                      <span style="color:${afterBuild >= 0 ? '#2ecc71' : '#f05a5a'};">${afterBuild >= 0 ? '蓋後餘額：' + fmt(afterBuild) : '⚠️ 現金不足'}</span>
+                    </div>`;
+                    const bBtns = [];
+                    if (p.cash >= lv1Cost) {
+                      bBtns.push({
+                        text: `🏗️ 立即蓋房 Lv.1 (${fmt(lv1Cost)})`,
+                        cls: 'btn-gold',
+                        onClick: () => {
+                          upgradeTile(p, tile.id);
+                          endTurn();
+                        }
+                      });
+                    }
+                    bBtns.push({ text: '先不蓋房・結束回合', cls: 'btn-outline', onClick: endTurn });
+                    openTimedModal(
+                      `🏗️ 剛買下【${tile.name}】！是否順手蓋房？`,
+                      buildDeedCardHtml(tile, buildExtra),
+                      bBtns,
+                      25,
+                      endTurn
+                    );
+                  } else {
+                    endTurn();
+                  }
                 } else {
                   declinePurchase();
                 }
@@ -3604,26 +3638,62 @@ window.Game = (function () {
   function openTileDeed(tileId) {
     if (!state) return;
     const t = state.tiles[tileId];
+    if (!t) return;
     const bs = state.boardState[tileId];
     const owner = bs && bs.owner != null ? state.players[bs.owner] : null;
-    const deedExtra = `<div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;">
-      <span>地主：${owner ? owner.name : '尚無地主（空地）'}</span>
-      <span>等級：Lv.${bs ? bs.level : 0}｜現時過路費：${fmt(calcRent(tileId))}</span>
-    </div>`;
+    const curLv = bs ? (bs.level || 0) : 0;
+
+    // 整理目前位於此格的角色、神明與陷阱物件
+    const occupants = [];
+    state.players.forEach(pl => {
+      if (!pl.bankrupt && pl.pos === tileId) occupants.push(`👤 ${pl.name}`);
+    });
+    if (Array.isArray(state.deities)) {
+      state.deities.forEach(d => {
+        if (d.ownerId == null && d.tileId === tileId) {
+          const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
+          if (def) occupants.push(`${def.icon} ${def.name}`);
+        }
+      });
+    }
+    if (state.roadblocks && state.roadblocks[tileId]) occupants.push('🚧 三角錐路障');
+    if (state.landmines && state.landmines[tileId]) occupants.push('💣 實體地雷');
+    if (state.droppedPoops && state.droppedPoops[tileId]) occupants.push('💩 臭烘烘的翔');
+    if (state.droppedBreads && state.droppedBreads[tileId]) occupants.push('🍞 被捶爆的麵包');
+
+    let rentTableHtml = '';
+    if (t.type === 'prop') {
+      const base = Math.round(t.price * 0.20);
+      const lvlMult = [1, 2.5, 4.5, 7.5, 11.0, 16.0];
+      const tierMul = (t.tier && GAME_DATA.PROPERTY_TIERS && GAME_DATA.PROPERTY_TIERS[t.tier]) ? GAME_DATA.PROPERTY_TIERS[t.tier].rentMul : 1.0;
+      const rows = lvlMult.map((m, lv) => {
+        const val = Math.round(base * m * tierMul);
+        const isCur = owner && curLv === lv;
+        return `<div style="display:flex;justify-content:space-between;padding:3px 6px;border-radius:6px;${isCur ? 'background:rgba(251,191,36,0.22);font-weight:900;' : ''}">
+          <span>${lv === 0 ? '空地 (Lv.0)' : `Lv.${lv} 建築`}${isCur ? ' ◀ 目前' : ''}</span>
+          <span>${fmt(val)}</span>
+        </div>`;
+      }).join('');
+      const nextCostStr = curLv < 5 ? fmt(getUpgradeCost(t, curLv + 1)) : '已滿級';
+      rentTableHtml = `
+        <div class="list-card" style="margin-top:6px;font-size:12px;">
+          <div style="font-weight:900;margin-bottom:4px;">📊 各等級過路費一覽（下一級蓋房費：${nextCostStr}）</div>
+          ${rows}
+        </div>`;
+    }
+
+    const deedExtra = `
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:800;flex-wrap:wrap;gap:4px;">
+        <span>地主：${owner ? owner.name : '尚無地主（空地）'}${bs && bs.mortgaged ? '（已抵押）' : ''}</span>
+        <span>等級：Lv.${curLv}｜現時過路費：${fmt(calcRent(tileId))}</span>
+      </div>
+      ${occupants.length > 0 ? `<div class="list-card" style="margin-top:6px;font-size:12px;"><strong>📍 此格目前物件／角色：</strong>${occupants.join('、')}</div>` : ''}
+      ${rentTableHtml}`;
+
     openModal(
-      `📜 土地權狀地契`,
+      `🔍 地塊詳細資訊：#${tileId} ${t.name}`,
       buildDeedCardHtml(t, deedExtra),
-      [
-        {
-          text: '🖼️ 上傳此格自訂圖片',
-          cls: 'btn-primary',
-          onClick: () => triggerImageUpload((url) => {
-            customTileImages[tileId] = url;
-            Board3D.refreshTile(tileId, owner ? owner.color : null, url);
-          })
-        },
-        { text: '關閉', cls: 'btn-outline' }
-      ],
+      [{ text: '關閉', cls: 'btn-gold' }],
       true
     );
   }

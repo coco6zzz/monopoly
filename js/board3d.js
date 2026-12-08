@@ -7,7 +7,7 @@
  */
 window.Board3D = (function () {
   let scene, camera, renderer, raycaster;
-  let boardGroup, tileMeshes = [], houseMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, poopMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
+  let boardGroup, tileMeshes = [], houseMeshes = {}, landmarkMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, poopMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
   let playerMeshes = {};
   let treeGroup, treeCoins = [], mansionGroup, vaultCounterSprite, jailhouseGroup, jailSirenRed, jailSirenBlue, officeGroup;
   let eventDeckGroup = null, itemDeckGroup = null;
@@ -358,6 +358,7 @@ window.Board3D = (function () {
     while (boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
     tileMeshes = [];
     houseMeshes = {};
+    landmarkMeshes = {};
     ownerFlagMeshes = {};
     breadMeshes = {};
     poopMeshes = {};
@@ -1772,9 +1773,14 @@ window.Board3D = (function () {
       const len = Math.hypot(pos.x, pos.z) || 1;
       const nx = pos.x / len;
       const nz = pos.z / len;
-      model.position.set(pos.x + nx * offset, 0, pos.z + nz * offset);
+      const lx = pos.x + nx * offset;
+      const lz = pos.z + nz * offset;
+      model.position.set(lx, 0, lz);
       model.lookAt(0, 0, 0);
+      model.userData.basePos = new THREE.Vector3(lx, 0, lz);
+      model.userData.baseRotY = model.rotation.y;
       boardGroup.add(model);
+      landmarkMeshes[idx] = model;
     });
   }
 
@@ -1872,35 +1878,138 @@ window.Board3D = (function () {
     return g;
   }
 
+  // 方案 B：後方專屬 3D 地標「動態升級進化」（地塊表面 100% 零遮擋！）
+  function createEvolutionPedestal(level, ownerColor) {
+    const g = new THREE.Group();
+    const col = new THREE.Color(ownerColor || '#f7c957');
+    const ownerMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.25 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: level >= 5 ? 0x1e293b : 0xf8f3e6, roughness: 0.45 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.78, roughness: 0.2 });
+    const winGlow = new THREE.MeshStandardMaterial({ color: 0xffeaa7, emissive: 0xfdcb6e, emissiveIntensity: 0.85 });
+
+    const towerH = [0, 0.55, 1.15, 1.85, 2.6, 3.45][Math.min(5, level)] || 0.55;
+    const baseW = 2.0 + level * 0.14;
+    const baseD = 1.75 + level * 0.12;
+
+    // 1. 地主專屬代表色發光領地環（環繞後方建築底部）
+    const auraRing = new THREE.Mesh(
+      new THREE.TorusGeometry(Math.max(baseW, baseD) * 0.72, 0.09, 8, 24),
+      new THREE.MeshBasicMaterial({ color: col })
+    );
+    auraRing.rotation.x = Math.PI / 2;
+    auraRing.position.y = 0.08;
+    g.add(auraRing);
+
+    // 2. 逐級加高的豪華建築樓層基座
+    const body = new THREE.Mesh(new THREE.BoxGeometry(baseW, towerH, baseD), wallMat);
+    body.position.y = towerH / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    // 3. 樓層間地主代表色飾條與鎏金頂緣
+    const floors = Math.min(5, level);
+    for (let fl = 0; fl < floors; fl++) {
+      const fy = (fl + 0.5) * (towerH / floors);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(baseW + 0.1, 0.09, baseD + 0.1), fl === floors - 1 ? goldMat : ownerMat);
+      band.position.y = (fl + 1) * (towerH / floors) - 0.04;
+      g.add(band);
+
+      // 正面與兩側發光窗戶陣列（Lv.2 起點亮繁華夜景！）
+      if (level >= 2) {
+        const winCols = level >= 4 ? [-0.6, 0, 0.6] : [-0.42, 0.42];
+        winCols.forEach(wx => {
+          const wFront = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.06), winGlow);
+          wFront.position.set(wx, fy, baseD / 2 + 0.02);
+          g.add(wFront);
+        });
+      }
+    }
+
+    // 4. Lv.3 起四角加裝立體金柱／尖塔
+    if (level >= 3) {
+      const px = baseW / 2 + 0.04;
+      const pz = baseD / 2 + 0.04;
+      [[-px, -pz], [px, -pz], [-px, pz], [px, pz]].forEach(([cx, cz]) => {
+        const colMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.11, towerH + 0.25, 8),
+          level >= 5 ? goldMat : ownerMat
+        );
+        colMesh.position.set(cx, (towerH + 0.25) / 2, cz);
+        g.add(colMesh);
+      });
+    }
+
+    // 5. Lv.5 滿級專屬：懸浮旋轉黃金帝王光環！
+    if (level >= 5) {
+      const crownRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.55, 0.11, 10, 28),
+        new THREE.MeshBasicMaterial({ color: 0xffd700 })
+      );
+      crownRing.rotation.x = Math.PI / 2;
+      crownRing.position.y = towerH + 2.6;
+      g.add(crownRing);
+      g.userData.crownRing = crownRing;
+    }
+
+    g.userData.towerH = towerH;
+    return g;
+  }
+
   function updateHouse(tileId, level, ownerColor, isDemolish = false) {
     if (houseMeshes[tileId]) {
       boardGroup.remove(houseMeshes[tileId]);
       delete houseMeshes[tileId];
     }
-    if (level <= 0) return;
-    const model = createHouseModel(level, ownerColor);
-    const p = getTileCoords(tileId);
-    model.position.set(p.x, 0.16, p.z);
-    boardGroup.add(model);
-    houseMeshes[tileId] = model;
 
-    // 彈跳建造動畫
-    const startY = isDemolish ? 0.16 : 2.6;
-    model.position.y = startY;
+    const lm = landmarkMeshes[tileId];
+    if (!lm) return;
+
+    const basePos = lm.userData.basePos || lm.position.clone();
+    if (level <= 0) {
+      lm.position.set(basePos.x, 0, basePos.z);
+      lm.scale.set(1, 1, 1);
+      return;
+    }
+
+    // 在後方專屬地標原位建立升級樓層基座，並將原專屬地標「抬升並等比例放大」立於頂端！
+    const pedestal = createEvolutionPedestal(level, ownerColor);
+    const towerH = pedestal.userData.towerH || 0.6;
+    const targetScale = 1 + level * 0.11; // Lv.1: 1.11x -> Lv.5: 1.55x
+
+    pedestal.position.set(basePos.x, 0, basePos.z);
+    pedestal.rotation.y = lm.userData.baseRotY || 0;
+    boardGroup.add(pedestal);
+    houseMeshes[tileId] = pedestal;
+
+    // 動態進化成長動畫（建築基座從地面長高＋原專屬地標同步升空進化！）
+    const fromY = lm.position.y;
+    const fromScale = lm.scale.x;
     runningAnimations.push({
-      t: 0, dur: 0.45,
+      t: 0, dur: 0.52,
       update(k) {
+        const ease = 1 - Math.pow(1 - k, 3);
         if (isDemolish) {
-          model.position.x = p.x + Math.sin(k * 35) * 0.15 * (1 - k);
+          const shake = Math.sin(k * 36) * 0.18 * (1 - k);
+          pedestal.position.x = basePos.x + shake;
+          lm.position.set(basePos.x + shake, THREE.MathUtils.lerp(fromY, towerH, ease), basePos.z);
+          lm.scale.setScalar(THREE.MathUtils.lerp(fromScale, targetScale, ease));
         } else {
-          model.position.y = 0.16 + (1 - k) * (1 - k) * 2.4;
-          const s = 1 + Math.sin(k * Math.PI) * 0.15;
-          model.scale.set(s, 2 - s, s);
+          pedestal.scale.set(1, Math.max(0.05, ease), 1);
+          const pop = Math.sin(k * Math.PI) * 0.25;
+          lm.position.set(basePos.x, THREE.MathUtils.lerp(fromY, towerH, ease) + pop, basePos.z);
+          lm.scale.setScalar(THREE.MathUtils.lerp(fromScale, targetScale, ease));
         }
       },
-      done() { model.position.set(p.x, 0.16, p.z); model.scale.set(1, 1, 1); }
+      done() {
+        pedestal.position.set(basePos.x, 0, basePos.z);
+        pedestal.scale.set(1, 1, 1);
+        lm.position.set(basePos.x, towerH, basePos.z);
+        lm.scale.setScalar(targetScale);
+      }
     });
-    spawnParticles(new THREE.Vector3(p.x, 0.8, p.z), isDemolish ? 0xe74c3c : 0xffd700, 14);
+
+    spawnParticles(new THREE.Vector3(basePos.x, towerH + 1.2, basePos.z), isDemolish ? 0xe74c3c : 0xffd700, 18);
   }
 
   // 掉落 3D 扁麵包道具
@@ -3194,9 +3303,18 @@ window.Board3D = (function () {
     let dragging = false;
     let dragAction = 'orbit'; // 'orbit' | 'pan'
     let moved = false;
+    let startX = 0, startY = 0;
     let lastX = 0, lastY = 0;
     let pinchDist = 0;
     let lastMidX = 0, lastMidY = 0;
+    let tileLongPressTimer = null;
+
+    function clearTileLongPress() {
+      if (tileLongPressTimer) {
+        clearTimeout(tileLongPressTimer);
+        tileLongPressTimer = null;
+      }
+    }
 
     canvas.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -3205,8 +3323,32 @@ window.Board3D = (function () {
       userControllingCam = true;
       dragging = true;
       moved = false;
-      lastX = x;
-      lastY = y;
+      startX = x; startY = y;
+      lastX = x; lastY = y;
+      clearTileLongPress();
+
+      // 遊戲中「長按地塊 450ms」查看該地塊詳細資訊（短按或拖曳不誤觸）
+      if (!isSecondary && onTileClickCb) {
+        tileLongPressTimer = setTimeout(() => {
+          tileLongPressTimer = null;
+          if (!dragging || moved) return;
+          const rect = canvas.getBoundingClientRect();
+          const mouse = new THREE.Vector2(
+            ((startX - rect.left) / rect.width) * 2 - 1,
+            -((startY - rect.top) / rect.height) * 2 + 1
+          );
+          raycaster.setFromCamera(mouse, camera);
+          const hits = raycaster.intersectObjects(tileMeshes);
+          if (hits.length > 0) {
+            const tid = hits[0].object.userData.tileId;
+            dragging = false;
+            userControllingCam = false;
+            highlightTile(tid);
+            onTileClickCb(tid);
+          }
+        }, 450);
+      }
+
       // 自由模式：左鍵/單指直接自由滑動平移，右鍵旋轉；固定模式：左鍵/單指旋轉，右鍵平移
       if (cameraMode === 'free') {
         dragAction = isSecondary ? 'orbit' : 'pan';
@@ -3218,7 +3360,11 @@ window.Board3D = (function () {
     function onMove(x, y) {
       if (!dragging) return;
       const dx = x - lastX, dy = y - lastY;
-      if (Math.abs(dx) + Math.abs(dy) > 3) { moved = true; userCameraHoldUntil = Date.now() + 8000; }
+      if (Math.hypot(x - startX, y - startY) > 6) {
+        moved = true;
+        clearTileLongPress();
+        userCameraHoldUntil = Date.now() + 8000;
+      }
       if (dragAction === 'pan') {
         panByScreenDelta(dx, dy);
       } else {
@@ -3228,21 +3374,8 @@ window.Board3D = (function () {
       lastX = x; lastY = y;
     }
 
-    function onUp(x, y) {
-      if (dragging && !moved && onTileClickCb) {
-        const rect = canvas.getBoundingClientRect();
-        const mouse = new THREE.Vector2(
-          ((x - rect.left) / rect.width) * 2 - 1,
-          -((y - rect.top) / rect.height) * 2 + 1
-        );
-        raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObjects(tileMeshes);
-        if (hits.length > 0) {
-          const tid = hits[0].object.userData.tileId;
-          highlightTile(tid);
-          onTileClickCb(tid);
-        }
-      }
+    function onUp() {
+      clearTileLongPress();
       dragging = false;
       userControllingCam = false;
       if (moved) userCameraHoldUntil = Date.now() + 8000;
@@ -3262,6 +3395,7 @@ window.Board3D = (function () {
       if (e.touches.length === 1) {
         onDown(e.touches[0].clientX, e.touches[0].clientY, false);
       } else if (e.touches.length === 2) {
+        clearTileLongPress();
         camGoals = null;
         userControllingCam = true;
         userCameraHoldUntil = Date.now() + 8000;
@@ -3395,6 +3529,11 @@ window.Board3D = (function () {
       miniTrain.position.set(Math.cos(trainAngle) * 3.85, 0.1, Math.sin(trainAngle) * 3.85);
       miniTrain.rotation.y = -trainAngle;
     }
+    Object.values(houseMeshes).forEach((hm) => {
+      if (hm.userData && hm.userData.crownRing) {
+        hm.userData.crownRing.rotation.z += dt * 1.4;
+      }
+    });
     Object.values(poopMeshes).forEach((pm) => {
       if (pm.userData && pm.userData.fumes) {
         pm.userData.fumes.forEach(f => {
