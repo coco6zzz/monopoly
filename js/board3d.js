@@ -237,7 +237,7 @@ window.Board3D = (function () {
         });
       }
     });
-    clearBoardGroupSafely();
+    while (boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
   }
 
   // 計算格號的 3D 座標（優先使用非四方格星環岔路地圖的精準 x/z 座標）

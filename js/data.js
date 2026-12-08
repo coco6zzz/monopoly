@@ -390,8 +390,16 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v6.6.0';
+  const APP_VERSION = 'v6.6.1';
   const CHANGELOG = [
+    {
+      version: 'v6.6.1',
+      date: '2026-12-08',
+      title: '緊急熱修復：修復 v6.6.0 啟動無窮遞迴導致整個遊戲沒反應的 Bug',
+      items: [
+        '🔧 徹底修復 js/board3d.js 中 clearBoardGroupSafely() 自我呼叫造成的無窮遞迴（RangeError: Maximum call stack size exceeded），恢復正常初始化、3D 渲染與所有按鈕點擊，並完整保留 v6.6.0 所有手機降溫與護眼光影優化！'
+      ]
+    },
     {
       version: 'v6.6.0',
       date: '2026-12-08',
