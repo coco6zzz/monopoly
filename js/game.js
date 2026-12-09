@@ -525,7 +525,7 @@ window.Game = (function () {
           Board3D.highlightTile(tile.id);
           if (tile.type === 'prop') {
             buyTile(tester, tile.id, tile.price);
-            for (let lv = 1; lv <= 5; lv++) upgradeTile(tester, tile.id);
+            for (let lv = 1; lv <= 3; lv++) upgradeTile(tester, tile.id);
             propsTested++;
             const r = calcRent(tile.id);
             if (r > 0 && payer.id !== tester.id) {
@@ -541,7 +541,7 @@ window.Game = (function () {
       openModal(
         '📋 逐格＋蓋房＋過路費除錯報告',
         `<p>✅ 共巡檢 <strong>${state.tiles.length}</strong> 個地塊（含👑富豪區與🔥地獄區）</p>
-         <p>🏠 成功買地並蓋滿 Lv.5 地產：<strong>${propsTested}</strong> 塊</p>
+         <p>🏠 成功買地並蓋滿 Lv.3 地產：<strong>${propsTested}</strong> 塊</p>
          <p>💸 成功驗證收付過路費：<strong>${rentTested}</strong> 次</p>
          <p style="color:${errors.length ? '#f05a5a' : '#2ecc71'};font-weight:900;">${errors.length ? '❌ 發現錯誤：' + errors.join('<br/>') : '🎉 0 錯誤！全部地塊、蓋房與過路費邏輯正常！'}</p>`,
         [{ text: '太棒了！', cls: 'btn-gold' }],
@@ -615,8 +615,10 @@ window.Game = (function () {
   // 收藏卡片式地產介紹 HTML（購買／升級／地契共用）
   function buildDeedCardHtml(tile, extraHtml = '') {
     const col = GAME_DATA.GROUP_COLORS[tile.group] || '#d98e1e';
-    const baseRent = tile.type === 'portal' ? 250 : Math.round(tile.price * 0.14);
-    const maxRent = tile.type === 'portal' ? 2000 : Math.round(baseRent * 14);
+    const tierKey = tile.tier || 'common';
+    const rTab = { common: [0.25, 2.00], advanced: [0.30, 2.30], legendary: [0.35, 2.60], prime: [0.45, 3.20] }[tierKey] || [0.25, 2.00];
+    const baseRent = tile.type === 'portal' ? 250 : Math.round((tile.price || 0) * rTab[0]);
+    const maxRent = tile.type === 'portal' ? 2000 : Math.round((tile.price || 0) * rTab[1]);
     const tierMeta = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
     const tierBadge = tierMeta ? `<span class="tier-tag tier-${tierMeta.id}">${tierMeta.name}</span>` : '';
     const tagTxt = tile.type === 'portal' ? '🌀 傳送門交通樞紐' : '🏠 尊榮地產權狀';
@@ -1152,7 +1154,7 @@ window.Game = (function () {
         loseNextIncome: false,
         lastPaid: 0,
         boughtAny: false,
-        items: [],
+        items: (() => { const pool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread' && it.id !== 'stinky_poop'); const picked = pickWeighted(pool); return picked ? [picked.id] : []; })(),
         roleId: role.id,
         rivalId: (idx + 1) % playersSrc.length,
         fatherId: null,
@@ -1163,14 +1165,16 @@ window.Game = (function () {
     });
 
     const boardState = {};
-    // 快節奏開局：每人隨機配 2 塊空地
+    // 快節奏開局：僅從主圈普通／高級地產公平配發 2 塊空地（排除蛋黃區與傳奇地王，且不影響寄生蟲身分判定）
     if (opts.fastStart) {
-      const propIds = baseMap.filter(t => t.type === 'prop').map(t => t.id).sort(() => Math.random() - 0.5);
+      const propIds = baseMap
+        .filter(t => t.type === 'prop' && !t.isBranch && t.realm !== 'prime' && t.tier !== 'legendary')
+        .map(t => t.id)
+        .sort(() => Math.random() - 0.5);
       players.forEach(p => {
         for (let k = 0; k < 2 && propIds.length > 0; k++) {
           const tid = propIds.pop();
           boardState[tid] = { owner: p.id, level: 0, mortgaged: false };
-          p.boughtAny = true;
         }
       });
     }
@@ -1425,8 +1429,12 @@ window.Game = (function () {
     if (ranked[0]) Board3D.updateBillboard(fmt(state.vault), ranked[0].name);
     $('wealth-list').innerHTML = ranked.map((p, i) => {
       const visible = canSeePlayer(p.id);
-      const valTxt = p.bankrupt ? '💀 破產' : (visible ? fmt(getNetWorth(p)) : '🔒 $???');
-      return `<div class="wealth-row"><span>${i + 1}. <span style="color:${p.color}">●</span> ${p.name}</span><strong>${valTxt}</strong></div>`;
+      const valHtml = p.bankrupt
+        ? '<strong>💀 破產</strong>'
+        : (visible
+            ? `<div style="text-align:right;line-height:1.25;"><strong>總 ${fmt(getNetWorth(p))}</strong><div style="font-size:10.5px;color:var(--text-sub);font-weight:700;">現 ${fmt(p.cash)}</div></div>`
+            : '<strong>🔒 $???</strong>');
+      return `<div class="wealth-row"><span>${i + 1}. <span style="color:${p.color}">●</span> ${p.name}</span>${valHtml}</div>`;
     }).join('');
 
     // 底部個人獨立視角主控卡（永遠只顯示 viewerId）
@@ -2104,6 +2112,16 @@ window.Game = (function () {
       }
     }
 
+        // 🎲 豹子判定：擲出相同點數可再獲得 1 次行動機會（單回合限一次，逃獄當次不重複觸發！）
+    const rolledDouble = (fixedSteps == null && !isSingle && d1 > 0 && d1 === d2 && (d3 === 0 || d2 === d3));
+    if (rolledDouble && !p._doubleBonusUsed) {
+      p._doubleBonusPending = true;
+      p._doubleBonusUsed = true;
+      SFX.fanfare();
+      pushBroadcast('🔥', `${p.name} 擲出豹子 ${d1}+${d2}${d3 > 0 ? '+' + d3 : ''}！`, '本回合結算後將再獲得 1 次行動機會（單回合限一次）！', 'gain');
+      addLog(`🔥 ${p.name} 擲出豹子！本回合結束後可再行動 1 次！`);
+    }
+
     if (p.doubleDiceNext) {
       total *= 2;
       p.doubleDiceNext = false;
@@ -2134,7 +2152,7 @@ window.Game = (function () {
       let nextId = (curTileId + dir + N) % N;
 
       // 在「👑 黃金蛋黃區」內圈移動時：只要碰到連接普通區的紅金通道口（s >= 1），立刻強制沿通道返回主圈、不能停留！
-      if (dir === 1 && curTile && curTile.realm === 'prime' && curTile.primeExitTo != null && s >= 1) {
+      if (curTile && curTile.realm === 'prime' && curTile.primeExitTo != null && s >= 1) {
         nextId = curTile.primeExitTo;
         curTileId = nextId;
         fullPath.push(curTileId);
@@ -3109,7 +3127,7 @@ window.Game = (function () {
   function upgradeTile(p, tileId) {
     const tile = state.tiles[tileId];
     const bs = state.boardState[tileId];
-    if (!bs || bs.owner !== p.id || bs.level >= 5) return;
+    if (!bs || bs.owner !== p.id || (bs.level || 0) >= 3) return;
     const cost = getUpgradeCost(tile, bs.level + 1);
     if (p.cash < cost) return;
     p.cash -= cost;
@@ -3125,6 +3143,14 @@ window.Game = (function () {
   }
 
   async function sendToJail(p) {
+    if ((p.deathShield || 0) > 0) {
+      p.deathShield--;
+      SFX.fanfare();
+      pushBroadcast('🛡️', `${p.name} 亮出【免死金牌】！`, '成功抵擋本次進小黑屋懲罰！', 'gain');
+      addLog(`🛡️ ${p.name} 消耗免死金牌免進小黑屋！`);
+      return;
+    }
+    p._doubleBonusPending = false;
     if (p.stats) p.stats.jailVisits = (p.stats.jailVisits || 0) + 1;
     Board3D.shakeCamera(0.65, 0.3);
     const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
@@ -3136,6 +3162,14 @@ window.Game = (function () {
   }
 
   async function sendToOffice(p, turns = 1, oneDieAfter = false) {
+    if ((p.deathShield || 0) > 0) {
+      p.deathShield--;
+      SFX.fanfare();
+      pushBroadcast('🛡️', `${p.name} 亮出【免死金牌】！`, '成功抵擋本次教務處關禁閉！', 'gain');
+      addLog(`🛡️ ${p.name} 消耗免死金牌免去教務處關禁閉！`);
+      return;
+    }
+    p._doubleBonusPending = false;
     if (p.stats) p.stats.officeVisits = (p.stats.officeVisits || 0) + 1;
     Board3D.shakeCamera(0.65, 0.3);
     p.officeTurns = (p.officeTurns || 0) + turns;
@@ -3171,11 +3205,14 @@ window.Game = (function () {
          <p>目前最高價：<strong>${fmt(highBid)}</strong>（${bidderName}）</p>`,
         [
           {
-            text: `💰 加價 $100 (${fmt(highBid + 100)})`,
-            cls: 'btn-gold',
+            text: (me && highBidder === me.id)
+              ? '✅ 你目前為最高出價者'
+              : `💰 加價 $100 (${fmt(highBid + 100)})`,
+            cls: (me && highBidder === me.id) ? 'btn-outline' : 'btn-gold',
             close: false,
             onClick: () => {
-              if (me && !me.bankrupt && me.cash >= highBid + 100) {
+              if (!me || me.bankrupt || highBidder === me.id) return;
+              if (me.cash >= highBid + 100) {
                 highBid += 100;
                 highBidder = me.id;
                 renderAuc();
@@ -3890,6 +3927,27 @@ window.Game = (function () {
         }
       });
     }
+
+    // 🔥 豹子額外行動判定：若本回合擲出豹子且未破產、未進小黑屋／教務處，保留同一位玩家再行動 1 次！
+    if (p._doubleBonusPending && !p.bankrupt && (p.inJail || 0) === 0 && (p.officeTurns || 0) === 0 && (p.skipTurns || 0) === 0) {
+      p._doubleBonusPending = false;
+      SFX.fanfare();
+      pushBroadcast('🎲', `🔥 ${p.name} 豹子連發！`, '立刻獲得額外 1 次擲骰行動機會！', 'gain');
+      addLog(`🎲 ${p.name} 觸發豹子額外行動！`);
+      syncCloud();
+      renderHUD();
+      const sIdBonus = gameSessionId;
+      clearTimeout(endTurnTimerId);
+      endTurnTimerId = setTimeout(() => {
+        if (state && !state.finished && sIdBonus === gameSessionId) {
+          turnEnding = false;
+          startTurn();
+        }
+      }, 450);
+      return;
+    }
+    p._doubleBonusPending = false;
+    p._doubleBonusUsed = false;
 
     const prevIdx = state.turnIndex;
     state.turnIndex = (state.turnIndex + 1) % state.players.length;
