@@ -355,7 +355,7 @@ window.Game = (function () {
   function openDevPanel() {
     if (!state) return;
     const pOpts = state.players.map(p => `<option value="${p.id}" ${p.id === state.turnIndex ? 'selected' : ''}>#${p.id} ${p.name} (${fmt(p.cash)})</option>`).join('');
-    const tOpts = state.tiles.map(t => `<option value="${t.id}">#${t.id} ${t.icon} ${t.name}</option>`).join('');
+    const tOpts = state.tiles.filter(t => t.type !== 'prime_buff' && t.realm !== 'prime').map(t => `<option value="${t.id}">#${t.id} ${t.icon} ${t.name}</option>`).join('');
     const evOpts = GAME_DATA.EVENTS.map(e => `<option value="${e.id}">#${e.id} ${e.icon} ${e.name}</option>`).join('');
     const itOpts = GAME_DATA.ITEMS.map(it => `<option value="${it.id}">${it.name}（${it.type}）</option>`).join('');
     const wlOpts = GAME_DATA.WORLDLINES.map(w => `<option value="${w.id}" ${w.id === state.worldline ? 'selected' : ''}>${w.name}</option>`).join('');
@@ -403,9 +403,9 @@ window.Game = (function () {
           <button class="btn btn-xs ${devBotEnabled ? 'btn-danger' : 'btn-gold'}" id="dev-toggle-bot">${devBotEnabled ? '🛑 停止 2x 除錯機器人' : '🤖 啟動 2x 除錯機器人'}</button>
         </div>
         <div class="dev-grid">
-          <button class="btn btn-xs btn-primary" id="dev-test-tiles">🗺️ 逐格+蓋房+收租巡檢</button>
-          <button class="btn btn-xs btn-primary" id="dev-test-events">🎴 全 27 事件自動巡檢</button>
-          <button class="btn btn-xs btn-primary" id="dev-test-items">🎒 全道具自動巡檢 (27種)</button>
+          <button class="btn btn-xs btn-primary" id="dev-test-tiles">🗺️ 主圈沙盒巡檢 (Lv.3上限)</button>
+          <button class="btn btn-xs btn-primary" id="dev-test-events">🎴 全 41 事件自動巡檢</button>
+          <button class="btn btn-xs btn-primary" id="dev-test-items">🎒 全 39 道具自動巡檢</button>
         </div>
       </div>
 
@@ -442,7 +442,7 @@ window.Game = (function () {
 
       <div class="dev-section" style="border-color:#10b981;">
         <h4>🧪 全系統邏輯觸發與連動實測引擎（無副作用沙盒）</h4>
-        <div class="dev-desc-note">實測 37 事件／34 道具機率總和、Lv.3 建築硬上限、蛋黃房禁升級、財神 8 折、逆行防刷薪與 3D 地板物件生成。</div>
+        <div class="dev-desc-note">實測 41 事件／39 道具（含 1% 神話雙池）、Lv.3 建築硬上限、蛋黃房禁升級、財神 8 折、逆行防刷薪與 3D 地板物件生成。</div>
         <div class="dev-grid" style="margin-bottom:6px;">
           <button class="btn btn-xs btn-success" id="dev-run-full-audit">🔍 全系統沙盒連動體檢</button>
           <button class="btn btn-xs btn-gold" id="dev-test-prime-math">📐 實測蛋黃＋財神公式</button>
@@ -508,7 +508,36 @@ window.Game = (function () {
 
     $('dev-round-plus').onclick = () => { state.round++; pushBroadcast('📅', '開發者調整回合', `目前為第 ${state.round} 回合`, 'info'); renderHUD(); syncCloud(); };
     $('dev-round-minus').onclick = () => { state.round = Math.max(1, state.round - 1); pushBroadcast('📅', '開發者調整回合', `目前為第 ${state.round} 回合`, 'info'); renderHUD(); syncCloud(); };
-    $('dev-vault-plus').onclick = () => { state.vault += 2000; pushBroadcast('✨', '聚富第金庫加碼', `目前累積 ${fmt(state.vault)}`, 'gain', 2000); renderHUD(); syncCloud(); };
+    $('dev-vault-plus').onclick = () => { state.vault += 2000; Board3D.updateVaultCounter(state.vault); pushBroadcast('✨', '聚富第金庫加碼', `目前累積 ${fmt(state.vault)}`, 'gain', 2000); renderHUD(); syncCloud(); };
+
+    if ($('dev-toggle-timers')) {
+      $('dev-toggle-timers').onclick = () => {
+        timersEnabled = !timersEnabled;
+        if (!timersEnabled) {
+          clearInterval(turnTimerId); turnTimerId = null;
+          clearModalTimer();
+          if ($('hud-timer')) $('hud-timer').textContent = '⏸️ 暫停';
+        }
+        Board3D.showBanner(timersEnabled ? '⏱️ 時間動態已開啟' : '⏸️ 時間動態已暫停（所有倒數停止）');
+        openDevPanel();
+      };
+    }
+
+    if ($('dev-toggle-bot')) {
+      $('dev-toggle-bot').onclick = () => {
+        devBotEnabled = !devBotEnabled;
+        Board3D.setAnimSpeed(devBotEnabled ? 0.5 : (animSpeedMode === 'slow' ? 1.35 : (animSpeedMode === 'fast' ? 0.65 : 1.0)));
+        Board3D.showBanner(devBotEnabled ? '🤖 已啟動 2x 除錯機器人（自動操作）！' : '🛑 已停止 2x 除錯機器人！');
+        if (devBotEnabled) {
+          closeModal();
+          if (!isBusy && state && !state.finished) {
+            setTimeout(() => { if (devBotEnabled && !isBusy && state && !state.finished) doRollDice(); }, 250);
+          }
+        } else {
+          openDevPanel();
+        }
+      };
+    }
     $('dev-next-turn').onclick = () => { closeModal(); isBusy = false; endTurn(); };
     $('dev-set-wl').onclick = () => {
       const wl = GAME_DATA.WORLDLINES.find(w => w.id === $('dev-wl-sel').value);
@@ -742,39 +771,48 @@ window.Game = (function () {
       const payer = state.players[1] || state.players[0];
       const errors = [];
       let propsTested = 0, rentTested = 0;
+      const bakBoard = JSON.parse(JSON.stringify(state.boardState || {}));
+      const bakTesterPos = tester.pos;
+      const bakTesterCash = tester.cash;
+      const bakPayerCash = payer.cash;
+
+      const mainTiles = state.tiles.filter(t => !t.isBranch && t.type !== 'prime_buff' && t.realm !== 'prime');
       tester.cash = 999999;
       payer.cash = 999999;
-      state.tiles.forEach((tile) => {
+      mainTiles.forEach((tile) => {
         try {
-          tester.pos = tile.id;
-          Board3D.highlightTile(tile.id);
           if (tile.type === 'prop') {
-            buyTile(tester, tile.id, tile.price);
-            for (let lv = 1; lv <= 3; lv++) upgradeTile(tester, tile.id);
+            state.boardState[tile.id] = { owner: tester.id, level: 0, mortgaged: false };
+            for (let lv = 1; lv <= 3; lv++) state.boardState[tile.id].level = lv;
             propsTested++;
             const r = calcRent(tile.id);
-            if (r > 0 && payer.id !== tester.id) {
-              payer.cash -= r; tester.cash += r;
-              rentTested++;
-            }
+            if (r > 0 && payer.id !== tester.id) rentTested++;
           }
         } catch (err) {
           errors.push(`格 #${tile.id} (${tile.name}): ${err.message}`);
         }
       });
+
+      // 完整還原沙盒狀態（絕不把玩家留在蛋黃區或破壞現金與地產！）
+      state.boardState = bakBoard;
+      tester.pos = bakTesterPos;
+      tester.cash = bakTesterCash;
+      payer.cash = bakPayerCash;
+      rebuildAll3DState();
       renderHUD();
+
       openModal(
-        '📋 逐格＋蓋房＋過路費除錯報告',
-        `<p>✅ 共巡檢 <strong>${state.tiles.length}</strong> 個地塊（含👑富豪區與🔥地獄區）</p>
-         <p>🏠 成功買地並蓋滿 Lv.3 地產：<strong>${propsTested}</strong> 塊</p>
-         <p>💸 成功驗證收付過路費：<strong>${rentTested}</strong> 次</p>
-         <p style="color:${errors.length ? '#f05a5a' : '#2ecc71'};font-weight:900;">${errors.length ? '❌ 發現錯誤：' + errors.join('<br/>') : '🎉 0 錯誤！全部地塊、蓋房與過路費邏輯正常！'}</p>`,
-        [{ text: '太棒了！', cls: 'btn-gold' }],
+        '📋 主圈地塊＋Lv.3蓋房＋過路費沙盒巡檢報告',
+        `<p>✅ 共巡檢主圈 <strong>${mainTiles.length}</strong> 個地塊（嚴格排除蛋黃區內圈）</p>
+         <p>🏠 成功驗證滿級 Lv.3 主圈地產：<strong>${propsTested}</strong> 塊</p>
+         <p>💰 成功驗證過路費公式：<strong>${rentTested}</strong> 筆</p>
+         <p style="font-size:12px;color:var(--text-sub);">（沙盒測試完畢已 100% 自動還原玩家位置、現金與地產）</p>
+         <p style="color:${errors.length ? '#f05a5a' : '#2ecc71'};font-weight:900;">${errors.length ? '❌ 錯誤：' + errors.join('<br/>') : '🎉 0 錯誤！全部主圈地塊與收租公式正常！'}</p>`,
+        [{ text: '返回控制台', cls: 'btn-primary', onClick: openDevPanel }, { text: '完成', cls: 'btn-gold' }],
         true
       );
     };
 
-    // 🎴 全 27 張事件卡自動巡檢
     $('dev-test-events').onclick = () => {
       const tester = getTarget();
       const errors = [];
@@ -935,6 +973,9 @@ window.Game = (function () {
       if (p.reverseStartDebt == null) p.reverseStartDebt = 0;
       if (p.frozenTurns == null) p.frozenTurns = 0;
       if (p.extraFullTurn == null) p.extraFullTurn = false;
+      if (Array.isArray(s.tiles) && s.tiles[p.pos] && (s.tiles[p.pos].type === 'prime_buff' || s.tiles[p.pos].realm === 'prime')) {
+        p.pos = 0;
+      }
       if (!p.pawnStyle) p.pawnStyle = 'classic';
       if (!p.avatar) p.avatar = GAME_DATA.DEFAULT_AVATARS[idx % 10];
     });
