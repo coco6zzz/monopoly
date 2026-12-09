@@ -48,7 +48,7 @@ window.GAME_DATA = (function () {
     { id: 4, type: 'portal', name: '11號公車', group: 'portal', price: 2000, icon: '🌀', desc: '最原始的雙腳移動方式。擁有 2 座以上傳送門可瞬移！' },
     { id: 5, type: 'prop', name: '月底吃土公園', group: 'cyan', price: 1000, icon: '🌿', desc: '附設免費飲水機，月底聚會首選。' },
     { id: 6, type: 'prop', name: '老闆畫大餅廠', group: 'cyan', price: 1000, icon: '🫓', desc: '明年一定加薪，產值無限大。' },
-    { id: 7, type: 'prop', name: '無限輪迴會議室', group: 'cyan', price: 1200, icon: '📊', desc: '本來一封信能講完的事，開了三小時。' },
+    { id: 7, type: 'supply', name: '街角道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' },
     { id: 8, type: 'jail', name: '小黑屋', group: 'special', price: 0, icon: '⛓️', desc: '路過探監沒事；被關進去須擲豹子或繳 $500 交保。' },
     { id: 9, type: 'prop', name: '南工街・宵夜攤', group: 'nangong', price: 1400, icon: '🍢', desc: '深夜邪惡的起點，九層塔加爆。集齊南工街成為扛壩子！' },
     { id: 10, type: 'prop', name: '南工街・秘密基地', group: 'nangong', price: 1400, icon: '🏮', desc: '只有內行人才知道的神秘據點。' },
@@ -63,15 +63,15 @@ window.GAME_DATA = (function () {
     { id: 19, type: 'prop', name: '勇者欠債酒館', group: 'red', price: 2400, icon: '🍺', desc: '專門收購勇者打怪掉的破銅爛鐵。' },
     { id: 20, type: 'portal', name: '故障的任意門', group: 'portal', price: 2000, icon: '🚪', desc: '90% 準確，偶爾會把你送到浴室。' },
     { id: 21, type: 'prop', name: '賽博算命攤', group: 'yellow', price: 2600, icon: '🔮', desc: '用 AI 算紫微斗數，不準退幣。' },
-    { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 1500, icon: '💸', desc: '繳交 $1,500 或現金 18%（取高者，70% 進聚富第）。' },
-    { id: 23, type: 'prop', name: '渡劫渡假村', group: 'yellow', price: 2800, icon: '⚡', desc: '享受天雷洗禮，順便幫手機充飽電。' },
+    { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 800, pct: 0.10, icon: '💸', desc: '繳交 $800 或現金 10%（上限 $1,200，70% 進聚富第）。' },
+    { id: 23, type: 'event', name: '奇遇命運轉盤', group: 'special', price: 0, icon: '🎴', desc: '抽取一張命運或高回報賭博事件卡！' },
     { id: 24, type: 'gotojail', name: '強制加班', group: 'special', price: 0, icon: '🚨', desc: '不經過起點、不領薪水，直接送進小黑屋！' },
     { id: 25, type: 'prop', name: '韭菜收割農場', group: 'green', price: 3000, icon: '🌱', desc: '春風吹又生，自動化收割中。' },
     { id: 26, type: 'prop', name: '元宇宙空氣屋', group: 'green', price: 3200, icon: '☁️', desc: '雖然看不見也摸不到，但賣超貴。' },
     { id: 27, type: 'event', name: '機會（全服事件）', group: 'special', price: 0, icon: '🎲', desc: '抽取一張影響全場的瘋狂事件卡。' },
     { id: 28, type: 'portal', name: '星際高鐵', group: 'portal', price: 2000, icon: '🚀', desc: '跨星系通勤，絕不誤點。' },
     { id: 29, type: 'prop', name: '外星人停機坪', group: 'blue', price: 3500, icon: '🛸', desc: '幽浮違停拖吊費極高。' },
-    { id: 30, type: 'tax', name: '財富自由奢侈稅', group: 'special', price: 0, pct: 0.22, icon: '💎', desc: '繳交目前現金 22%（最低 $1,000，70% 進聚富第）。' },
+    { id: 30, type: 'tax', name: '財富自由奢侈稅', group: 'special', price: 600, pct: 0.12, icon: '💎', desc: '繳交目前現金 12%（上限 $1,500，70% 進聚富第）。' },
     { id: 31, type: 'prop', name: '宇宙中心自由塔', group: 'blue', price: 4000, icon: '🗼', desc: '全場最貴地王，蓋滿豪宅踩一次直接破產。' }
   ];
 
@@ -158,14 +158,33 @@ window.GAME_DATA = (function () {
   // 60 格「萬界帝國超大星環」主圈地圖（融合原本 34 格核心格＋26 塊全新普通/高級/傳奇地產）
   function buildMap60() {
     const base = attachTiers(JSON.parse(JSON.stringify(MAP_32)));
-    // 分成 4 段（每段原 8 格），把 26 塊新地產均勻穿插進 4 條街道，且不增加額外事件格（大幅降低事件比例！）
-    const seg0 = [...base.slice(0, 8),  ...EXTRA_26_PROPS.slice(0, 7)];  // 15 格 (0..14)
-    const seg1 = [...base.slice(8, 16), ...EXTRA_26_PROPS.slice(7, 14)]; // 15 格 (15..29)
-    const seg2 = [...base.slice(16, 24),...EXTRA_26_PROPS.slice(14, 20)];// 14 格 (30..43)
-    const seg3 = [...base.slice(24, 32),...EXTRA_26_PROPS.slice(20, 26)];// 14 格 (44..57)
-    // 補 2 格補給站湊滿整齊 60 格
-    seg2.push({ type: 'supply', name: '星環道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費依稀有度抽取 1 個專屬道具！' });
-    seg3.push({ type: 'supply', name: '傳奇黑市補給站', group: 'special', price: 0, icon: '🛍️', desc: '免費依稀有度抽取 1 個專屬道具！' });
+    // 均勻穿插新地產，並額外配置多格「🎴 命運事件」與「🎁 道具補給站」（60 格共 8 事件＋6 補給站！）
+    const seg0 = [
+      ...base.slice(0, 4),
+      { type: 'event', name: '命運轉折點', group: 'special', price: 0, icon: '🎴', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
+      ...base.slice(4, 8),
+      ...EXTRA_26_PROPS.slice(0, 6)
+    ];
+    const seg1 = [
+      ...base.slice(8, 12),
+      { type: 'supply', name: '南工街道具屋', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' },
+      ...base.slice(12, 16),
+      ...EXTRA_26_PROPS.slice(7, 13)
+    ];
+    const seg2 = [
+      ...base.slice(16, 20),
+      { type: 'event', name: '奇遇命運祭壇', group: 'special', price: 0, icon: '🎴', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
+      ...base.slice(20, 24),
+      ...EXTRA_26_PROPS.slice(14, 19),
+      { type: 'supply', name: '星環道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' }
+    ];
+    const seg3 = [
+      ...base.slice(24, 28),
+      { type: 'event', name: '星際賭場命運站', group: 'special', price: 0, icon: '🎰', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
+      ...base.slice(28, 32),
+      ...EXTRA_26_PROPS.slice(20, 25),
+      { type: 'supply', name: '傳奇黑市補給站', group: 'special', price: 0, icon: '🛍️', desc: '免費隨機獲得 1 個策略道具！' }
+    ];
     return [...seg0, ...seg1, ...seg2, ...seg3].map((t, idx) => ({ ...t, id: idx }));
   }
 
@@ -183,7 +202,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'agenda', rarity: 'legendary', name: '國王議程', type: '全場改規', target: 'self',
-      desc: '強制立法 3 回合：從「蓋房半價／過路費翻倍／經過南工街繳 $300」中選一項！',
+      desc: '強制立法 3 回合：從「蓋房半價／過路費翻倍／發薪日翻倍」中選一項！',
       svg: '<svg viewBox="0 0 64 64"><rect x="12" y="10" width="40" height="46" rx="5" fill="#fff3c4" stroke="#b7791f" stroke-width="3"/><polygon points="20,26 26,18 32,24 38,18 44,26" fill="#f1c40f" stroke="#b7791f" stroke-width="2"/><line x1="20" y1="36" x2="44" y2="36" stroke="#b7791f" stroke-width="3"/><line x1="20" y1="44" x2="38" y2="44" stroke="#b7791f" stroke-width="3"/></svg>'
     },
     {
@@ -198,7 +217,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'scooter', rarity: 'epic', name: '跨殺小歐兜賣', type: '機動/搶劫', target: 'self',
-      desc: '台味飆車！自選前進 1～12 格，沿途經過的每位玩家都會嚇到掉 $200 進你口袋！',
+      desc: '台味飆車！自選前進 1～12 格，沿途經過的每位玩家都會嚇到掉 $500 進你口袋！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="18" cy="46" r="9" fill="#2d3436"/><circle cx="48" cy="46" r="9" fill="#2d3436"/><path d="M18 46 L28 28 L44 28 L48 46" fill="none" stroke="#e84393" stroke-width="6" stroke-linecap="round"/><line x1="42" y1="18" x2="50" y2="28" stroke="#f1c40f" stroke-width="5"/></svg>'
     },
     {
@@ -258,22 +277,22 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'magnet', rarity: 'epic', name: '強力磁鐵', type: '控步位移', target: 'other',
-      desc: '隨機將 1 位對手直接吸到你目前所在的格子（若你在自家地王上，對方立刻踩雷付租）！',
+      desc: '將 1 位對手直接吸到你目前所在的格子：若為你的地產立刻強制收租，否則順手吸走對方 $600 磁力費！',
       svg: '<svg viewBox="0 0 64 64"><path d="M16 14 V34 A16 16 0 0 0 48 34 V14 H38 V34 A6 6 0 0 1 26 34 V14 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="3"/><rect x="16" y="14" width="10" height="9" fill="#cbd5e1"/><rect x="38" y="14" width="10" height="9" fill="#cbd5e1"/></svg>'
     },
     {
       id: 'swap_pos', rarity: 'legendary', name: '乾坤大挪移', type: '控步位移', target: 'other',
-      desc: '隨機與 1 位對手互換棋盤位置，瞬間把對方丟進險境！',
+      desc: '與對手互換棋盤位置，順手洗劫對方 10% 現金（$800–$2,500），若對方被換到你的地產上更會立刻強制收租！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#4f46e5" stroke="#fde047" stroke-width="3"/><path d="M20 26 H44 L38 20 M44 38 H20 L26 44" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     },
     {
       id: 'free_pass', rarity: 'rare', name: '免費通行證', type: '防禦反制', target: 'self',
-      desc: '獲得 1 次免付過路費護盾，下次踩到對手地產時自動亮證免單！',
+      desc: '留在背包或預先啟用皆可！下次踩到對手地產時自動亮證免付過路費！',
       svg: '<svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="6" fill="#10b981" stroke="#064e3b" stroke-width="3"/><path d="M22 32 L29 39 L43 24" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     },
     {
       id: 'credit_card', rarity: 'epic', name: '信用卡盜刷', type: '經濟反制', target: 'other',
-      desc: '直接盜刷全場現金首富 12% 現金（最高 $2,000）匯入自己口袋！',
+      desc: '直接盜刷全場現金首富 15% 現金（$500–$2,800）匯入自己口袋！',
       svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/><rect x="8" y="24" width="48" height="7" fill="#fbbf24"/><rect x="15" y="36" width="14" height="5" rx="2" fill="#38bdf8"/></svg>'
     },
     {
@@ -298,17 +317,17 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'banana_peel', rarity: 'common', name: '滑溜香蕉皮', type: '實體陷阱', target: 'self',
-      desc: '在目前腳下放置 3D 香蕉皮，下個路過者滑倒多衝 3 格並掉 $300 進聚富第！',
+      desc: '在目前腳下放置 3D 香蕉皮，下個路過者滑倒多衝 3 格並掉 $600 進聚富第！',
       svg: '<svg viewBox="0 0 64 64"><path d="M32 14 C36 28 50 38 54 44 C44 46 36 42 32 34 C28 42 20 46 10 44 C14 38 28 28 32 14 Z" fill="#facc15" stroke="#a16207" stroke-width="3"/></svg>'
     },
     {
       id: 'water_meter', rarity: 'epic', name: '查水表通報', type: '派對搞怪', target: 'other',
-      desc: '立刻讓全場擁有最多地產的玩家進小黑屋「配合調查」1 回合！',
+      desc: '精準鎖定全場首富（排除自己）送進小黑屋配合調查 1 回合，並強制查扣 $1,000 進聚富第！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="#38bdf8" stroke="#0369a1" stroke-width="4"/><path d="M32 34 L42 24" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="34" r="3" fill="#0f172a"/></svg>'
     },
     {
       id: 'fate_shuffle', rarity: 'legendary', name: '命運大洗牌', type: '派對搞怪', target: 'self',
-      desc: '隨機打亂全場所有玩家的非詛咒道具並重新分配，瞬間逆轉全場局勢！',
+      desc: '打亂全場非詛咒道具並免費加碼 1 張新道具重新分配（發動者優先拿取），再領 +$800 混亂紅利！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#8b5cf6" stroke="#fde047" stroke-width="3"/><path d="M22 22 C32 16 44 24 42 34 C40 44 24 46 20 36" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>'
     },
     {
@@ -318,17 +337,17 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'double_salary', rarity: 'rare', name: '雙倍發薪券', type: '經濟增益', target: 'self',
-      desc: '下次經過或精準踩到發薪日時，領取的薪水直接 ×2 倍（最高直領 $12,000！）。',
+      desc: '留在背包或預先啟用皆可！下次經過或精準踩到發薪日時自動觸發，薪水直接 ×2 倍（最高 $12,000）！',
       svg: '<svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="6" fill="#fde047" stroke="#b45309" stroke-width="3"/><text x="32" y="39" text-anchor="middle" font-size="20" font-weight="900" fill="#92400e">薪×2</text></svg>'
     },
     {
       id: 'gamble_charm', rarity: 'legendary', name: '賭神護符', type: '命運必勝', target: 'self',
-      desc: '下次參與賭博事件、蛋黃區入場判定或聚富第轉盤時，100% 必定獲勝／直拿最高 60%！',
+      desc: '留在背包或預先啟用皆可！觸發賭博事件、蛋黃 VIP 閘口或聚富第轉盤時，可當下自由選擇消耗並 100% 必勝／直拿 60%！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#10b981" stroke="#fde047" stroke-width="4"/><text x="32" y="40" text-anchor="middle" font-size="26">🍀</text></svg>'
     },
     {
       id: 'death_shield', rarity: 'rare', name: '免死金牌', type: '防禦反制', target: 'self',
-      desc: '獲得 1 層負面免疫盾，自動抵擋下一次扣錢事件或被送進小黑屋／教務處！',
+      desc: '留在背包或預先啟用皆可！遇到扣錢重罰事件或被送進小黑屋／教務處時自動觸發抵擋！',
       svg: '<svg viewBox="0 0 64 64"><path d="M32 8 L52 16 V34 C52 46 42 54 32 58 C22 54 12 46 12 34 V16 Z" fill="#fbbf24" stroke="#92400e" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="20" font-weight="900" fill="#78350f">免</text></svg>'
     },
     {
@@ -396,7 +415,6 @@ window.GAME_DATA = (function () {
     { id: 'normal', name: '🌐 正常世界線', desc: '一切規則正常運行。' },
     { id: 'reverse', name: '🔄 逆向行駛世界', desc: '全場改為逆時針移動！' },
     { id: 'commune', name: '🚩 共產主義世界', desc: '所有過路費地主拿不到，全數充公匯入聚富第！' },
-    { id: 'buyout', name: '🏢 惡意併購之夜', desc: '踩到他人空地可用 1.5 倍強制買斷！' },
     { id: 'inflation', name: '💸 雙倍通膨世界', desc: '所有過路費與起點薪水全部 ×2！' }
   ];
 
@@ -424,8 +442,77 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v7.1.1';
+  const APP_VERSION = 'v7.6.0';
   const CHANGELOG = [
+    {
+      version: 'v7.6.0',
+      date: '2026-12-09',
+      title: 'v7.6 道具即時觸發體驗升級：賭神護符免預開直接於賭博/轉盤/蛋黃選用・護盾與雙倍薪自動發動・3D物件生成與同步全面校驗',
+      items: [
+        '🍀 改善【賭神護符】使用邏輯：不必再提前於擲骰前手動開啟！只要背包內持有賭神護符，當觸發 4 大賭博事件、聚富第黃金轉盤或蛋黃 VIP 閘口時，介面將自動跳出「🍀 使用賭神護符必勝」選項，由你當下自由決定要不要用！',
+        '🛡️ 改善被動型道具流暢度：【免死金牌】、【免費通行證】與【雙倍發薪券】即使留在背包未提前點擊，遇到進小黑屋／教務處／重罰事件、踩到對手地產或經過發薪日時皆會自動觸發消耗，絕不白白浪費！',
+        '🍞💩 校驗並強化 3D 地板物件生成與同步：確認【被捶爆的麵包】、【臭烘烘的翔】、【香蕉皮】、【路障】、【地雷】皆精準生成於對應地塊座標，補上麵包生成即時雲端同步與換局殘留清理，並於開發者面板新增一鍵實測按鈕！'
+      ]
+    },
+    {
+      version: 'v7.5.0',
+      date: '2026-12-09',
+      title: 'v7.5 經濟與道具全面重製：乾坤大挪移／強力磁鐵／命運大洗牌／國王議程／查水表重做・統一茶哩王盾牌防禦連動',
+      items: [
+        '🔄 重製傳說道具【乾坤大挪移】：不再只是空換位置！改為自選目標互換位置＋順手洗劫對方 10% 現金（$800–$2,500）＋若對方被換到你的地產上立刻強制收租！',
+        '🧲 修復並強化【強力磁鐵】：真正實裝「吸到自家地產立刻強制收租」連動！若不在自家地產，吸過來也會順手吸走對方 $600 磁力費！',
+        '📜 補齊傳說道具【國王議程】3 大法案：新增「💰 全場發薪日翻倍（3 回合）」選項，與蓋房半價、過路費翻倍並列三大王室法案！',
+        '🌪️ 強化傳說道具【命運大洗牌】：洗牌前免費補進 1 張新道具且發動者優先多拿 1 張＋再領 +$800 混亂紅利，發動者絕不虧本！',
+        '💧 強化【查水表通報】：精準鎖定全場首富送進小黑屋 1 回合並強制補稅 $1,000 進聚富第！同步調升【信用卡盜刷】上限至 $2,800、【香蕉皮】$600、【歐兜賣】撞擊 $500，配合 $4,000/$6,000 發薪經濟！',
+        '🛡️ 統一護盾連動：補齊【茶哩王盾牌】對乾坤大挪移、強力磁鐵、信用卡盜刷與查水表的完整防禦免疫！'
+      ]
+    },
+    {
+      version: 'v7.4.0',
+      date: '2026-12-09',
+      title: 'v7.4 精簡純淨版：移除 6 項冗餘功能・開發者模式新增全系統事件／道具／神明／增益／邏輯連動一鍵檢測引擎',
+      items: [
+        '🧹 精簡大廳與對局介面：正式移除「強制收購、快節奏開局、暗黑隱藏身分、資訊保密、閒置拍賣、側邊賭盤」6 項功能與對應按鈕／世界線，介面更乾淨直覺、不再有冗餘干擾！',
+        '🛠️ 開發者模式大幅升級：新增【🧪 全系統邏輯連動一鍵體檢】（自動實測 37 事件、34 道具、3 位神明、10 棟蛋黃增益房、收租/付租/蓋房折數公式、3 級上限與 4 格道具欄，即時輸出綠燈／紅燈檢測報告）！',
+        '👑 開發者面板新增「神明附身測試」與「蛋黃增益房一鍵租用／到期測試」，隨時一鍵驗證任意神明與 10 種蛋黃增益的實際連動效果！'
+      ]
+    },
+    {
+      version: 'v7.3.1',
+      date: '2026-12-09',
+      title: 'v7.3.1 全系統連動深度修復：10 大跨系統衝突與動畫同步修復・保證絕不走進蛋黃區內圈',
+      items: [
+        '👑 蛋黃區 100% 純抽選不進內圈：修復事件 #31（改為免費必中抽選 1 棟蛋黃增益房，棋子停留在原觸發格不進內圈）與事件 #32（改為所有租用中蛋黃房免費延長租期 +2 回合＋領補助，不再違規升級）！',
+        '💎 修復蛋黃區增益未生效 Bug：修正 calcRent() 讓【💎 信義帝寶（收租+25%）】與【🌟 核心王座（收租+15%）】確實生效，並補上【🎰 皇家水晶凱旋門】賭博獲勝額外 +$500 獎金！',
+        '🔥 修復豹子連發 × 天堂／地獄衝突：無論是否觸發豹子連發，外島單格結算完畢後一律先送回原主圈觸發格（除非被惡魔鎖鏈送進小黑屋，則乖乖留在小黑屋），絕不再卡外島！',
+        '🎥 修復多人連線動畫與標示同步：遠端重播補傳第 3 顆骰子參數（狂飆三骰卡全場同步看 3 顆骰子），並於全場重繪保留蛋黃區「(租X回)」剩餘租期標示！',
+        '🛡️ 修復拆房與破產誤觸蛋黃房＋地獄隨機詛咒金額一致：剪頭髮、哲維的拳頭、地獄拆屋與破產變現全面排除租用中的蛋黃房，地獄隨機詛咒統一扣款與播報為 $800！'
+      ]
+    },
+    {
+      version: 'v7.3.0',
+      date: '2026-12-09',
+      title: 'v7.3 蛋黃區增益租用房產重製・天堂地獄必進隨機觸發即返主格・移除白紅線與外島強光並強化主圈入口特效',
+      items: [
+        '👑 黃金蛋黃區全面重製為「10 棟增益型租用房產（最高 Lv.1、不可蓋房）」：踩中主圈 4 處 VIP 閘口可付 $300（65% 機率／賭神護符必中）隨機抽取 1 棟尚未出租的蛋黃建築，自由選擇租用 3 回合或 5 回合（9 折），獲得「收租+25%／付租-25%／蓋房75折／每回合領股息／發薪+$1,500／每2回合送道具／免稅」等強力平衡增益；租約到期自動結束增益並歸還可抽選池！',
+        '👼😈 天堂與地獄改為「必定進入＋隨機觸發一格即返回主格」：踩中主圈天堂或地獄入口時必定傳送並隨機觸發外島 5 格之一，結算完畢後立即送回原主圈入口格並結束當前回合，節奏更俐落！',
+        '🎨 中庭與外島視覺大清理：徹底移除蛋黃區連接主圈的 4 條白紅大道，並移除天堂地獄的過強光柱與能量橋；改在主圈的天堂入口、地獄入口與 4 處蛋黃 VIP 閘口地塊本身加上高辨識度 3D 專屬旋轉光環與浮空徽章，一眼就能認出！'
+      ]
+    },
+    {
+      version: 'v7.2.0',
+      date: '2026-12-09',
+      title: 'v7.2 全面修復與體驗大升級：地契同步3級制・下方動態即時同步・定期全服空投道具・世界線保證輪轉・事件懲罰減負・豹子與神明不重複扣錢',
+      items: [
+        '📜 修復地塊詳情與地契不同步（不再顯示舊版 5 級）：徹底統一 3 級制（Lv.0–Lv.3）租金與升級費公式，點選 3D 地塊、面板與購買視窗看到的金額 100% 一致！',
+        '📢 修復下方動態不同步：renderHUD() 即時同步最新戰報快訊與目前行動玩家位置標示，單機與線上全體玩家畫面完全同步！',
+        '🎁 新增全服定期道具空投規則：開局第 1 回合＋第 4、7、10 回合全體發放隨機道具；第 11 回合起每 2 回合（第 12、14、16…回合）全體空投補給！',
+        '🗺️ 實質增加棋盤「事件格」與「道具補給格」數量：60 格大星環擴充至 8 格命運事件＋6 格道具補給站（32/40 格地圖同步增加），每走 4 格就能抽卡或拿道具！',
+        '🌀 修復世界線 3 回合輪轉與逆轉世界線：保證每 3 回合必切換為「不同」世界線（逆轉世界線結束後保證恢復順時針正著走），並以醒目播報卡通知全場！',
+        '🎲 修復豹子連發與神明／小黑屋／教務處衝突：豹子額外行動不再重複觸發窮神／衰神扣錢或提前消耗護盾，免死金牌可 100% 擋掉事件送小黑屋！',
+        '💸 全面減輕懲罰與稅金壓力：大幅下修負面事件扣款與稅金上限，並讓高扣款事件受「🛡️ 免死金牌」保護！'
+      ]
+    },
     {
       version: 'v7.1.1',
       date: '2026-12-09',
@@ -1073,8 +1160,8 @@ window.GAME_DATA = (function () {
     const hellOffsets = hellAngles.map(a => [Math.cos(a) * realmTileR, Math.sin(a) * realmTileR]);
     const hellTiles = [
       {
-        id: N + 5, type: 'hell_bad', name: '🌋 烈焰灼燒稅', group: 'red', price: 0, penalty: 1800, icon: '🌋',
-        desc: '【😈惡魔地獄區・重罰】遭到熔岩炙烤，痛失 $1,800（或 20% 現金）匯入聚富第！',
+        id: N + 5, type: 'hell_bad', name: '🌋 烈焰灼燒稅', group: 'red', price: 0, penalty: 900, icon: '🌋',
+        desc: '【😈惡魔地獄區・重罰】遭到熔岩炙烤，損失 $900（或 12% 現金）匯入聚富第！',
         realm: 'hell', isBranch: true, next: [N + 6], prev: [jHell]
       },
       {
@@ -1084,17 +1171,17 @@ window.GAME_DATA = (function () {
       },
       {
         id: N + 7, type: 'hell_random_harm', name: '😈 隨機厄運詛咒', group: 'red', price: 0, icon: '😈',
-        desc: '【😈惡魔地獄區・隨機害人】不可指定！隨機讓 1 位其他玩家慘賠 $1,400 進聚富第！',
+        desc: '【😈惡魔地獄區・隨機害人】不可指定！隨機讓 1 位其他玩家損失 $800 進聚富第！',
         realm: 'hell', isBranch: true, next: [N + 8], prev: [N + 6]
       },
       {
         id: N + 8, type: 'hell_demolish', name: '🏚️ 地獄業火拆屋', group: 'red', price: 0, icon: '🏚️',
-        desc: '【😈惡魔地獄區・壞事件】業火降臨！自己最高等級建築降 1 級並罰 $500（無房則重罰 $1,500）！',
+        desc: '【😈惡魔地獄區・壞事件】業火降臨！自己最高等級建築降 1 級並罰 $500（無房則罰款 $800）！',
         realm: 'hell', isBranch: true, next: [N + 9], prev: [N + 7]
       },
       {
         id: N + 9, type: 'hell_random_bolt', name: '⚡ 隨機天雷出口', group: 'red', price: 0, icon: '⚡',
-        desc: '【😈惡魔地獄區・隨機害人出口】隨機劈中 1 位其他玩家使其限單骰並重罰 $1,000，你則逃回主圈！',
+        desc: '【😈惡魔地獄區・隨機害人出口】隨機劈中 1 位其他玩家使其限單骰並罰款 $600，你則逃回主圈！',
         realm: 'hell', isBranch: true, next: [hellExitTarget], prev: [N + 8]
       }
     ].map((t, i) => ({
@@ -1122,16 +1209,16 @@ window.GAME_DATA = (function () {
     const primeStartId = N + 10;
     const innerR = Math.max(8.8, Math.min(12.2, Number((radius * 0.43).toFixed(2))));
     const primeDefs = [
-      { type: 'prop',        name: '💎 信義帝寶旗艦棟', price: 3200, icon: '💎', tier: 'prime', desc: '【👑黃金蛋黃區】全城最搶手的頂級豪宅，租金倍率 ×1.60！' },
-      { type: 'prop',        name: '👑 萬界黃金交易所', price: 3600, icon: '👑', tier: 'prime', desc: '【👑黃金蛋黃區】日進斗金的金融心臟，地主坐收天價過路費！' },
-      { type: 'prime_bonus', name: '💎 蛋黃區免稅紅利站', price: 0, reward: 1200, bonusItem: true, icon: '💎', desc: '【👑黃金蛋黃區・VIP紅利】領取 $1,200 免稅紅利並獲贈隨機道具 1 個！' },
-      { type: 'prop',        name: '🏯 蛋黃區・紫禁別院', price: 3500, icon: '🏯', tier: 'prime', desc: '【👑黃金蛋黃區】帝王級御用行宮，升級進化為黃金宮殿！' },
-      { type: 'prop',        name: '🎰 皇家水晶凱旋門', price: 3900, icon: '🎰', tier: 'prime', desc: '【👑黃金蛋黃區】全場最璀璨的奢華地標，踩到即刻大失血！' },
-      { type: 'prop',        name: '🚀 星際總部雙子塔', price: 4200, icon: '🚀', tier: 'prime', desc: '【👑黃金蛋黃區】跨界帝國最高總部，過路費直衝雲霄！' },
-      { type: 'prop',        name: '🥂 雲端米其林三星塔', price: 3400, icon: '🥂', tier: 'prime', desc: '【👑黃金蛋黃區】預約排到明年的頂級雲端餐廳，現金流印鈔機！' },
-      { type: 'prime_bonus', name: '✨ 蛋黃區VIP貴賓室', price: 0, reward: 1500, icon: '✨', desc: '【👑黃金蛋黃區・VIP紅利】享受貴賓禮遇，直接領取 $1,500 現金分紅！' },
-      { type: 'prop',        name: '🏦 中央黃金儲備庫', price: 4000, icon: '🏦', tier: 'prime', desc: '【👑黃金蛋黃區】掌控全島命脈的黃金金庫，極具戰略價值！' },
-      { type: 'prop',        name: '🌟 萬界帝國核心王座', price: 4600, icon: '🌟', tier: 'prime', desc: '【👑黃金蛋黃區・終極地王】全圖最高身價蛋黃地王，稱霸全場必爭之地！' }
+      { type: 'prime_buff', buffType: 'rent_up',    rentPerTurn: 400, name: '💎 信義帝寶旗艦棟', price: 0, icon: '💎', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，你所有地產的過路費收入 +25%！' },
+      { type: 'prime_buff', buffType: 'dividend',   rentPerTurn: 350, name: '👑 萬界黃金交易所', price: 0, icon: '👑', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每回合結束固定領取 +$650 穩定股息！' },
+      { type: 'prime_buff', buffType: 'build_disc', rentPerTurn: 350, name: '🏯 蛋黃區・紫禁別院', price: 0, icon: '🏯', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，你蓋房升級費用直接打 75 折！' },
+      { type: 'prime_buff', buffType: 'gamble_luck',rentPerTurn: 350, name: '🎰 皇家水晶凱旋門', price: 0, icon: '🎰', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每回合領 +$300 且賭博事件獲勝額外 +$500！' },
+      { type: 'prime_buff', buffType: 'extra_step', rentPerTurn: 350, name: '🚀 星際總部雙子塔', price: 0, icon: '🚀', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每次擲骰移動額外推進 +2 步！' },
+      { type: 'prime_buff', buffType: 'rent_down',  rentPerTurn: 400, name: '🥂 雲端米其林三星塔', price: 0, icon: '🥂', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，踩到對手地產時過路費減免 25%！' },
+      { type: 'prime_buff', buffType: 'salary_up',  rentPerTurn: 400, name: '🏦 中央黃金儲備庫', price: 0, icon: '🏦', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，經過或踩到發薪日額外加領 +$1,500！' },
+      { type: 'prime_buff', buffType: 'all_boost',  rentPerTurn: 450, name: '🌟 萬界帝國核心王座', price: 0, icon: '🌟', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，收租 +15% 且付租 -15% 雙向加持！' },
+      { type: 'prime_buff', buffType: 'item_gen',   rentPerTurn: 400, name: '🎁 皇家道具研發中心', price: 0, icon: '🎁', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每 2 回合自動獲贈 1 個隨機策略道具！' },
+      { type: 'prime_buff', buffType: 'tax_free',   rentPerTurn: 350, name: '🛡️ 聖光財富保險庫', price: 0, icon: '🛡️', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，免繳所有稅金格且每回合領 +$350 利息！' }
     ];
 
     // 4 處主圈「👑 黃金蛋黃區」紅金快線閘口（四方位均勻分布，避開起點與天使/惡魔門）

@@ -488,6 +488,8 @@ window.Board3D = (function () {
     breadMeshes = {};
     poopMeshes = {};
     bananaMeshes = {};
+    roadblockMeshes = {};
+    landmineMeshes = {};
     playerMeshes = {};
     landmarkAnimItems = [];
 
@@ -662,18 +664,7 @@ window.Board3D = (function () {
     angelRealm.add(sunHalo);
     angelSunHalo = sunHalo;
 
-    // 天堂聖光降臨光柱＋暖金聖光點光源
-    const holyBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 4.2, 16, 20, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
-    );
-    holyBeam.position.y = 8.0;
-    angelRealm.add(holyBeam);
-    if (qualityMode === 'high') {
-      const angelLight = new THREE.PointLight(0xffeaa7, 1.5, 28);
-      angelLight.position.set(0, 7.5, 0);
-      angelRealm.add(angelLight);
-    }
+    // v7.3.0: 移除外島過強聖光光柱，改強化主圈入口地塊專屬特效！
 
     // 👼 巨型 3D 天使守護神（放大 1.55 倍，威嚴神聖！）
     angelGuardian = new THREE.Group();
@@ -764,11 +755,7 @@ window.Board3D = (function () {
 
     // 地獄脈動熔岩紅光＋12 顆持續上升 3D 火星粒子
     if (!powerSave) {
-      if (qualityMode === 'high') {
-        hellLavaLight = new THREE.PointLight(0xff4500, 1.9, 30);
-        hellLavaLight.position.set(0, 5.2, 0);
-        demonRealm.add(hellLavaLight);
-      }
+      // v7.3.0: 移除外島強光，改強化主圈地獄入口地塊特效
       const emberGeo = new THREE.OctahedronGeometry(0.18, 0);
       const emberMat = new THREE.MeshBasicMaterial({ color: 0xff7b00 });
       for (let ei = 0; ei < 12; ei++) {
@@ -828,87 +815,58 @@ window.Board3D = (function () {
 
     boardGroup.add(demonRealm);
 
-    // 3b. 天堂聖殿 & 地獄魔堡「3D 發光能量傳送橋 ＋ 雙端旋轉傳送光門」
-    const buildRealmEnergyBridge = (portalTile, islandCenterX, isRich) => {
-      if (!portalTile) return;
-      const startP = new THREE.Vector3(portalTile.x, 0.25, portalTile.z);
-      // 連接到浮空島面對主圈的外圍大道邊緣
-      const edgeX = isRich ? (islandCenterX + 13.8) : (islandCenterX - 13.8);
-      const endP = new THREE.Vector3(edgeX, 0.25, 0);
-      const dx = endP.x - startP.x;
-      const dz = endP.z - startP.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist < 1) return;
+    // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
+    const addPortalTileBeacon = (tileObj, primaryHex, accentHex, labelText, bgHex) => {
+      if (!tileObj) return;
+      const g = new THREE.Group();
+      g.position.set(tileObj.x, 0.22, tileObj.z);
 
-      const primaryCol = isRich ? 0xfde047 : 0xff4500;
-      const glowCol = isRich ? 0xfff8dc : 0xff7b00;
-      const bGroup = new THREE.Group();
-
-      // 半透明發光能量橋面
-      const deck = new THREE.Mesh(
-        new THREE.BoxGeometry(1.9, 0.14, dist),
-        new THREE.MeshBasicMaterial({ color: primaryCol, transparent: true, opacity: 0.42 })
+      // 雙層地塊專屬旋轉魔法陣光環（緊貼地塊外緣，超好辨認！）
+      const outerRMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.11, 10, 32),
+        new THREE.MeshBasicMaterial({ color: primaryHex })
       );
-      deck.position.y = 0.05;
-      bGroup.add(deck);
+      outerRMesh.rotation.x = Math.PI / 2;
+      g.add(outerRMesh);
 
-      // 兩側能量光軌欄杆
-      [-0.98, 0.98].forEach(ex => {
-        const rail = new THREE.Mesh(
-          new THREE.BoxGeometry(0.12, 0.22, dist),
-          new THREE.MeshBasicMaterial({ color: glowCol })
+      const innerRMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.38, 0.065, 8, 28),
+        new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.9 })
+      );
+      innerRMesh.rotation.x = Math.PI / 2;
+      innerRMesh.position.y = 0.14;
+      g.add(innerRMesh);
+
+      // 四角立體發光角標
+      [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(([cx, cz]) => {
+        const gem = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.18, 0),
+          new THREE.MeshBasicMaterial({ color: accentHex })
         );
-        rail.position.set(ex, 0.14, 0);
-        bGroup.add(rail);
+        gem.position.set(cx, 0.42, cz);
+        g.add(gem);
       });
 
-      bGroup.position.set((startP.x + endP.x) / 2, 0.2, (startP.z + endP.z) / 2);
-      bGroup.rotation.y = Math.atan2(dx, dz);
-      boardGroup.add(bGroup);
+      // 顯眼懸浮識別標牌
+      const sign = makeTextSprite(labelText, '#ffffff', bgHex);
+      sign.position.set(0, 2.35, 0);
+      sign.scale.set(3.6, 0.86, 1);
+      g.add(sign);
 
-      // 沿橋面持續流動的能量光球（4 顆）
-      if (!powerSave) {
-        const pulseGeo = new THREE.OctahedronGeometry(0.28, 0);
-        const pulseMat = new THREE.MeshBasicMaterial({ color: glowCol });
-        for (let pi = 0; pi < 4; pi++) {
-          const pm = new THREE.Mesh(pulseGeo, pulseMat);
-          pm.userData = { start: startP.clone(), end: endP.clone(), t: pi / 4, speed: 0.38 };
-          boardGroup.add(pm);
-          bridgePulses.push(pm);
-        }
-      }
-
-      // 雙端「旋轉 3D 傳送光門」（主圈入口端＋浮空島登陸端）
-      [startP, endP].forEach((pt, idx) => {
-        const gate = new THREE.Group();
-        const outerRing = new THREE.Mesh(
-          new THREE.TorusGeometry(1.45, 0.12, 10, 28),
-          new THREE.MeshBasicMaterial({ color: primaryCol })
-        );
-        gate.add(outerRing);
-        const innerRing = new THREE.Mesh(
-          new THREE.TorusGeometry(1.08, 0.07, 8, 24),
-          new THREE.MeshBasicMaterial({ color: glowCol, transparent: true, opacity: 0.85 })
-        );
-        gate.add(innerRing);
-        const vortex = new THREE.Mesh(
-          new THREE.CircleGeometry(1.05, 24),
-          new THREE.MeshBasicMaterial({ color: primaryCol, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
-        );
-        gate.add(vortex);
-
-        gate.position.set(pt.x, 1.65, pt.z);
-        gate.lookAt(idx === 0 ? endP.x : startP.x, 1.65, idx === 0 ? endP.z : startP.z);
-        gate.userData = { outerRing, innerRing };
-        boardGroup.add(gate);
-        realmPortalGates.push(gate);
-      });
+      g.userData = { outerRing: outerRMesh, innerRing: innerRMesh };
+      boardGroup.add(g);
+      realmPortalGates.push(g);
     };
 
-    const richPortalTile = tiles.find(t => t.realmPortal && t.realmPortal.realm === 'rich');
-    const hellPortalTile = tiles.find(t => t.realmPortal && t.realmPortal.realm === 'hell');
-    buildRealmEnergyBridge(richPortalTile, -outerR, true);
-    buildRealmEnergyBridge(hellPortalTile, outerR, false);
+    tiles.forEach(t => {
+      if (t.realmPortal && t.realmPortal.realm === 'rich') {
+        addPortalTileBeacon(t, 0xfde047, 0xffffff, '👼 天堂必進門', '#d97706');
+      } else if (t.realmPortal && t.realmPortal.realm === 'hell') {
+        addPortalTileBeacon(t, 0xff3b30, 0xff9f0a, '😈 地獄必進門', '#b91c1c');
+      } else if (t.primePortal) {
+        addPortalTileBeacon(t, 0xfbbf24, 0x34d399, '👑 蛋黃VIP閘口', '#be123c');
+      }
+    });
 
     clouds = [];
     portalRings = [];
@@ -1114,15 +1072,8 @@ window.Board3D = (function () {
         boardGroup.add(aveGroup);
       };
 
-      tiles.forEach(t => {
-        if (t.primePortal && t.primePortal.entryTileId != null) {
-          const target = tiles.find(x => x.id === t.primePortal.entryTileId);
-          if (target) {
-            buildAvenueSegment(t, target);
-            avenueAngles.push(Math.atan2((t.z + target.z) * 0.5, (t.x + target.x) * 0.5));
-          }
-        }
-      });
+      // v7.3.0: 移除連接主圈與蛋黃區的 4 條白紅大道，保留純淨皇家中央公園與 4 座主題庭園！
+      avenueAngles.push(-Math.PI * 0.75, -Math.PI * 0.25, Math.PI * 0.25, Math.PI * 0.75);
     }
 
     // 4e. 四大皇家庭園微縮造景（動態計算 4 條大道的正中間夾角，完美填滿四塊開闊綠地！）
@@ -2476,7 +2427,7 @@ window.Board3D = (function () {
     tiles.forEach((tile, idx) => {
       if (tile.isBranch && tile.realm !== 'prime') return;
       if (tile.realm === 'prime') {
-        if (tile.type !== 'prop') return;
+        if (tile.type !== 'prop' && tile.type !== 'prime_buff') return;
         const pos = getTileCoords(idx);
         const model = createTileLandmarkModel(tile);
         const len = Math.hypot(pos.x, pos.z) || 1;

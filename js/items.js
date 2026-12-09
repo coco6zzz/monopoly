@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, calcRent, getNetWorth
     } = ctx;
 
     const itemId = p.items[slotIdx];
@@ -54,8 +54,9 @@ window.ITEM_ENGINE = (function () {
             else if (it.id === 'hotpot') { consume(); p.doubleDiceNext = true; Board3D.showBanner('🍲 臭臭鍋發威！本回合雙倍衝刺！'); renderHUD(); }
             else if (it.id === 'agenda') {
               openModal('📜 國王議程：請立法 3 回合', '<p>選擇一項全場強制生效的法案：</p>', [
-                { text: '🏗️ 全場蓋房半價', cls: 'btn-gold', onClick: () => { consume(); state.kingLaw = 'half_build'; state.kingLawTurns = 3; addLog('📜 國王立法：全場蓋房半價 3 回合！'); } },
-                { text: '💸 全場過路費翻倍', cls: 'btn-danger', onClick: () => { consume(); state.kingLaw = 'double_rent'; state.kingLawTurns = 3; addLog('📜 國王立法：全場過路費翻倍 3 回合！'); } }
+                { text: '🏗️ 全場蓋房半價', cls: 'btn-gold', onClick: () => { consume(); state.kingLaw = 'half_build'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場蓋房半價！`, '持續 3 回合', 'event'); addLog('📜 國王立法：全場蓋房半價 3 回合！'); } },
+                { text: '💸 全場過路費翻倍', cls: 'btn-danger', onClick: () => { consume(); state.kingLaw = 'double_rent'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場過路費翻倍！`, '持續 3 回合', 'event'); addLog('📜 國王立法：全場過路費翻倍 3 回合！'); } },
+                { text: '💰 全場發薪日翻倍', cls: 'btn-primary', onClick: () => { consume(); state.kingLaw = 'double_salary'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場發薪日翻倍！`, '持續 3 回合，過起點最高領 $12,000！', 'gain'); addLog('📜 國王立法：全場發薪日翻倍 3 回合！'); } }
               ], true);
             }
             else if (it.id === 'roadblock' || it.id === 'landmine') {
@@ -132,7 +133,7 @@ window.ITEM_ENGINE = (function () {
                   addLog(`📱 ${t.name} 下次收入將憑空蒸發！`);
                 }
               } else if (it.id === 'haircut') {
-                const owned = Object.entries(state.boardState).filter(([, bs]) => bs.owner === t.id && bs.level > 0).sort((a, b) => b[1].level - a[1].level);
+                const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
                 if (owned.length > 0) {
                   const [tid, bs] = owned[0];
                   bs.level--;
@@ -159,7 +160,7 @@ window.ITEM_ENGINE = (function () {
                 if (t.chaliShieldTurns > 0) {
                   pushBroadcast('🛡️', `${t.name} 的茶哩王盾牌擋下了喆威鐵拳！`, '', 'gain');
                 } else {
-                  const owned = Object.entries(state.boardState).filter(([, bs]) => bs.owner === t.id && bs.level > 0).sort((a, b) => b[1].level - a[1].level);
+                  const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
                   if (owned.length > 0) {
                     const [tid, bs] = owned[0];
                     bs.level--;
@@ -212,42 +213,70 @@ window.ITEM_ENGINE = (function () {
                 const t = pickRandomOtherPlayer(p);
                 if (!t) { Board3D.showBanner('場上沒有其他對手可吸引！'); return; }
                 consume(t);
-                if (t.trashShieldTurns > 0) {
-                  addLog(`🛡️ ${t.name} 有垃圾桶護體，擋下了強力磁鐵！`);
+                if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) {
+                  pushBroadcast('🛡️', `${t.name} 護盾擋下了強力磁鐵！`, '', 'gain');
+                  addLog(`🛡️ ${t.name} 的護盾擋下了強力磁鐵！`);
                 } else {
                   t.pos = p.pos;
                   Board3D.syncPlayers(state.players);
                   Board3D.shakeCamera(0.55, 0.25);
-                  const tName = state.tiles[p.pos] ? state.tiles[p.pos].name : `#${p.pos}`;
-                  pushBroadcast('🧲', `${p.name} 啟動強力磁鐵！`, `直接把 ${t.name} 吸到了【${tName}】！`, 'event');
-                  addLog(`🧲 ${p.name} 用強力磁鐵把 ${t.name} 吸到 ${tName}！`);
+                  const curTile = state.tiles[p.pos];
+                  const tName = curTile ? curTile.name : `#${p.pos}`;
                   const bs = state.boardState[p.pos];
-                  if (bs && bs.owner === p.id && !bs.mortgaged && !(bs.sealedTurns > 0)) {
-                    const rent = calcRent(p.pos);
-                    if (rent > 0) {
-                      t.cash -= rent; p.cash += rent;
-                      t.stats.rentPaid = (t.stats.rentPaid || 0) + rent;
-                      p.stats.rentGot = (p.stats.rentGot || 0) + rent;
-                      Board3D.spawnFloatingCash(t.id, -rent);
-                      Board3D.spawnFloatingCash(p.id, rent);
-                      pushBroadcast('💸', `${t.name} 被磁鐵吸進陷阱！`, `當場支付過路費給 ${p.name}`, 'loss', -rent);
-                    }
+                  const isMyProp = bs && bs.owner === p.id && curTile && curTile.type !== 'prime_buff';
+                  const rentAmt = (isMyProp && calcRent) ? calcRent(p.pos) : 0;
+                  if (rentAmt > 0) {
+                    t.cash -= rentAmt;
+                    p.cash += rentAmt;
+                    SFX.fanfare();
+                    Board3D.spawnFloatingCash(t.id, -rentAmt);
+                    Board3D.spawnFloatingCash(p.id, rentAmt);
+                    pushBroadcast('🧲', `${p.name} 磁鐵吸雷成功！`, `把 ${t.name} 吸進【${tName}】當場強收過路費 ${fmt(rentAmt)}！`, 'gain', rentAmt);
+                    addLog(`🧲 ${p.name} 用強力磁鐵將 ${t.name} 吸到自家【${tName}】，當場收取過路費 ${fmt(rentAmt)}！`);
+                  } else {
+                    const fee = 600;
+                    t.cash -= fee;
+                    p.cash += fee;
+                    SFX.coin();
+                    Board3D.spawnFloatingCash(t.id, -fee);
+                    Board3D.spawnFloatingCash(p.id, fee);
+                    pushBroadcast('🧲', `${p.name} 啟動強力磁鐵！`, `把 ${t.name} 吸到【${tName}】並順手吸走 $600！`, 'gain', fee);
+                    addLog(`🧲 ${p.name} 用強力磁鐵把 ${t.name} 吸到 ${tName} 並吸走 $600！`);
                   }
                 }
               } else if (it.id === 'swap_pos') {
                 const t = pickRandomOtherPlayer(p);
                 if (!t) { Board3D.showBanner('場上沒有其他對手可互換！'); return; }
                 consume(t);
-                if (t.trashShieldTurns > 0) {
-                  addLog(`🛡️ ${t.name} 有垃圾桶護體，擋下了乾坤大挪移！`);
+                if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) {
+                  pushBroadcast('🛡️', `${t.name} 護盾擋下了乾坤大挪移！`, '', 'gain');
+                  addLog(`🛡️ ${t.name} 的護盾擋下了乾坤大挪移！`);
                 } else {
-                  const tmp = p.pos;
+                  const oldMyPos = p.pos;
                   p.pos = t.pos;
-                  t.pos = tmp;
+                  t.pos = oldMyPos;
                   Board3D.syncPlayers(state.players);
-                  Board3D.shakeCamera(0.5, 0.25);
-                  pushBroadcast('🔄', `${p.name} 發動乾坤大挪移！`, `與 ${t.name} 瞬間互換了棋盤位置！`, 'event');
-                  addLog(`🔄 ${p.name} 與 ${t.name} 互換了位置！`);
+                  Board3D.shakeCamera(0.6, 0.3);
+
+                  const steal = Math.min(2500, Math.max(800, Math.round(Math.max(0, t.cash) * 0.10)));
+                  let totalGain = steal;
+                  const bs = state.boardState[t.pos];
+                  const landedTile = state.tiles[t.pos];
+                  let rentNote = '';
+                  if (bs && bs.owner === p.id && landedTile && landedTile.type !== 'prime_buff' && calcRent) {
+                    const r = calcRent(t.pos);
+                    if (r > 0) {
+                      totalGain += r;
+                      rentNote = `＋踩中自家【${landedTile.name}】強制收租 ${fmt(r)}`;
+                    }
+                  }
+                  t.cash -= totalGain;
+                  p.cash += totalGain;
+                  SFX.fanfare();
+                  Board3D.spawnFloatingCash(t.id, -totalGain);
+                  Board3D.spawnFloatingCash(p.id, totalGain);
+                  pushBroadcast('🔄', `${p.name} 發動傳說【乾坤大挪移】！`, `與 ${t.name} 互換位置並洗劫 ${fmt(steal)}${rentNote}！`, 'gain', totalGain);
+                  addLog(`🔄 ${p.name} 發動乾坤大挪移與 ${t.name} 互換位置，共奪得 ${fmt(totalGain)}！`);
                 }
               } else if (it.id === 'free_pass') {
                 consume();
@@ -260,10 +289,11 @@ window.ITEM_ENGINE = (function () {
                 const rich = others[0];
                 if (!rich) { Board3D.showBanner('場上沒有可盜刷的對象！'); return; }
                 consume(rich);
-                if (rich.trashShieldTurns > 0) {
-                  addLog(`🛡️ ${rich.name} 有垃圾桶護體，擋下了信用卡盜刷！`);
+                if (rich.trashShieldTurns > 0 || rich.chaliShieldTurns > 0) {
+                  pushBroadcast('🛡️', `${rich.name} 護盾擋下了信用卡盜刷！`, '', 'gain');
+                  addLog(`🛡️ ${rich.name} 的護盾擋下了信用卡盜刷！`);
                 } else {
-                  const steal = Math.min(2000, Math.max(200, Math.round(Math.max(0, rich.cash) * 0.12)));
+                  const steal = Math.min(2800, Math.max(500, Math.round(Math.max(0, rich.cash) * 0.15)));
                   rich.cash -= steal;
                   p.cash += steal;
                   SFX.coin();
@@ -342,23 +372,23 @@ window.ITEM_ENGINE = (function () {
                 pushBroadcast('🍌', `${p.name} 偷偷丟下【滑溜香蕉皮】！`, `已在【${tName}】設下 3D 香蕉皮陷阱，下個路過者將滑倒衝刺！`, 'event');
                 addLog(`🍌 ${p.name} 在 ${tName} 放下了滑溜香蕉皮！`);
               } else if (it.id === 'water_meter') {
-                const counts = state.players
+                const rankedOthers = state.players
                   .filter(o => o.id !== p.id && !o.bankrupt)
-                  .map(o => ({
-                    pl: o,
-                    cnt: Object.values(state.boardState).filter(bs => bs && bs.owner === o.id).length
-                  }))
-                  .sort((a, b) => b.cnt - a.cnt);
-                const target = counts[0] && counts[0].pl;
+                  .sort((a, b) => (getNetWorth ? getNetWorth(b) - getNetWorth(a) : b.cash - a.cash));
+                const target = rankedOthers[0];
                 if (!target) { Board3D.showBanner('場上沒有其他玩家可查水表！'); return; }
                 consume(target);
-                if (target.trashShieldTurns > 0) {
-                  addLog(`🛡️ ${target.name} 有垃圾桶護體，擋下了查水表通報！`);
+                if (target.trashShieldTurns > 0 || target.chaliShieldTurns > 0) {
+                  pushBroadcast('🛡️', `${target.name} 護盾擋下了查水表通報！`, '', 'gain');
+                  addLog(`🛡️ ${target.name} 的護盾擋下了查水表通報！`);
                 } else {
+                  target.cash -= 1000;
+                  addToVault(1000, true);
+                  Board3D.spawnFloatingCash(target.id, -1000);
+                  sendToJail(target).then(() => { if (target.inJail > 0) target.inJail = 1; });
                   SFX.alert();
-                  pushBroadcast('📢', `${p.name} 舉報查水表！`, `地產大戶 ${target.name}（持有 ${counts[0].cnt} 塊地）被請進小黑屋配合調查！`, 'loss');
-                  addLog(`📢 ${p.name} 舉報查水表，${target.name} 被送進小黑屋 1 回合！`);
-                  sendToJail(target).then(() => { target.inJail = 1; renderHUD(); syncCloud(); });
+                  pushBroadcast('💧', `${p.name} 檢舉【查水表通報】！`, `首富 ${target.name} 遭補稅 $1,000 進聚富第並進小黑屋 1 回合！`, 'loss', -1000);
+                  addLog(`💧 ${p.name} 發動查水表通報，首富 ${target.name} 遭扣 $1,000 並進小黑屋 1 回合！`);
                 }
               } else if (it.id === 'fate_shuffle') {
                 consume();
@@ -372,20 +402,24 @@ window.ITEM_ENGINE = (function () {
                   });
                   o.items = kept;
                 });
+                const bonusPool = GAME_DATA.ITEMS.filter(x => x.id !== 'bread' && x.id !== 'stinky_poop');
+                if (bonusPool.length > 0) pool.push(bonusPool[Math.floor(Math.random() * bonusPool.length)].id);
                 for (let i = pool.length - 1; i > 0; i--) {
                   const j = Math.floor(Math.random() * (i + 1));
                   [pool[i], pool[j]] = [pool[j], pool[i]];
                 }
+                const ordered = [p, ...alive.filter(o => o.id !== p.id)];
                 let cursor = 0;
-                while (pool.length > 0 && cursor < alive.length * 5) {
-                  const target = alive[cursor % alive.length];
+                while (pool.length > 0 && cursor < ordered.length * 5) {
+                  const target = ordered[cursor % ordered.length];
                   if (target.items.length < 4) target.items.push(pool.pop());
                   cursor++;
                 }
+                p.cash += 800;
+                Board3D.spawnFloatingCash(p.id, 800);
                 SFX.fanfare();
-                Board3D.shakeCamera(0.55, 0.28);
-                pushBroadcast('🌪️', `${p.name} 發動【命運大洗牌】！`, '全場所有人的道具已被完全打亂重新分配！', 'event');
-                addLog(`🌪️ ${p.name} 發動命運大洗牌，全場道具重新洗牌！`);
+                pushBroadcast('🌪️', `${p.name} 發動傳說【命運大洗牌】！`, '全場道具加碼重分配，發動者優先拿取並領 +$800 混亂紅利！', 'gain', 800);
+                addLog(`🌪️ ${p.name} 發動命運大洗牌，全場道具重新洗牌並獲得 $800 紅利！`);
               } else if (it.id === 'triple_dice') {
                 consume();
                 p.tripleDiceTurns = (p.tripleDiceTurns || 0) + 3;

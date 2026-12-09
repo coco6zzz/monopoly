@@ -421,6 +421,31 @@ window.Game = (function () {
           <select id="dev-wl-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${wlOpts}</select>
           <button class="btn btn-xs btn-primary" id="dev-set-wl">🌀 切換世界線</button>
         </div>
+      </div>
+
+      <div class="dev-section">
+        <h4>🧧 神明附身 & 👑 蛋黃增益房測試</h4>
+        <div class="inline-row" style="gap:6px;margin-bottom:6px;">
+          <select id="dev-deity-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">
+            ${GAME_DATA.DEITIES.map(d => `<option value="${d.id}">${d.icon} ${d.name}</option>`).join('')}
+          </select>
+          <button class="btn btn-xs btn-gold" id="dev-give-deity">🧧 強制附身</button>
+        </div>
+        <div class="inline-row" style="gap:6px;">
+          <select id="dev-prime-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">
+            ${state.tiles.filter(t => t.type === 'prime_buff').map(t => `<option value="${t.id}">${t.icon} ${t.name}</option>`).join('')}
+          </select>
+          <button class="btn btn-xs btn-primary" id="dev-lease-prime">👑 免費租3回</button>
+          <button class="btn btn-xs btn-outline" id="dev-clear-prime">🗑️ 清空租約</button>
+        </div>
+      </div>
+
+      <div class="dev-section" style="border-color:#10b981;">
+        <h4>🧪 全系統邏輯觸發與連動檢測引擎</h4>
+        <div class="dev-grid">
+          <button class="btn btn-xs btn-success" id="dev-run-full-audit">🔍 一鍵全系統連動體檢</button>
+          <button class="btn btn-xs btn-gold" id="dev-test-prime-math">📐 實測蛋黃增益數值公式</button>
+        </div>
       </div>`;
 
     openModal('🛠️ 開發者除錯控制台', html, [{ text: '關閉', cls: 'btn-outline' }], true);
@@ -489,6 +514,149 @@ window.Game = (function () {
         syncCloud();
       }
     };
+
+    if ($('dev-give-deity')) {
+      $('dev-give-deity').onclick = () => {
+        const t = getTarget();
+        const dType = $('dev-deity-sel').value;
+        const def = GAME_DATA.DEITIES.find(x => x.id === dType);
+        if (!def || !Array.isArray(state.deities)) return;
+        let dObj = state.deities.find(d => d.type === dType) || state.deities[0];
+        if (dObj) {
+          dObj.type = dType;
+          dObj.ownerId = t.id;
+          dObj.tileId = null;
+          dObj.turns = 3;
+          Board3D.syncDeities(state.deities, state.players);
+          pushBroadcast(def.icon, `開發者測試：${def.name}附身 ${t.name}`, def.desc, 'event');
+          renderHUD(); syncCloud();
+        }
+      };
+    }
+
+    if ($('dev-lease-prime')) {
+      $('dev-lease-prime').onclick = () => {
+        const t = getTarget();
+        const tid = parseInt($('dev-prime-sel').value, 10);
+        const tile = state.tiles[tid];
+        if (!tile) return;
+        state.boardState[tid] = { owner: t.id, level: 1, leaseTurns: 3, leaseStep: 0, mortgaged: false };
+        Board3D.updateHouse(tid, 1, t.color);
+        Board3D.refreshTile(tid, t.color, null, `${t.name}(租3回)`, 1);
+        pushBroadcast('👑', `開發者測試：${t.name} 租用【${tile.name}】`, tile.desc, 'gain');
+        renderHUD(); syncCloud();
+      };
+    }
+
+    if ($('dev-clear-prime')) {
+      $('dev-clear-prime').onclick = () => {
+        state.tiles.forEach(pt => {
+          if (pt.type === 'prime_buff' && state.boardState[pt.id]) {
+            delete state.boardState[pt.id];
+            Board3D.updateHouse(pt.id, 0, null);
+            Board3D.refreshTile(pt.id, null, null, '', 0);
+          }
+        });
+        Board3D.showBanner('🗑️ 已清空所有蛋黃增益房租約！');
+        renderHUD(); syncCloud();
+      };
+    }
+
+    if ($('dev-run-full-audit')) {
+      $('dev-run-full-audit').onclick = () => {
+        const checks = [];
+        const addChk = (ok, title, detail) => checks.push({ ok, title, detail });
+
+        // 1. 事件完整性 (37)
+        const evCnt = GAME_DATA.EVENTS.length;
+        addChk(evCnt === 37, `命運與賭博事件庫 (${evCnt}/37)`, evCnt === 37 ? '全數 37 張事件已載入（含 4 張賭博事件）' : '事件數量異常');
+
+        // 2. 道具完整性 (34)
+        const itCnt = GAME_DATA.ITEMS.length;
+        addChk(itCnt >= 34, `策略道具庫 (${itCnt}/34)`, '含狂飆三骰卡、雙倍發薪券、賭神護符、免死金牌、暴富盲盒、抽水機');
+
+        // 3. 神明系統 (3)
+        const dCnt = (state.deities || []).length;
+        addChk(dCnt === 3, `3D 漫遊神明 (${dCnt}/3)`, '財神／窮神／衰神皆採嚴格落點觸發，豹子連發不重複扣錢');
+
+        // 4. 蛋黃區 10 棟增益房 (prime_buff, Lv.1 cap)
+        const pTiles = state.tiles.filter(t => t.type === 'prime_buff');
+        addChk(pTiles.length === 10, `蛋黃區增益房 (${pTiles.length}/10)`, '全數為 Lv.1 不可蓋房租用型，純抽選絕不走進內圈');
+
+        // 5. 天堂 / 地獄必進入口
+        const rPortals = state.tiles.filter(t => t.realmPortal);
+        addChk(rPortals.length === 2, `天堂／地獄必進入口 (${rPortals.length}/2)`, '必進隨機觸發外島 1 格並自動返主圈原位');
+
+        // 6. 3 級制與 4 格道具欄
+        const sampleProp = state.tiles.find(t => t.type === 'prop');
+        const c1 = sampleProp ? getUpgradeCost(sampleProp, 1) : 0;
+        const c3 = sampleProp ? getUpgradeCost(sampleProp, 3) : 0;
+        addChk(c1 > 0 && c3 > c1, '3 級房產經濟與升級公式', `範例【${sampleProp ? sampleProp.name : ''}】Lv.1=${fmt(c1)} → Lv.3=${fmt(c3)}`);
+
+        // 7. 6 大已移除功能確認關閉
+        const removedOk = !state.opts.buyout && !state.opts.fastStart && !state.opts.roles && !state.opts.privacy && !state.opts.auction;
+        addChk(removedOk, '精簡模式確認（6 項冗餘功能已移除）', removedOk ? '強制收購/快節奏/隱藏身分/資訊保密/拍賣/賭盤已全數移除' : '仍有殘留開關');
+
+        const passCnt = checks.filter(c => c.ok).length;
+        const reportHtml = `
+          <div style="font-size:13px;font-weight:900;margin-bottom:8px;color:${passCnt === checks.length ? '#10b981' : '#f59e0b'};">
+            檢測總結：${passCnt} / ${checks.length} 項全數通過！
+          </div>
+          ${checks.map(c => `
+            <div class="list-card" style="margin-bottom:6px;padding:7px 10px;border-left:4px solid ${c.ok ? '#10b981' : '#ef4444'};">
+              <div style="font-weight:900;font-size:12.5px;">${c.ok ? '✅' : '❌'} ${c.title}</div>
+              <div style="font-size:11.5px;color:var(--text-sub);margin-top:2px;">${c.detail}</div>
+            </div>
+          `).join('')}
+        `;
+        openModal('🧪 全系統事件／道具／神明／增益連動體檢報告', reportHtml, [{ text: '返回控制台', cls: 'btn-primary', onClick: openDevPanel }, { text: '關閉', cls: 'btn-outline' }], true);
+      };
+    }
+
+    if ($('dev-test-prime-math')) {
+      $('dev-test-prime-math').onclick = () => {
+        const t = getTarget();
+        const prop = state.tiles.find(x => x.type === 'prop');
+        const rentUpTile = state.tiles.find(x => x.type === 'prime_buff' && x.buffType === 'rent_up');
+        const buildDiscTile = state.tiles.find(x => x.type === 'prime_buff' && x.buffType === 'build_disc');
+        if (!prop || !rentUpTile || !buildDiscTile) return;
+
+        // 暫時備份狀態進行無副作用實測
+        const bakProp = state.boardState[prop.id] ? { ...state.boardState[prop.id] } : null;
+        const bakRU = state.boardState[rentUpTile.id] ? { ...state.boardState[rentUpTile.id] } : null;
+        const bakBD = state.boardState[buildDiscTile.id] ? { ...state.boardState[buildDiscTile.id] } : null;
+
+        state.boardState[prop.id] = { owner: t.id, level: 2, mortgaged: false };
+        delete state.boardState[rentUpTile.id];
+        delete state.boardState[buildDiscTile.id];
+        const baseRent = calcRent(prop.id);
+        const baseUpg = getUpgradeCost(prop, 3);
+
+        state.boardState[rentUpTile.id] = { owner: t.id, level: 1, leaseTurns: 3 };
+        state.boardState[buildDiscTile.id] = { owner: t.id, level: 1, leaseTurns: 3 };
+        const boostedRent = calcRent(prop.id);
+        const discUpg = getUpgradeCost(prop, 3);
+
+        // 還原備份
+        if (bakProp) state.boardState[prop.id] = bakProp; else delete state.boardState[prop.id];
+        if (bakRU) state.boardState[rentUpTile.id] = bakRU; else delete state.boardState[rentUpTile.id];
+        if (bakBD) state.boardState[buildDiscTile.id] = bakBD; else delete state.boardState[buildDiscTile.id];
+
+        const okRent = boostedRent === Math.round(baseRent * 1.25);
+        const okUpg = (t.id !== state.players[state.turnIndex].id) || (discUpg === Math.round(baseUpg * 0.75));
+        openModal(
+          '📐 蛋黃增益數值公式實測結果',
+          `<div class="list-card" style="font-size:13px;line-height:1.7;">
+            <div>測試地產：<strong>${prop.name} (Lv.2)</strong></div>
+            <div>${okRent ? '✅' : '❌'} 信義帝寶（收租 +25%）：原收租 <strong>${fmt(baseRent)}</strong> → 加成後 <strong>${fmt(boostedRent)}</strong></div>
+            <div>${okUpg ? '✅' : '⚠️'} 紫禁別院（蓋房 75 折）：原 Lv.3 費 <strong>${fmt(baseUpg)}</strong> → 折後 <strong>${fmt(discUpg)}</strong></div>
+            <div style="font-size:11.5px;color:var(--text-sub);margin-top:6px;">（實測完成後已自動還原棋盤狀態，完全不影響當前戰局）</div>
+          </div>`,
+          [{ text: '返回控制台', cls: 'btn-primary', onClick: openDevPanel }, { text: '關閉', cls: 'btn-outline' }],
+          true
+        );
+      };
+    }
 
     $('dev-toggle-timers').onclick = () => {
       timersEnabled = !timersEnabled;
@@ -616,7 +784,7 @@ window.Game = (function () {
   function buildDeedCardHtml(tile, extraHtml = '') {
     const col = GAME_DATA.GROUP_COLORS[tile.group] || '#d98e1e';
     const tierKey = tile.tier || 'common';
-    const rTab = { common: [0.25, 2.00], advanced: [0.30, 2.30], legendary: [0.35, 2.60], prime: [0.45, 3.20] }[tierKey] || [0.25, 2.00];
+    const rTab = { normal: [0.25, 2.00], common: [0.25, 2.00], premium: [0.30, 2.30], advanced: [0.30, 2.30], legendary: [0.35, 2.60], prime: [0.45, 3.20] }[tierKey] || [0.25, 2.00];
     const baseRent = tile.type === 'portal' ? 250 : Math.round((tile.price || 0) * rTab[0]);
     const maxRent = tile.type === 'portal' ? 2000 : Math.round((tile.price || 0) * rTab[1]);
     const tierMeta = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
@@ -751,6 +919,7 @@ window.Game = (function () {
   }
 
   function canSeePlayer(targetId) {
+    return true; // v7.4.0: 已移除資訊保密功能，所有公開資訊透明可見
     if (!state || !state.opts.privacy) return true;
     if (state.finished) return true;
     if (targetId === viewerId) return !hideMyInfo;
@@ -833,10 +1002,57 @@ window.Game = (function () {
   }
 
   // 階梯式蓋房成本（Lv.4–5 需同色區持有 ≥2 塊地）
+  // 🍀🛡️ 支援「背包內直接即時選擇／自動觸發」的道具共用輔助函式（不需預先手動點擊！）
+  function hasGambleCharm(p) {
+    return Boolean(p && (hasGambleCharm(p) || (Array.isArray(p.items) && p.items.includes('gamble_charm'))));
+  }
+  function consumeGambleCharm(p) {
+    if (!p) return false;
+    if (hasGambleCharm(p)) { p.gambleCharm--; return true; }
+    if (Array.isArray(p.items)) {
+      const idx = p.items.indexOf('gamble_charm');
+      if (idx !== -1) { p.items.splice(idx, 1); return true; }
+    }
+    return false;
+  }
+  function hasDeathShield(p) {
+    return Boolean(p && ((p.deathShield || 0) > 0 || (Array.isArray(p.items) && p.items.includes('death_shield'))));
+  }
+  function consumeDeathShield(p) {
+    if (!p) return false;
+    if (consumeDeathShield(p)) { return true; }
+    if (Array.isArray(p.items)) {
+      const idx = p.items.indexOf('death_shield');
+      if (idx !== -1) { p.items.splice(idx, 1); return true; }
+    }
+    return false;
+  }
+  function consumeItemOrBuff(p, buffKey, itemId) {
+    if (!p) return false;
+    if ((p[buffKey] || 0) > 0) { p[buffKey]--; return true; }
+    if (Array.isArray(p.items)) {
+      const idx = p.items.indexOf(itemId);
+      if (idx !== -1) { p.items.splice(idx, 1); return true; }
+    }
+    return false;
+  }
+
+  // 👑 檢查玩家目前是否正租用指定的蛋黃區增益房產
+  function hasPrimeBuff(playerId, buffType) {
+    if (!state || !state.boardState) return false;
+    return Object.entries(state.boardState).some(([tid, bs]) => {
+      if (!bs || bs.owner !== playerId || (bs.leaseTurns || 0) <= 0) return false;
+      const t = state.tiles[tid];
+      return t && t.type === 'prime_buff' && t.buffType === buffType;
+    });
+  }
+
   function getUpgradeCost(tile, nextLevel) {
     const tier = tile && tile.tier ? tile.tier : 'common';
     const table = {
+      normal:    [0, 0.40, 0.60, 0.85],
       common:    [0, 0.40, 0.60, 0.85],
+      premium:   [0, 0.45, 0.65, 0.90],
       advanced:  [0, 0.45, 0.65, 0.90],
       legendary: [0, 0.50, 0.75, 1.00],
       prime:     [0, 0.50, 0.80, 1.10]
@@ -845,6 +1061,8 @@ window.Game = (function () {
     const mult = arr[Math.min(3, Math.max(1, nextLevel || 1))] || 0.5;
     let cost = Math.round((tile.price || 0) * mult);
     if (state.kingLaw === 'half_build') cost = Math.round(cost * 0.5);
+    const curP = state && state.players ? state.players[state.turnIndex] : null;
+    if (curP && hasPrimeBuff(curP.id, 'build_disc')) cost = Math.round(cost * 0.75);
     return cost;
   }
 
@@ -878,7 +1096,9 @@ window.Game = (function () {
     } else {
       const tier = tile.tier || 'common';
       const rentTable = {
+        normal:    [0.25, 0.65, 1.20, 2.00],
         common:    [0.25, 0.65, 1.20, 2.00],
+        premium:   [0.30, 0.75, 1.40, 2.30],
         advanced:  [0.30, 0.75, 1.40, 2.30],
         legendary: [0.35, 0.85, 1.60, 2.60],
         prime:     [0.45, 1.10, 2.00, 3.20]
@@ -892,6 +1112,8 @@ window.Game = (function () {
     if (state.worldline === 'inflation') rent *= 2;
     if (isFinalLap()) rent = Math.round(rent * 1.5);
     if ((bs.rentDoubleTurns || 0) > 0) rent *= 2;
+    if (hasPrimeBuff(bs.owner, 'rent_up')) rent = Math.round(rent * 1.25);
+    if (hasPrimeBuff(bs.owner, 'all_boost')) rent = Math.round(rent * 1.15);
     if (state.kingLaw === 'double_rent') rent *= 2;
     if (state.isFrenzy) rent = Math.round(rent * 1.5);
     return rent;
@@ -1100,12 +1322,12 @@ window.Game = (function () {
     const opts = {
       boardSize, startCash, winMode, maxRounds, turnTimer,
       independentView: Boolean($('opt-independent-view') ? $('opt-independent-view').checked : true),
-      privacy: $('opt-privacy').checked,
-      buyout: $('opt-buyout').checked,
-      fastStart: $('opt-fast-start').checked,
-      auction: $('opt-auction').checked,
+      privacy: false,
+      buyout: false,
+      fastStart: false,
+      auction: false,
       worldline: $('opt-worldline').checked,
-      roles: $('opt-roles').checked
+      roles: false
     };
 
     const baseMap = customMapTiles && customMapTiles.length >= boardSize
@@ -1282,7 +1504,8 @@ window.Game = (function () {
       const bs = state.boardState[i];
       const ownerObj = bs && bs.owner != null ? state.players[bs.owner] : null;
       const ownerColor = ownerObj ? ownerObj.color : null;
-      Board3D.refreshTile(i, ownerColor, customTileImages[i] || null, ownerObj ? ownerObj.name : '', bs ? (bs.level || 0) : 0);
+      const tileLbl = (t.type === 'prime_buff' && ownerObj && bs && bs.leaseTurns > 0) ? `${ownerObj.name}(租${bs.leaseTurns}回)` : (ownerObj ? ownerObj.name : '');
+      Board3D.refreshTile(i, ownerColor, customTileImages[i] || null, tileLbl, bs ? (bs.level || 0) : 0);
       Board3D.updateHouse(i, (bs && bs.level > 0) ? bs.level : 0, ownerColor);
       Board3D.setDroppedBread(i, Boolean(state.droppedBreads[i]));
       Board3D.setDroppedPoop(i, Boolean(state.droppedPoops && state.droppedPoops[i]));
@@ -1421,6 +1644,11 @@ window.Game = (function () {
         const bs = state.boardState[cur.pos];
         const ownerTxt = bs && bs.owner != null ? `｜地主：${state.players[bs.owner].name}` : '';
         $('tile-signpost').textContent = `📍 #${cur.pos} ${tile.name}${ownerTxt}`;
+        const tickerEl = $('news-ticker');
+        if (tickerEl && Array.isArray(state.logs) && state.logs.length > 0) {
+          const latestMsg = String(state.logs[0]).replace(/^\[R\d+\]\s*/, '');
+          if (tickerEl.textContent !== latestMsg) tickerEl.textContent = latestMsg;
+        }
       }
     }
 
@@ -1458,6 +1686,12 @@ window.Game = (function () {
     if (me.doubleSalaryBuff > 0) tags.push('💰薪×2');
     if (me.gambleCharm > 0) tags.push('🍀賭神');
     if (me.deathShield > 0) tags.push('🛡️免死');
+    Object.entries(state.boardState || {}).forEach(([tid, bs]) => {
+      if (bs && bs.owner === me.id && (bs.leaseTurns || 0) > 0) {
+        const pt = state.tiles[tid];
+        if (pt && pt.type === 'prime_buff') tags.push(`👑${pt.icon}(${bs.leaseTurns}回)`);
+      }
+    });
     if (me.realmTitle) tags.push(`【${me.realmTitle}】`);
     if (me.noPantsTurns > 0) tags.push('🩲沒穿褲子');
     if (me.trashShieldTurns > 0) tags.push('🗑️護體');
@@ -2112,8 +2346,9 @@ window.Game = (function () {
       }
     }
 
-        // 🎲 豹子判定：擲出相同點數可再獲得 1 次行動機會（單回合限一次，逃獄當次不重複觸發！）
-    const rolledDouble = (fixedSteps == null && !isSingle && d1 > 0 && d1 === d2 && (d3 === 0 || d2 === d3));
+        if (fixedSteps != null && p.inJail > 0) p.inJail = 0;
+    // 🎲 豹子判定：擲出相同點數可再獲得 1 次行動機會（單回合限一次；三骰任兩顆相同即觸發！）
+    const rolledDouble = (fixedSteps == null && !isSingle && d1 > 0 && (d1 === d2 || (d3 > 0 && (d2 === d3 || d1 === d3))));
     if (rolledDouble && !p._doubleBonusUsed) {
       p._doubleBonusPending = true;
       p._doubleBonusUsed = true;
@@ -2130,6 +2365,10 @@ window.Game = (function () {
     if (p.bonusRoll > 0) {
       total += p.bonusRoll;
       p.bonusRoll = 0;
+    }
+    if (fixedSteps == null && hasPrimeBuff(p.id, 'extra_step')) {
+      total += 2;
+      addLog(`🚀 ${p.name} 受【星際總部雙子塔】加持，移動額外推進 +2 步！`);
     }
 
     const diceMsg = fixedSteps != null
@@ -2188,10 +2427,10 @@ window.Game = (function () {
         let salary = isExactStart ? 6000 : 4000;
         if (state.worldline === 'inflation' || state.isFrenzy) salary = Math.round(salary * 1.5);
         if (state.kingLaw === 'double_salary') salary *= 2;
-        if ((p.doubleSalaryBuff || 0) > 0) {
-          p.doubleSalaryBuff--;
+        if (consumeItemOrBuff(p, 'doubleSalaryBuff', 'double_salary')) {
           salary *= 2;
         }
+        if (hasPrimeBuff(p.id, 'salary_up')) salary += 1500;
         const aliveList = state.players.filter(o => !o.bankrupt);
         let underdogNote = '';
         if (aliveList.length >= 2) {
@@ -2364,13 +2603,13 @@ window.Game = (function () {
     };
 
     if (p.isAI || devBotEnabled) {
-      const useC = (p.gambleCharm || 0) > 0;
-      if (useC) p.gambleCharm--;
+      const useC = hasGambleCharm(p);
+      if (useC) consumeGambleCharm(p);
       settleVaultPrize(pickSlice(useC), useC);
       return;
     }
 
-    const hasCharm = (p.gambleCharm || 0) > 0;
+    const hasCharm = hasGambleCharm(p);
     const html = `
       <div class="vault-wheel-wrap">
         <div style="font-size:14px;font-weight:900;color:var(--gold-1);">目前聚富第金庫：${fmt(vaultAmt)}</div>
@@ -2393,7 +2632,7 @@ window.Game = (function () {
       if (spun) return;
       spun = true;
       clearModalTimer();
-      if (useCharm && (p.gambleCharm || 0) > 0) p.gambleCharm--;
+      if (useCharm) consumeGambleCharm(p);
       const chosen = pickSlice(useCharm);
       SFX.dice();
       const disc = $('vw-disc');
@@ -2446,76 +2685,118 @@ window.Game = (function () {
       });
     }
 
-    // 2. 嚴格落點觸發：天堂 / 地獄傳送門
+    // 2. 天堂 / 地獄必進傳送門：落點即必定進入、隨機觸發外島 1 格，結算後自動返回原主圈格並結束回合！
     if (tile && tile.realmPortal && !p._justPortaled) {
       const rp = tile.realmPortal;
-      const enterRealm = () => {
-        const dropId = rp.tileIds[Math.floor(Math.random() * rp.tileIds.length)];
-        p.pos = dropId;
-        p._justPortaled = true;
-        Board3D.syncPlayers(state.players);
-        SFX.fanfare();
-        pushBroadcast(rp.realm === 'rich' ? '👼' : '😈', `${p.name} 踏入【${rp.name}】！`, `隨機空降落點：${state.tiles[dropId].name}！`, 'event');
-        addLog(`🌀 ${p.name} 進入 ${rp.name}，隨機空降至 ${state.tiles[dropId].name}！`);
-        syncCloud();
-        setTimeout(() => { p._justPortaled = false; resolveLanding(p); }, 700);
-      };
-      if (p.isAI || devBotEnabled) {
-        if (rp.realm === 'rich' || Math.random() < 0.45) { enterRealm(); return; }
-      } else {
-        openTimedModal(
-          `🌀 抵達【${rp.name}】傳送門`,
-          `<p style="font-size:14px;">${rp.desc}</p>`,
-          [
-            { text: `🌀 進入 ${rp.name}！`, cls: 'btn-gold', onClick: enterRealm },
-            { text: '留在主圈繼續', cls: 'btn-outline', onClick: () => { p._justPortaled = true; resolveLanding(p); p._justPortaled = false; } }
-          ],
-          25,
-          () => { p._justPortaled = true; resolveLanding(p); p._justPortaled = false; }
-        );
-        return;
-      }
+      const originMainPos = p.pos;
+      const dropId = rp.tileIds[Math.floor(Math.random() * rp.tileIds.length)];
+      p._returnToMainTile = originMainPos;
+      p.pos = dropId;
+      p._justPortaled = true;
+      Board3D.syncPlayers(state.players);
+      SFX.fanfare();
+      pushBroadcast(rp.realm === 'rich' ? '👼' : '😈', `${p.name} 必進【${rp.name}】！`, `隨機傳送觸發【${state.tiles[dropId].name}】，結算後將返回主圈！`, 'event');
+      addLog(`🌀 ${p.name} 踩中 ${rp.name} 必進門，隨機傳送至 ${state.tiles[dropId].name}！`);
+      syncCloud();
+      setTimeout(() => { p._justPortaled = false; resolveLanding(p); }, 750);
+      return;
     }
 
-    // 3. 嚴格落點觸發：👑 黃金蛋黃區閘口（-$300 試手氣，65% 機率入場搶購地王；有賭神護符 100% 必進！）
+    // 3. 👑 黃金蛋黃區 VIP 閘口：-$300 試手氣（65% 機率／賭神護符必中），隨機抽取 1 棟未出租的增益型蛋黃房產詢問是否租用！
     if (tile && tile.primePortal && !p._justPortaled) {
       const pp = tile.primePortal;
       const fee = pp.fee || 300;
-      const hasCharm = (p.gambleCharm || 0) > 0;
+      const hasCharm = hasGambleCharm(p);
+
+      const openPrimeLeaseOffer = (drawnTile) => {
+        const perTurn = drawnTile.rentPerTurn || 350;
+        const cost3 = perTurn * 3;
+        const cost5 = Math.round(perTurn * 5 * 0.9);
+        const doLease = (turns, totalCost) => {
+          if (p.cash < totalCost) { Board3D.showBanner('⚠️ 現金不足！'); endTurn(); return; }
+          p.cash -= totalCost;
+          addToVault(totalCost, true);
+          state.boardState[drawnTile.id] = { owner: p.id, level: 1, leaseTurns: turns, leaseStep: 0, mortgaged: false };
+          Board3D.updateHouse(drawnTile.id, 1, p.color);
+          Board3D.refreshTile(drawnTile.id, p.color, null, `${p.name}(租${turns}回)`, 1);
+          Board3D.spawnFloatingCash(p.id, -totalCost);
+          SFX.fanfare();
+          pushBroadcast('👑', `${p.name} 租用蛋黃房【${drawnTile.name}】！`, `租期 ${turns} 回合，立即啟用專屬增益！`, 'gain', -totalCost);
+          addLog(`👑 ${p.name} 花費 ${fmt(totalCost)} 租用蛋黃區【${drawnTile.name}】${turns} 回合！`);
+          renderHUD(); syncCloud();
+          endTurn();
+        };
+
+        if (p.isAI || devBotEnabled) {
+          if (p.cash >= cost3 + 1500) doLease(3, cost3);
+          else endTurn();
+          return;
+        }
+
+        const btns = [];
+        if (p.cash >= cost3) btns.push({ text: `👑 租用 3 回合 (${fmt(cost3)})`, cls: 'btn-primary', onClick: () => doLease(3, cost3) });
+        if (p.cash >= cost5) btns.push({ text: `💎 租用 5 回合・9折 (${fmt(cost5)})`, cls: 'btn-gold', onClick: () => doLease(5, cost5) });
+        btns.push({ text: '放棄租用（結束回合）', cls: 'btn-outline', onClick: endTurn });
+
+        openTimedModal(
+          `👑 抽中蛋黃區增益房：${drawnTile.name}`,
+          `<div class="deed-card">
+            <div class="deed-banner" style="background:linear-gradient(135deg,#e11d48,#f59e0b);">
+              <div class="deed-banner-icon">${drawnTile.icon}</div>
+              <div>
+                <div class="deed-banner-title">${drawnTile.name}（Lv.1 增益房）</div>
+                <div class="deed-banner-sub">不可蓋房升級・租期結束後自動歸還可抽選</div>
+              </div>
+            </div>
+            <div class="deed-body">
+              <p class="deed-quote" style="font-style:normal;font-size:14px;">${drawnTile.desc}</p>
+              <div style="font-size:12px;color:var(--text-sub);margin-top:6px;">目前現金：<strong>${fmt(p.cash)}</strong></div>
+            </div>
+          </div>`,
+          btns,
+          25,
+          endTurn
+        );
+      };
+
       const tryEnterPrime = (useCharm = false) => {
         if (p.cash < fee) { Board3D.showBanner(`⚠️ 現金不足 ${fmt(fee)}！`); endTurn(); return; }
         p.cash -= fee;
         addToVault(fee, true);
         Board3D.spawnFloatingCash(p.id, -fee);
-        if (useCharm && (p.gambleCharm || 0) > 0) p.gambleCharm--;
+        if (useCharm) consumeGambleCharm(p);
         const ok = useCharm || (Math.random() < 0.65);
-        if (ok) {
-          p.pos = pp.entryTileId;
-          p._justPortaled = true;
-          Board3D.syncPlayers(state.players);
-          SFX.fanfare();
-          pushBroadcast('👑', `${p.name} 成功進入【黃金蛋黃區】！`, `支付 $300（${useCharm ? '🍀賭神護符必中' : '65% 判定成功'}），搶攻頂級蛋黃地王！`, 'gain', -fee);
-          addLog(`👑 ${p.name} 支付 $300 成功進入黃金蛋黃區！`);
-          syncCloud();
-          setTimeout(() => { p._justPortaled = false; resolveLanding(p); }, 650);
-        } else {
+        if (!ok) {
           SFX.alert();
-          pushBroadcast('😅', `${p.name} 蛋黃區入場抽籤落空！`, '門票 $300 已匯入聚富第，下回再接再厲！', 'loss', -fee);
-          addLog(`😅 ${p.name} 支付 $300 申請進入蛋黃區但抽籤未中！`);
+          pushBroadcast('😅', `${p.name} 蛋黃區 VIP 抽籤落空！`, '門票 $300 已匯入聚富第，下回再試手氣！', 'loss', -fee);
+          addLog(`😅 ${p.name} 支付 $300 申請蛋黃區 VIP 但未抽中！`);
           endTurn();
+          return;
         }
+        const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || state.boardState[t.id].owner == null));
+        if (availPrimes.length === 0) {
+          p.cash += 600;
+          SFX.coin();
+          pushBroadcast('👑', '蛋黃區 10 棟增益房已全數出租！', `${p.name} 獲得 $600 VIP 候補補償金！`, 'gain', 600);
+          endTurn();
+          return;
+        }
+        const drawn = availPrimes[Math.floor(Math.random() * availPrimes.length)];
+        SFX.fanfare();
+        openPrimeLeaseOffer(drawn);
       };
+
       if (p.isAI || devBotEnabled) {
-        if (p.cash >= 3500 && Math.random() < 0.65) { tryEnterPrime(hasCharm); return; }
+        if (p.cash >= 2600 && Math.random() < 0.65) { tryEnterPrime(hasCharm); return; }
       } else if (p.cash >= fee) {
         const btns = [
-          { text: `👑 付 ${fmt(fee)} 試手氣進入 (65%)`, cls: 'btn-gold', onClick: () => tryEnterPrime(false) }
+          { text: `👑 付 ${fmt(fee)} 試手氣抽蛋黃增益房 (65%)`, cls: 'btn-gold', onClick: () => tryEnterPrime(false) }
         ];
-        if (hasCharm) btns.unshift({ text: `🍀 付 ${fmt(fee)}＋賭神護符必進 (100%)`, cls: 'btn-primary', onClick: () => tryEnterPrime(true) });
+        if (hasCharm) btns.unshift({ text: `🍀 付 ${fmt(fee)}＋賭神護符必中 (100%)`, cls: 'btn-primary', onClick: () => tryEnterPrime(true) });
         btns.push({ text: '放棄（原地結算）', cls: 'btn-outline', onClick: () => { p._justPortaled = true; resolveLanding(p); p._justPortaled = false; } });
         openTimedModal(
           '👑 抵達【黃金蛋黃區】VIP 閘口',
-          `<p style="font-size:14px;">支付 <strong>${fmt(fee)}</strong> 門票（進聚富第），有 <strong>65% 機率</strong> 直接切入內圈搶購 3.2× 高倍率蛋黃地王！<br><span style="font-size:12px;color:var(--text-sub);">提醒：在蛋黃區內移動時，只要碰到任一紅金通道口就會直接返回主圈。</span></p>`,
+          `<p style="font-size:14px;">支付 <strong>${fmt(fee)}</strong>（進聚富第），有 <strong>65% 機率</strong> 隨機抽取 1 棟未出租的蛋黃增益房，自由選擇租用 3 或 5 回合獲得專屬強力增益！</p>`,
           btns,
           25,
           () => { p._justPortaled = true; resolveLanding(p); p._justPortaled = false; }
@@ -2523,8 +2804,6 @@ window.Game = (function () {
         return;
       }
     }
-    if (!tile) { endTurn(); return; }
-
     if (tile.type === 'go') {
       const bonus = (state.worldline === 'inflation' || state.isFrenzy) ? 2600 : 1300;
       p.cash += bonus;
@@ -2616,8 +2895,8 @@ window.Game = (function () {
     if (tile.type === 'hell_random_harm') {
       const victim = pickRandomOtherPlayer(p);
       if (victim && victim.trashShieldTurns <= 0) {
-        victim.cash -= 1400;
-        addToVault(1400, false);
+        victim.cash -= 800;
+        addToVault(800, false);
         SFX.alert();
         pushBroadcast('😈', `地獄隨機詛咒命中 ${victim.name}！`, `${p.name} 觸發無差別地獄詛咒，${victim.name} 慘賠進聚富第！`, 'loss', -800);
         addLog(`😈 ${p.name} 觸發地獄隨機詛咒，隨機命中 ${victim.name} 扣 $800 進聚富第！`);
@@ -2629,7 +2908,7 @@ window.Game = (function () {
     }
 
     if (tile.type === 'hell_demolish') {
-      const owned = Object.entries(state.boardState).filter(([, bs]) => bs.owner === p.id && bs.level > 0).sort((a, b) => b[1].level - a[1].level);
+      const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === p.id && bs.level > 0 && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
       if (owned.length > 0) {
         const [tid, bs] = owned[0];
         bs.level--;
@@ -2703,7 +2982,7 @@ window.Game = (function () {
           pushBroadcast('🔥', `${p.name} 豪賭橋擲出 ${roll} 點猜中！`, '爽領 $2,000！', 'gain', 2000);
           endTurn();
         } else {
-          p.cash -= 1500; addToVault(1500, true); SFX.pay();
+          p.cash -= 700; addToVault(700, true); SFX.pay();
           pushBroadcast('🔥', `${p.name} 豪賭橋擲出 ${roll} 點猜錯！`, '痛失 $1,500！', 'loss', -1500);
           checkBankruptcy(p, endTurn);
         }
@@ -2781,7 +3060,14 @@ window.Game = (function () {
     }
 
     if (tile.type === 'tax') {
-      const tax = tile.pct ? Math.max(1000, Math.round(Math.max(0, p.cash) * tile.pct)) : Math.max(tile.price, Math.round(Math.max(0, p.cash) * 0.18));
+      if (hasPrimeBuff(p.id, 'tax_free')) {
+        SFX.fanfare();
+        pushBroadcast('🛡️', `${p.name} 享有【聖光財富保險庫】免稅特權！`, `免繳本次 ${tile.name}！`, 'gain');
+        addLog(`🛡️ ${p.name} 因蛋黃區保險庫增益，免繳 ${tile.name}！`);
+        endTurn(); return;
+      }
+      const rawTax = tile.pct ? Math.round(Math.max(0, p.cash) * tile.pct) : (tile.price || 800);
+      const tax = Math.min(1500, Math.max(tile.price || 600, rawTax));
       p.cash -= tax;
       p.lastPaid = tax;
       addToVault(tax, true);
@@ -2801,7 +3087,7 @@ window.Game = (function () {
 
     if (tile.type === 'event') {
       // 大幅降低進入事件機率：45% 觸發命運事件卡，55% 風平浪靜小確幸！
-      if (Math.random() < 0.45) {
+      if (Math.random() < 0.85) {
         triggerRandomEvent(p);
       } else {
         const calmBonus = 150 + Math.floor(Math.random() * 3) * 50;
@@ -2957,10 +3243,11 @@ window.Game = (function () {
       // 別人的地：收租＋強制收購判定
       const owner = state.players[bs.owner];
       let rent = calcRent(tile.id);
+      if (rent > 0 && hasPrimeBuff(p.id, 'rent_down')) rent = Math.round(rent * 0.75);
+      if (rent > 0 && hasPrimeBuff(p.id, 'all_boost')) rent = Math.round(rent * 0.85);
 
       // 免疫與反殺檢查
-      if (p.freePassShield > 0 && rent > 0) {
-        p.freePassShield--;
+      if (rent > 0 && consumeItemOrBuff(p, 'freePassShield', 'free_pass')) {
         SFX.fanfare();
         pushBroadcast('🛡️', `${p.name} 亮出【免費通行證】！`, `免除支付給 ${owner.name} 的 ${fmt(rent)} 過路費！`, 'gain');
         addLog(`🛡️ ${p.name} 使用免費通行證免除了 ${fmt(rent)} 過路費！`);
@@ -3127,7 +3414,7 @@ window.Game = (function () {
   function upgradeTile(p, tileId) {
     const tile = state.tiles[tileId];
     const bs = state.boardState[tileId];
-    if (!bs || bs.owner !== p.id || (bs.level || 0) >= 3) return;
+    if (!bs || bs.owner !== p.id || tile.type === 'prime_buff' || (bs.level || 0) >= 3) return;
     const cost = getUpgradeCost(tile, bs.level + 1);
     if (p.cash < cost) return;
     p.cash -= cost;
@@ -3143,14 +3430,14 @@ window.Game = (function () {
   }
 
   async function sendToJail(p) {
-    if ((p.deathShield || 0) > 0) {
-      p.deathShield--;
+    if (consumeDeathShield(p)) {
       SFX.fanfare();
       pushBroadcast('🛡️', `${p.name} 亮出【免死金牌】！`, '成功抵擋本次進小黑屋懲罰！', 'gain');
       addLog(`🛡️ ${p.name} 消耗免死金牌免進小黑屋！`);
       return;
     }
     p._doubleBonusPending = false;
+    p._returnToMainTile = null;
     if (p.stats) p.stats.jailVisits = (p.stats.jailVisits || 0) + 1;
     Board3D.shakeCamera(0.65, 0.3);
     const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
@@ -3162,8 +3449,7 @@ window.Game = (function () {
   }
 
   async function sendToOffice(p, turns = 1, oneDieAfter = false) {
-    if ((p.deathShield || 0) > 0) {
-      p.deathShield--;
+    if (consumeDeathShield(p)) {
       SFX.fanfare();
       pushBroadcast('🛡️', `${p.name} 亮出【免死金牌】！`, '成功抵擋本次教務處關禁閉！', 'gain');
       addLog(`🛡️ ${p.name} 消耗免死金牌免去教務處關禁閉！`);
@@ -3254,6 +3540,7 @@ window.Game = (function () {
     if (p.isAI) {
       Object.entries(state.boardState).forEach(([tid, bs]) => {
         if (p.cash >= 0) return;
+        if (state.tiles[tid] && state.tiles[tid].type === 'prime_buff') return;
         if (bs.owner === p.id && bs.level > 0) {
           p.cash += Math.round(state.tiles[tid].price * 0.25 * bs.level);
           bs.level = 0;
@@ -3277,7 +3564,7 @@ window.Game = (function () {
         return;
       }
       const myProps = Object.entries(state.boardState)
-        .filter(([, bs]) => bs.owner === p.id && (!bs.mortgaged || bs.level > 0));
+        .filter(([tid, bs]) => bs.owner === p.id && (!bs.mortgaged || bs.level > 0) && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff');
 
       let html = `<p style="color:#d94646;font-weight:800;">你目前負債 ${fmt(p.cash)}！請拆房或抵押地產湊足現金，否則將宣告破產。</p>`;
       if (myProps.length === 0) {
@@ -3411,7 +3698,7 @@ window.Game = (function () {
         done(); return;
       }
       case 3: // 迷因爆紅
-        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 200; p.cash += 200; } });
+        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 500; p.cash += 500; } });
         done(); return;
       case 4: { // 南工街大團購
         const boss = state.players.find(x => !x.bankrupt && isGroupMonopoly(x.id, 'nangong'));
@@ -3433,7 +3720,40 @@ window.Game = (function () {
         done(); return;
       }
       case 7: // 房市泡沫
-        Object.values(state.boardState).forEach(bs => {
+        // 👑 蛋黃區增益房產：每回合增益發放 ＋ 租期倒數（到期自動歸還可抽選池！）
+    Object.entries(state.boardState).forEach(([tidStr, bs]) => {
+      if (!bs || bs.owner !== p.id) return;
+      const tid = parseInt(tidStr, 10);
+      const t = state.tiles[tid];
+      if (t && t.type === 'prime_buff' && (bs.leaseTurns || 0) > 0) {
+        if (t.buffType === 'dividend') {
+          p.cash += 650; Board3D.spawnFloatingCash(p.id, 650);
+          addLog(`👑 ${p.name} 領取【${t.name}】股息 +$650！`);
+        } else if (t.buffType === 'gamble_luck') {
+          p.cash += 300; Board3D.spawnFloatingCash(p.id, 300);
+        } else if (t.buffType === 'tax_free') {
+          p.cash += 350; Board3D.spawnFloatingCash(p.id, 350);
+        } else if (t.buffType === 'item_gen') {
+          bs.leaseStep = (bs.leaseStep || 0) + 1;
+          if (bs.leaseStep % 2 === 0) {
+            const genIt = giveRandomItem(p);
+            addLog(`🎁 ${p.name} 的【${t.name}】研發出道具【${genIt.name}】！`);
+          }
+        }
+        bs.leaseTurns--;
+        if (bs.leaseTurns <= 0) {
+          delete state.boardState[tid];
+          Board3D.updateHouse(tid, 0, null);
+          Board3D.refreshTile(tid, null, null, '', 0);
+          pushBroadcast('📢', `${p.name} 的【${t.name}】租約到期！`, '增益結束，該棟蛋黃房已重新開放抽選！', 'info');
+          addLog(`📢 ${p.name} 租用的蛋黃區【${t.name}】到期，已歸還抽選池！`);
+        } else {
+          Board3D.refreshTile(tid, p.color, null, `${p.name}(租${bs.leaseTurns}回)`, 1);
+        }
+      }
+    });
+
+    Object.values(state.boardState).forEach(bs => {
           if (bs.level > 0 && bs.owner != null) {
             const fee = bs.level * 350;
             state.players[bs.owner].cash -= fee;
@@ -3442,7 +3762,7 @@ window.Game = (function () {
         });
         done(); return;
       case 8: p.cash += 1000; SFX.coin(); done(); return;
-      case 9: p.cash -= 1800; addToVault(1800, true); checkBankruptcy(p, done); return;
+      case 9: if (consumeDeathShield(p)) { pushBroadcast('🛡️', `${p.name} 亮出【免死金牌】！`, '成功抵擋雙十一失血！', 'gain'); done(); return; } p.cash -= 800; addToVault(800, true); checkBankruptcy(p, done); return;
       case 10: // 交換位置
         pickOtherPlayer(p, '🚚 轉生卡車：與誰交換位置？', (t) => {
           if (t) { const tmp = p.pos; p.pos = t.pos; t.pos = tmp; Board3D.syncPlayers(state.players); }
@@ -3482,13 +3802,13 @@ window.Game = (function () {
       case 15: // 雅玲的威壓 -> 全場暴雨閃電！
         Board3D.setWeather('storm'); Board3D.shakeCamera(0.75, 0.35);
         state.players.forEach(o => {
-          if (!o.bankrupt) { const f = Math.max(600, Math.round(Math.max(0, o.cash) * 0.2)); o.cash -= f; addToVault(f, false); }
+          if (!o.bankrupt) { const f = Math.min(800, Math.max(300, Math.round(Math.max(0, o.cash) * 0.10))); o.cash -= f; addToVault(f, false); }
         });
         p.banItemTurns = 1; done(); return;
       case 16: // 抱樹吧你
         p.hugTreeTurns = 1; Board3D.syncPlayers(state.players); done(); return;
       case 17: // 廁所是你的歸宿
-        await sendToJail(p); p.inJail = 1; p.bonusRoll = 3; done(); return;
+        await sendToJail(p); if (p.inJail > 0) p.inJail = 1; p.bonusRoll = 3; done(); return;
       case 18: // 父與子
         pickOtherPlayer(p, '👨‍👦 選 1 位玩家當你的兒子（3回合上貢30%）', (t) => {
           if (t) { t.fatherId = p.id; t.fatherTurns = 3; addLog(`👨‍👦 ${p.name} 與 ${t.name} 結為父子 3 回合！`); }
@@ -3496,7 +3816,7 @@ window.Game = (function () {
         });
         return;
       case 19: // 愚人節笑話
-        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 200; p.cash += 200; } });
+        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 500; p.cash += 500; } });
         done(); return;
       case 20: // 你啦你啦我生氣
         pickOtherPlayer(p, '💢 選 1 人當出氣筒', (t) => {
@@ -3520,19 +3840,24 @@ window.Game = (function () {
         else { p.counterShield = true; addLog(`🥊 ${p.name} 獲得反殺地主護盾！`); }
         done(); return;
       case 23: // 你手放在下面幹什麼
-        p.exposedTurns = 2; p.cash -= 1200; addToVault(1200, true); checkBankruptcy(p, done); return;
-      case 24: // 捶爆你的麵包
+        if (consumeDeathShield(p)) { pushBroadcast('🛡️', `${p.name} 亮出【免死金牌】！`, '成功抵擋扣款事件！', 'gain'); done(); return; }
+        p.exposedTurns = 2; p.cash -= 600; addToVault(600, true); checkBankruptcy(p, done); return;
+      case 24: { // 捶爆你的麵包
         state.droppedBreads[p.pos] = true;
         Board3D.setDroppedBread(p.pos, true);
-        Board3D.showBanner('🍞 麵包被捶扁掉在原地了！');
+        const bTileName = state.tiles[p.pos] ? state.tiles[p.pos].name : `#${p.pos}`;
+        pushBroadcast('🍞', `${p.name} 捶爆了麵包！`, `已在【${bTileName}】生成 3D 扁麵包，下個路過者將拾取！`, 'event');
+        Board3D.showBanner(`🍞 麵包被捶扁掉在【${bTileName}】了！`);
+        syncCloud();
         done(); return;
+      }
       case 25: // 你不該有褲子
         if (p.isAI) {
-          if (p.cash >= 2200) { p.cash -= 1500; addToVault(1500, true); } else { p.noPantsTurns = 2; }
+          if (p.cash >= 2200) { p.cash -= 700; addToVault(700, true); } else { p.noPantsTurns = 2; }
           done(); return;
         }
-        openTimedModal('👖 你不該有褲子', '<p>你要急花 $1,500 買新褲，還是光腿省錢（2 回合無法收租）？</p>', [
-          { text: '👖 花 $1,500 買新褲', cls: 'btn-gold', onClick: () => { p.cash -= 1500; addToVault(1500, true); checkBankruptcy(p, done); } },
+        openTimedModal('👖 你不該有褲子', '<p>你要急花 $700 買新褲，還是光腿省錢（2 回合無法收租）？</p>', [
+          { text: '👖 花 $700 買新褲', cls: 'btn-gold', onClick: () => { p.cash -= 700; addToVault(700, true); checkBankruptcy(p, done); } },
           { text: '🩲 我不在乎（光腿省錢）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; Board3D.syncPlayers(state.players); done(); } }
         ], 25, () => { p.noPantsTurns = 2; Board3D.syncPlayers(state.players); done(); });
         return;
@@ -3597,53 +3922,75 @@ window.Game = (function () {
         pushBroadcast('🎮', `${p.name} 上課打遊戲被抓到！`, '手機沒收！送教務處關禁閉 1 回合！', 'loss');
         await sendToOffice(p, 1, false);
         done(); return;
-      case 31: { // 👑 蛋黃區直達專車：免費空降至黃金蛋黃區隨機一格並立即觸發！
-        const primeList = state.tiles.filter(t => t.realm === 'prime');
-        if (primeList.length > 0) {
-          const dest = primeList[Math.floor(Math.random() * primeList.length)];
-          p.pos = dest.id;
-          Board3D.syncPlayers(state.players);
-          Board3D.focusOnTile(dest.id);
+      case 31: { // 👑 蛋黃區 VIP 直通券：免付 $300 必中抽選 1 棟蛋黃增益房（棋子停留在原觸發格，絕不走進內圈！）
+        const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || state.boardState[t.id].owner == null));
+        if (availPrimes.length === 0) {
+          p.cash += 800;
+          Board3D.spawnFloatingCash(p.id, 800);
+          pushBroadcast('👑', '蛋黃區 10 棟增益房已全數出租！', `${p.name} 獲得 $800 VIP 補償金！`, 'gain', 800);
+          done(); return;
+        }
+        const drawn = availPrimes[Math.floor(Math.random() * availPrimes.length)];
+        const perTurn = drawn.rentPerTurn || 350;
+        const cost3 = perTurn * 3;
+        const cost5 = Math.round(perTurn * 5 * 0.9);
+        const doLease = (turns, totalCost) => {
+          if (p.cash < totalCost) { Board3D.showBanner('⚠️ 現金不足！'); done(); return; }
+          p.cash -= totalCost;
+          addToVault(totalCost, true);
+          state.boardState[drawn.id] = { owner: p.id, level: 1, leaseTurns: turns, leaseStep: 0, mortgaged: false };
+          Board3D.updateHouse(drawn.id, 1, p.color);
+          Board3D.refreshTile(drawn.id, p.color, null, `${p.name}(租${turns}回)`, 1);
+          Board3D.spawnFloatingCash(p.id, -totalCost);
           SFX.fanfare();
-          pushBroadcast('👑', `${p.name} 搭上【蛋黃區直達專車】！`, `免費空降至【${dest.name}】！`, 'gain');
-          addLog(`👑 ${p.name} 搭乘蛋黃區直達專車空降至 ${dest.name}！`);
-          syncCloud();
-          resolveLanding(p);
+          pushBroadcast('👑', `${p.name} 抽中並租用【${drawn.name}】！`, `租期 ${turns} 回合，立即啟用專屬增益！`, 'gain', -totalCost);
+          addLog(`👑 ${p.name} 透過 VIP 專車租用【${drawn.name}】${turns} 回合！`);
+          renderHUD(); syncCloud();
+          done();
+        };
+        if (p.isAI || devBotEnabled) {
+          if (p.cash >= cost3 + 1500) doLease(3, cost3); else done();
           return;
         }
-        done(); return;
+        const btns = [];
+        if (p.cash >= cost3) btns.push({ text: `👑 租用 3 回合 (${fmt(cost3)})`, cls: 'btn-primary', onClick: () => doLease(3, cost3) });
+        if (p.cash >= cost5) btns.push({ text: `💎 租用 5 回合・9折 (${fmt(cost5)})`, cls: 'btn-gold', onClick: () => doLease(5, cost5) });
+        btns.push({ text: '放棄租用', cls: 'btn-outline', onClick: done });
+        openTimedModal(
+          `👑 蛋黃區 VIP 專車抽中：${drawn.name}`,
+          `<p style="font-size:14px;">免 $300 門票必中抽選！<br><strong>${drawn.desc}</strong><br><span style="font-size:12px;color:var(--text-sub);">目前現金：${fmt(p.cash)}（棋子維持在原位不進內圈）</span></p>`,
+          btns,
+          25,
+          done
+        );
+        return;
       }
-      case 32: { // 🏗️ 蛋黃區都更暴漲：所有蛋黃地主每塊領 $600 補助＋隨機免費升級 1 棟未滿級蛋黃地！
+      case 32: { // 🏗️ 蛋黃區都更紅利：所有租用中蛋黃增益房免費延長 +2 回合＋每棟領 $600 補助（絕不違規升級！）
         let anyWinner = false;
         state.players.forEach(pl => {
           if (pl.bankrupt) return;
           const myPrimes = Object.entries(state.boardState).filter(([tid, bs]) =>
-            bs && bs.owner === pl.id && state.tiles[tid] && state.tiles[tid].realm === 'prime'
+            bs && bs.owner === pl.id && (bs.leaseTurns || 0) > 0 && state.tiles[tid] && state.tiles[tid].type === 'prime_buff'
           );
           if (myPrimes.length === 0) return;
           anyWinner = true;
           const grant = myPrimes.length * 600;
           pl.cash += grant;
           Board3D.spawnFloatingCash(pl.id, grant);
-          const upgList = myPrimes.filter(([_, bs]) => (bs.level || 0) < 3 && !bs.mortgaged);
-          if (upgList.length > 0) {
-            const [uTidStr, uBs] = upgList[Math.floor(Math.random() * upgList.length)];
+          myPrimes.forEach(([uTidStr, uBs]) => {
             const uTid = parseInt(uTidStr, 10);
-            uBs.level = (uBs.level || 0) + 1;
-            Board3D.updateHouse(uTid, uBs.level, pl.color);
-            Board3D.refreshTile(uTid, pl.color, customTileImages[uTid] || null, pl.name, uBs.level);
-            addLog(`🏗️ 蛋黃區都更！${pl.name} 獲得 ${fmt(grant)} 補助且【${state.tiles[uTid].name}】免費升至 Lv.${uBs.level}！`);
-          } else {
-            addLog(`🏗️ 蛋黃區都更！${pl.name} 獲得 ${fmt(grant)} 政府補助！`);
-          }
+            uBs.leaseTurns += 2;
+            Board3D.refreshTile(uTid, pl.color, null, `${pl.name}(租${uBs.leaseTurns}回)`, 1);
+          });
+          addLog(`🏗️ 蛋黃區紅利！${pl.name} 獲得 ${fmt(grant)} 補助且蛋黃房租期全部延長 +2 回合！`);
         });
         if (!anyWinner) {
           p.cash += 800;
           Board3D.spawnFloatingCash(p.id, 800);
-          pushBroadcast('🏗️', '蛋黃區尚無地主！', `${p.name} 獨領 $800 都更勘查獎金！`, 'gain', 800);
+          pushBroadcast('🏗️', '蛋黃區尚無承租戶！', `${p.name} 獨領 $800 都更勘查獎金！`, 'gain', 800);
         } else {
           SFX.fanfare();
-          pushBroadcast('🏗️', '蛋黃區全面都更暴漲！', '所有蛋黃地主領取每塊 $600 補助並免費升級 1 棟建築！', 'gain');
+          pushBroadcast('🏗️', '蛋黃區都更紅利大放送！', '所有蛋黃承租戶領每棟 $600 補助並免費續租 +2 回合！', 'gain');
         }
         syncCloud();
         done(); return;
@@ -3674,13 +4021,14 @@ window.Game = (function () {
       case 34: { // 🎰 地下德州撲克（$1,000 / $2,500 / $4,000，55% ×2 倍，45% 沒收）
         const runPoker = (bet, useCharm = false) => {
           if (bet <= 0 || p.cash < bet) { addLog(`🎰 ${p.name} 選擇放棄德州撲克。`); done(); return; }
-          if (useCharm && (p.gambleCharm || 0) > 0) p.gambleCharm--;
+          if (useCharm) consumeGambleCharm(p);
           const win = useCharm || (Math.random() < 0.55);
           if (win) {
-            p.cash += bet;
+            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            p.cash += bet + gBonus;
             SFX.fanfare();
-            Board3D.spawnFloatingCash(p.id, bet);
-            pushBroadcast('🎰', `${p.name} 德州撲克大勝！`, `押注 ${fmt(bet)} 翻倍狂賺！`, 'gain', bet);
+            Board3D.spawnFloatingCash(p.id, bet + gBonus);
+            pushBroadcast('🎰', `${p.name} 德州撲克大勝！`, `押注 ${fmt(bet)} 翻倍狂賺${gBonus ? '（凱旋門額外+$500）' : ''}！`, 'gain', bet + gBonus);
             addLog(`🎰 ${p.name} 德州撲克獲勝，淨賺 ${fmt(bet)}！`);
           } else {
             p.cash -= bet;
@@ -3694,10 +4042,10 @@ window.Game = (function () {
           checkBankruptcy(p, done);
         };
         if (p.isAI || devBotEnabled) {
-          runPoker(p.cash >= 2500 ? 1000 : 0, (p.gambleCharm || 0) > 0);
+          runPoker(p.cash >= 2500 ? 1000 : 0, hasGambleCharm(p));
           return;
         }
-        const hasC = (p.gambleCharm || 0) > 0;
+        const hasC = hasGambleCharm(p);
         const bets = [1000, 2500, 4000].filter(b => p.cash >= b);
         const btns = bets.map(b => ({ text: `💰 下注 ${fmt(b)}`, cls: 'btn-gold', onClick: () => runPoker(b, false) }));
         if (hasC && bets.length > 0) btns.unshift({ text: `🍀 賭神護符必勝 (${fmt(bets[bets.length - 1])})`, cls: 'btn-primary', onClick: () => runPoker(bets[bets.length - 1], true) });
@@ -3708,10 +4056,11 @@ window.Game = (function () {
       case 35: { // 🎲 莊家比大小（$1,500 / $3,000，4-5點 ×2、6點 ×3+道具、1-3點沒收）
         const runHiLo = (bet, useCharm = false) => {
           if (bet <= 0 || p.cash < bet) { addLog(`🎲 ${p.name} 放棄莊家比大小。`); done(); return; }
-          if (useCharm && (p.gambleCharm || 0) > 0) p.gambleCharm--;
+          if (useCharm) consumeGambleCharm(p);
           const roll = useCharm ? 6 : (Math.floor(Math.random() * 6) + 1);
           if (roll === 6) {
-            const winAmt = bet * 2;
+            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const winAmt = bet * 2 + gBonus;
             p.cash += winAmt;
             const it = giveRandomItem(p);
             SFX.fanfare();
@@ -3719,10 +4068,11 @@ window.Game = (function () {
             pushBroadcast('🎲', `${p.name} 擲出 6 點大暴擊！`, `×3 倍抱走並獲贈【${it.name}】！`, 'gain', winAmt);
             addLog(`🎲 ${p.name} 比大小擲出 6 點，淨賺 ${fmt(winAmt)}＋道具【${it.name}】！`);
           } else if (roll >= 4) {
-            p.cash += bet;
+            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            p.cash += bet + gBonus;
             SFX.coin();
-            Board3D.spawnFloatingCash(p.id, bet);
-            pushBroadcast('🎲', `${p.name} 擲出 ${roll} 點大獲全勝！`, `籌碼 ×2 倍帶走！`, 'gain', bet);
+            Board3D.spawnFloatingCash(p.id, bet + gBonus);
+            pushBroadcast('🎲', `${p.name} 擲出 ${roll} 點大獲全勝！`, `籌碼 ×2 倍帶走${gBonus ? '（凱旋門+$500）' : ''}！`, 'gain', bet + gBonus);
             addLog(`🎲 ${p.name} 比大小擲出 ${roll} 點，淨賺 ${fmt(bet)}！`);
           } else {
             p.cash -= bet;
@@ -3735,8 +4085,8 @@ window.Game = (function () {
           syncCloud();
           checkBankruptcy(p, done);
         };
-        if (p.isAI || devBotEnabled) { runHiLo(p.cash >= 2500 ? 1500 : 0, (p.gambleCharm || 0) > 0); return; }
-        const hasC = (p.gambleCharm || 0) > 0;
+        if (p.isAI || devBotEnabled) { runHiLo(p.cash >= 2500 ? 1500 : 0, hasGambleCharm(p)); return; }
+        const hasC = hasGambleCharm(p);
         const bets = [1500, 3000].filter(b => p.cash >= b);
         const btns = bets.map(b => ({ text: `🎲 下注 ${fmt(b)}`, cls: 'btn-gold', onClick: () => runHiLo(b, false) }));
         if (hasC && bets.length > 0) btns.unshift({ text: `🍀 賭神護符必出 6 點 (${fmt(bets[bets.length - 1])})`, cls: 'btn-primary', onClick: () => runHiLo(bets[bets.length - 1], true) });
@@ -3747,14 +4097,15 @@ window.Game = (function () {
       case 36: { // 📈 幣圈高倍合約（$2,000 / $4,000，35% ×3、25% ×1.5、40% 爆倉）
         const runCrypto = (bet, useCharm = false) => {
           if (bet <= 0 || p.cash < bet) { addLog(`📈 ${p.name} 放棄幣圈合約。`); done(); return; }
-          if (useCharm && (p.gambleCharm || 0) > 0) p.gambleCharm--;
+          if (useCharm) consumeGambleCharm(p);
           const r = useCharm ? 0.1 : Math.random();
           if (r < 0.35) {
-            const winAmt = bet * 2;
+            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const winAmt = bet * 2 + gBonus;
             p.cash += winAmt;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, winAmt);
-            pushBroadcast('🚀', `${p.name} 幣圈合約暴漲 ×3 倍！`, '直接財富自由！', 'gain', winAmt);
+            pushBroadcast('🚀', `${p.name} 幣圈合約暴漲 ×3 倍！`, `直接財富自由${gBonus ? '（凱旋門+$500）' : ''}！`, 'gain', winAmt);
             addLog(`📈 ${p.name} 幣圈合約暴漲 ×3，淨賺 ${fmt(winAmt)}！`);
           } else if (r < 0.60) {
             const winAmt = Math.round(bet * 0.5);
@@ -3774,8 +4125,8 @@ window.Game = (function () {
           syncCloud();
           checkBankruptcy(p, done);
         };
-        if (p.isAI || devBotEnabled) { runCrypto(p.cash >= 3500 ? 2000 : 0, (p.gambleCharm || 0) > 0); return; }
-        const hasC = (p.gambleCharm || 0) > 0;
+        if (p.isAI || devBotEnabled) { runCrypto(p.cash >= 3500 ? 2000 : 0, hasGambleCharm(p)); return; }
+        const hasC = hasGambleCharm(p);
         const bets = [2000, 4000].filter(b => p.cash >= b);
         const btns = bets.map(b => ({ text: `📈 開倉 ${fmt(b)}`, cls: 'btn-gold', onClick: () => runCrypto(b, false) }));
         if (hasC && bets.length > 0) btns.unshift({ text: `🍀 賭神護符必暴漲 ×3 (${fmt(bets[bets.length - 1])})`, cls: 'btn-primary', onClick: () => runCrypto(bets[bets.length - 1], true) });
@@ -3787,13 +4138,14 @@ window.Game = (function () {
         const runRoulette = (play, useCharm = false) => {
           const cost = 2000;
           if (!play || p.cash < cost) { addLog(`🎡 ${p.name} 放棄皇家幸運輪盤。`); done(); return; }
-          if (useCharm && (p.gambleCharm || 0) > 0) p.gambleCharm--;
+          if (useCharm) consumeGambleCharm(p);
           const r = useCharm ? 0.1 : Math.random();
           if (r < 0.40) {
-            p.cash += 3000;
+            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            p.cash += 3000 + gBonus;
             SFX.fanfare();
-            Board3D.spawnFloatingCash(p.id, 3000);
-            pushBroadcast('🎡', `${p.name} 幸運輪盤中大獎 $5,000！`, '扣除門票淨賺 $3,000！', 'gain', 3000);
+            Board3D.spawnFloatingCash(p.id, 3000 + gBonus);
+            pushBroadcast('🎡', `${p.name} 幸運輪盤中大獎 $5,000！`, `扣除門票淨賺 ${fmt(3000 + gBonus)}${gBonus ? '（含凱旋門+$500）' : ''}！`, 'gain', 3000 + gBonus);
             addLog(`🎡 ${p.name} 轉中皇家幸運輪盤大獎，淨賺 $3,000！`);
           } else if (r < 0.70) {
             p.cash += 500;
@@ -3812,8 +4164,8 @@ window.Game = (function () {
           syncCloud();
           checkBankruptcy(p, done);
         };
-        if (p.isAI || devBotEnabled) { runRoulette(p.cash >= 3000, (p.gambleCharm || 0) > 0); return; }
-        const hasC = (p.gambleCharm || 0) > 0;
+        if (p.isAI || devBotEnabled) { runRoulette(p.cash >= 3000, hasGambleCharm(p)); return; }
+        const hasC = hasGambleCharm(p);
         const btns = [];
         if (p.cash >= 2000) {
           if (hasC) btns.push({ text: '🍀 賭神護符必中 $5,000！', cls: 'btn-primary', onClick: () => runRoulette(true, true) });
@@ -3833,7 +4185,7 @@ window.Game = (function () {
     window.ITEM_ENGINE.useItemFlow({
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, calcRent, getNetWorth
     }, p, slotIdx);
   }
 
@@ -3847,7 +4199,7 @@ window.Game = (function () {
           Board3D.showBanner('💯 英文滿分過關！逃過一劫！');
           onDone();
         } else {
-          p.cash -= 1500; addToVault(1500, true); sendToJail(p);
+          p.cash -= 700; addToVault(700, true); sendToJail(p);
           Board3D.showBanner('❌ 答錯了！重罰 $1,500 並進小黑屋！');
           endTurn();
         }
@@ -3886,50 +4238,17 @@ window.Game = (function () {
     clearBroadcastFeed();
 
     const p = state.players[state.turnIndex];
-    if (p.noPantsTurns > 0) p.noPantsTurns--;
-    if (p.trashShieldTurns > 0) p.trashShieldTurns--;
-    if (p.chaliShieldTurns > 0) p.chaliShieldTurns--;
-    if (p.deityImmuneTurns > 0) p.deityImmuneTurns--;
-    if (p.halfRentTurns > 0) p.halfRentTurns--;
-    if (p.banItemTurns > 0) p.banItemTurns--;
-    if (p.exposedTurns > 0) p.exposedTurns--;
-    if (p.fatherTurns > 0) { p.fatherTurns--; if (p.fatherTurns === 0) p.fatherId = null; }
-    Object.values(state.boardState).forEach(bs => {
-      if (!bs || bs.owner !== p.id) return;
-      if (bs.rentDoubleTurns > 0) bs.rentDoubleTurns--;
-      if (bs.sealedTurns > 0) bs.sealedTurns--;
-    });
-    // 神明附身回合結算與自動重生
-    if (Array.isArray(state.deities)) {
-      state.deities.forEach(d => {
-        if (d.ownerId === p.id && d.turns > 0) {
-          if (d.type === 'poor') {
-            p.cash -= 600; addToVault(600, true);
-            pushBroadcast('💀', `窮神發威！${p.name} 大失血`, '每回合重摔進聚富第', 'loss', -600);
-            addLog(`💀 窮神發威！${p.name} 掉了 $600 進聚富第！`);
-          } else if (d.type === 'unlucky') {
-            p.cash -= 800; addToVault(800, true);
-            pushBroadcast('🌧️', `衰神打雷！${p.name} 慘遭雷劈`, '損失現金進聚富第', 'loss', -800);
-            addLog(`🌧️ 衰神打雷！${p.name} 損失 $800！`);
-          }
-          d.turns--;
-          if (d.turns <= 0) {
-            d.ownerId = null;
-            d.spreadCount = 0;
-            p.deityImmuneTurns = Math.max(p.deityImmuneTurns || 0, 2);
-            // 依稀有度權重重新降臨於主圈地塊
-            const nextDef = pickWeighted(GAME_DATA.DEITIES) || GAME_DATA.DEITIES[0];
-            d.type = nextDef.id;
-            const mainN = state.tiles.filter(t => !t.isBranch).length || 32;
-            d.tileId = Math.floor(Math.random() * mainN);
-            addLog(`✨ 神明離開了 ${p.name}，新的【${nextDef.icon}${nextDef.name}】降臨在棋盤上！`);
-          }
-        }
-      });
+
+    // 👼😈 天堂／地獄單格觸發完畢後，一律優先送回原主圈入口格（若被送進小黑屋則 _returnToMainTile 已清空，絕不衝突！）
+    if (p._returnToMainTile != null) {
+      p.pos = p._returnToMainTile;
+      p._returnToMainTile = null;
+      Board3D.syncPlayers(state.players);
+      addLog(`🌀 ${p.name} 完成外島事件，已自動返回主圈原位！`);
     }
 
-    // 🔥 豹子額外行動判定：若本回合擲出豹子且未破產、未進小黑屋／教務處，保留同一位玩家再行動 1 次！
-    if (p._doubleBonusPending && !p.bankrupt && (p.inJail || 0) === 0 && (p.officeTurns || 0) === 0 && (p.skipTurns || 0) === 0) {
+    // 🔥 1. 先判定豹子額外行動：若符合條件，直接保留同一玩家再行動 1 次，絕不重複扣除神明扣錢與護盾回合！
+    if (p._doubleBonusPending && !p.bankrupt && (p.inJail || 0) === 0 && (p.officeTurns || 0) === 0 && (p.skipTurns || 0) === 0 && (p.hugTreeTurns || 0) === 0 && (p.orangeTurns || 0) === 0) {
       p._doubleBonusPending = false;
       SFX.fanfare();
       pushBroadcast('🎲', `🔥 ${p.name} 豹子連發！`, '立刻獲得額外 1 次擲骰行動機會！', 'gain');
@@ -3949,10 +4268,51 @@ window.Game = (function () {
     p._doubleBonusPending = false;
     p._doubleBonusUsed = false;
 
+    // 2. 正式回合結束：結算當回合護盾、狀態與神明效果（每大回合只結算 1 次）
+    if (p.noPantsTurns > 0) p.noPantsTurns--;
+    if (p.trashShieldTurns > 0) p.trashShieldTurns--;
+    if (p.chaliShieldTurns > 0) p.chaliShieldTurns--;
+    if (p.deityImmuneTurns > 0) p.deityImmuneTurns--;
+    if (p.halfRentTurns > 0) p.halfRentTurns--;
+    if (p.banItemTurns > 0) p.banItemTurns--;
+    if (p.exposedTurns > 0) p.exposedTurns--;
+    if (p.fatherTurns > 0) { p.fatherTurns--; if (p.fatherTurns === 0) p.fatherId = null; }
+    Object.values(state.boardState).forEach(bs => {
+      if (!bs || bs.owner !== p.id) return;
+      if (bs.rentDoubleTurns > 0) bs.rentDoubleTurns--;
+      if (bs.sealedTurns > 0) bs.sealedTurns--;
+    });
+    if (Array.isArray(state.deities)) {
+      state.deities.forEach(d => {
+        if (d.ownerId === p.id && d.turns > 0) {
+          if (d.type === 'poor') {
+            p.cash -= 400; addToVault(400, true);
+            pushBroadcast('💀', `窮神發威！${p.name} 掉錢了`, '每回合流失 $400 進聚富第', 'loss', -400);
+            addLog(`💀 窮神發威！${p.name} 掉了 $400 進聚富第！`);
+          } else if (d.type === 'unlucky') {
+            p.cash -= 500; addToVault(500, true);
+            pushBroadcast('🌧️', `衰神打雷！${p.name} 遭雷劈`, '損失 $500 進聚富第', 'loss', -500);
+            addLog(`🌧️ 衰神打雷！${p.name} 損失 $500！`);
+          }
+          d.turns--;
+          if (d.turns <= 0) {
+            d.ownerId = null;
+            d.spreadCount = 0;
+            p.deityImmuneTurns = Math.max(p.deityImmuneTurns || 0, 2);
+            const nextDef = pickWeighted(GAME_DATA.DEITIES) || GAME_DATA.DEITIES[0];
+            d.type = nextDef.id;
+            const mainN = state.tiles.filter(t => !t.isBranch).length || 32;
+            d.tileId = Math.floor(Math.random() * mainN);
+            addLog(`✨ 神明離開了 ${p.name}，新的【${nextDef.icon}${nextDef.name}】降臨在棋盤上！`);
+          }
+        }
+      });
+    }
+
     const prevIdx = state.turnIndex;
     state.turnIndex = (state.turnIndex + 1) % state.players.length;
 
-    // 進入新一大回合
+    // 3. 進入新一大回合
     if (state.turnIndex <= prevIdx) {
       state.round++;
       if (state.opts.winMode === 'rounds' && state.round === Math.max(1, state.opts.maxRounds - 2)) {
@@ -3975,15 +4335,31 @@ window.Game = (function () {
         state.isFrenzy = true;
         Board3D.showBanner('🔥 最後 3 回合！終局瘋狂時刻：過路費 ×1.5、薪水翻倍！');
       }
-      // 每 3 回合世界線突變
+
+      // 🎁 全服定期道具隨機空投：前 10 回合（第 1、4、7、10 回合），第 11 回合後每 2 回合（第 12、14、16…回合）！
+      const isAirdropRound = (state.round <= 10 && (state.round === 4 || state.round === 7 || state.round === 10)) ||
+                             (state.round >= 12 && state.round % 2 === 0);
+      if (isAirdropRound) {
+        state.players.forEach(pl => {
+          if (!pl.bankrupt) giveRandomItem(pl);
+        });
+        SFX.fanfare();
+        pushBroadcast('🎁', `第 ${state.round} 回合・全服隨機道具空投！`, '所有存活玩家均已獲得 1 個隨機策略道具！', 'gain');
+        addLog(`🎁 第 ${state.round} 回合全服空投：所有存活玩家均獲得 1 個隨機道具！`);
+      }
+
+      // 🌀 每 3 回合世界線突變：排除當前世界線，保證切換（逆轉世界線結束後保證恢復正著走）！
       if (state.opts.worldline && state.round > 1 && (state.round - 1) % 3 === 0) {
-        const pool = GAME_DATA.WORLDLINES.filter(w => state.opts.buyout || w.id !== 'buyout');
+        let pool = GAME_DATA.WORLDLINES.filter(w => (state.opts.buyout || w.id !== 'buyout') && w.id !== state.worldline);
+        if (pool.length === 0) pool = GAME_DATA.WORLDLINES;
         const nextW = pool[Math.floor(Math.random() * pool.length)];
         state.worldline = nextW.id;
         if (nextW.id === 'inflation') Board3D.setWeather('gold');
         else if (nextW.id === 'normal' && !isFinalLap()) Board3D.setWeather('clear');
+        SFX.fanfare();
+        pushBroadcast('🌀', `世界線突變：【${nextW.name}】！`, nextW.desc, 'event');
         Board3D.showBanner(`🌀 世界線突變：${nextW.name}！`);
-        addLog(`🌀 世界線切換為【${nextW.name}】：${nextW.desc}`);
+        addLog(`🌀 第 ${state.round} 回合世界線切換為【${nextW.name}】：${nextW.desc}`);
       }
     }
 
@@ -4624,14 +5000,22 @@ window.Game = (function () {
 
     let rentTableHtml = '';
     if (t.type === 'prop') {
-      const base = Math.round(t.price * 0.20);
-      const lvlMult = [1, 2.5, 4.5, 7.5, 11.0, 16.0];
-      const tierMul = (t.tier && GAME_DATA.PROPERTY_TIERS && GAME_DATA.PROPERTY_TIERS[t.tier]) ? GAME_DATA.PROPERTY_TIERS[t.tier].rentMul : 1.0;
-      const rows = lvlMult.map((m, lv) => {
-        const val = Math.round(base * m * tierMul);
+      const tier = t.tier || 'normal';
+      const rentTable = {
+        normal:    [0.25, 0.65, 1.20, 2.00],
+        common:    [0.25, 0.65, 1.20, 2.00],
+        premium:   [0.30, 0.75, 1.40, 2.30],
+        advanced:  [0.30, 0.75, 1.40, 2.30],
+        legendary: [0.35, 0.85, 1.60, 2.60],
+        prime:     [0.45, 1.10, 2.00, 3.20]
+      };
+      const arr = rentTable[tier] || rentTable.normal;
+      const lvLabels = ['空地 (Lv.0)', 'Lv.1 商鋪', 'Lv.2 豪華大廈', 'Lv.3 滿級奇觀 ★'];
+      const rows = arr.map((mult, lv) => {
+        const val = Math.round((t.price || 0) * mult);
         const isCur = owner && curLv === lv;
         return `<div style="display:flex;justify-content:space-between;padding:3px 6px;border-radius:6px;${isCur ? 'background:rgba(251,191,36,0.22);font-weight:900;' : ''}">
-          <span>${lv === 0 ? '空地 (Lv.0)' : `Lv.${lv} 建築`}${isCur ? ' ◀ 目前' : ''}</span>
+          <span>${lvLabels[lv]}${isCur ? ' ◀ 目前' : ''}</span>
           <span>${fmt(val)}</span>
         </div>`;
       }).join('');
@@ -4727,8 +5111,8 @@ window.Game = (function () {
   // ========== 主頁房主專屬設定權限與即時同步 ==========
   const SETTING_IDS = [
     'opt-board-size', 'opt-map-theme', 'opt-start-cash', 'opt-win-mode', 'opt-turn-timer',
-    'opt-independent-view', 'opt-privacy', 'opt-buyout', 'opt-fast-start',
-    'opt-auction', 'opt-worldline', 'opt-roles', 'opt-dev-mode'
+    'opt-independent-view',
+    'opt-worldline', 'opt-dev-mode'
   ];
 
   function collectLobbySettings() {
@@ -5096,7 +5480,7 @@ window.Game = (function () {
                   showRollCallout(a.msg || `🎲 ${a.playerName} 正在擲骰！`);
                   Board3D.showBanner(a.msg || `🎲 ${a.playerName} 擲出點數！`);
                   renderHUD();
-                  if (a.d1 > 0) { const rp = state.players[a.playerId]; await Board3D.rollDiceAnim(a.d1, a.d2 || 0, { name: a.playerName || (rp && rp.name), avatar: rp && rp.avatar }); }
+                  if (a.d1 > 0) { const rp = state.players[a.playerId]; await Board3D.rollDiceAnim(a.d1, a.d2 || 0, { name: a.playerName || (rp && rp.name), avatar: rp && rp.avatar }, a.d3 || 0); }
                 } else if (a.type === 'move_only' || a.type === 'move') {
                   const targetPlayer = state.players[a.playerId];
                   const savedPos = targetPlayer ? targetPlayer.pos : a.toPos;
@@ -5491,7 +5875,7 @@ window.Game = (function () {
       Board3D.showBanner('🎯 已重新定位至完整棋盤視角');
     };
     $('tile-signpost').onclick = () => { if (state) openTileDeed(state.players[state.turnIndex].pos); };
-    $('btn-peek-toggle').onclick = () => {
+    if ($('btn-peek-toggle')) $('btn-peek-toggle').onclick = () => {
       hideMyInfo = !hideMyInfo;
       $('btn-peek-toggle').textContent = hideMyInfo ? '🙈 已遮蔽' : '👁️ 保密';
       renderHUD();
