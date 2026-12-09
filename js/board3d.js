@@ -1401,7 +1401,7 @@ window.Board3D = (function () {
     pole.position.set(fx, 1.45, fz);
     g.add(pole);
 
-    const stars = level > 0 ? ' ' + '⭐'.repeat(Math.min(5, level)) : '';
+    const stars = level > 0 ? ' ' + '⭐'.repeat(Math.min(3, level)) : '';
     const sp = makeTextSprite(`👑 ${ownerName}${stars}`, '#ffffff', ownerColor);
     sp.position.set(fx, 3.05, fz);
     sp.scale.set(2.9, 0.72, 1);
@@ -2648,8 +2648,8 @@ window.Board3D = (function () {
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.78, roughness: 0.2 });
     const warmWin = new THREE.MeshStandardMaterial({ color: 0xffeaa7, emissive: 0xfdcb6e, emissiveIntensity: 0.85 });
 
-    const towerH = [0, 0.65, 1.35, 2.1, 2.9, 3.75][Math.min(5, level)] || 0.65;
-    const floors = Math.min(5, level);
+    const towerH = [0, 0.65, 1.35, 2.1, 2.9, 3.75][Math.min(3, level)] || 0.65;
+    const floors = Math.min(3, level);
 
     // 底部地主代表色發光領地環
     const auraRing = new THREE.Mesh(
@@ -2843,9 +2843,9 @@ window.Board3D = (function () {
       const bw = 2.1 + level * 0.08;
       const bd = 1.85 + level * 0.06;
       const glassMat = new THREE.MeshStandardMaterial({
-        color: level >= 5 ? 0x3b82f6 : 0x2b5876,
-        emissive: level >= 5 ? 0x1d4ed8 : 0x0f2942,
-        emissiveIntensity: level >= 5 ? 0.32 : 0.16,
+        color: level >= 3 ? 0x3b82f6 : 0x2b5876,
+        emissive: level >= 3 ? 0x1d4ed8 : 0x0f2942,
+        emissiveIntensity: level >= 3 ? 0.32 : 0.16,
         metalness: 0.72,
         roughness: 0.16
       });
@@ -2853,7 +2853,7 @@ window.Board3D = (function () {
       body.position.y = towerH / 2; body.castShadow = true; g.add(body);
 
       // 四角香檳金／地主色立體裝飾柱
-      const cornerMat = level >= 5 ? goldMat : ownerMat;
+      const cornerMat = level >= 3 ? goldMat : ownerMat;
       [[-bw / 2, -bd / 2], [bw / 2, -bd / 2], [-bw / 2, bd / 2], [bw / 2, bd / 2]].forEach(([cx, cz]) => {
         const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.14, towerH + 0.15, 0.14), cornerMat);
         pillar.position.set(cx, (towerH + 0.15) / 2, cz); g.add(pillar);
@@ -2873,7 +2873,7 @@ window.Board3D = (function () {
       }
 
       // Lv.5 滿級專屬：階梯式黃金屋頂冠＋玻璃天台尖塔
-      if (level >= 5) {
+      if (level >= 3) {
         const crownDeck = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.72, 0.35, bd * 0.72), goldMat);
         crownDeck.position.y = towerH + 0.18; g.add(crownDeck);
         const spire = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.05, 8), goldMat);
@@ -2882,7 +2882,7 @@ window.Board3D = (function () {
     }
 
     // Lv.5 滿級專屬：精緻雙層懸浮帝王光環＋屋頂發光角飾
-    if (level >= 5) {
+    if (level >= 3) {
       const haloColor = style === 'cyber' ? 0x00f5d4 : (style === 'dark' ? 0xa29bfe : (style === 'ocean' ? 0x22d3ee : 0xfde047));
       const haloGroup = new THREE.Group();
       const outerHalo = new THREE.Mesh(
@@ -4044,7 +4044,7 @@ window.Board3D = (function () {
   let diceSpotlightTimer = null;
   let diceRollShuffleIv = null;
 
-  function rollDiceAnim(d1, d2, actorInfo = null) {
+  function rollDiceAnim(d1, d2, actorInfo = null, d3 = 0) {
     return new Promise((resolve) => {
       SFX.dice();
       const single = (d2 === 0);
@@ -4072,6 +4072,7 @@ window.Board3D = (function () {
           <div class="ds-dice-row" id="ds-dice-row">
             ${buildDieFaceHtml(1, 'rolling')}
             ${single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(6, 'rolling')}
+            ${d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(4, 'rolling') : ''}
           </div>
           <div class="ds-result is-rolling" id="ds-result-tag">🎲 骰子高速翻滾中...</div>
         `;
@@ -4080,7 +4081,8 @@ window.Board3D = (function () {
           if (!row) return;
           const r1 = Math.floor(Math.random() * 6) + 1;
           const r2 = Math.floor(Math.random() * 6) + 1;
-          row.innerHTML = buildDieFaceHtml(r1, 'rolling') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(r2, 'rolling'));
+          const r3 = Math.floor(Math.random() * 6) + 1;
+          row.innerHTML = buildDieFaceHtml(r1, 'rolling') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(r2, 'rolling')) + (d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(r3, 'rolling') : '');
         }, 95);
       }
 
@@ -4105,14 +4107,14 @@ window.Board3D = (function () {
           }
           if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
           if (spot) {
-            const total = single ? d1 : (d1 + d2);
+            const total = single ? d1 : (d1 + d2 + (d3 || 0));
             const isDouble = (!single && d1 === d2);
             const row = document.getElementById('ds-dice-row');
             const res = document.getElementById('ds-result-tag');
             const actEl = spot.querySelector('.ds-actor span');
             if (actEl) actEl.textContent = `${actorName} 擲出結果！`;
             if (row) {
-              row.innerHTML = buildDieFaceHtml(d1, 'landed') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(d2, 'landed'));
+              row.innerHTML = buildDieFaceHtml(d1, 'landed') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(d2, 'landed')) + (d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(d3, 'landed') : '');
             }
             if (res) {
               res.className = 'ds-result' + (isDouble ? ' is-double' : '');
@@ -4294,7 +4296,13 @@ window.Board3D = (function () {
         force_buy:    { flash: 'rgba(180,83,9,0.62)',    burst: '📜', col: 0xd97706, mode: 'beam',      shake: 0.65 },
         banana_peel:  { flash: 'rgba(250,204,21,0.52)',  burst: '🍌', col: 0xfacc15, mode: 'shockwave', shake: 0.35 },
         water_meter:  { flash: 'rgba(14,165,233,0.58)',  burst: '📢', col: 0x0ea5e9, mode: 'shockwave', shake: 0.6 },
-        fate_shuffle: { flash: 'rgba(139,92,246,0.62)',  burst: '🌪️', col: 0x8b5cf6, mode: 'rain',      shake: 0.65 }
+        fate_shuffle: { flash: 'rgba(139,92,246,0.62)',  burst: '🌪️', col: 0x8b5cf6, mode: 'rain',      shake: 0.65 },
+        triple_dice:  { flash: 'rgba(245,158,11,0.58)',  burst: '🎲', col: 0xf59e0b, mode: 'beam',      shake: 0.45 },
+        double_salary:{ flash: 'rgba(250,204,21,0.55)',  burst: '💰', col: 0xfacc15, mode: 'rain',      shake: 0.3 },
+        gamble_charm: { flash: 'rgba(16,185,129,0.58)',  burst: '🍀', col: 0x10b981, mode: 'beam',      shake: 0 },
+        death_shield: { flash: 'rgba(251,191,36,0.55)',  burst: '🛡️', col: 0xfbbf24, mode: 'beam',      shake: 0 },
+        wealth_box:   { flash: 'rgba(236,72,153,0.58)',  burst: '🎁', col: 0xec4899, mode: 'rain',      shake: 0.4 },
+        vault_siphon: { flash: 'rgba(245,158,11,0.62)',  burst: '🧲', col: 0xf59e0b, mode: 'beam',      shake: 0.55 }
       };
       const st = styleMap[itemId] || { flash: 'rgba(247,201,87,0.48)', burst: '✨', col: 0xf7c957, mode: 'shockwave', shake: 0 };
 
@@ -4356,7 +4364,11 @@ window.Board3D = (function () {
         30: { flash: 'rgba(231,76,60,0.60)',   icon: '🎮', col: 0xe74c3c, mode: 'shockwave', rain: false, shake: 0.55 },
         31: { flash: 'rgba(225,29,72,0.58)',   icon: '👑', col: 0xe11d48, mode: 'beam',      rain: true,  shake: 0.55 },
         32: { flash: 'rgba(251,191,36,0.62)',  icon: '🏗️', col: 0xfbbf24, mode: 'beam',      rain: true,  shake: 0.65 },
-        33: { flash: 'rgba(14,165,233,0.58)',  icon: '💎', col: 0x0ea5e9, mode: 'shockwave', rain: true,  shake: 0.45 }
+        33: { flash: 'rgba(14,165,233,0.58)',  icon: '💎', col: 0x0ea5e9, mode: 'shockwave', rain: true,  shake: 0.45 },
+        34: { flash: 'rgba(220,38,38,0.58)',   icon: '🎰', col: 0xdc2626, mode: 'beam',      rain: true,  shake: 0.5 },
+        35: { flash: 'rgba(245,158,11,0.58)',  icon: '🎲', col: 0xf59e0b, mode: 'shockwave', rain: false, shake: 0.45 },
+        36: { flash: 'rgba(16,185,129,0.58)',  icon: '📈', col: 0x10b981, mode: 'beam',      rain: true,  shake: 0.55 },
+        37: { flash: 'rgba(139,92,246,0.58)',  icon: '🎡', col: 0x8b5cf6, mode: 'beam',      rain: true,  shake: 0.5 }
       };
       const st = evStyles[eventId] || { flash: 'rgba(247,201,87,0.48)', icon: ev.icon || '✨', col: 0xf7c957, mode: 'shockwave', rain: false, shake: 0 };
 

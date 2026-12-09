@@ -293,7 +293,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'force_buy', rarity: 'legendary', name: '強制徵收令', type: '地產攻防', target: 'other',
-      desc: '以「原價 1.5 倍」強行徵收對手名下 1 塊 Lv.2 以下的地產，打破對方壟斷！',
+      desc: '以「原價 1.5 倍」強行徵收對手名下 1 塊 Lv.1 以下的地產，打破對方壟斷！',
       svg: '<svg viewBox="0 0 64 64"><rect x="14" y="10" width="36" height="44" rx="4" fill="#fff8dc" stroke="#b45309" stroke-width="3"/><circle cx="40" cy="42" r="8" fill="#dc2626"/><path d="M22 22 H42 M22 30 H36" stroke="#78350f" stroke-width="3"/></svg>'
     },
     {
@@ -310,6 +310,36 @@ window.GAME_DATA = (function () {
       id: 'fate_shuffle', rarity: 'legendary', name: '命運大洗牌', type: '派對搞怪', target: 'self',
       desc: '隨機打亂全場所有玩家的非詛咒道具並重新分配，瞬間逆轉全場局勢！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#8b5cf6" stroke="#fde047" stroke-width="3"/><path d="M22 22 C32 16 44 24 42 34 C40 44 24 46 20 36" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>'
+    },
+    {
+      id: 'triple_dice', rarity: 'epic', name: '狂飆三骰卡', type: '控步位移', target: 'self',
+      desc: '接下來 3 回合內，每次擲骰額外多 1 顆骰子（共 3 顆，最高直衝 18 步！受限單骰時不扣次數）。',
+      svg: '<svg viewBox="0 0 64 64"><rect x="8" y="24" width="22" height="22" rx="4" fill="#fffbeb" stroke="#f59e0b" stroke-width="3"/><rect x="21" y="10" width="22" height="22" rx="4" fill="#fffbeb" stroke="#ef4444" stroke-width="3"/><rect x="34" y="26" width="22" height="22" rx="4" fill="#fffbeb" stroke="#3b82f6" stroke-width="3"/><circle cx="32" cy="21" r="3" fill="#ef4444"/></svg>'
+    },
+    {
+      id: 'double_salary', rarity: 'rare', name: '雙倍發薪券', type: '經濟增益', target: 'self',
+      desc: '下次經過或精準踩到發薪日時，領取的薪水直接 ×2 倍（最高直領 $12,000！）。',
+      svg: '<svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="6" fill="#fde047" stroke="#b45309" stroke-width="3"/><text x="32" y="39" text-anchor="middle" font-size="20" font-weight="900" fill="#92400e">薪×2</text></svg>'
+    },
+    {
+      id: 'gamble_charm', rarity: 'legendary', name: '賭神護符', type: '命運必勝', target: 'self',
+      desc: '下次參與賭博事件、蛋黃區入場判定或聚富第轉盤時，100% 必定獲勝／直拿最高 60%！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#10b981" stroke="#fde047" stroke-width="4"/><text x="32" y="40" text-anchor="middle" font-size="26">🍀</text></svg>'
+    },
+    {
+      id: 'death_shield', rarity: 'rare', name: '免死金牌', type: '防禦反制', target: 'self',
+      desc: '獲得 1 層負面免疫盾，自動抵擋下一次扣錢事件或被送進小黑屋／教務處！',
+      svg: '<svg viewBox="0 0 64 64"><path d="M32 8 L52 16 V34 C52 46 42 54 32 58 C22 54 12 46 12 34 V16 Z" fill="#fbbf24" stroke="#92400e" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="20" font-weight="900" fill="#78350f">免</text></svg>'
+    },
+    {
+      id: 'wealth_box', rarity: 'rare', name: '暴富盲盒', type: '經濟增益', target: 'self',
+      desc: '立刻開出 $1,500 ～ $4,000 隨機現金大獎，並額外附贈 1 張隨機道具！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="12" y="22" width="40" height="30" rx="5" fill="#ec4899" stroke="#831843" stroke-width="3"/><rect x="10" y="16" width="44" height="10" rx="3" fill="#f472b6" stroke="#831843" stroke-width="3"/><rect x="28" y="16" width="8" height="36" fill="#fde047"/></svg>'
+    },
+    {
+      id: 'vault_siphon', rarity: 'legendary', name: '聚富第抽水機', type: '經濟增益', target: 'self',
+      desc: '直接從聚富第獎池抽走 30% 現金進自己口袋（最低保底 $1,000，金庫低於底池將自動補滿）。',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#f59e0b" stroke="#78350f" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="24">🧲</text></svg>'
     }
   ];
 
@@ -347,7 +377,11 @@ window.GAME_DATA = (function () {
     { id: 30, rarity: 'common', icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' },
     { id: 31, rarity: 'epic', icon: '👑', name: '蛋黃區直達專車', desc: '獲得 VIP 禮遇免費直達！立刻空降至【👑 黃金蛋黃區】隨機一格並觸發該格行動！' },
     { id: 32, rarity: 'legendary', icon: '🏗️', name: '蛋黃區都更暴漲', desc: '黃金蛋黃區全面都更！全場每位蛋黃地主每塊蛋黃地領 $600 補助，且隨機免費升級 1 棟未滿級蛋黃地！' },
-    { id: 33, rarity: 'rare', icon: '💎', name: '蛋黃區豪宅稅稽查', desc: '豪宅稅開徵！持有蛋黃區地產者每塊繳 $400 進聚富第；無蛋黃地者反領 $500 居住正義補助！' }
+    { id: 33, rarity: 'rare', icon: '💎', name: '蛋黃區豪宅稅稽查', desc: '豪宅稅開徵！持有蛋黃區地產者每塊繳 $400 進聚富第；無蛋黃地者反領 $500 居住正義補助！' },
+    { id: 34, rarity: 'epic', icon: '🎰', name: '地下德州撲克', desc: '賭桌開局！可自由下注 $1,000 / $2,500 / $4,000（或放棄）：55% 機率直接 ×2 倍帶走，45% 籌碼全進聚富第！' },
+    { id: 35, rarity: 'rare', icon: '🎲', name: '莊家比大小', desc: '可下注 $1,500 或 $3,000 現場擲單骰：4–5 點贏 ×2 倍、6 點暴擊 ×3 倍＋送 1 道具、1–3 點籌碼沒收！' },
+    { id: 36, rarity: 'legendary', icon: '📈', name: '幣圈高倍合約', desc: '可投入 $2,000 或 $4,000 開槓桿：35% 暴漲 ×3 倍、25% 小賺 ×1.5 倍、40% 爆倉歸零進聚富第！' },
+    { id: 37, rarity: 'rare', icon: '🎡', name: '皇家幸運輪盤', desc: '可花 $2,000 轉一次輪盤：40% 抱走 $5,000、30% 保底拿回 $2,500、30% 血本無歸！' }
   ];
 
   const ROLES = [
@@ -390,8 +424,21 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v6.7.1';
+  const APP_VERSION = 'v7.0.0';
   const CHANGELOG = [
+    {
+      version: 'v7.0.0',
+      date: '2026-12-09',
+      title: 'v7.0 經濟與機制全面大改版：發薪日+$4,000/+$6,000・3級房產奇觀・聚富第黃金轉盤・4大賭博事件・6種新道具・嚴格落點觸發',
+      items: [
+        '💰 發薪日大幅加薪＋落後者逆轉補助：經過發薪日改為 +$4,000、精準踩到直領 +$6,000！若落後首富超過 40% 且居末位，過起點額外加發 +$1,500 逆轉補助！',
+        '🎡 聚富第全新「黃金轉盤」領獎（20%–60% 比例制）：不再一次掏空金庫！轉盤依機率帶走 60%(10%)／50%(15%)／40%(25%)／30%(30%)／20%(20%)，領完低於 $1,000 自動補底，搭配【🍀 賭神護符】可直接鎖定最高 60%！',
+        '🏰 房產精簡為「3 級制」＋買地可選直接蓋 Lv.1：Lv.3 直接進化為最華麗的滿級奇觀模型＋雙層光環＋★★★三星！同步重設 4 階級地塊升級費與過路費，對局節奏更爽快！',
+        '🎰 新增 4 張「賭博互動事件」（總計 37 事件）：地下德州撲克、莊家比大小、幣圈高倍合約、皇家幸運輪盤，自由選擇下注金額或見好就收！並大幅增加棋盤上的事件與道具格密度！',
+        '🎒 道具欄擴充為 4 格＋新增 6 種策略道具（總計 34 道具）：🎲狂飆三骰卡（3回合3顆骰子同步演出）、💰雙倍發薪券、🍀賭神護符、🛡️免死金牌、🎁暴富盲盒、🧲聚富第抽水機！',
+        '📍 嚴格「最終落點」觸發機制：神明附身、天堂／地獄傳送門、黃金蛋黃區閘口（-$300、65% 機率入場）全面改為最終落點才觸發；在蛋黃區移動時只要碰到紅金通道口即強制返回主圈！'
+      ]
+    },
     {
       version: 'v6.7.1',
       date: '2026-12-09',
@@ -1117,7 +1164,7 @@ window.GAME_DATA = (function () {
         mTile.primePortal = {
           entryTileId: bestPt.id,
           name: '👑 黃金蛋黃區（皇家內環大道）',
-          fee: 250
+          fee: 300
         };
       }
     });

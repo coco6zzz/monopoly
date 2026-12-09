@@ -2557,3 +2557,91 @@ body.dark-theme.device-mobile-landscape .glass-panel {
   color: #ffffff;
   border-color: #60a5fa;
 }
+
+/* =========================================================
+   v7.0.0 4 格道具欄適配 ＋ 聚富第黃金轉盤 ＋ 賭博互動面板
+   ========================================================= */
+.item-slots {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+body.device-mobile-portrait .item-slots .item-slot {
+  font-size: 9.5px !important;
+  padding: 2px 3px !important;
+}
+
+.vault-wheel-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.vault-wheel-stage {
+  position: relative;
+  width: 210px;
+  height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vault-wheel-pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 22px solid #ef4444;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+  z-index: 4;
+}
+.vault-wheel-disc {
+  width: 196px;
+  height: 196px;
+  border-radius: 50%;
+  border: 6px solid #fbbf24;
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.45), inset 0 0 14px rgba(0, 0, 0, 0.35);
+  background: conic-gradient(
+    #f59e0b 0deg 36deg,
+    #8b5cf6 36deg 90deg,
+    #3b82f6 90deg 180deg,
+    #10b981 180deg 288deg,
+    #64748b 288deg 360deg
+  );
+  transition: transform 2.4s cubic-bezier(0.14, 0.85, 0.2, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vault-wheel-hub {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fef08a, #d97706);
+  border: 3px solid #fffbeb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 900;
+  color: #451a03;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+.vault-odds-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.vault-odds-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--panel-item);
+  border: 1px solid var(--glass-border);
+  color: var(--text-main);
+}

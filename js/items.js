@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem
     } = ctx;
 
     const itemId = p.items[slotIdx];
@@ -297,7 +297,7 @@ window.ITEM_ENGINE = (function () {
                 addLog(`🚧 ${p.name} 貼條查封了 ${owner.name} 的 ${state.tiles[tid].name}（2 回合）！`);
               } else if (it.id === 'free_build') {
                 const myUp = Object.entries(state.boardState)
-                  .filter(([tid, bs]) => bs && bs.owner === p.id && (bs.level || 0) < 5 && !bs.mortgaged && !(bs.sealedTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop')
+                  .filter(([tid, bs]) => bs && bs.owner === p.id && (bs.level || 0) < 3 && !bs.mortgaged && !(bs.sealedTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop')
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
                 if (myUp.length === 0) { Board3D.showBanner('你目前沒有可免費升級的未滿級地產！'); return; }
                 const [tidStr, bs] = myUp[0];
@@ -311,9 +311,9 @@ window.ITEM_ENGINE = (function () {
                 addLog(`🔨 ${p.name} 免費將 ${state.tiles[tid].name} 升級至 Lv.${bs.level}！`);
               } else if (it.id === 'force_buy') {
                 const targets = Object.entries(state.boardState)
-                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && (bs.level || 0) <= 2 && state.tiles[tid] && state.tiles[tid].type === 'prop')
+                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && (bs.level || 0) <= 1 && state.tiles[tid] && state.tiles[tid].type === 'prop')
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
-                if (targets.length === 0) { Board3D.showBanner('場上沒有 Lv.2 以下的對手地產可徵收！'); return; }
+                if (targets.length === 0) { Board3D.showBanner('場上沒有 Lv.1 以下的對手地產可徵收！'); return; }
                 const [tidStr, bs] = targets[0];
                 const tid = parseInt(tidStr, 10);
                 const tile = state.tiles[tid];
@@ -377,15 +377,59 @@ window.ITEM_ENGINE = (function () {
                   [pool[i], pool[j]] = [pool[j], pool[i]];
                 }
                 let cursor = 0;
-                while (pool.length > 0 && cursor < alive.length * 4) {
+                while (pool.length > 0 && cursor < alive.length * 5) {
                   const target = alive[cursor % alive.length];
-                  if (target.items.length < 3) target.items.push(pool.pop());
+                  if (target.items.length < 4) target.items.push(pool.pop());
                   cursor++;
                 }
                 SFX.fanfare();
                 Board3D.shakeCamera(0.55, 0.28);
                 pushBroadcast('🌪️', `${p.name} 發動【命運大洗牌】！`, '全場所有人的道具已被完全打亂重新分配！', 'event');
                 addLog(`🌪️ ${p.name} 發動命運大洗牌，全場道具重新洗牌！`);
+              } else if (it.id === 'triple_dice') {
+                consume();
+                p.tripleDiceTurns = (p.tripleDiceTurns || 0) + 3;
+                SFX.fanfare();
+                pushBroadcast('🎲', `${p.name} 啟動【狂飆三骰卡】！`, '接下來 3 回合每次將擲出 3 顆骰子（最高 18 步）！', 'gain');
+                addLog(`🎲 ${p.name} 獲得 3 回合三骰狂飆效果！`);
+              } else if (it.id === 'double_salary') {
+                consume();
+                p.doubleSalaryBuff = (p.doubleSalaryBuff || 0) + 1;
+                SFX.coin();
+                pushBroadcast('💰', `${p.name} 啟用【雙倍發薪券】！`, '下次經過或踩到發薪日時薪水直接 ×2 倍！', 'gain');
+                addLog(`💰 ${p.name} 啟用雙倍發薪券！`);
+              } else if (it.id === 'gamble_charm') {
+                consume();
+                p.gambleCharm = (p.gambleCharm || 0) + 1;
+                SFX.fanfare();
+                pushBroadcast('🍀', `${p.name} 佩戴【賭神護符】！`, '下次賭博事件、蛋黃區入場或聚富第轉盤必勝／直拿 60%！', 'gain');
+                addLog(`🍀 ${p.name} 獲得賭神護符必勝加持！`);
+              } else if (it.id === 'death_shield') {
+                consume();
+                p.deathShield = (p.deathShield || 0) + 1;
+                SFX.coin();
+                pushBroadcast('🛡️', `${p.name} 啟用【免死金牌】！`, '將自動抵擋下一次扣錢事件或進小黑屋／教務處！', 'gain');
+                addLog(`🛡️ ${p.name} 獲得 1 層免死金牌護盾！`);
+              } else if (it.id === 'wealth_box') {
+                consume();
+                const bonus = 1500 + Math.floor(Math.random() * 6) * 500;
+                p.cash += bonus;
+                SFX.fanfare();
+                Board3D.spawnFloatingCash(p.id, bonus);
+                const extraIt = giveRandomItem ? giveRandomItem(p) : null;
+                const extraTxt = extraIt ? `並開出道具【${extraIt.name}】！` : '';
+                pushBroadcast('🎁', `${p.name} 開啟【暴富盲盒】！`, `抽中現金大獎 ${extraTxt}`, 'gain', bonus);
+                addLog(`🎁 ${p.name} 開啟暴富盲盒獲得 ${fmt(bonus)} ${extraTxt}`);
+              } else if (it.id === 'vault_siphon') {
+                consume();
+                const take = Math.max(1000, Math.round((state.vault || 1000) * 0.30));
+                p.cash += take;
+                state.vault = Math.max(1000, (state.vault || 1000) - take);
+                Board3D.updateVaultCounter(state.vault);
+                SFX.fanfare();
+                Board3D.spawnFloatingCash(p.id, take);
+                pushBroadcast('🧲', `${p.name} 啟動【聚富第抽水機】！`, `直接從金庫抽走 30% 現金（金庫保底 $1,000）！`, 'gain', take);
+                addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
               }
               renderHUD();
             }
