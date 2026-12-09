@@ -4274,7 +4274,12 @@ window.Board3D = (function () {
         gamble_charm: { flash: 'rgba(16,185,129,0.58)',  burst: '🍀', col: 0x10b981, mode: 'beam',      shake: 0 },
         death_shield: { flash: 'rgba(251,191,36,0.55)',  burst: '🛡️', col: 0xfbbf24, mode: 'beam',      shake: 0 },
         wealth_box:   { flash: 'rgba(236,72,153,0.58)',  burst: '🎁', col: 0xec4899, mode: 'rain',      shake: 0.4 },
-        vault_siphon: { flash: 'rgba(245,158,11,0.62)',  burst: '🧲', col: 0xf59e0b, mode: 'beam',      shake: 0.55 }
+        vault_siphon:   { flash: 'rgba(245,158,11,0.62)',  burst: '🧲', col: 0xf59e0b, mode: 'beam',      shake: 0.55 },
+        any_door:       { flash: 'rgba(236,72,153,0.68)',  burst: '🚪', col: 0xec4899, mode: 'beam',      shake: 0.55 },
+        blank_check:    { flash: 'rgba(220,38,38,0.68)',   burst: '🧾', col: 0xdc2626, mode: 'shockwave', shake: 0.65 },
+        black_card:     { flash: 'rgba(185,28,28,0.68)',   burst: '💳', col: 0xb91c1c, mode: 'beam',      shake: 0.65 },
+        time_hourglass: { flash: 'rgba(239,68,68,0.68)',   burst: '⏳', col: 0xef4444, mode: 'rain',      shake: 0.65 },
+        golden_plot:    { flash: 'rgba(251,191,36,0.72)',  burst: '🌟', col: 0xfbbf24, mode: 'beam',      shake: 0.65 }
       };
       const st = styleMap[itemId] || { flash: 'rgba(247,201,87,0.48)', burst: '✨', col: 0xf7c957, mode: 'shockwave', shake: 0 };
 
@@ -4340,7 +4345,11 @@ window.Board3D = (function () {
         34: { flash: 'rgba(220,38,38,0.58)',   icon: '🎰', col: 0xdc2626, mode: 'beam',      rain: true,  shake: 0.5 },
         35: { flash: 'rgba(245,158,11,0.58)',  icon: '🎲', col: 0xf59e0b, mode: 'shockwave', rain: false, shake: 0.45 },
         36: { flash: 'rgba(16,185,129,0.58)',  icon: '📈', col: 0x10b981, mode: 'beam',      rain: true,  shake: 0.55 },
-        37: { flash: 'rgba(139,92,246,0.58)',  icon: '🎡', col: 0x8b5cf6, mode: 'beam',      rain: true,  shake: 0.5 }
+        37: { flash: 'rgba(139,92,246,0.58)',  icon: '🎡', col: 0x8b5cf6, mode: 'beam',      rain: true,  shake: 0.5 },
+        38: { flash: 'rgba(220,38,38,0.82)',   icon: '☢️', col: 0xdc2626, mode: 'shockwave', rain: true,  shake: 0.95 },
+        39: { flash: 'rgba(245,158,11,0.72)',  icon: '⏱️', col: 0xf59e0b, mode: 'beam',      rain: true,  shake: 0.65 },
+        40: { flash: 'rgba(56,189,248,0.72)',  icon: '🧊', col: 0x38bdf8, mode: 'shockwave', rain: false, shake: 0.65 },
+        41: { flash: 'rgba(239,68,68,0.75)',   icon: '🧧', col: 0xef4444, mode: 'beam',      rain: true,  shake: 0.70 }
       };
       const st = evStyles[eventId] || { flash: 'rgba(247,201,87,0.48)', icon: ev.icon || '✨', col: 0xf7c957, mode: 'shockwave', rain: false, shake: 0 };
 

@@ -2686,3 +2686,23 @@ body.device-mobile-portrait .item-slots .item-slot {
   margin: -2px 0 6px;
   line-height: 1.4;
 }
+
+/* =========================================================
+   v8.1.0 神話級（🔴 Mythic）紅金流光專屬視覺樣式
+   ========================================================= */
+.enc-card.r-mythic {
+  border: 2px solid #ef4444 !important;
+  background: linear-gradient(145deg, rgba(127, 29, 29, 0.28), rgba(15, 23, 42, 0.85)) !important;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.35), inset 0 0 10px rgba(251, 191, 36, 0.16) !important;
+}
+.rarity-badge.r-mythic, .enc-rfilter[data-rf="mythic"].active {
+  background: linear-gradient(135deg, #dc2626, #991b1b) !important;
+  color: #fef08a !important;
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.55);
+}
+.item-slot.is-mythic {
+  border: 2px solid #ef4444 !important;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.55) !important;
+  background: linear-gradient(145deg, rgba(153, 27, 27, 0.45), rgba(30, 41, 59, 0.9)) !important;
+}

@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot
     } = ctx;
 
     const itemId = p.items[slotIdx];
@@ -123,7 +123,9 @@ window.ITEM_ENGINE = (function () {
               consume(t);
               if (t.trashShieldTurns > 0) { Board3D.showBanner(`🗑️ ${t.name} 垃圾桶護體擋下了道具！`); return; }
               if (it.id === 'iphone6') {
-                const stealIdx = t.items.findIndex(id => id !== 'stinky_poop');
+                const isMythicId = (id) => { const d = GAME_DATA.ITEMS.find(x => x.id === id); return d && d.rarity === 'mythic'; };
+                let stealIdx = t.items.findIndex(id => id !== 'stinky_poop' && !isMythicId(id));
+                if (stealIdx === -1) stealIdx = t.items.findIndex(id => id !== 'stinky_poop');
                 if (stealIdx !== -1) {
                   const stolenId = t.items.splice(stealIdx, 1)[0];
                   const stolenDef = GAME_DATA.ITEMS.find(x => x.id === stolenId);
@@ -310,7 +312,7 @@ window.ITEM_ENGINE = (function () {
                 }
               } else if (it.id === 'rent_double') {
                 const myProps = Object.entries(state.boardState)
-                  .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop')
+                  .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && !bs.goldenPlot && state.tiles[tid] && state.tiles[tid].type === 'prop')
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
                 if (myProps.length === 0) { Board3D.showBanner('你目前名下還沒有地產可以翻倍！'); return; }
                 const [tid, bs] = myProps[0];
@@ -470,6 +472,104 @@ window.ITEM_ENGINE = (function () {
                 Board3D.spawnFloatingCash(p.id, take);
                 pushBroadcast('🧲', `${p.name} 啟動【聚富第抽水機】！`, `直接從金庫抽走 30% 現金（金庫保底 $1,000）！`, 'gain', take);
                 addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
+              } else if (it.id === 'any_door') {
+                const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell');
+                const opts = mainTiles.map(t => `<option value="${t.id}">#${t.id} ${t.icon || ''} ${t.name}</option>`).join('');
+                openModal(
+                  '🚪 【🔴神話】任意門・時空躍遷',
+                  `<p style="font-size:13.5px;">選擇主圈任意一格直接傳送並立刻執行落點結算（取代本次擲骰）：</p>
+                   <select id="any-door-sel" style="width:100%;padding:8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${opts}</select>`,
+                  [
+                    {
+                      text: '🚪 立刻傳送！',
+                      cls: 'btn-danger',
+                      onClick: () => {
+                        const destId = parseInt(document.getElementById('any-door-sel').value, 10) || 0;
+                        consume();
+                        p.pos = destId;
+                        Board3D.syncPlayers(state.players);
+                        Board3D.focusOnTile(destId);
+                        SFX.fanfare();
+                        if (destId === 0) {
+                          if ((p.reverseStartDebt || 0) > 0) {
+                            p.reverseStartDebt--;
+                            addLog(`🚪 ${p.name} 用任意門飛到起點，抵銷先前逆行跨越紀錄（不重複領薪）。`);
+                          } else {
+                            p.cash += 6000;
+                            Board3D.spawnFloatingCash(p.id, 6000);
+                            pushBroadcast('🚪', `${p.name} 任意門直飛發薪日！`, '精準降落領取 $6,000！', 'gain', 6000);
+                          }
+                        } else {
+                          const tObj = state.tiles[destId];
+                          pushBroadcast('🚪', `${p.name} 發動神話【任意門】！`, `瞬間傳送至【${tObj ? tObj.name : '#' + destId}】！`, 'event');
+                          addLog(`🚪 ${p.name} 使用任意門直接傳送至 #${destId} ${tObj ? tObj.name : ''}！`);
+                        }
+                        syncCloud();
+                        if (resolveLanding) resolveLanding(p);
+                      }
+                    },
+                    { text: '取消', cls: 'btn-outline' }
+                  ],
+                  true
+                );
+                return;
+              } else if (it.id === 'blank_check' || it.id === 'black_card') {
+                Board3D.showBanner(`🔴 【${it.name}】不需提前點開！踩到對手地產時會自動出現紅色專屬按鈕讓你選用！`);
+                return;
+              } else if (it.id === 'time_hourglass') {
+                if (!p.turnSnapshot) {
+                  Board3D.showBanner('⏳ 尚無上回合快照可讀檔！');
+                  return;
+                }
+                consume();
+                if (restoreTurnSnapshot) restoreTurnSnapshot(p, '手動發動');
+                return;
+              } else if (it.id === 'golden_plot') {
+                const alreadyHas = Object.values(state.boardState).some(bs => bs && bs.owner === p.id && bs.goldenPlot);
+                if (alreadyHas) {
+                  Board3D.showBanner('🌟 你已經擁有 1 塊【黃金地段】了（每人上限 1 塊）！');
+                  return;
+                }
+                const myProps = Object.entries(state.boardState).filter(([tid, bs]) =>
+                  bs && bs.owner === p.id && !bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop'
+                );
+                if (myProps.length === 0) {
+                  Board3D.showBanner('🌟 你名下尚無主圈地產可升級為黃金地段！');
+                  return;
+                }
+                const opts = myProps.map(([tid, bs]) => {
+                  const tObj = state.tiles[tid];
+                  return `<option value="${tid}">#${tid} ${tObj.name} (Lv.${bs.level || 0})</option>`;
+                }).join('');
+                openModal(
+                  '🌟 【🔴神話】地價暴漲券・黃金地段',
+                  `<p style="font-size:13.5px;">選擇你名下 1 塊主圈地產，永久標記為<strong>黃金地段（基礎過路費 ×3 倍）</strong>：</p>
+                   <select id="golden-plot-sel" style="width:100%;padding:8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${opts}</select>`,
+                  [
+                    {
+                      text: '🌟 永久升級為黃金地段 (×3)',
+                      cls: 'btn-danger',
+                      onClick: () => {
+                        const tid = parseInt(document.getElementById('golden-plot-sel').value, 10);
+                        const bs = state.boardState[tid];
+                        const tObj = state.tiles[tid];
+                        if (!bs || !tObj) return;
+                        consume();
+                        bs.goldenPlot = true;
+                        bs.rentDoubleTurns = 0; // 不疊加租金翻倍券
+                        Board3D.refreshTile(tid, p.color, customTileImages[tid] || null, `🌟${p.name}(×3)`, bs.level || 0);
+                        SFX.fanfare();
+                        Board3D.shakeCamera(0.65, 0.3);
+                        pushBroadcast('🌟', `${p.name} 打造神話【黃金地段】！`, `【${tObj.name}】基礎過路費永久 ×3 倍！`, 'gain');
+                        addLog(`🌟 ${p.name} 將【${tObj.name}】永久升級為黃金地段（基礎過路費 ×3）！`);
+                        renderHUD(); syncCloud();
+                      }
+                    },
+                    { text: '取消', cls: 'btn-outline' }
+                  ],
+                  true
+                );
+                return;
               }
               renderHUD();
             }

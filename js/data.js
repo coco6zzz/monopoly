@@ -103,7 +103,8 @@ window.GAME_DATA = (function () {
     common:    { id: 'common',    name: '普通', weight: 55, color: '#74b9ff' },
     rare:      { id: 'rare',      name: '稀有', weight: 28, color: '#a29bfe' },
     epic:      { id: 'epic',      name: '史詩', weight: 12, color: '#fd79a8' },
-    legendary: { id: 'legendary', name: '傳說', weight: 5,  color: '#ffd700' }
+    legendary: { id: 'legendary', name: '傳說', weight: 5,  color: '#ffd700' },
+    mythic:    { id: 'mythic',    name: '神話', weight: 1,  color: '#ef4444' }
   };
 
   // 地產階級設定（普通 / 高級 / 傳奇）
@@ -359,6 +360,31 @@ window.GAME_DATA = (function () {
       id: 'vault_siphon', rarity: 'legendary', name: '聚富第抽水機', type: '經濟增益', target: 'self',
       desc: '直接從聚富第獎池抽走 30% 現金進自己口袋（最低保底 $1,000，金庫低於底池將自動補滿）。',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#f59e0b" stroke="#78350f" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="24">🧲</text></svg>'
+    },
+    {
+      id: 'any_door', rarity: 'mythic', name: '任意門・時空躍遷', type: '空間支配', target: 'self',
+      desc: '【🔴神話】行動前使用：直接傳送到主圈任意指定格位並立即結算（取代本次擲骰，飛起點可直領 $6,000！）。',
+      svg: '<svg viewBox="0 0 64 64"><rect x="14" y="8" width="36" height="48" rx="4" fill="#ec4899" stroke="#fde047" stroke-width="3"/><rect x="20" y="14" width="24" height="36" fill="#be185d"/><circle cx="39" cy="32" r="3" fill="#fde047"/></svg>'
+    },
+    {
+      id: 'blank_check', rarity: 'mythic', name: '強制徵收令・空白支票', type: '資產掠奪', target: 'self',
+      desc: '【🔴神話・背包即時觸發】踩到對手任意等級地產（含 Lv.3 滿級奇觀）時選用：免付過路費，直接以「地皮原價（不含蓋房費）」連地帶房全數買斷！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#991b1b" stroke="#fde047" stroke-width="3"/><text x="32" y="38" text-anchor="middle" font-size="16" font-weight="900" fill="#fef08a">空白支票</text></svg>'
+    },
+    {
+      id: 'black_card', rarity: 'mythic', name: '財富轉移黑卡', type: '借刀殺人', target: 'self',
+      desc: '【🔴神話・背包即時觸發】踩到對手地產需付過路費時選用：指定場上另一名存活玩家替你全額買單（2人局改為免單＋地主反繳50%進聚富第）！',
+      svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#0f172a" stroke="#ef4444" stroke-width="3"/><rect x="8" y="24" width="48" height="6" fill="#ef4444"/><text x="32" y="42" text-anchor="middle" font-size="11" font-weight="900" fill="#fde047">BLACK CARD</text></svg>'
+    },
+    {
+      id: 'time_hourglass', rarity: 'mythic', name: '逆轉時光沙漏', type: '時光讀檔', target: 'self',
+      desc: '【🔴神話・隨時／破產自動彈出】將你的位置、現金與手牌完整恢復至「上回合開始時」狀態滿血復活（其他玩家不變，消耗後自動移除防無限複製）！',
+      svg: '<svg viewBox="0 0 64 64"><polygon points="16,10 48,10 34,32 48,54 16,54 30,32" fill="#dc2626" stroke="#fde047" stroke-width="3"/><circle cx="32" cy="32" r="4" fill="#fef08a"/></svg>'
+    },
+    {
+      id: 'golden_plot', rarity: 'mythic', name: '地價暴漲券・黃金地段', type: '霸權奇觀', target: 'self',
+      desc: '【🔴神話】永久標記你名下 1 塊主圈地產為「🌟黃金地段」，基礎過路費永久 ×3 倍（再疊加建築倍率！每人限 1 塊，不可疊加租金翻倍券）！',
+      svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#b91c1c" stroke="#fde047" stroke-width="4"/><text x="32" y="40" text-anchor="middle" font-size="22" font-weight="900" fill="#fef08a">×3</text></svg>'
     }
   ];
 
@@ -400,7 +426,11 @@ window.GAME_DATA = (function () {
     { id: 34, rarity: 'epic', icon: '🎰', name: '地下德州撲克', desc: '賭桌開局！可自由下注 $1,000 / $2,500 / $4,000（或放棄）：55% 機率直接 ×2 倍帶走，45% 籌碼全進聚富第！' },
     { id: 35, rarity: 'rare', icon: '🎲', name: '莊家比大小', desc: '可下注 $1,500 或 $3,000 現場擲單骰：4–5 點贏 ×2 倍、6 點暴擊 ×3 倍＋送 1 道具、1–3 點籌碼沒收！' },
     { id: 36, rarity: 'legendary', icon: '📈', name: '幣圈高倍合約', desc: '可投入 $2,000 或 $4,000 開槓桿：35% 暴漲 ×3 倍、25% 小賺 ×1.5 倍、40% 爆倉歸零進聚富第！' },
-    { id: 37, rarity: 'rare', icon: '🎡', name: '皇家幸運輪盤', desc: '可花 $2,000 轉一次輪盤：40% 抱走 $5,000、30% 保底拿回 $2,500、30% 血本無歸！' }
+    { id: 37, rarity: 'rare', icon: '🎡', name: '皇家幸運輪盤', desc: '可花 $2,000 轉一次輪盤：40% 抱走 $5,000、30% 保底拿回 $2,500、30% 血本無歸！' },
+    { id: 38, rarity: 'mythic', icon: '☢️', name: '小男孩', desc: '【🔴神話】指定地圖上任一條已有建築的同色系街道（最多鎖定等級最高的 3 塊主圈地產），將該街道所有建築瞬間夷為 Lv.0 空地（無建築則領 $3,000）！' },
+    { id: 39, rarity: 'mythic', icon: '⏱️', name: '時間暫停懷錶', desc: '【🔴神話】本回合結算完畢後，抽卡者立刻獲得 1 個完整的額外回合（重置單回合豹子上限，且兩段行動間不重複扣神明與護盾）！' },
+    { id: 40, rarity: 'mythic', icon: '🧊', name: '資產凍結令', desc: '【🔴神話】指定 1 名對手進入「資產凍結」2 回合：期間無法收租、無法買地、無法蓋房，但踩別人地照常付錢（茶哩盾可縮短為 1 回合）！' },
+    { id: 41, rarity: 'mythic', icon: '🧧', name: '請神符・天界降臨', desc: '【🔴神話】二選一：任選 1 位正面神明附身自己 3 回合（驅散惡神）；或隨機降下惡神（窮神／衰神）到場上最多 2 位對手身上！' }
   ];
 
   const ROLES = [
@@ -448,8 +478,19 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 16, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v8.0.0';
+  const APP_VERSION = 'v8.1.0';
   const CHANGELOG = [
+    {
+      version: 'v8.1.0',
+      date: '2026-12-10',
+      title: 'v8.1 神話級（🔴 1% 終極稀有）雙軌登場：5 大神話道具 ＋ 4 大神話事件（含「☢️ 小男孩」）・圖鑑與偵錯同步升級',
+      items: [
+        '🔴 新增【神話級（Mythic）】紅金階級，嚴格鎖定雙池總機率各 1.00%：道具池 5 張神話道具（單張 0.20%）、事件池 4 張神話事件（單張 0.25%），不因一般池增減而稀釋！',
+        '🎒 5 大神話級道具：【🚪任意門・時空躍遷（主圈任意傳送）】、【🧾強制徵收令・空白支票（踩敵地免租原價連房買斷）】、【💳財富轉移黑卡（指定對手替你付全額過路費）】、【⏳逆轉時光沙漏（破產瞬間滿血讀檔復活）】、【🌟地價暴漲券・黃金地段（基礎過路費永久 ×3 倍）】！',
+        '🎴 4 大神話級事件（#38–#41）：【☢️小男孩（指定同色街道最多3棟夷為平地）】、【⏱️時間暫停懷錶（額外完整回合＋重置豹子）】、【🧊資產凍結令（指定對手2回合禁收租買地蓋房）】、【🧧請神符・天界降臨（自選吉神上身／隨機降雙惡神給2位對手）】！',
+        '📖 完整圖鑑與開發者偵錯同步更新：圖鑑新增「🔴 神話」篩選按鈕與精準 1.00% 機率顯示，開發者體檢新增神話機率與黃金地段／資產凍結實測！'
+      ]
+    },
     {
       version: 'v8.0.0',
       date: '2026-12-09',
