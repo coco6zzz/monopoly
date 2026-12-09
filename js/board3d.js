@@ -3018,6 +3018,20 @@ window.Board3D = (function () {
     }
   }
 
+  function updateVaultCounter(vaultVal) {
+    if (!vaultCounterSprite) return;
+    const vaultStr = typeof vaultVal === 'number' ? ('$' + Math.round(vaultVal).toLocaleString()) : String(vaultVal || '$1,000');
+    const vTxt = `💰 當前獎池：${vaultStr}`;
+    if (vTxt !== lastVaultText) {
+      lastVaultText = vTxt;
+      const oldV = vaultCounterSprite.material.map;
+      const spV = makeTextSprite(vTxt, '#ffe58f', '#b8251e');
+      vaultCounterSprite.material.map = spV.material.map;
+      vaultCounterSprite.material.needsUpdate = true;
+      if (oldV) oldV.dispose();
+    }
+  }
+
   // 3D 實體三角錐路障
 
   // 3D 實體「🍌 滑溜香蕉皮」陷阱模型
@@ -5196,7 +5210,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile,
-    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
+    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera

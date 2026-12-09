@@ -54,20 +54,20 @@ window.GAME_DATA = (function () {
     { id: 10, type: 'prop', name: '南工街・秘密基地', group: 'nangong', price: 1400, icon: '🏮', desc: '只有內行人才知道的神秘據點。' },
     { id: 11, type: 'prop', name: '南工街・霸主總部', group: 'nangong', price: 1600, icon: '👑', desc: '稱霸南工街的終極門票。' },
     { id: 12, type: 'portal', name: '轉生大卡車', group: 'portal', price: 2000, icon: '🚚', desc: '異世界唯一指定特快車。' },
-    { id: 13, type: 'prop', name: '已讀不回百慕達', group: 'orange', price: 1800, icon: '💬', desc: '訊息傳進去就再也沒出來過。' },
+    { id: 13, type: 'supply', name: '百慕達道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' },
     { id: 14, type: 'event', name: '機會（迷因爆發）', group: 'special', price: 0, icon: '❗', desc: '抽取一張機會事件卡。' },
     { id: 15, type: 'prop', name: '流量密碼交易所', group: 'orange', price: 2000, icon: '📈', desc: '只要夠荒謬，就能變現。' },
-    { id: 16, type: 'vault', name: '✨ 聚富第', group: 'special', price: 0, icon: '🏯', desc: '超級獎勵區：抱走累積金庫＋財神附體二選一！' },
+    { id: 16, type: 'vault', name: '✨ 聚富第', group: 'special', price: 0, icon: '🏯', desc: '超級獎勵區：啟動黃金轉盤帶走 20%–60% 累積金庫（餘額自動補底 $1,000）＋隨機道具 1 個！' },
     { id: 17, type: 'prop', name: '史萊姆牧場', group: 'red', price: 2200, icon: '💧', desc: '合法壓榨最低階魔物的血汗工廠。' },
     { id: 18, type: 'prop', name: '魔王城收租處', group: 'red', price: 2200, icon: '🏰', desc: '勇者打完魔王後，發現房貸還是要繳。' },
-    { id: 19, type: 'prop', name: '勇者欠債酒館', group: 'red', price: 2400, icon: '🍺', desc: '專門收購勇者打怪掉的破銅爛鐵。' },
+    { id: 19, type: 'event', name: '酒館命運賭桌', group: 'special', price: 0, icon: '🎴', desc: '100% 觸發命運或高回報賭博事件卡！' },
     { id: 20, type: 'portal', name: '故障的任意門', group: 'portal', price: 2000, icon: '🚪', desc: '90% 準確，偶爾會把你送到浴室。' },
     { id: 21, type: 'prop', name: '賽博算命攤', group: 'yellow', price: 2600, icon: '🔮', desc: '用 AI 算紫微斗數，不準退幣。' },
     { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 800, pct: 0.10, icon: '💸', desc: '繳交 $800 或現金 10%（上限 $1,200，70% 進聚富第）。' },
     { id: 23, type: 'event', name: '奇遇命運轉盤', group: 'special', price: 0, icon: '🎴', desc: '抽取一張命運或高回報賭博事件卡！' },
     { id: 24, type: 'gotojail', name: '強制加班', group: 'special', price: 0, icon: '🚨', desc: '不經過起點、不領薪水，直接送進小黑屋！' },
     { id: 25, type: 'prop', name: '韭菜收割農場', group: 'green', price: 3000, icon: '🌱', desc: '春風吹又生，自動化收割中。' },
-    { id: 26, type: 'prop', name: '元宇宙空氣屋', group: 'green', price: 3200, icon: '☁️', desc: '雖然看不見也摸不到，但賣超貴。' },
+    { id: 26, type: 'supply', name: '元宇宙道具空投站', group: 'special', price: 0, icon: '🛍️', desc: '免費隨機獲得 1 個策略道具！' },
     { id: 27, type: 'event', name: '機會（全服事件）', group: 'special', price: 0, icon: '🎲', desc: '抽取一張影響全場的瘋狂事件卡。' },
     { id: 28, type: 'portal', name: '星際高鐵', group: 'portal', price: 2000, icon: '🚀', desc: '跨星系通勤，絕不誤點。' },
     { id: 29, type: 'prop', name: '外星人停機坪', group: 'blue', price: 3500, icon: '🛸', desc: '幽浮違停拖吊費極高。' },
@@ -164,13 +164,15 @@ window.GAME_DATA = (function () {
       ...base.slice(0, 4),
       { type: 'event', name: '命運轉折點', group: 'special', price: 0, icon: '🎴', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
       ...base.slice(4, 8),
-      ...EXTRA_26_PROPS.slice(0, 6)
+      ...EXTRA_26_PROPS.slice(0, 5),
+      { type: 'supply', name: '早市道具雜貨鋪', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' }
     ];
     const seg1 = [
       ...base.slice(8, 12),
       { type: 'supply', name: '南工街道具屋', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' },
       ...base.slice(12, 16),
-      ...EXTRA_26_PROPS.slice(7, 13)
+      ...EXTRA_26_PROPS.slice(7, 12),
+      { type: 'event', name: '街頭奇遇命運站', group: 'special', price: 0, icon: '🎴', desc: '100% 觸發命運或賭博事件卡！' }
     ];
     const seg2 = [
       ...base.slice(16, 20),
@@ -243,7 +245,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'roadblock', rarity: 'rare', name: '三角錐路障', type: '地圖陷阱', target: 'self',
-      desc: '經典神技！在前方 1–8 格任選一格擺放 3D 路障，下一個經過的玩家會強制停在該格！',
+      desc: '經典神技！在前方 1–8 格任選一格擺放 3D 路障，下一個經過的對手會強制停在該格（不會攔停自己）！',
       svg: '<svg viewBox="0 0 64 64"><polygon points="32,8 52,54 12,54" fill="#ff7626" stroke="#2d3436" stroke-width="3"/><rect x="18" y="30" width="28" height="8" fill="#ffffff"/><rect x="8" y="52" width="48" height="6" rx="2" fill="#2d3436"/></svg>'
     },
     {
@@ -288,7 +290,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'free_pass', rarity: 'rare', name: '免費通行證', type: '防禦反制', target: 'self',
-      desc: '留在背包或預先啟用皆可！下次踩到對手地產時自動亮證免付過路費！',
+      desc: '留在背包或預先啟用皆可！踩到對手地產需付過路費時，可當下自由選擇是否亮證免單！',
       svg: '<svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="6" fill="#10b981" stroke="#064e3b" stroke-width="3"/><path d="M22 32 L29 39 L43 24" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     },
     {
@@ -348,7 +350,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'death_shield', rarity: 'rare', name: '免死金牌', type: '防禦反制', target: 'self',
-      desc: '留在背包或預先啟用皆可！遇到扣錢重罰事件或被送進小黑屋／教務處時自動觸發抵擋！',
+      desc: '留在背包或預先啟用皆可！遇到過路費、扣稅格、負面事件、地雷或進小黑屋／教務處時，皆可當下自由選擇是否消耗抵擋！',
       svg: '<svg viewBox="0 0 64 64"><path d="M32 8 L52 16 V34 C52 46 42 54 32 58 C22 54 12 46 12 34 V16 Z" fill="#fbbf24" stroke="#92400e" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="20" font-weight="900" fill="#78350f">免</text></svg>'
     },
     {
@@ -478,8 +480,57 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 16, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v8.1.0';
+  const APP_VERSION = 'v8.1.5';
   const CHANGELOG = [
+    {
+      version: 'v8.1.5',
+      date: '2026-12-10',
+      title: 'v8.1.5 防禦道具全面改為「自選是否使用」＋緊急修復免死金牌無限遞迴與賭神護符扣除 Bug',
+      items: [
+        '🛡️ 【免死金牌】與【免費通行證】全面改為互動自選：無論遇到「支付過路費、扣稅格、負面扣錢事件、地獄烈焰、實體地雷、英文補考答錯、進小黑屋或教務處」，只要身上有防禦道具皆會彈出視窗，讓你自由決定要消耗抵擋還是保留省下來！',
+        '🚨 緊急修復底層致命 Bug：修復 consumeDeathShield() 先前發生的無限遞迴（造成觸發免死金牌時堆疊溢位當機）以及 consumeGambleCharm() 未正確移除背包護符的問題！'
+      ]
+    },
+    {
+      version: 'v8.1.4',
+      date: '2026-12-10',
+      title: 'v8.1.4 戰報系統全面完善：精準紀錄每回合落點、具體觸發內容與最終結果（上限擴充至 120 筆）',
+      items: [
+        '📜 戰報紀錄全面補完：每次移動結束自動寫入具體落點（地塊編號、名稱、空地或地主與建築等級），連「放棄買地／暫不蓋房／巡視滿級自家地」都會清楚記錄，不再出現擲完骰子卻不知道停在哪裡的空白！',
+        '🎴 補齊全事件具體結果戰報：所有命運事件卡觸發後，戰報皆會明確列出「抽中哪張事件 → 實際加減多少金額、誰跟誰互換、誰進小黑屋／教務處、獲得什麼護盾或道具」！',
+        '🗂️ 戰報保存上限擴充：由 40 筆大幅擴充至 120 筆，方便隨時回顧整局關鍵轉折！'
+      ]
+    },
+    {
+      version: 'v8.1.3',
+      date: '2026-12-10',
+      title: 'v8.1.3 緊急修復「聚富第」與「聚富第抽水機」觸發當機 Bug（補齊 3D 金庫更新函式與轉盤防呆）',
+      items: [
+        '🏯 抓出並徹底修復聚富第觸發卡死 Bug：補齊並匯出 Board3D.updateVaultCounter()，解決踩中【聚富第】黃金轉盤或使用【🧲 聚富第抽水機】時因呼叫未定義函式導致結算中斷卡死的致命錯誤！',
+        '🎡 強化聚富第黃金轉盤防呆：點擊轉動後立即鎖定按鈕防誤觸、加入對局 Session 校驗，並同步更新聚富第地塊說明文字！'
+      ]
+    },
+    {
+      version: 'v8.1.2',
+      date: '2026-12-10',
+      title: 'v8.1.2 緊急修復蛋黃區增益結算與租期倒數錯位 Bug（不再綁在房市泡沫事件上！）',
+      items: [
+        '👑 抓出並徹底修復蛋黃區核心 Bug：先前蛋黃增益房的「每回合增益發放（股息／道具研發／利息）與租期倒數到期歸還」誤植在事件 #7（房市泡沫）內，導致正常回合結束時租期完全不會倒數、股息與道具也不會發放！現已正式移回 endTurn() 每回合結算！',
+        '⏱️ 補上「當回合剛租用保護（justLeased）」：租用 3 回合或 5 回合時，當回合結束不會立刻先被扣掉 1 回合，實打實享有完整 3／5 回合增益！',
+        '🛡️ 補上蛋黃區格位防卡死保護：即使在開發者模式瞬移到蛋黃內圈地塊，也會安全提示並正常結束回合，絕不卡死！'
+      ]
+    },
+    {
+      version: 'v8.1.1',
+      date: '2026-12-10',
+      title: 'v8.1.1 全面修復小黑屋／教務處完整結算・事件格100%觸發・道具格即時刷新・全地圖增設事件與道具格・三角錐不攔自己',
+      items: [
+        '⛓️🏫 徹底修復「小黑屋」與「教務處」結算 Bug：進入教務處等待結束回合期間鎖定操作防誤觸並即時同步 3D 位置；小黑屋剩餘回合歸零時立即釋放並同步雲端，不再卡狀態或漏結算！',
+        '🎴🎁 修復事件格與道具格體驗：事件格改為「100% 必定觸發事件卡」（移除 15% 風平浪靜空過）；踩中道具補給格立即刷新背包 HUD 並清楚提示獲得（或替換）的道具名稱！',
+        '🗺️ 實質大幅增加 32／40／60 格地圖的「事件格」與「道具補給格」密度：32 格增至 5 事件＋3 補給站、40 格增至 6 事件＋4 補給站、60 格增至 9 事件＋7 補給站！',
+        '🚧 改善【三角錐路障】：記錄擺放者身分，自己經過自己擺放的三角錐路障時將安全通行，不會對自己觸發攔停懲罰！'
+      ]
+    },
     {
       version: 'v8.1.0',
       date: '2026-12-10',

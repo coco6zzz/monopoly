@@ -70,7 +70,7 @@ window.ITEM_ENGINE = (function () {
                   onClick: () => {
                     consume();
                     if (it.id === 'roadblock') {
-                      state.roadblocks[tid] = true;
+                      state.roadblocks[tid] = { ownerId: p.id };
                       Board3D.setRoadblock(tid, true);
                       addLog(`🚧 ${p.name} 在 ${state.tiles[tid].name} 擺下了 3D 三角錐路障！`);
                     } else {
