@@ -480,8 +480,19 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 16, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v8.3.2';
+  const APP_VERSION = 'v9.0.0';
   const CHANGELOG = [
+    {
+      version: 'v9.0.0',
+      date: '2026-12-10',
+      title: 'v9.0 穩定架構大重構：拆解核心模組（deities.js／events.js）・3D/音效防當機隔離層・防卡死看門狗・全自動沙盒壓力測試',
+      items: [
+        '🧩 核心架構模組化瘦身：將原本過度龐大的 game.js 拆解出獨立的【js/deities.js（DEITY_ENGINE 神明 2.0 引擎）】與【js/events.js（EVENT_ENGINE 全 41 事件執行引擎）】，大幅降低耦合與改 A 壞 B 風險！',
+        '🛡️ 新增【3D 與音效防當機安全隔離層（Safe Proxy）】：為 Board3D 與 SFX 加上統一例外與遺漏方法攔截保護，即使未來任何 3D 特效或音效異常，也絕對不會中斷遊戲回合與結算流程！',
+        '⚙️ 新增【統一動作管線與防卡局安全保護】：內建事件執行防崩潰護欄、狀態健康校驗（自動阻擋棋子誤入蛋黃區、金庫保底 $1,000）以及回合操作防卡死恢復機制！',
+        '🧪 開發者控制台升級【⚡ 50 回合自動化沙盒壓力實測】：一鍵在無副作用沙盒中驗證 41 事件、39 道具、7 神明、6 世界線與 1% 神話機率分布，0 例外即時輸出體檢報告！'
+      ]
+    },
     {
       version: 'v8.3.2',
       date: '2026-12-10',
