@@ -439,13 +439,27 @@ window.GAME_DATA = (function () {
   ];
 
   const DEITIES = [
-    { id: 'wealth',  rarity: 'legendary', weight: 15, name: '財神', icon: '🧧', color: '#ffd700', desc: '嚴格落點附身 3 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
-    { id: 'poor',    rarity: 'common',    weight: 50, name: '窮神', icon: '💀', color: '#7f8c8d', desc: '嚴格落點附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' },
-    { id: 'unlucky', rarity: 'rare',      weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '嚴格落點附身 3 回合：每回合結束遭雷劈扣 $500 進聚富第（豹子連發不重複扣錢）！' }
+    { id: 'wealth',  rarity: 'legendary', weight: 10, turns: 3, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 3 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
+    { id: 'fortune', rarity: 'epic',      weight: 14, turns: 3, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 3 回合：每回合結束自動獲贈 1 個隨機道具（背包滿 4 格改領 +$800）！' },
+    { id: 'gambler', rarity: 'epic',      weight: 14, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：賭博事件獲勝額外 +$1,000、蛋黃 VIP 入場率 95%、聚富第轉盤保底 40% 起！' },
+    { id: 'luban',   rarity: 'rare',      weight: 18, turns: 3, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 3 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
+    { id: 'thunder', rarity: 'rare',      weight: 12, turns: 2, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 2 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（每回合繳 $200 香油錢）！' },
+    { id: 'unlucky', rarity: 'rare',      weight: 16, turns: 3, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 3 回合：每回合結束遭雷劈扣 $500 進聚富第，且買地／蓋房費用 +15%！' },
+    { id: 'poor',    rarity: 'common',    weight: 16, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v7.9.0';
+  const APP_VERSION = 'v8.0.0';
   const CHANGELOG = [
+    {
+      version: 'v8.0.0',
+      date: '2026-12-09',
+      title: 'v8.0 神明系統 2.0 全面大改版：擴充至 7 位特色神明・場上上限與同種唯一・安全白名單生成・4 大回合自動雲遊刷新',
+      items: [
+        '🧧 擴充至 7 位特色神明（68% 正面戰術神 / 32% 惡神）：新增【🍀 福神（每回合送道具）】、【🎰 賭神（賭博+$1,000／蛋黃95%／轉盤保底40%）】、【🏗️ 魯班神（蓋房半價＋買地免費送Lv.1）】、【⚡ 戰神雷公（付租減半＋50%落雷拆對方1級房）】，並強化【🌧️ 衰神（買地/蓋房+15%）】！',
+        '⚖️ 徹底完善場上數量上限與單人護駕規則：60 格地圖場上最多同時存在 3 位神明（32/40 格最多 2 位）且「絕不重複同種」；每人限附身 1 位——吉神可驅散惡神、吉神在身可自動彈開惡神、雙吉神相遇可自由選擇替換或保留！',
+        '📍 安全生成白名單＋4 大回合自動「雲遊刷新」：神明禁止生在起點、小黑屋、聚富第、天堂／地獄門、蛋黃 VIP 閘口、陷阱格或玩家腳下，且彼此間距 ≥ 6 格；若 4 大回合沒人踩到將自動雲遊離去並於新位置刷新出其他神明！'
+      ]
+    },
     {
       version: 'v7.9.0',
       date: '2026-12-09',

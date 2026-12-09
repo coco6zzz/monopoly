@@ -429,7 +429,7 @@ window.Game = (function () {
           <select id="dev-deity-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">
             ${GAME_DATA.DEITIES.map(d => `<option value="${d.id}">${d.icon} ${d.name}</option>`).join('')}
           </select>
-          <button class="btn btn-xs btn-gold" id="dev-give-deity">🧧 強制附身</button>
+          <button class="btn btn-xs btn-gold" id="dev-give-deity">🧧 強制附身</button><button class="btn btn-xs btn-outline" id="dev-refresh-deities">🔄 刷新神明</button>
         </div>
         <div class="inline-row" style="gap:6px;">
           <select id="dev-prime-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">
@@ -539,6 +539,15 @@ window.Game = (function () {
       };
     }
 
+    if ($('dev-refresh-deities')) {
+      $('dev-refresh-deities').onclick = () => {
+        state.deities = initDeitiesForMap(state.tiles, state.opts.boardSize, state.players);
+        Board3D.syncDeities(state.deities, state.players);
+        syncCloud();
+        Board3D.showBanner(`🧧 已依安全白名單重新刷新全場 ${state.deities.length} 位不重複神明！`);
+      };
+    }
+
     if ($('dev-lease-prime')) {
       $('dev-lease-prime').onclick = () => {
         const t = getTarget();
@@ -611,11 +620,14 @@ window.Game = (function () {
         }
         addChk(capOk && primeNoUpgOk, 'Lv.3 建築硬上限 & 蛋黃房禁升實測', `沙盒嘗試將 Lv.3 升第 4 級已攔截 (${capOk ? '通過' : '失敗'})；蛋黃增益房禁止升級 (${primeNoUpgOk ? '通過' : '失敗'})`);
 
-        // 4. 神明 3 位 + 機率總和 100% + 世界線 6 條
-        const dCnt = (state.deities || []).length;
+        // 4. 神明系統 2.0（7 位神明庫、權重總和 100%、場上上限與同種唯一）+ 世界線 6 條
+        const dPoolCnt = GAME_DATA.DEITIES.length;
+        const dBoardCnt = (state.deities || []).length;
+        const dMax = getMaxDeitiesOnBoard();
+        const dUnique = new Set((state.deities || []).map(d => d.type)).size === dBoardCnt;
         const dW = GAME_DATA.DEITIES.reduce((s, d) => s + (d.weight || 0), 0);
         const wlCnt = GAME_DATA.WORLDLINES.length;
-        addChk(dCnt === 3 && dW === 100 && wlCnt === 6, `神明 (${dCnt}/3) 與世界線 (${wlCnt}/6)`, `神明權重總和 ${dW}%（財神15%/衰神35%/窮神50%）；世界線含 5 特殊世界線洗牌袋與逆行限單骰防刷薪`);
+        addChk(dPoolCnt === 7 && dBoardCnt === dMax && dUnique && dW === 100 && wlCnt === 6, `神明 2.0 (${dPoolCnt}種・場上${dBoardCnt}/${dMax}位) & 世界線 (${wlCnt}/6)`, `權重總和 ${dW}%、同種唯一 (${dUnique ? '通過' : '異常'})、4 回合自動雲遊刷新與安全白名單已啟用`);
 
         // 5. 蛋黃增益房 10 棟 + 天堂／地獄必進入口 2 處
         const pCnt = state.tiles.filter(t => t.type === 'prime_buff').length;
@@ -1110,6 +1122,9 @@ window.Game = (function () {
     if (state.worldline === 'build_boom') cost = Math.round(cost * 0.7);
     const curP = state && state.players ? state.players[state.turnIndex] : null;
     if (curP && hasPrimeBuff(curP.id, 'build_disc')) cost = Math.round(cost * 0.75);
+    const curD = curP ? getPlayerDeity(curP.id) : null;
+    if (curD && curD.type === 'luban') cost = Math.round(cost * 0.5);
+    else if (curD && curD.type === 'unlucky') cost = Math.round(cost * 1.15);
     return cost;
   }
 
@@ -1460,11 +1475,7 @@ window.Game = (function () {
       droppedBananas: {}, // { tileId: true }
       roadblocks: {},    // { tileId: true }
       landmines: {},     // { tileId: true }
-      deities: [
-        { type: 'wealth',  tileId: Math.floor(boardSize * 0.22), ownerId: null, turns: 0, spreadCount: 0 },
-        { type: 'poor',    tileId: Math.floor(boardSize * 0.56), ownerId: null, turns: 0, spreadCount: 0 },
-        { type: 'unlucky', tileId: Math.floor(boardSize * 0.81), ownerId: null, turns: 0, spreadCount: 0 }
-      ],
+      deities: initDeitiesForMap(baseMap, boardSize, players),
       vault: 1000,
       round: 1,
       turnIndex: 0,
@@ -1965,6 +1976,105 @@ window.Game = (function () {
   function getPlayerDeity(playerId) {
     if (!state || !Array.isArray(state.deities)) return null;
     return state.deities.find(d => d.ownerId === playerId && d.turns > 0) || null;
+  }
+
+  // 🧧 神明系統 2.0 核心引擎：上限控制、同種唯一、安全白名單、4 大回合自動雲遊刷新
+  function isBadDeity(type) {
+    const def = GAME_DATA.DEITIES.find(x => x.id === type);
+    return Boolean(def && def.isBad);
+  }
+
+  function getMaxDeitiesOnBoard(boardSizeOverride = null) {
+    const sz = boardSizeOverride || (state && state.opts && state.opts.boardSize) || 32;
+    return sz >= 60 ? 3 : 2;
+  }
+
+  function pickSafeDeityTile(tilesList, existingDeities = [], playersList = []) {
+    const mainTiles = tilesList.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell');
+    const mainN = mainTiles.length || 32;
+    const occupiedDeityIds = existingDeities.filter(d => d && d.ownerId == null && d.tileId != null).map(d => d.tileId);
+    const playerPosSet = new Set((playersList || []).filter(pl => !pl.bankrupt).map(pl => pl.pos));
+    const forbiddenTypes = new Set(['go', 'jail', 'gotojail', 'vault']);
+
+    const isSafe = (t, minDist) => {
+      if (!t || t.id === 0) return false;
+      if (forbiddenTypes.has(t.type)) return false;
+      if (t.realmPortal || t.primePortal) return false;
+      if (playerPosSet.has(t.id)) return false;
+      if (state && ((state.landmines && state.landmines[t.id]) || (state.roadblocks && state.roadblocks[t.id]))) return false;
+      for (const oid of occupiedDeityIds) {
+        const diff = Math.abs(t.id - oid);
+        const circDist = Math.min(diff, mainN - diff);
+        if (circDist < minDist) return false;
+      }
+      return true;
+    };
+
+    let candidates = mainTiles.filter(t => isSafe(t, 6));
+    if (candidates.length === 0) candidates = mainTiles.filter(t => isSafe(t, 3));
+    if (candidates.length === 0) candidates = mainTiles.filter(t => t.id !== 0 && !forbiddenTypes.has(t.type));
+    if (candidates.length === 0) return 1;
+    return candidates[Math.floor(Math.random() * candidates.length)].id;
+  }
+
+  function spawnUniqueDeity(tilesList, existingDeities = [], playersList = [], forceMode = null) {
+    const usedTypes = new Set(existingDeities.map(d => d.type));
+    let pool = GAME_DATA.DEITIES.filter(d => !usedTypes.has(d.id));
+    if (forceMode === 'good') {
+      const gPool = pool.filter(d => !d.isBad);
+      if (gPool.length > 0) pool = gPool;
+    } else if (forceMode === 'bad') {
+      const bPool = pool.filter(d => d.isBad);
+      if (bPool.length > 0) pool = bPool;
+    }
+    if (pool.length === 0) pool = GAME_DATA.DEITIES;
+    const picked = pickWeighted(pool) || pool[0];
+    const tileId = pickSafeDeityTile(tilesList, existingDeities, playersList);
+    return { type: picked.id, tileId, ownerId: null, turns: 0, ttl: 4, spreadCount: 0 };
+  }
+
+  function initDeitiesForMap(tilesList, boardSize, playersList = []) {
+    const maxCnt = getMaxDeitiesOnBoard(boardSize);
+    const list = [];
+    // 保底至少 1 位正面神明 ＋ 1 位惡神
+    list.push(spawnUniqueDeity(tilesList, list, playersList, 'good'));
+    if (maxCnt >= 2) list.push(spawnUniqueDeity(tilesList, list, playersList, 'bad'));
+    while (list.length < maxCnt) {
+      list.push(spawnUniqueDeity(tilesList, list, playersList, null));
+    }
+    return list;
+  }
+
+  function refreshIdleDeitiesOnNewRound() {
+    if (!state || !Array.isArray(state.deities)) return;
+    const maxCnt = getMaxDeitiesOnBoard();
+    let anyRefreshed = false;
+
+    for (let i = 0; i < state.deities.length; i++) {
+      const d = state.deities[i];
+      if (d.ownerId == null) {
+        if (d.ttl == null) d.ttl = 4;
+        d.ttl--;
+        if (d.ttl <= 0) {
+          const oldDef = GAME_DATA.DEITIES.find(x => x.id === d.type);
+          const others = state.deities.filter((_, idx) => idx !== i);
+          const fresh = spawnUniqueDeity(state.tiles, others, state.players, null);
+          state.deities[i] = fresh;
+          const newDef = GAME_DATA.DEITIES.find(x => x.id === fresh.type);
+          const tName = state.tiles[fresh.tileId] ? state.tiles[fresh.tileId].name : `#${fresh.tileId}`;
+          addLog(`✨ 【${oldDef ? oldDef.name : '神明'}】閒置 4 回合雲遊離去，【${newDef ? newDef.icon + newDef.name : '新神明'}】降臨於【${tName}】！`);
+          anyRefreshed = true;
+        }
+      }
+    }
+
+    // 補齊場上神明上限（確保不超過上限且不低於上限）
+    while (state.deities.length > maxCnt) state.deities.pop();
+    while (state.deities.length < maxCnt) {
+      state.deities.push(spawnUniqueDeity(state.tiles, state.deities, state.players, null));
+      anyRefreshed = true;
+    }
+    if (anyRefreshed) Board3D.syncDeities(state.deities, state.players);
   }
 
   // ⚔️ 高額過路費「跟他拚了！」多元動態對決（隨機：硬幣翻轉 / 系統比大小 / 極速猜拳）
@@ -2643,7 +2753,9 @@ window.Game = (function () {
     ];
     const pickSlice = (forceMax = false) => {
       if (forceMax) return slices[0];
-      let r = Math.random() * 100;
+      const gD = getPlayerDeity(p.id);
+      const isGamblerGod = Boolean(gD && gD.type === 'gambler');
+      let r = Math.random() * (isGamblerGod ? 50 : 100);
       for (const sl of slices) { r -= sl.weight; if (r <= 0) return sl; }
       return slices[3];
     };
@@ -2726,26 +2838,67 @@ window.Game = (function () {
     if (!state || state.finished) return;
     const tile = state.tiles[p.pos];
 
-    // 1. 嚴格落點觸發：3D 漫遊神明附身（必須最終落點停在神明格才觸發！）
-    if (Array.isArray(state.deities)) {
-      state.deities.forEach(d => {
-        if (d.ownerId == null && d.tileId === p.pos) {
-          if ((d.type === 'poor' || d.type === 'unlucky') && (p.deityImmuneTurns || 0) > 0) return;
-          d.ownerId = p.id;
-          d.tileId = null;
-          d.turns = 3;
-          d.spreadCount = 0;
-          const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
-          if (def) {
+    // 1. 嚴格落點觸發：3D 漫遊神明附身（每人限 1 位：吉神驅散惡神／吉神護駕彈開惡神／雙吉神自選替換！）
+    if (Array.isArray(state.deities) && !p._deityCheckedThisLand) {
+      const hitIdx = state.deities.findIndex(d => d.ownerId == null && d.tileId === p.pos);
+      if (hitIdx !== -1) {
+        const d = state.deities[hitIdx];
+        const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
+        const newIsBad = isBadDeity(d.type);
+        const curDeity = getPlayerDeity(p.id);
+
+        if (newIsBad && (p.deityImmuneTurns || 0) > 0) {
+          addLog(`🛡️ ${p.name} 處於壞神免疫期，免疫了【${def ? def.name : '惡神'}】附身！`);
+        } else if (curDeity && !isBadDeity(curDeity.type) && newIsBad) {
+          const curDef = GAME_DATA.DEITIES.find(x => x.id === curDeity.type);
+          SFX.fanfare();
+          pushBroadcast('🛡️', `${curDef ? curDef.icon + curDef.name : '吉神'}護駕！`, `成功為 ${p.name} 彈開了【${def ? def.name : '惡神'}】！`, 'gain');
+          addLog(`🛡️ ${p.name} 身上的 ${curDef ? curDef.name : '吉神'} 自動護駕，彈開了 ${def ? def.name : '惡神'}！`);
+        } else {
+          const attachNewDeity = () => {
+            if (curDeity) {
+              const oldIdx = state.deities.indexOf(curDeity);
+              if (oldIdx !== -1) {
+                const others = state.deities.filter((_, i) => i !== oldIdx);
+                state.deities[oldIdx] = spawnUniqueDeity(state.tiles, others, state.players, null);
+              }
+            }
+            d.ownerId = p.id;
+            d.tileId = null;
+            d.turns = (def && def.turns) ? def.turns : 3;
+            d.ttl = 4;
+            d.spreadCount = 0;
             SFX.fanfare();
-            Board3D.showBanner(`${def.icon} ${def.name}附身 ${p.name}！${def.desc}`);
-            pushBroadcast(def.icon, `${def.name}附身 ${p.name}！`, def.desc, d.type === 'wealth' ? 'gain' : 'loss');
-            addLog(`${def.icon} ${p.name} 精準踩中 ${def.name}，觸發 3 回合附身！`);
+            if (def) {
+              const dispelTxt = (curDeity && isBadDeity(curDeity.type)) ? '（並強制驅散了原本的惡神！）' : '';
+              Board3D.showBanner(`${def.icon} ${def.name}附身 ${p.name}！${dispelTxt}`);
+              pushBroadcast(def.icon, `${def.name}附身 ${p.name}！${dispelTxt}`, def.desc, def.isBad ? 'loss' : 'gain');
+              addLog(`${def.icon} ${p.name} 精準踩中 ${def.name}，觸發 ${d.turns} 回合附身！${dispelTxt}`);
+            }
+            Board3D.syncDeities(state.deities, state.players);
+          };
+
+          if (curDeity && !isBadDeity(curDeity.type) && !newIsBad && !p.isAI && !devBotEnabled) {
+            const curDef = GAME_DATA.DEITIES.find(x => x.id === curDeity.type);
+            p._deityCheckedThisLand = true;
+            openTimedModal(
+              `🧧 雙吉神相遇：是否替換神明？`,
+              `<p style="font-size:13.5px;">你目前身上已有 <strong>${curDef ? curDef.icon + curDef.name : '吉神'}</strong>（剩 ${curDeity.turns} 回合）。<br>剛踩中 <strong>${def ? def.icon + def.name : '新神明'}</strong>：${def ? def.desc : ''}</p>`,
+              [
+                { text: `✨ 換成 ${def ? def.icon + def.name : '新神明'}`, cls: 'btn-gold', onClick: () => { attachNewDeity(); resolveLanding(p); p._deityCheckedThisLand = false; } },
+                { text: `保留 ${curDef ? curDef.icon + curDef.name : '原神明'}`, cls: 'btn-outline', onClick: () => { resolveLanding(p); p._deityCheckedThisLand = false; } }
+              ],
+              20,
+              () => { resolveLanding(p); p._deityCheckedThisLand = false; }
+            );
+            return;
+          } else {
+            attachNewDeity();
           }
-          Board3D.syncDeities(state.deities, state.players);
         }
-      });
+      }
     }
+    p._deityCheckedThisLand = false;
 
     // 2. 天堂 / 地獄必進傳送門：落點即必定進入、隨機觸發外島 1 格，結算後自動返回原主圈格並結束回合！
     if (tile && tile.realmPortal && !p._justPortaled) {
@@ -2827,7 +2980,9 @@ window.Game = (function () {
         addToVault(fee, true);
         Board3D.spawnFloatingCash(p.id, -fee);
         if (useCharm) consumeGambleCharm(p);
-        const ok = useCharm || (Math.random() < 0.65);
+        const gDPrime = getPlayerDeity(p.id);
+        const primeRate = (gDPrime && gDPrime.type === 'gambler') ? 0.95 : 0.65;
+        const ok = useCharm || (Math.random() < primeRate);
         if (!ok) {
           SFX.alert();
           pushBroadcast('😅', `${p.name} 蛋黃區 VIP 抽籤落空！`, '門票 $300 已匯入聚富第，下回再試手氣！', 'loss', -fee);
@@ -3175,7 +3330,9 @@ window.Game = (function () {
       if (!bs || bs.owner == null) {
         const curDeity = getPlayerDeity(p.id);
         const hasWealthDisc = Boolean(curDeity && curDeity.type === 'wealth');
-        const buyPrice = hasWealthDisc ? Math.round(tile.price * 0.8) : tile.price;
+        const hasUnluckyTax = Boolean(curDeity && curDeity.type === 'unlucky');
+        const hasLubanFree = Boolean(curDeity && curDeity.type === 'luban');
+        const buyPrice = hasWealthDisc ? Math.round(tile.price * 0.8) : (hasUnluckyTax ? Math.round(tile.price * 1.15) : tile.price);
         if (p.isAI) {
           if (p.cash >= buyPrice + 800) {
             buyTile(p, tile.id, buyPrice);
@@ -3311,6 +3468,18 @@ window.Game = (function () {
       let rent = calcRent(tile.id);
       if (rent > 0 && hasPrimeBuff(p.id, 'rent_down')) rent = Math.round(rent * 0.75);
       if (rent > 0 && hasPrimeBuff(p.id, 'all_boost')) rent = Math.round(rent * 0.85);
+      const payerDeity = getPlayerDeity(p.id);
+      if (rent > 0 && payerDeity && payerDeity.type === 'thunder') {
+        rent = Math.round(rent * 0.5);
+        if (tile.type === 'prop' && (bs.level || 0) > 0 && Math.random() < 0.50) {
+          bs.level--;
+          Board3D.updateHouse(tile.id, bs.level, owner.color, true);
+          Board3D.refreshTile(tile.id, owner.color, customTileImages[tile.id] || null, owner.name, bs.level);
+          Board3D.shakeCamera(0.6, 0.25);
+          pushBroadcast('⚡', `戰神雷公落雷！${tile.name} 被劈降 1 級！`, `${p.name} 過路費減半並震毀對方 1 級建築！`, 'event');
+          addLog(`⚡ 戰神雷公發威！${p.name} 過路費減半，並落雷劈掉 ${owner.name} 的 ${tile.name} 1 級建築！`);
+        }
+      }
 
       // 免疫與反殺檢查
       if (rent > 0 && consumeItemOrBuff(p, 'freePassShield', 'free_pass')) {
@@ -3472,7 +3641,16 @@ window.Game = (function () {
     emitFx({ kind: 'special', fxType: 'buy', fromTile: tileId });
     addLog(`🏠 ${p.name} 以 ${fmt(cost)} 買下了 ${state.tiles[tileId].name}！`);
     Board3D.spawnFloatingCash(p.id, -cost);
-    pushBroadcast('🏠', `${p.name} 買下 ${state.tiles[tileId].name}`, '成為新地主！', 'loss', -cost);
+    const bDeity = getPlayerDeity(p.id);
+    if (bDeity && bDeity.type === 'luban' && state.tiles[tileId] && state.tiles[tileId].type === 'prop') {
+      state.boardState[tileId].level = 1;
+      Board3D.updateHouse(tileId, 1, p.color);
+      Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null, p.name, 1);
+      pushBroadcast('🏗️', `${p.name} 買下 ${state.tiles[tileId].name}（魯班神免費送 Lv.1！）`, '成為新地主並免費直上 Lv.1 商鋪！', 'gain', -cost);
+      addLog(`🏗️ 魯班神加持！${p.name} 買下 ${state.tiles[tileId].name} 免費直接獲得 Lv.1 建築！`);
+    } else {
+      pushBroadcast('🏠', `${p.name} 買下 ${state.tiles[tileId].name}`, '成為新地主！', 'loss', -cost);
+    }
     renderHUD();
     syncCloud();
   }
@@ -4094,7 +4272,7 @@ window.Game = (function () {
           if (useCharm) consumeGambleCharm(p);
           const win = useCharm || (Math.random() < 0.55);
           if (win) {
-            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
@@ -4129,7 +4307,7 @@ window.Game = (function () {
           if (useCharm) consumeGambleCharm(p);
           const roll = useCharm ? 6 : (Math.floor(Math.random() * 6) + 1);
           if (roll === 6) {
-            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             const winAmt = bet * 2 + gBonus;
             p.cash += winAmt;
             const it = giveRandomItem(p);
@@ -4138,7 +4316,7 @@ window.Game = (function () {
             pushBroadcast('🎲', `${p.name} 擲出 6 點大暴擊！`, `×3 倍抱走並獲贈【${it.name}】！`, 'gain', winAmt);
             addLog(`🎲 ${p.name} 比大小擲出 6 點，淨賺 ${fmt(winAmt)}＋道具【${it.name}】！`);
           } else if (roll >= 4) {
-            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
             SFX.coin();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
@@ -4170,7 +4348,7 @@ window.Game = (function () {
           if (useCharm) consumeGambleCharm(p);
           const r = useCharm ? 0.1 : Math.random();
           if (r < 0.35) {
-            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             const winAmt = bet * 2 + gBonus;
             p.cash += winAmt;
             SFX.fanfare();
@@ -4211,7 +4389,7 @@ window.Game = (function () {
           if (useCharm) consumeGambleCharm(p);
           const r = useCharm ? 0.1 : Math.random();
           if (r < 0.40) {
-            const gBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += 3000 + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, 3000 + gBonus);
@@ -4361,30 +4539,48 @@ window.Game = (function () {
       if (bs.sealedTurns > 0) bs.sealedTurns--;
     });
     if (Array.isArray(state.deities)) {
-      state.deities.forEach(d => {
+      for (let i = 0; i < state.deities.length; i++) {
+        const d = state.deities[i];
         if (d.ownerId === p.id && d.turns > 0) {
           if (d.type === 'poor') {
             p.cash -= 400; addToVault(400, true);
+            Board3D.spawnFloatingCash(p.id, -400);
             pushBroadcast('💀', `窮神發威！${p.name} 掉錢了`, '每回合流失 $400 進聚富第', 'loss', -400);
             addLog(`💀 窮神發威！${p.name} 掉了 $400 進聚富第！`);
           } else if (d.type === 'unlucky') {
             p.cash -= 500; addToVault(500, true);
+            Board3D.spawnFloatingCash(p.id, -500);
             pushBroadcast('🌧️', `衰神打雷！${p.name} 遭雷劈`, '損失 $500 進聚富第', 'loss', -500);
             addLog(`🌧️ 衰神打雷！${p.name} 損失 $500！`);
+          } else if (d.type === 'fortune') {
+            if (p.items.length < 4) {
+              const fIt = giveRandomItem(p);
+              pushBroadcast('🍀', `福神賜福！${p.name} 獲得道具！`, `福神贈送【${fIt ? fIt.name : '隨機道具'}】！`, 'gain');
+              addLog(`🍀 福神賜福！${p.name} 獲得道具【${fIt ? fIt.name : '道具'}】！`);
+            } else {
+              p.cash += 800; Board3D.spawnFloatingCash(p.id, 800);
+              pushBroadcast('🍀', `福神賜福！${p.name} 背包滿額改領紅包！`, '領取 +$800 福氣紅包！', 'gain', 800);
+              addLog(`🍀 福神賜福！${p.name} 背包已滿改領 $800！`);
+            }
+          } else if (d.type === 'thunder') {
+            p.cash -= 200; addToVault(200, true);
+            Board3D.spawnFloatingCash(p.id, -200);
+            addLog(`⚡ ${p.name} 繳納 $200 戰神雷公香油錢進聚富第！`);
           }
           d.turns--;
           if (d.turns <= 0) {
-            d.ownerId = null;
-            d.spreadCount = 0;
-            p.deityImmuneTurns = Math.max(p.deityImmuneTurns || 0, 2);
-            const nextDef = pickWeighted(GAME_DATA.DEITIES) || GAME_DATA.DEITIES[0];
-            d.type = nextDef.id;
-            const mainN = state.tiles.filter(t => !t.isBranch).length || 32;
-            d.tileId = Math.floor(Math.random() * mainN);
-            addLog(`✨ 神明離開了 ${p.name}，新的【${nextDef.icon}${nextDef.name}】降臨在棋盤上！`);
+            const wasBad = isBadDeity(d.type);
+            if (wasBad) p.deityImmuneTurns = Math.max(p.deityImmuneTurns || 0, 2);
+            const others = state.deities.filter((_, idx) => idx !== i);
+            const fresh = spawnUniqueDeity(state.tiles, others, state.players, null);
+            state.deities[i] = fresh;
+            const newDef = GAME_DATA.DEITIES.find(x => x.id === fresh.type);
+            const tName = state.tiles[fresh.tileId] ? state.tiles[fresh.tileId].name : `#${fresh.tileId}`;
+            addLog(`✨ 神明離開了 ${p.name}，新的【${newDef ? newDef.icon + newDef.name : '神明'}】降臨於【${tName}】！`);
           }
         }
-      });
+      }
+      Board3D.syncDeities(state.deities, state.players);
     }
 
     const prevIdx = state.turnIndex;
@@ -4401,6 +4597,7 @@ window.Game = (function () {
         addLog('🔥 進入最後 3 回合衝刺模式！全場過路費 ×1.5！');
       }
       if (state.truceTurns > 0) state.truceTurns--;
+      refreshIdleDeitiesOnNewRound();
       if (state.kingLawTurns > 0) { state.kingLawTurns--; if (state.kingLawTurns === 0) state.kingLaw = null; }
 
       // 回合上限結算

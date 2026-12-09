@@ -3100,7 +3100,27 @@ window.Board3D = (function () {
   }
 
   // 真 3D 立體神明模型工廠（財神／窮神／衰神＋超顯眼發光光環）
-  function createDeity3DModel(type) {
+  function createDeity3DModel(type, extraTag = '') {
+    if (['fortune', 'gambler', 'luban', 'thunder'].includes(type)) {
+      const cfg = {
+        fortune: { robe: 0x10b981, ring: 0x34d399, label: '🍀 福神',     bg: '#047857' },
+        gambler: { robe: 0xd97706, ring: 0xfbbf24, label: '🎰 賭神',     bg: '#b45309' },
+        luban:   { robe: 0x2563eb, ring: 0x60a5fa, label: '🏗️ 魯班神',   bg: '#1d4ed8' },
+        thunder: { robe: 0xca8a04, ring: 0xfde047, label: '⚡ 戰神雷公', bg: '#854d0e' }
+      }[type];
+      const g = new THREE.Group();
+      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.52, 1.22, 12), new THREE.MeshStandardMaterial({ color: cfg.robe, roughness: 0.45 }));
+      robe.position.y = 0.72; g.add(robe);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 14), new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: 0.6 }));
+      head.position.y = 1.60; g.add(head);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.08, 8, 22), new THREE.MeshBasicMaterial({ color: cfg.ring }));
+      halo.rotation.x = Math.PI / 2; halo.position.y = 0.12; g.add(halo);
+      const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), new THREE.MeshBasicMaterial({ color: cfg.ring }));
+      crown.position.y = 2.15; g.add(crown);
+      const sp = makeTextSprite(cfg.label + (extraTag ? ` ${extraTag}` : ''), '#ffffff', cfg.bg);
+      sp.position.y = 2.85; sp.scale.set(2.5, 0.65, 1); g.add(sp);
+      return g;
+    }
     const g = new THREE.Group();
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.75, roughness: 0.2 });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: 0.6 });
@@ -3165,7 +3185,8 @@ window.Board3D = (function () {
     if (!Array.isArray(deities)) return;
 
     deities.forEach((d, idx) => {
-      const g = createDeity3DModel(d.type);
+      const tagTxt = d.ownerId != null ? `(${d.turns || 1}回)` : (d.ttl != null ? `[駐${d.ttl}回]` : '');
+      const g = createDeity3DModel(d.type, tagTxt);
       if (d.ownerId != null && players[d.ownerId] && !players[d.ownerId].bankrupt) {
         const pObj = playerMeshes[d.ownerId];
         if (pObj) {
