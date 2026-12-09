@@ -2715,7 +2715,7 @@ window.Game = (function () {
     addLog(diceMsg);
     showRollCallout(diceMsg);
 
-    const N = state.tiles.length;
+    const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
     const dir = state.worldline === 'reverse' ? -1 : 1;
     const oldPos = p.pos;
     let curTileId = oldPos;
@@ -2723,10 +2723,10 @@ window.Game = (function () {
     const fullPath = [];
     let segmentPath = [];
 
-    // 支援星環岔路圖形的逐格移動（遇到岔路路口可自由選擇安全主線或高風險捷徑！）
+    // 支援星環岔路圖形的逐格移動（嚴格以主圈格數 mainN 取餘，絕不越界誤闖蛋黃區或外島！）
     for (let s = 1; s <= total; s++) {
       const curTile = state.tiles[curTileId];
-      let nextId = (curTileId + dir + N) % N;
+      let nextId = (curTileId + dir + mainN) % mainN;
 
       // 在「👑 黃金蛋黃區」內圈移動時：只要碰到連接普通區的紅金通道口（s >= 1），立刻強制沿通道返回主圈、不能停留！
       if (curTile && curTile.realm === 'prime' && curTile.primeExitTo != null && s >= 1) {
@@ -2919,8 +2919,13 @@ window.Game = (function () {
     resolveLanding(p);
     } catch (err) {
       console.error('doRollDice error:', err);
+      const curP = state && state.players ? state.players[state.turnIndex] : null;
+      const curT = curP && state && state.tiles ? state.tiles[curP.pos] : null;
+      const errMsg = (err && err.message) ? err.message : String(err || '未知錯誤');
+      window.__lastGameError = { tileId: curP ? curP.pos : -1, tileName: curT ? curT.name : '?', msg: errMsg };
+      addLog(`⚠️ [除錯紀錄] 格 #${curP ? curP.pos : '?'}【${curT ? curT.name : '?'}】發生例外：${errMsg}`);
       isBusy = false;
-      Board3D.showBanner('⚠️ 行動流程發生例外已自動復原：' + (err && err.message ? err.message : '未知錯誤'));
+      Board3D.showBanner(`⚠️ 格 #${curP ? curP.pos : '?'} 發生例外已自動復原（詳見戰報）：${errMsg}`);
       if (state && !state.finished) endTurn();
     }
   }
@@ -3024,8 +3029,15 @@ window.Game = (function () {
   }
 
   function resolveLanding(p) {
-    if (!state || state.finished) return;
+    if (!state || state.finished || !p) return;
     const tile = state.tiles[p.pos];
+    if (!tile) {
+      addLog(`⚠️ [除錯紀錄] ${p.name} 座標異常 (#${p.pos})，已自動重置回起點！`);
+      p.pos = 0;
+      Board3D.syncPlayers(state.players);
+      endTurn();
+      return;
+    }
     if (tile && !p._justPortaled && !p._deityCheckedThisLand && !p._mythicRentAsked) {
       const bsLand = state.boardState[p.pos];
       let landDetail = '';

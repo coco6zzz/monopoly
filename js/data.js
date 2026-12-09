@@ -480,8 +480,17 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 16, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v9.0.0';
+  const APP_VERSION = 'v9.0.1';
   const CHANGELOG = [
+    {
+      version: 'v9.0.1',
+      date: '2026-12-10',
+      title: 'v9.0.1 修復主圈步數取餘數誤闖蛋黃區 Bug ＋ 新增全系統錯誤自動寫入戰報追蹤機制',
+      items: [
+        '🧭 修復 doRollDice() 步數取餘數 Bug：原本以含外島與蛋黃區的總長度 state.tiles.length (80) 計算步數取餘，改為嚴格以主圈格數 mainN (32/40/60) 計算，徹底杜絕逆行或異常狀況下越界跳進蛋黃區 #79 的問題！',
+        '📋 新增「例外錯誤自動寫入戰報」與 resolveLanding 安全護欄：若任何格子或事件觸發例外，系統除了安全自動復原不卡局外，還會將【格位編號、地塊名稱、精準錯誤訊息】永久寫入「戰報」分頁，再也不怕訊息一閃而過看不清楚！'
+      ]
+    },
     {
       version: 'v9.0.0',
       date: '2026-12-10',
