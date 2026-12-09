@@ -2645,3 +2645,44 @@ body.device-mobile-portrait .item-slots .item-slot {
   border: 1px solid var(--glass-border);
   color: var(--text-main);
 }
+
+/* =========================================================
+   v7.9.0 圖鑑機率標籤與排序列 ＋ 開發者偵錯報告樣式
+   ========================================================= */
+.enc-prob-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  background: rgba(16, 185, 129, 0.16);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  margin-left: 4px;
+}
+.enc-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--panel-item);
+  border: 1px solid var(--glass-border);
+  font-size: 11.5px;
+  font-weight: 800;
+  margin-bottom: 10px;
+  color: var(--text-main);
+}
+.enc-sort-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.dev-desc-note {
+  font-size: 11px;
+  color: var(--text-sub);
+  margin: -2px 0 6px;
+  line-height: 1.4;
+}

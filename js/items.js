@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, calcRent, getNetWorth
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth
     } = ctx;
 
     const itemId = p.items[slotIdx];
@@ -97,9 +97,9 @@ window.ITEM_ENGINE = (function () {
             else if (it.id === 'pigeon') {
               openModal('🕊️ 蛋黃鴿：選擇使用方式', '<p>選自己原地躺平，或「隨機」放一位其他玩家鴿子（不可指定針對）！</p>', [
                 {
-                  text: '🛏️ 對自己（原地躺平結束回合）',
-                  cls: 'btn-outline',
-                  onClick: () => { consume(null); addLog(`🕊️ ${p.name} 原地躺平結束本回合。`); endTurn(); }
+                  text: '🛏️ 對自己（領 +$1,000 躺平結束回合）',
+                  cls: 'btn-primary',
+                  onClick: () => { consume(null); p.cash += 1000; Board3D.spawnFloatingCash(p.id, 1000); pushBroadcast('🕊️', `${p.name} 原地躺平領津貼！`, '安穩領取 +$1,000 結束本回合！', 'gain', 1000); addLog(`🕊️ ${p.name} 原地躺平領取 $1,000 結束本回合。`); endTurn(); }
                 },
                 {
                   text: '🎲 隨機放 1 位對手鴿子！',
@@ -123,14 +123,20 @@ window.ITEM_ENGINE = (function () {
               consume(t);
               if (t.trashShieldTurns > 0) { Board3D.showBanner(`🗑️ ${t.name} 垃圾桶護體擋下了道具！`); return; }
               if (it.id === 'iphone6') {
-                if (t.items.length > 0) {
-                  t.items.pop();
-                  pushBroadcast('📱', `消失的 iPhone6 隨機命中 ${t.name}！`, '對方 1 個道具憑空蒸發！', 'event');
-                  addLog(`📱 ${p.name} 的 iPhone6 隨機命中 ${t.name}，1 個道具憑空蒸發！`);
+                const stealIdx = t.items.findIndex(id => id !== 'stinky_poop');
+                if (stealIdx !== -1) {
+                  const stolenId = t.items.splice(stealIdx, 1)[0];
+                  const stolenDef = GAME_DATA.ITEMS.find(x => x.id === stolenId);
+                  if (p.items.length < 4) p.items.push(stolenId);
+                  SFX.fanfare();
+                  pushBroadcast('📱', `${p.name} 用 iPhone6 順手牽羊！`, `直接從 ${t.name} 偷走了【${stolenDef ? stolenDef.name : '神秘道具'}】！`, 'gain');
+                  addLog(`📱 ${p.name} 用 iPhone6 從 ${t.name} 偷走【${stolenDef ? stolenDef.name : '道具'}】！`);
                 } else {
-                  t.loseNextIncome = true;
-                  pushBroadcast('📱', `消失的 iPhone6 隨機命中 ${t.name}！`, '對方下次收入將蒸發進聚富第！', 'event');
-                  addLog(`📱 ${t.name} 下次收入將憑空蒸發！`);
+                  t.cash -= 1000; p.cash += 1000;
+                  Board3D.spawnFloatingCash(t.id, -1000); Board3D.spawnFloatingCash(p.id, 1000);
+                  SFX.coin();
+                  pushBroadcast('📱', `${p.name} 的 iPhone6 命中 ${t.name}！`, '對方沒道具可偷，直接搶走 $1,000 現金！', 'gain', 1000);
+                  addLog(`📱 ${p.name} 用 iPhone6 從 ${t.name} 搶走 $1,000！`);
                 }
               } else if (it.id === 'haircut') {
                 const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
@@ -152,8 +158,8 @@ window.ITEM_ENGINE = (function () {
                 pushBroadcast('📝', `爆氣英文考卷隨機砸中 ${t.name}！`, '對方下回合前須強制補考！', 'event');
                 addLog(`📝 ${p.name} 隨機丟給 ${t.name} 一張爆氣英文考卷！`);
               } else if (it.id === 'bread') {
-                t.oneDieTurns = 1; t.banItemTurns = 1;
-                Board3D.showBanner(`🍞 ${t.name} 被隨機硬塞扁麵包！下回合限單骰＋禁道具！`);
+                t.oneDieTurns = 1; t.banItemTurns = 1; p.cash += 500; Board3D.spawnFloatingCash(p.id, 500);
+                Board3D.showBanner(`🍞 ${t.name} 被硬塞扁麵包！${p.name} 順手拿 $500 賠償！`);
                 pushBroadcast('🍞', `被捶爆的麵包隨機塞進 ${t.name} 嘴裡！`, '對方下回合限單骰＋禁道具！', 'event');
                 addLog(`🍞 ${p.name} 隨機把扁麵包硬塞進 ${t.name} 嘴裡！`);
               } else if (it.id === 'zhewei_fist') {
@@ -164,13 +170,13 @@ window.ITEM_ENGINE = (function () {
                   if (owned.length > 0) {
                     const [tid, bs] = owned[0];
                     bs.level--;
-                    t.cash -= 500; addToVault(500, true);
+                    t.cash -= 1200; addToVault(1200, true);
                     Board3D.updateHouse(tid, bs.level, t.color, true);
                     Board3D.refreshTile(tid, t.color, customTileImages[tid] || null, t.name, bs.level);
                     pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, `${state.tiles[tid].name} 震掉 1 級並罰 $500！`, 'loss', -500);
                     addLog(`👊 ${p.name} 的【喆威鐵拳】隨機震掉 ${t.name} 的 ${state.tiles[tid].name} 1 級並罰 $500！`);
                   } else {
-                    t.cash -= 800; addToVault(800, true);
+                    t.cash -= 1500; addToVault(1500, true);
                     pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, '無房可拆改重罰 $800 進聚富第！', 'loss', -800);
                     addLog(`👊 ${p.name} 的【喆威鐵拳】隨機重創 ${t.name} 罰款 $800！`);
                   }
@@ -182,7 +188,7 @@ window.ITEM_ENGINE = (function () {
                   const mainN = state.opts.boardSize || 32;
                   const dirSign = Math.random() < 0.5 ? 1 : -1;
                   t.pos = ((t.pos < mainN ? t.pos : 0) + dirSign * 5 + mainN) % mainN;
-                  t.oneDieTurns = 1;
+                  t.oneDieTurns = 1; t.cash -= 1000; p.cash += 1000; Board3D.spawnFloatingCash(t.id, -1000); Board3D.spawnFloatingCash(p.id, 1000);
                   Board3D.syncPlayers(state.players);
                   pushBroadcast('🏏', `咖哩大棒隨機揮中 ${t.name}！`, `一棒打飛 ${dirSign > 0 ? '前進' : '倒退'} 5 格並限單骰！`, 'event');
                   addLog(`🏏 ${p.name} 用【咖哩大棒】隨機把 ${t.name} 打飛 5 格並限單骰！`);
@@ -341,9 +347,9 @@ window.ITEM_ENGINE = (function () {
                 addLog(`🔨 ${p.name} 免費將 ${state.tiles[tid].name} 升級至 Lv.${bs.level}！`);
               } else if (it.id === 'force_buy') {
                 const targets = Object.entries(state.boardState)
-                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && (bs.level || 0) <= 1 && state.tiles[tid] && state.tiles[tid].type === 'prop')
+                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && (bs.level || 0) <= 2 && state.tiles[tid] && state.tiles[tid].type === 'prop')
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
-                if (targets.length === 0) { Board3D.showBanner('場上沒有 Lv.1 以下的對手地產可徵收！'); return; }
+                if (targets.length === 0) { Board3D.showBanner('場上沒有 Lv.2 以下的對手地產可徵收！'); return; }
                 const [tidStr, bs] = targets[0];
                 const tid = parseInt(tidStr, 10);
                 const tile = state.tiles[tid];
