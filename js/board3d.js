@@ -1625,8 +1625,9 @@ window.Board3D = (function () {
       return g;
     };
 
-    eventDeckGroup = createDeck('event', -5.4, 1.2, '🎴 事件卡庫', '#6d28d9');
-    itemDeckGroup  = createDeck('item',   5.4, 1.2, '🎁 道具卡庫', '#0369a1');
+    // v8.2.1 效能減負：移除棋盤中央 3D 事件／道具卡庫模型（保留螢幕 2D 翻牌動畫）
+    eventDeckGroup = null;
+    itemDeckGroup  = null;
   }
 
   // 🏯 黃金聚富第：極致奢華三層黃金聚寶宮殿＋金磚山＋溢出金幣堆＋屋頂旋轉巨型金幣！
@@ -3630,112 +3631,35 @@ window.Board3D = (function () {
   }
 
   // 3D 實體牌庫抽卡 → 空中翻牌揭曉 → 塞回牌庫中 → 打亂洗牌 完整四階段動畫
+  // v8.2.1：完整保留螢幕 2D 翻牌揭曉動畫，移除棋盤中央 3D 卡庫飛牌與洗牌運算
   function playDrawCardAnim(kind, iconHtml, title) {
     return new Promise((resolve) => {
-      const deck = (kind === 'item') ? itemDeckGroup : eventDeckGroup;
       const layer = document.getElementById('fx-layer');
-      const durDraw = 0.56 * animSpeedMul;
       const durHold = Math.round(1350 * animSpeedMul);
-      const durReturn = 0.50 * animSpeedMul;
-      const durShuffle = 0.78 * animSpeedMul;
-
-      const runDeckShuffle = (doneCb) => {
-        if (!deck || !deck.userData || !deck.userData.cards) { doneCb(); return; }
-        if (SFX.shuffle) SFX.shuffle();
-        const cards = deck.userData.cards;
-        runningAnimations.push({
-          t: 0, dur: durShuffle,
-          update(k) {
-            const wave = Math.sin(k * Math.PI * 6);
-            const env = Math.sin(k * Math.PI);
-            cards.forEach((c, idx) => {
-              const side = (idx % 2 === 0) ? 1 : -1;
-              c.position.x = side * wave * env * 1.15;
-              c.position.y = c.userData.baseY + Math.abs(wave) * env * 0.24 * (idx / cards.length);
-              c.rotation.y = c.userData.baseRotY + side * wave * env * 0.35;
-            });
-          },
-          done() {
-            cards.forEach((c) => {
-              c.position.set(0, c.userData.baseY, 0);
-              c.rotation.y = c.userData.baseRotY;
-            });
-            doneCb();
-          }
-        });
-      };
-
-      let flyingCard = null;
-      let startPos = new THREE.Vector3(kind === 'item' ? 5.4 : -5.4, 0.9, 1.2);
-      const midAirPos = new THREE.Vector3(0, 5.2, 2.2);
-
-      if (deck && deck.userData && deck.userData.cardMats) {
-        flyingCard = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.09, 2.6), deck.userData.cardMats);
-        startPos = deck.position.clone().add(new THREE.Vector3(0, 0.85, 0));
-        flyingCard.position.copy(startPos);
-        boardGroup.add(flyingCard);
-        spawnParticles(startPos.clone().add(new THREE.Vector3(0, 0.4, 0)), kind === 'item' ? 0x38bdf8 : 0xfbbf24, 16);
+      if (SFX.shuffle) SFX.shuffle();
+      let wrap = null;
+      if (layer) {
+        const sub = kind === 'item' ? '🎁 獲得專屬道具！' : '🎴 觸發命運事件！';
+        const bg = kind === 'item'
+          ? 'linear-gradient(145deg, #38bdf8, #1d4ed8)'
+          : 'linear-gradient(145deg, #fbbf24, #b45309)';
+        wrap = document.createElement('div');
+        wrap.className = 'draw-stage';
+        wrap.innerHTML = `
+          <div class="draw-card-3d" style="background:${bg};">
+            <div class="draw-card-icon">${iconHtml}</div>
+            <div class="draw-card-title">${title}</div>
+          </div>
+          <div class="draw-card-sub">${sub}</div>
+        `;
+        layer.appendChild(wrap);
       }
-
-      // 階段 1：從 3D 蓋著的牌庫頂端抽出飛向空中
-      runningAnimations.push({
-        t: 0, dur: durDraw,
-        update(k) {
-          if (!flyingCard) return;
-          const ease = 1 - Math.pow(1 - k, 3);
-          flyingCard.position.lerpVectors(startPos, midAirPos, ease);
-          flyingCard.position.y += Math.sin(k * Math.PI) * 1.6;
-          flyingCard.rotation.y = ease * Math.PI * 2;
-          flyingCard.rotation.x = ease * Math.PI * 0.35;
-          flyingCard.scale.setScalar(1 + ease * 0.65);
-        },
-        done() {
-          // 階段 2：空中翻牌揭曉卡片內容
-          let wrap = null;
-          if (layer) {
-            const sub = kind === 'item' ? '🎁 從道具卡庫抽出！即將塞回洗牌...' : '🎴 從事件卡庫抽出！即將塞回洗牌...';
-            const bg = kind === 'item'
-              ? 'linear-gradient(145deg, #38bdf8, #1d4ed8)'
-              : 'linear-gradient(145deg, #fbbf24, #b45309)';
-            wrap = document.createElement('div');
-            wrap.className = 'draw-stage';
-            wrap.innerHTML = `
-              <div class="draw-card-3d" style="background:${bg};">
-                <div class="draw-card-icon">${iconHtml}</div>
-                <div class="draw-card-title">${title}</div>
-              </div>
-              <div class="draw-card-sub">${sub}</div>
-            `;
-            layer.appendChild(wrap);
-          }
-
-          setTimeout(() => {
-            if (wrap) wrap.remove();
-            // 階段 3：3D 卡牌飛回塞進牌庫中間
-            const insertPos = startPos.clone().add(new THREE.Vector3(0, -0.35, 0));
-            runningAnimations.push({
-              t: 0, dur: durReturn,
-              update(k) {
-                if (!flyingCard) return;
-                const ease = k * k;
-                flyingCard.position.lerpVectors(midAirPos, insertPos, ease);
-                flyingCard.rotation.y = (1 - ease) * Math.PI * 2;
-                flyingCard.rotation.x = (1 - ease) * Math.PI * 0.35;
-                flyingCard.scale.setScalar(1.65 - ease * 0.65);
-              },
-              done() {
-                if (flyingCard) boardGroup.remove(flyingCard);
-                // 階段 4：3D 牌庫打亂洗牌！
-                runDeckShuffle(() => resolve());
-              }
-            });
-          }, durHold);
-        }
-      });
+      setTimeout(() => {
+        if (wrap) wrap.remove();
+        resolve();
+      }, durHold);
     });
   }
-
-  // 真正飛進 3D 教務處關禁閉的動畫
   function animateEnterOffice(playerId) {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
@@ -3990,8 +3914,9 @@ window.Board3D = (function () {
     dice2.castShadow = true;
     dice1.position.set(-1.1, 1.1, 4.2);
     dice2.position.set(1.1, 1.1, 4.2);
-    scene.add(dice1);
-    scene.add(dice2);
+    // v8.2.1 效能減負：移除棋盤中央 3D 骰子模型（保留螢幕 2D 立體擲骰舞台）
+    dice1.visible = false;
+    dice2.visible = false;
   }
 
   // 讓指定點數精準朝上 (+Y) 的歐拉角
@@ -4030,24 +3955,18 @@ window.Board3D = (function () {
   let diceSpotlightTimer = null;
   let diceRollShuffleIv = null;
 
+  // v8.2.1：完整保留螢幕 2D 立體擲骰舞台（#dice-spotlight），移除棋盤中央 3D 骰子彈跳運算
   function rollDiceAnim(d1, d2, actorInfo = null, d3 = 0) {
     return new Promise((resolve) => {
-      SFX.dice();
+      if (SFX.dice) SFX.dice();
       const single = (d2 === 0);
-      dice2.visible = !single;
-      dice1.position.x = single ? 0 : -1.1;
-      const e1 = getDiceEuler(d1);
-      const e2 = getDiceEuler(d2 || 1);
-
-      // 啟動「全場焦點立體擲骰舞台」，不論鏡頭在哪，每個人都看得一清二楚！
       const spot = document.getElementById('dice-spotlight');
       if (diceSpotlightTimer) { clearTimeout(diceSpotlightTimer); diceSpotlightTimer = null; }
       if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
 
       const actorName = (actorInfo && actorInfo.name) ? actorInfo.name : '玩家';
+      const actorAvSafe = (url) => String(url || '').replace(/"/g, '&quot;');
       const actorAv = (actorInfo && actorInfo.avatar) ? `<img class="ds-avatar" src="${actorAvSafe(actorInfo.avatar)}" />` : '';
-
-      function actorAvSafe(url) { return String(url || '').replace(/"/g, '&quot;'); }
 
       if (spot) {
         const bf = document.getElementById('broadcast-feed');
@@ -4072,59 +3991,32 @@ window.Board3D = (function () {
         }, 95);
       }
 
-      runningAnimations.push({
-        t: 0, dur: 1.25 * animSpeedMul,
-        update(k) {
-          const spin = (1 - k) * Math.PI * 6;
-          const bounce = Math.abs(Math.sin(k * Math.PI * 2.5)) * (1 - k) * 3.4;
-          dice1.position.y = 0.8 + bounce;
-          dice1.rotation.set(e1.x + spin, e1.y + spin * 0.7, e1.z + spin);
-          if (!single) {
-            dice2.position.y = 0.8 + bounce;
-            dice2.rotation.set(e2.x + spin * 0.9, e2.y + spin, e2.z + spin * 0.8);
+      const rollMs = Math.round(950 * animSpeedMul);
+      setTimeout(() => {
+        if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
+        if (spot) {
+          const total = single ? d1 : (d1 + d2 + (d3 || 0));
+          const isDouble = (!single && (d1 === d2 || (d3 > 0 && (d2 === d3 || d1 === d3))));
+          const row = document.getElementById('ds-dice-row');
+          const res = document.getElementById('ds-result-tag');
+          const actEl = spot.querySelector('.ds-actor span');
+          if (actEl) actEl.textContent = `${actorName} 擲出結果！`;
+          if (row) {
+            row.innerHTML = buildDieFaceHtml(d1, 'landed') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(d2, 'landed')) + (d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(d3, 'landed') : '');
           }
-        },
-        done() {
-          dice1.position.y = 0.8;
-          dice1.rotation.copy(e1);
-          if (!single) {
-            dice2.position.y = 0.8;
-            dice2.rotation.copy(e2);
+          if (res) {
+            res.classList.remove('is-rolling');
+            res.textContent = isDouble ? `🔥 豹子！共 ${total} 點！` : `✨ 共前進 ${total} 步！`;
           }
-          if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
-          if (spot) {
-            const total = single ? d1 : (d1 + d2 + (d3 || 0));
-            const isDouble = (!single && d1 === d2);
-            const row = document.getElementById('ds-dice-row');
-            const res = document.getElementById('ds-result-tag');
-            const actEl = spot.querySelector('.ds-actor span');
-            if (actEl) actEl.textContent = `${actorName} 擲出結果！`;
-            if (row) {
-              row.innerHTML = buildDieFaceHtml(d1, 'landed') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(d2, 'landed')) + (d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(d3, 'landed') : '');
-            }
-            if (res) {
-              res.className = 'ds-result' + (isDouble ? ' is-double' : '');
-              res.textContent = single
-                ? `🎲 單骰 ${d1} 點！`
-                : (isDouble ? `🔥 豹子 ${d1} + ${d2} = ${total} 步！` : `✨ ${d1} + ${d2} = ${total} 步！`);
-            }
-            SFX.click();
-          }
-
-          const holdMs = Math.round(950 * animSpeedMul);
           diceSpotlightTimer = setTimeout(() => {
-            if (spot) {
-              spot.classList.add('fade-out');
-              setTimeout(() => spot.classList.add('hidden'), 320);
-            }
-            resolve();
-          }, holdMs);
+            spot.classList.add('fade-out');
+            setTimeout(() => spot.classList.add('hidden'), 260);
+          }, Math.round(850 * animSpeedMul));
         }
-      });
+        setTimeout(resolve, Math.round(350 * animSpeedMul));
+      }, rollMs);
     });
   }
-
-  // ========== 全方位 3D + 2D 道具與事件動畫引擎 ==========
   function playShockwave(tileId, colorHex = 0xffd700) {
     const p = getTileCoords(tileId || 0);
     const ring = new THREE.Mesh(

@@ -2753,8 +2753,8 @@ window.Game = (function () {
         total += 3;
         SFX.alert();
         Board3D.spawnFloatingCash(p.id, -300);
-        pushBroadcast('🍌', `${p.name} 踩到香蕉皮滑倒！`, '痛失 $300 進聚富第，順勢往前多滑 3 格！', 'loss', -300);
-        addLog(`🍌 ${p.name} 踩到香蕉皮滑倒掉 $300，額外往前滑行 3 格！`);
+        pushBroadcast('🍌', `${p.name} 踩到香蕉皮滑倒！`, '痛失 $300 進聚富第，順勢往前多滑 3 格！', 'loss', -600);
+        addLog(`🍌 ${p.name} 踩到香蕉皮滑倒掉 $600，額外往前滑行 3 格！`);
       }
       if (state.roadblocks && state.roadblocks[curTileId]) {
         const rbData = state.roadblocks[curTileId];
@@ -2817,12 +2817,12 @@ window.Game = (function () {
     renderHUD();
     if (hitLandmine) {
       SFX.alert();
-      p.cash -= 1400;
-      addToVault(1400, true);
+      p.cash -= 1200;
+      addToVault(1200, true);
       Board3D.shakeCamera(0.95, 0.4);
-      Board3D.spawnFloatingCash(p.id, -1400);
-      emitFx({ kind: 'special', fxType: 'jail', label: `💥 轟隆！${p.name} 踩到地雷炸飛進小黑屋並重罰 $1,400！`, fromTile: p.pos });
-      addLog(`💣 ${p.name} 踩到實體地雷，重罰 $1,400 進聚富第並被炸進小黑屋！`);
+      Board3D.spawnFloatingCash(p.id, -1200);
+      emitFx({ kind: 'special', fxType: 'jail', label: `💥 轟隆！${p.name} 踩到地雷炸飛進小黑屋並重罰 $1,200！`, fromTile: p.pos });
+      addLog(`💣 ${p.name} 踩到實體地雷，重罰 $1,200 進聚富第並被炸進小黑屋！`);
       await sendToJail(p);
       checkBankruptcy(p, endTurn);
       return;
@@ -4254,15 +4254,21 @@ window.Game = (function () {
         }
         done(); return;
       }
-      case 7: // 房市泡沫
-        Object.values(state.boardState).forEach(bs => {
-          if (bs.level > 0 && bs.owner != null) {
+      case 7: { // 房市泡沫（排除蛋黃區租用增益房 prime_buff！）
+        let totalBubble = 0;
+        Object.entries(state.boardState).forEach(([tid, bs]) => {
+          const tObj = state.tiles[tid];
+          if (bs && bs.level > 0 && bs.owner != null && tObj && tObj.type === 'prop') {
             const fee = bs.level * 350;
             state.players[bs.owner].cash -= fee;
             addToVault(fee, true);
+            Board3D.spawnFloatingCash(bs.owner, -fee);
+            totalBubble += fee;
           }
         });
+        addLog(`🏚️ 房市泡沫預警！全場主圈建築共繳交 ${fmt(totalBubble)} 維修稅（70% 匯入聚富第）！`);
         done(); return;
+      }
       case 8: p.cash += 2500; Board3D.spawnFloatingCash(p.id, 2500); SFX.fanfare(); addLog(`🫓 老闆大餅兌現！${p.name} 爽領獎金 $2,500！`); done(); return;
       case 9:
         askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: '即將損失 <strong>$800</strong> 進聚富第，是否使用【🛡️ 免死金牌】抵擋？' },
