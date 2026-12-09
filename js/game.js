@@ -959,7 +959,8 @@ window.Game = (function () {
     Object.entries(state.boardState).forEach(([tid, bs]) => {
       if (bs.owner === p.id) {
         const tile = state.tiles[tid];
-        const base = tile ? tile.price : 0;
+        if (!tile || tile.type === 'prime_buff') return;
+        const base = tile.price || 0;
         const houseVal = (bs.level || 0) * Math.round(base * 0.5);
         total += bs.mortgaged ? Math.round(base * 0.5) : (base + houseVal);
       }
@@ -1098,7 +1099,7 @@ window.Game = (function () {
     const canFP = allowFreePass && hasFreePass(p);
     const canDS = allowDeathShield && hasDeathShield(p);
     if (!canFP && !canDS) { onProceed(); return; }
-    if (p.isAI || devBotEnabled) {
+    if (p.isAI || devBotEnabled || (Network.isOnline() && p.id !== viewerId)) {
       if (canFP) { consumeItemOrBuff(p, 'freePassShield', 'free_pass'); onBlocked('免費通行證'); return; }
       if (canDS) { consumeDeathShield(p); onBlocked('免死金牌'); return; }
       onProceed();
@@ -1221,7 +1222,12 @@ window.Game = (function () {
     if (hasPrimeBuff(bs.owner, 'all_boost')) rent = Math.round(rent * 1.15);
     if (state.kingLaw === 'double_rent') rent *= 2;
     if (state.isFrenzy) rent = Math.round(rent * 1.5);
-    return rent;
+    // 🛡️ 公平性軟上限：防止多重倍率極端疊加一格蒸發（最高原價 8 倍，封頂 $18,000）
+    if (tile.type === 'prop' && tile.price > 0) {
+      const softCap = Math.min(18000, tile.price * 8);
+      rent = Math.min(softCap, Math.round(rent));
+    }
+    return Math.round(rent);
   }
 
   // ========== 彈窗工具 ==========
@@ -1449,7 +1455,7 @@ window.Game = (function () {
         color: GAME_DATA.PLAYER_COLORS[idx % 10],
         avatar: p.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10],
         pawnStyle: p.pawnStyle || 'classic',
-        cash: startCash,
+        cash: startCash + Math.min(1200, idx * 400),
         pos: 0,
         bankrupt: false,
         inJail: 0,
@@ -1974,6 +1980,42 @@ window.Game = (function () {
         endTurn(); return;
       }
     }
+    // 🤖 AI 主動使用經濟／增益道具（不再囤滿 4 格當提款機！）
+    if (p && p.isAI && !p.bankrupt && (p.banItemTurns || 0) === 0 && Array.isArray(p.items) && p.items.length > 0 && Math.random() < 0.45) {
+      const useful = ['wealth_box', 'free_build', 'glasses', 'vault_siphon', 'double_salary'];
+      const slot = p.items.findIndex(id => useful.includes(id));
+      if (slot !== -1) {
+        const itId = p.items.splice(slot, 1)[0];
+        p.stats.itemsUsed++;
+        if (itId === 'wealth_box') {
+          const prize = 1500 + Math.floor(Math.random() * 2501);
+          p.cash += prize; Board3D.spawnFloatingCash(p.id, prize);
+          addLog(`🤖 ${p.name} 主動開啟【暴富盲盒】獲得 ${fmt(prize)}！`);
+        } else if (itId === 'glasses') {
+          p.halfRentTurns = 3; p.cash += 600;
+          addLog(`🤖 ${p.name} 主動戴上【對半的眼鏡】領 $600 並享 3 回合過路費 5 折！`);
+        } else if (itId === 'double_salary') {
+          p.doubleSalaryBuff = (p.doubleSalaryBuff || 0) + 1;
+          addLog(`🤖 ${p.name} 啟用了【雙倍發薪券】！`);
+        } else if (itId === 'vault_siphon') {
+          const take = Math.max(1000, Math.round((state.vault || 1000) * 0.3));
+          p.cash += take; state.vault = Math.max(1000, (state.vault || 1000) - take);
+          Board3D.updateVaultCounter(state.vault); Board3D.spawnFloatingCash(p.id, take);
+          addLog(`🤖 ${p.name} 使用【聚富第抽水機】抽走 ${fmt(take)}！`);
+        } else if (itId === 'free_build') {
+          const upg = Object.entries(state.boardState).find(([tid, bs]) => bs && bs.owner === p.id && (bs.level || 0) < 3 && state.tiles[tid] && state.tiles[tid].type === 'prop');
+          if (upg) {
+            const [uTid, uBs] = upg;
+            uBs.level = (uBs.level || 0) + 1;
+            Board3D.updateHouse(uTid, uBs.level, p.color);
+            Board3D.refreshTile(uTid, p.color, customTileImages[uTid] || null, p.name, uBs.level);
+            addLog(`🤖 ${p.name} 使用【免費違建包】將 ${state.tiles[uTid].name} 升至 Lv.${uBs.level}！`);
+          }
+        }
+        renderHUD();
+        syncCloud();
+      }
+    }
     checkTurnSkips(p);
   }
 
@@ -2150,8 +2192,13 @@ window.Game = (function () {
       }
     }
 
-    // 補齊場上神明上限（確保不超過上限且不低於上限）
-    while (state.deities.length > maxCnt) state.deities.pop();
+    // 補齊場上神明上限（僅裁減多餘的野生神明，絕不刪掉已附身或請神符召喚的神明！）
+    let wildDeities = state.deities.filter(d => d.ownerId == null && !d.isSummoned);
+    while (state.deities.length > maxCnt && wildDeities.length > 0) {
+      const drop = wildDeities.pop();
+      const idx = state.deities.indexOf(drop);
+      if (idx !== -1) state.deities.splice(idx, 1);
+    }
     while (state.deities.length < maxCnt) {
       state.deities.push(spawnUniqueDeity(state.tiles, state.deities, state.players, null));
       anyRefreshed = true;
@@ -4147,9 +4194,24 @@ window.Game = (function () {
         Board3D.updateHouse(tid, 0, null);
       }
     });
+    if (Array.isArray(state.deities)) {
+      state.deities.forEach(d => {
+        if (d.ownerId === p.id) {
+          d.ownerId = null; d.turns = 0; d.tileId = pickSafeDeityTile(state.tiles, state.deities, state.players);
+        }
+      });
+      Board3D.syncDeities(state.deities, state.players);
+    }
+    if (state.fatherSon && (state.fatherSon.fatherId === p.id || state.fatherSon.sonId === p.id)) {
+      state.fatherSon = null;
+    }
     SFX.alert();
     Board3D.showBanner(`💀 ${p.name} 宣告破產出局！`);
-    addLog(`💀 ${p.name} 宣告破產，所有地產充公拍賣！`);
+    addLog(`💀 ${p.name} 宣告破產，所有地產歸還市場！`);
+    const aliveLeft = state.players.filter(x => !x.bankrupt);
+    if (aliveLeft.length === 1 && !state.finished) {
+      setTimeout(() => { if (state && !state.finished) finishGame(aliveLeft[0].id); }, 900);
+    }
 
     // 隱藏身分：專業破產王逆轉獨贏！
     if (state.opts.roles && p.roleId === 'bankrupt') {
@@ -4770,7 +4832,7 @@ window.Game = (function () {
           if (!def) { done(); return; }
           const curD = getPlayerDeity(p.id);
           if (curD) { curD.ownerId = null; curD.turns = 0; curD.tileId = pickSafeDeityTile(state.tiles, state.deities, state.players); }
-          state.deities.push({ type: def.id, tileId: null, ownerId: p.id, turns: def.turns || 3, ttl: 4, spreadCount: 0 });
+          state.deities.push({ type: def.id, tileId: null, ownerId: p.id, turns: def.turns || 3, ttl: 4, spreadCount: 0, isSummoned: true });
           Board3D.syncDeities(state.deities, state.players);
           SFX.fanfare();
           pushBroadcast(def.icon, `${p.name} 施展神話【請神符】！`, `恭請【${def.name}】降臨附身 ${def.turns || 3} 回合！`, 'gain');
@@ -4789,7 +4851,7 @@ window.Game = (function () {
               curD.ownerId = null; curD.turns = 0; curD.tileId = pickSafeDeityTile(state.tiles, state.deities, state.players);
               hits.push(`${o.name}(吉神護駕抵銷)`);
             } else {
-              state.deities.push({ type: badDef.id, tileId: null, ownerId: o.id, turns: 3, ttl: 4, spreadCount: 0 });
+              state.deities.push({ type: badDef.id, tileId: null, ownerId: o.id, turns: 3, ttl: 4, spreadCount: 0, isSummoned: true });
               hits.push(`${o.name}(${badDef.icon}${badDef.name})`);
             }
           });
@@ -5163,18 +5225,27 @@ window.Game = (function () {
     }).join('')}</div>`;
 
     // 自動頒發個人趣味成就稱號（打造可截圖炫耀的戰報卡！）
+        const usedTitles = new Set();
+    const pickUniqueTitle = (candidates) => {
+      for (const t of candidates) {
+        if (!usedTitles.has(t)) { usedTitles.add(t); return t; }
+      }
+      return candidates[candidates.length - 1];
+    };
     const pickAward = (pl, rankIdx) => {
       const st = pl.stats || {};
-      if (pl.bankrupt) return '💀 專業破產慈善家';
-      if ((st.poopCount || 0) >= 1) return '💩 踩翔大王';
-      if ((st.officeVisits || 0) >= 2) return '🏫 教務處常客';
-      if ((st.jailVisits || 0) >= 2) return '⛓️ 小黑屋VIP';
-      if ((st.rentGot || 0) >= 2500) return '🧛 收租吸血鬼';
-      if ((st.rentPaid || 0) >= 2500) return '💸 財神散財童子';
-      if ((st.itemsUsed || 0) >= 3) return '🎒 道具狂魔';
-      if ((st.events || 0) >= 4) return '🎴 命運事件磁鐵';
-      if (rankIdx === 0) return '👑 萬界終極地王';
-      return '🌟 佛系理財旅人';
+      const cands = [];
+      if (pl.bankrupt) cands.push('💀 專業破產慈善家');
+      if (rankIdx === 0) cands.push('👑 萬界終極地王');
+      if ((st.poopCount || 0) >= 1) cands.push('💩 踩翔大王');
+      if ((st.itemsUsed || 0) >= 4) cands.push('🎒 道具魔術師');
+      if ((st.rentGot || 0) >= 2500) cands.push('🧛 收租吸血鬼');
+      if ((st.rentPaid || 0) >= 2500) cands.push('💸 財神散財童子');
+      if ((st.officeVisits || 0) >= 2) cands.push('🏫 教務處常客');
+      if ((st.jailVisits || 0) >= 2) cands.push('⛓️ 小黑屋 VIP');
+      if ((st.events || 0) >= 3) cands.push('🎴 命運事件磁鐵');
+      cands.push('🏗️ 地產大亨', '🎲 幸運骰王', '🌟 佛系理財旅人', '💼 穩健投資客');
+      return pickUniqueTitle(cands);
     };
 
     const reportHeader = `<div class="report-card-banner">📸 萬界大富豪・本局戰報卡（共進行 ${state.round} 回合｜聚富第剩餘 ${fmt(state.vault)}）— 歡迎直接截圖分享給群組！</div>`;
@@ -5577,36 +5648,182 @@ window.Game = (function () {
       });
     } else if (activeDrawerTab === 'trade') {
       const me = state.players[viewerId];
-      if (!state.opts.buyout) {
-        body.innerHTML = '<div class="list-card">🔒 本局已關閉「<strong>允許強制收購地產</strong>」規則，無法強行收購其他玩家的地產。</div>';
+      if (!me || me.bankrupt) {
+        body.innerHTML = '<div class="list-card">💀 已破產無法發起協商交易。</div>';
         return;
       }
-      const othersProps = Object.entries(state.boardState).filter(([, bs]) => bs.owner !== me.id);
-      body.innerHTML = othersProps.length === 0 ? '<p>目前沒有其他玩家的地產可供收購。</p>' : othersProps.map(([tid, bs]) => {
-        const t = state.tiles[tid];
-        const o = state.players[bs.owner];
-        const offer = Math.round(t.price * 1.4);
-        return `<div class="list-card list-card-row"><span>${t.name}（${o.name}）</span><button class="btn btn-xs btn-primary" data-trade="${tid}">出價 ${fmt(offer)} 收購</button></div>`;
+      const isMyTurn = (state.turnIndex === me.id && !isBusy);
+      const oppProps = Object.entries(state.boardState).filter(([tid, bs]) =>
+        bs && bs.owner != null && bs.owner !== me.id && state.tiles[tid] && state.tiles[tid].type === 'prop'
+      );
+      const myProps = Object.entries(state.boardState).filter(([tid, bs]) =>
+        bs && bs.owner === me.id && state.tiles[tid] && state.tiles[tid].type === 'prop'
+      );
+      if (oppProps.length === 0) {
+        body.innerHTML = '<div class="list-card">🤝 目前場上尚無其他玩家持有可協商交易的主圈地產。</div>';
+        return;
+      }
+      const oppOpts = oppProps.map(([tid, bs]) => {
+        const t = state.tiles[tid]; const o = state.players[bs.owner];
+        return `<option value="${tid}">#${tid} ${t.name} (Lv.${bs.level || 0}｜地主：${o ? o.name : '?'})</option>`;
       }).join('');
-      body.querySelectorAll('button[data-trade]').forEach(btn => {
-        btn.onclick = () => {
-          const tid = parseInt(btn.dataset.trade, 10);
-          const bs = state.boardState[tid];
-          const t = state.tiles[tid];
-          const offer = Math.round(t.price * 1.4);
-          if (me.bankrupt) { Board3D.showBanner('💀 已破產無法交易！'); return; }
-          if (me.cash < offer) { Board3D.showBanner('現金不足！'); return; }
-          me.cash -= offer;
-          state.players[bs.owner].cash += offer;
-          bs.owner = me.id;
-          Board3D.refreshTile(tid, me.color, customTileImages[tid] || null, me.name, (state.boardState[tid] && state.boardState[tid].level) || 0);
-          addLog(`🤝 ${me.name} 以 ${fmt(offer)} 成功收購了 ${t.name}！`);
-          renderDrawer(); renderHUD();
+      const myOpts = `<option value="-1">（不附帶地產，純現金收購）</option>` + myProps.map(([tid, bs]) => {
+        const t = state.tiles[tid];
+        return `<option value="${tid}">#${tid} ${t.name} (Lv.${bs.level || 0}｜原價 ${fmt(t.price)})</option>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="list-card" style="padding:10px;">
+          <div style="font-weight:900;margin-bottom:6px;">🤝 雙向協商交易（對方同意才成交）</div>
+          <label style="font-size:11.5px;color:var(--text-sub);">想向對手收購的地產：</label>
+          <select id="tr-want-prop" style="width:100%;padding:6px;margin:4px 0 8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${oppOpts}</select>
+          <label style="font-size:11.5px;color:var(--text-sub);">我方願交換的地產（選填）：</label>
+          <select id="tr-give-prop" style="width:100%;padding:6px;margin:4px 0 8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${myOpts}</select>
+          <label style="font-size:11.5px;color:var(--text-sub);">我方額外支付現金（目前持有 ${fmt(me.cash)}）：</label>
+          <input id="tr-give-cash" type="number" min="0" max="${Math.max(0, me.cash)}" step="100" value="1500" style="width:100%;padding:6px;margin:4px 0 10px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);" />
+          <button class="btn btn-gold" id="tr-send-offer" style="width:100%;" ${isMyTurn ? '' : 'disabled'}>${isMyTurn ? '📨 提出協商報價' : '⏳ 僅限輪到自己回合時發起'}</button>
+        </div>`;
+
+      const sendBtn = $('tr-send-offer');
+      if (sendBtn && isMyTurn) {
+        sendBtn.onclick = () => {
+          const wantTid = parseInt($('tr-want-prop').value, 10);
+          const giveTid = parseInt($('tr-give-prop').value, 10);
+          const giveCash = Math.max(0, parseInt($('tr-give-cash').value, 10) || 0);
+          const wantBs = state.boardState[wantTid];
+          const wantTile = state.tiles[wantTid];
+          if (!wantBs || !wantTile) return;
+          const target = state.players[wantBs.owner];
+          if (!target || target.bankrupt) return;
+          if (me.cash < giveCash) { Board3D.showBanner('⚠️ 現金不足！'); return; }
+
+          const executeTrade = () => {
+            me.cash -= giveCash;
+            target.cash += giveCash;
+            wantBs.owner = me.id;
+            Board3D.refreshTile(wantTid, me.color, customTileImages[wantTid] || null, me.name, wantBs.level || 0);
+            if (wantBs.level > 0) Board3D.updateHouse(wantTid, wantBs.level, me.color);
+            let swapTxt = '';
+            if (giveTid >= 0 && state.boardState[giveTid] && state.boardState[giveTid].owner === me.id) {
+              const gBs = state.boardState[giveTid];
+              gBs.owner = target.id;
+              Board3D.refreshTile(giveTid, target.color, customTileImages[giveTid] || null, target.name, gBs.level || 0);
+              if (gBs.level > 0) Board3D.updateHouse(giveTid, gBs.level, target.color);
+              swapTxt = `＋【${state.tiles[giveTid].name}】`;
+            }
+            SFX.fanfare();
+            pushBroadcast('🤝', `${me.name} 與 ${target.name} 交易成交！`, `以 ${fmt(giveCash)}${swapTxt} 換得【${wantTile.name}】！`, 'gain');
+            addLog(`🤝 協商成交！${me.name} 以 ${fmt(giveCash)}${swapTxt} 向 ${target.name} 購得【${wantTile.name}】！`);
+            renderDrawer(); renderHUD(); syncCloud();
+          };
+
+          const targetVal = Math.round((wantTile.price || 1000) * (1.2 + (wantBs.level || 0) * 0.45));
+          const givePropVal = (giveTid >= 0 && state.tiles[giveTid]) ? Math.round((state.tiles[giveTid].price || 0) * (1 + ((state.boardState[giveTid] && state.boardState[giveTid].level) || 0) * 0.4)) : 0;
+          const totalOfferVal = giveCash + givePropVal;
+
+          if (target.isAI) {
+            if (totalOfferVal >= targetVal) {
+              executeTrade();
+            } else {
+              SFX.alert();
+              Board3D.showBanner(`🤝 ${target.name} 拒絕了你的報價（對方心理價約 ${fmt(targetVal)}）！`);
+              addLog(`🤝 ${target.name} 拒絕了 ${me.name} 對【${wantTile.name}】的交易提案。`);
+            }
+            return;
+          }
+
+          if (Network.isOnline() && target.id !== viewerId) {
+            state.pendingTrade = { id: Date.now(), fromId: me.id, toId: target.id, wantTid, giveTid, giveCash };
+            SFX.click();
+            pushBroadcast('📨', `${me.name} 向 ${target.name} 發出交易提案！`, `請 ${target.name} 在自己的畫面決定是否同意成交！`, 'info');
+            addLog(`📨 ${me.name} 向 ${target.name} 提出對【${wantTile.name}】的協商交易報價。`);
+            syncCloud();
+            Board3D.showBanner(`📨 已發送交易提案給 ${target.name}，等待對方回應！`);
+            return;
+          }
+
+          const giveDesc = giveTid >= 0 && state.tiles[giveTid] ? `現金 <strong>${fmt(giveCash)}</strong> ＋ 地產 <strong>【${state.tiles[giveTid].name}】</strong>` : `現金 <strong>${fmt(giveCash)}</strong>`;
+          openTimedModal(
+            `🤝 協商交易提案：給 ${target.name}`,
+            `<p style="font-size:14px;"><strong>${me.name}</strong> 提議用 ${giveDesc}，向 <strong>${target.name}</strong> 交換 <strong>【${wantTile.name} (Lv.${wantBs.level || 0})】</strong>。<br>請 ${target.name} 決定是否接受：</p>`,
+            [
+              { text: '✅ 同意成交', cls: 'btn-gold', onClick: executeTrade },
+              { text: '❌ 拒絕交易', cls: 'btn-outline', onClick: () => { Board3D.showBanner(`🤝 ${target.name} 拒絕了交易提案。`); addLog(`🤝 ${target.name} 拒絕了 ${me.name} 的交易提案。`); } }
+            ],
+            20,
+            () => { Board3D.showBanner('🤝 交易提案逾時取消。'); }
+          );
         };
-      });
+      }
     } else {
       body.innerHTML = state.logs.map(l => `<div class="list-card" style="padding:6px 10px;">${l}</div>`).join('');
     }
+  }
+
+  let lastShownTradeId = 0;
+  function checkPendingTradeForMe() {
+    if (!state || state.finished || !state.pendingTrade) return;
+    const pt = state.pendingTrade;
+    if (pt.toId !== viewerId || pt.id === lastShownTradeId) return;
+    const fromP = state.players[pt.fromId];
+    const toP = state.players[pt.toId];
+    const wantBs = state.boardState[pt.wantTid];
+    const wantTile = state.tiles[pt.wantTid];
+    if (!fromP || !toP || !wantBs || !wantTile || wantBs.owner !== toP.id) {
+      state.pendingTrade = null;
+      syncCloud();
+      return;
+    }
+    lastShownTradeId = pt.id;
+    const giveDesc = (pt.giveTid >= 0 && state.tiles[pt.giveTid])
+      ? `現金 <strong>${fmt(pt.giveCash)}</strong> ＋ 地產 <strong>【${state.tiles[pt.giveTid].name}】</strong>`
+      : `現金 <strong>${fmt(pt.giveCash)}</strong>`;
+
+    const acceptOnlineTrade = () => {
+      if (!state || !state.pendingTrade || state.pendingTrade.id !== pt.id) return;
+      if (fromP.cash < pt.giveCash || wantBs.owner !== toP.id) {
+        Board3D.showBanner('⚠️ 交易條件已失效，取消交易！');
+        state.pendingTrade = null; syncCloud(); return;
+      }
+      fromP.cash -= pt.giveCash;
+      toP.cash += pt.giveCash;
+      wantBs.owner = fromP.id;
+      Board3D.refreshTile(pt.wantTid, fromP.color, customTileImages[pt.wantTid] || null, fromP.name, wantBs.level || 0);
+      if (wantBs.level > 0) Board3D.updateHouse(pt.wantTid, wantBs.level, fromP.color);
+      let swapTxt = '';
+      if (pt.giveTid >= 0 && state.boardState[pt.giveTid] && state.boardState[pt.giveTid].owner === fromP.id) {
+        const gBs = state.boardState[pt.giveTid];
+        gBs.owner = toP.id;
+        Board3D.refreshTile(pt.giveTid, toP.color, customTileImages[pt.giveTid] || null, toP.name, gBs.level || 0);
+        if (gBs.level > 0) Board3D.updateHouse(pt.giveTid, gBs.level, toP.color);
+        swapTxt = `＋【${state.tiles[pt.giveTid].name}】`;
+      }
+      state.pendingTrade = null;
+      SFX.fanfare();
+      pushBroadcast('🤝', `${fromP.name} 與 ${toP.name} 交易成交！`, `以 ${fmt(pt.giveCash)}${swapTxt} 換得【${wantTile.name}】！`, 'gain');
+      addLog(`🤝 協商成交！${fromP.name} 以 ${fmt(pt.giveCash)}${swapTxt} 向 ${toP.name} 購得【${wantTile.name}】！`);
+      renderDrawer(); renderHUD(); syncCloud();
+    };
+
+    const rejectOnlineTrade = () => {
+      if (!state) return;
+      state.pendingTrade = null;
+      SFX.alert();
+      pushBroadcast('🤝', `${toP.name} 拒絕了交易提案`, `${fromP.name} 對【${wantTile.name}】的報價未成交`, 'info');
+      addLog(`🤝 ${toP.name} 拒絕了 ${fromP.name} 對【${wantTile.name}】的交易提案。`);
+      renderHUD(); syncCloud();
+    };
+
+    openTimedModal(
+      `🤝 收到協商交易提案（來自 ${fromP.name}）`,
+      `<p style="font-size:14px;"><strong>${fromP.name}</strong> 提議用 ${giveDesc}，向你交換 <strong>【${wantTile.name} (Lv.${wantBs.level || 0})】</strong>。<br>請決定是否同意成交：</p>`,
+      [
+        { text: '✅ 同意成交', cls: 'btn-gold', onClick: acceptOnlineTrade },
+        { text: '❌ 拒絕交易', cls: 'btn-outline', onClick: rejectOnlineTrade }
+      ],
+      25,
+      rejectOnlineTrade
+    );
   }
 
   // ========== 收藏卡片式豪華圖鑑（事件 / 道具 / 三大神明 + 即時搜尋） ==========
@@ -6278,6 +6495,7 @@ window.Game = (function () {
 
         const myIdx = state.players.findIndex(p => p.uid === Network.getUid());
         if (myIdx >= 0) viewerId = myIdx;
+        checkPendingTradeForMe();
 
         if (state.finished && !wasFinished) {
           if (firstEnter) enterGameScreen();

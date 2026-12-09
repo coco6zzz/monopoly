@@ -355,7 +355,7 @@ window.ITEM_ENGINE = (function () {
                 const [tidStr, bs] = targets[0];
                 const tid = parseInt(tidStr, 10);
                 const tile = state.tiles[tid];
-                const cost = Math.round(tile.price * 1.5);
+                const cost = Math.round(tile.price * 1.1);
                 if (p.cash < cost) { Board3D.showBanner(`現金不足！徵收【${tile.name}】需要 ${fmt(cost)}！`); return; }
                 const oldOwner = state.players[bs.owner];
                 consume(oldOwner);

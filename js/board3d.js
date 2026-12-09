@@ -307,17 +307,47 @@ window.Board3D = (function () {
       ctx.fillRect(0, 0, 512, 512);
     }
 
-    // 2. 頂部清新色系飾條 (高度 42px)
-    ctx.fillStyle = bandColor;
-    ctx.fillRect(0, 0, 512, 46);
+    // 2. v8.3.1 超清晰色帶視覺：主圈地產＋事件格(紫紅)＋道具補給格(青綠)全面套用 84px 高辨識色帶＋側邊導軌＋名稱徽章！
+    const isPropTile = (tile.type === 'prop');
+    const isEventTile = (tile.type === 'event');
+    const isSupplyTile = (tile.type === 'supply');
+    const hasRichBand = isPropTile || isEventTile || isSupplyTile;
+    const effBandColor = isEventTile ? '#9333ea' : (isSupplyTile ? '#0891b2' : bandColor);
+    if (hasRichBand) {
+      ctx.save();
+      ctx.globalAlpha = isPropTile ? 0.13 : 0.16;
+      ctx.fillStyle = effBandColor;
+      ctx.fillRect(0, 84, 512, 428);
+      ctx.restore();
+      ctx.fillStyle = effBandColor;
+      ctx.fillRect(0, 0, 512, 84);
+      ctx.fillRect(0, 84, 18, 428);
+      ctx.fillRect(494, 84, 18, 428);
+      const grpName = isEventTile
+        ? '🎴 命運事件格'
+        : (isSupplyTile ? '🎁 道具補給站' : ((GAME_DATA.GROUP_NAMES && GAME_DATA.GROUP_NAMES[tile.group]) ? GAME_DATA.GROUP_NAMES[tile.group] : (tile.group || '地產')));
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 34px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      ctx.lineWidth = 5;
+      ctx.strokeText(grpName, 256, 44);
+      ctx.fillText(grpName, 256, 44);
+    } else {
+      ctx.fillStyle = effBandColor;
+      ctx.fillRect(0, 0, 512, 46);
+    }
 
-    // 3. 標題區：明亮純白圓角卡片＋深墨藍粗體字（絕不使用白字，超高對比最耐看！）
+    // 3. 標題區：明亮純白圓角卡片＋深墨藍粗體字
+    const cardY = hasRichBand ? 94 : 56;
+    const cardH = hasRichBand ? 148 : 168;
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.roundRect(22, 56, 468, 168, 22);
+    ctx.roundRect(24, cardY, 464, cardH, 20);
     ctx.fill();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = bandColor;
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = effBandColor;
     ctx.stroke();
 
     // 4. 外框（地主買下時顯示超粗代表色外框＋清楚的深字地主條）
@@ -336,8 +366,8 @@ window.Board3D = (function () {
       const l2 = name.slice(mid);
       const fs = Math.max(l1.length, l2.length) >= 5 ? 64 : 74;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.fillText(l1, 256, 106);
-      ctx.fillText(l2, 256, 178);
+      ctx.fillText(l1, 256, hasRichBand ? 136 : 106);
+      ctx.fillText(l2, 256, hasRichBand ? 202 : 178);
     } else {
       const fs = name.length <= 3 ? 88 : 76;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
@@ -3623,7 +3653,8 @@ window.Board3D = (function () {
           obj.position.copy(end);
           obj.rotation.y = 0;
           obj.userData.isAnimating = false;
-          playShockwave(mapTiles.length === 40 ? 10 : 8, 0xe74c3c);
+          const jIdx = mapTiles.findIndex(t => t.type === 'jail');
+          playShockwave(jIdx >= 0 ? jIdx : 8, 0xe74c3c);
           resolve();
         }
       });
@@ -3742,8 +3773,8 @@ window.Board3D = (function () {
       boardGroup.remove(podiumGroup);
       podiumGroup = null;
     }
-    if (dice1) dice1.visible = true;
-    if (dice2) dice2.visible = true;
+    if (dice1) dice1.visible = false;
+    if (dice2) dice2.visible = false;
   }
 
   function playVictoryCeremony(rankedPlayers) {
