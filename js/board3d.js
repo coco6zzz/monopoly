@@ -31,6 +31,7 @@ window.Board3D = (function () {
   if (!['eco', 'balanced', 'high'].includes(qualityMode)) qualityMode = isTouchMobile() ? 'balanced' : 'high';
   powerSave = (qualityMode === 'eco');
   let brightnessLevel = localStorage.getItem('monopoly_brightness') || 'bright';
+  let ambLightRef = null, dirLightRef = null;
   if (!['soft', 'bright', 'vivid'].includes(brightnessLevel)) brightnessLevel = 'bright';
   let lastRenderTime = 0;
   let pageHidden = document.hidden;
@@ -98,25 +99,25 @@ window.Board3D = (function () {
       alpha: false,
       powerPreference: mobileInit ? 'low-power' : 'high-performance'
     });
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = brightnessLevel === 'vivid' ? 1.42 : (brightnessLevel === 'soft' ? 1.08 : 1.26);
+    renderer.toneMapping = THREE.NoToneMapping;
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.type = THREE.BasicShadowMap;
     applyQualitySettings();
 
     raycaster = new THREE.Raycaster();
 
-    // 明亮通透工作室天光：全面提亮環境光與主光，告別畫面偏暗！
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x4ca674, 1.08);
-    scene.add(hemi);
-    const amb = new THREE.AmbientLight(0xfffdf5, 0.62);
+    // 還原鮮豔飽滿的經典雙光源配置（絕不過曝發白、不褪色！）
+    const amb = new THREE.AmbientLight(0xfff8eb, 0.78);
     scene.add(amb);
-    const dir = new THREE.DirectionalLight(0xfff8e7, 0.98);
+    ambLightRef = amb;
+    const dir = new THREE.DirectionalLight(0xfff3dc, 0.88);
     dir.position.set(16, 28, 14);
     dir.castShadow = (qualityMode === 'high');
     dir.shadow.mapSize.width = 512;
     dir.shadow.mapSize.height = 512;
     scene.add(dir);
+    dirLightRef = dir;
+    applyBrightnessSettings();
 
     boardGroup = new THREE.Group();
     scene.add(boardGroup);
@@ -195,6 +196,7 @@ window.Board3D = (function () {
   function applyQualitySettings() {
     powerSave = (qualityMode === 'eco');
   let brightnessLevel = localStorage.getItem('monopoly_brightness') || 'bright';
+  let ambLightRef = null, dirLightRef = null;
   if (!['soft', 'bright', 'vivid'].includes(brightnessLevel)) brightnessLevel = 'bright';
     if (!renderer) return;
     const dpr = window.devicePixelRatio || 1;
@@ -221,13 +223,25 @@ window.Board3D = (function () {
     return qualityMode;
   }
 
+  function applyBrightnessSettings() {
+    if (!ambLightRef || !dirLightRef) return;
+    if (brightnessLevel === 'soft') {
+      ambLightRef.intensity = 0.68;
+      dirLightRef.intensity = 0.76;
+    } else if (brightnessLevel === 'vivid') {
+      ambLightRef.intensity = 0.90;
+      dirLightRef.intensity = 1.02;
+    } else {
+      ambLightRef.intensity = 0.78;
+      dirLightRef.intensity = 0.88;
+    }
+  }
+
   function setBrightness(level) {
     if (!['soft', 'bright', 'vivid'].includes(level)) return;
     brightnessLevel = level;
     localStorage.setItem('monopoly_brightness', level);
-    if (renderer) {
-      renderer.toneMappingExposure = level === 'vivid' ? 1.42 : (level === 'soft' ? 1.08 : 1.26);
-    }
+    applyBrightnessSettings();
   }
 
   function getBrightness() {

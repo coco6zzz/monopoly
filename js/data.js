@@ -390,8 +390,17 @@ window.GAME_DATA = (function () {
     { id: 'unlucky', rarity: 'rare', weight: 35, name: '衰神', icon: '🌧️', color: '#6c5ce7', desc: '烏雲罩頂！回合結束遭雷劈扣 $800，擦身可傳染給別人！' }
   ];
 
-  const APP_VERSION = 'v6.7.0';
+  const APP_VERSION = 'v6.7.1';
   const CHANGELOG = [
+    {
+      version: 'v6.7.1',
+      date: '2026-12-09',
+      title: '修復畫面發白過曝變淡問題・還原飽滿鮮豔 3D 色彩',
+      items: [
+        '🎨 徹底修復 v6.7.0 畫面發白、顏色變淡的問題：移除導致高光褪色發白的 ACESFilmicToneMapping 與過度疊加的三重光源，還原飽滿鮮豔的標準 3D 色彩與自然對比度！',
+        '☀️ 重新校準設定面板的 3 段「畫面亮度（柔和／明亮／超亮）」：改為精準微調主光源與環境光強度，提亮時依然保持色彩濃郁不發白！'
+      ]
+    },
     {
       version: 'v6.7.0',
       date: '2026-12-08',
