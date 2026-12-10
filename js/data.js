@@ -484,8 +484,18 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v9.7.0';
+  const APP_VERSION = 'v9.7.1';
   const CHANGELOG = [
+    {
+      version: 'v9.7.1',
+      date: '2026-12-10',
+      title: 'v9.7.1 徹底修復賭場重複進出迴圈 ＋ 全面實裝單骰與 6 大機台專屬動畫・消除畫面閃爍！',
+      items: [
+        '🔒 徹底修復【賭場重複進出迴圈 Bug】：新增單回合防重複鎖（_casinoVisitedThisTurn）與執行鎖（inCasinoFlow），進入或路過賭場門口後當回合絕不再重複觸發，返回原格後平順結算原地事件！',
+        '🎲 實裝【賭場單骰滾動動畫】＋【6 大賭台專屬動態面板】：拉霸機三轉輪依序急停、歐式紅黑輪盤平滑旋轉、皇冠骰寶三骰真實搖盅開點、龍虎鬥雙牌依序翻牌、21 點撲克牌桌與 VIP 黃金轉盤全數具備流暢動畫！',
+        '✨ 徹底消除畫面閃爍與鏡頭亂跳：進場與遊玩過程統一於穩定霓虹舞台視窗內完成，不再頻繁切換鏡頭或同時堆疊橫幅與播報卡！'
+      ]
+    },
     {
       version: 'v9.7.0',
       date: '2026-12-10',

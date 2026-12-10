@@ -2971,3 +2971,209 @@ body.device-mobile-portrait .item-slots .item-slot {
   }
   .player-dock .item-slot svg { width: 18px !important; height: 18px !important; flex-shrink: 0 !important; }
 }
+
+/* =========================================================
+   v9.7.1 皇家不夜城賭場・專屬機台與單骰動畫樣式（穩定零閃爍）
+   ========================================================= */
+.casino-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: radial-gradient(circle at top, rgba(88, 28, 135, 0.45), rgba(15, 23, 42, 0.92));
+  border: 2px solid #a855f7;
+  box-shadow: inset 0 0 24px rgba(168, 85, 247, 0.22);
+}
+.casino-gambler-pill {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(245, 158, 11, 0.14));
+  border: 1.5px solid #facc15;
+  color: #fde047;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-align: center;
+}
+.casino-die-box {
+  width: 74px;
+  height: 74px;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #ffffff, #e2e8f0);
+  color: #1e1b4b;
+  border: 3px solid #facc15;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), 0 0 18px rgba(250, 204, 21, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  font-weight: 900;
+  transition: transform 0.18s ease;
+}
+.casino-die-box.rolling {
+  animation: casinoDieShake 0.16s infinite linear;
+}
+@keyframes casinoDieShake {
+  0% { transform: rotate(-10deg) scale(1.04); }
+  50% { transform: rotate(10deg) scale(0.96); }
+  100% { transform: rotate(-10deg) scale(1.04); }
+}
+
+/* 拉霸機三轉輪 */
+.slot-machine-row {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #0f172a;
+  border: 2.5px solid #facc15;
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.7);
+}
+.slot-reel {
+  width: 62px;
+  height: 68px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1e293b, #334155, #1e293b);
+  border: 2px solid #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.slot-reel.spinning {
+  border-color: #f43f5e;
+  animation: casinoReelPulse 0.14s infinite alternate;
+}
+.slot-reel.stopped {
+  border-color: #facc15;
+  transform: scale(1.06);
+}
+@keyframes casinoReelPulse {
+  from { transform: translateY(-3px); }
+  to { transform: translateY(3px); }
+}
+
+/* 紅黑輪盤與 VIP 轉盤 */
+.casino-wheel-wrap {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.casino-wheel-ptr {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 16px solid #fde047;
+  z-index: 4;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+}
+.casino-wheel-disc {
+  width: 142px;
+  height: 142px;
+  border-radius: 50%;
+  border: 4px solid #facc15;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  transition: transform 1.8s cubic-bezier(0.16, 0.88, 0.24, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.casino-wheel-disc.roulette {
+  background: conic-gradient(
+    #10b981 0deg 30deg,
+    #dc2626 30deg 85deg,
+    #1e293b 85deg 140deg,
+    #dc2626 140deg 195deg,
+    #1e293b 195deg 250deg,
+    #dc2626 250deg 305deg,
+    #1e293b 305deg 360deg
+  );
+}
+.casino-wheel-disc.vip {
+  background: conic-gradient(
+    #facc15 0deg 90deg,
+    #a855f7 90deg 180deg,
+    #10b981 180deg 270deg,
+    #475569 270deg 360deg
+  );
+}
+.casino-wheel-hub {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #0f172a;
+  border: 2.5px solid #facc15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+}
+
+/* 骰寶三骰與撲克牌 */
+.sicbo-dice-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.sicbo-die {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: #fff;
+  color: #0f172a;
+  border: 2.5px solid #facc15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 900;
+}
+.sicbo-die.rolling {
+  animation: casinoDieShake 0.14s infinite linear;
+}
+.casino-cards-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+}
+.casino-card-tile {
+  width: 68px;
+  height: 92px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #ffffff, #f1f5f9);
+  color: #0f172a;
+  border: 2.5px solid #facc15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 900;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+  transition: transform 0.35s ease;
+}
+.casino-card-tile.facedown {
+  background: linear-gradient(135deg, #6b21a8, #1e1b4b);
+  color: #fde047;
+}
+.casino-card-tile.flip {
+  transform: rotateY(360deg) scale(1.06);
+}
+.casino-status-msg {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #fde047;
+  text-align: center;
+  min-height: 22px;
+}
