@@ -326,7 +326,7 @@ window.Board3D = (function () {
       ctx.fillRect(494, 84, 18, 428);
       const grpName = isEventTile
         ? '🎴 命運事件格'
-        : (isSupplyTile ? '🎁 道具補給站' : ((GAME_DATA.GROUP_NAMES && GAME_DATA.GROUP_NAMES[tile.group]) ? GAME_DATA.GROUP_NAMES[tile.group] : (tile.group || '地產')));
+        : (isSupplyTile ? '🛍️ 道具商店' : ((GAME_DATA.GROUP_NAMES && GAME_DATA.GROUP_NAMES[tile.group]) ? GAME_DATA.GROUP_NAMES[tile.group] : (tile.group || '地產')));
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 34px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
       ctx.textAlign = 'center';
@@ -2402,13 +2402,16 @@ window.Board3D = (function () {
       dia.position.y = 1.65; g.add(dia);
       landmarkAnimItems.push({ mesh: dia, kind: 'spinY', speed: 2.0 });
     } else if (tile.type === 'supply') {
-      // 巨型緞帶禮物盒
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.05, 1.1), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
-      box.position.y = 0.68; g.add(box);
-      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.08, 0.22), goldMat);
-      rib1.position.y = 0.68; g.add(rib1);
-      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.08, 1.16), goldMat);
-      rib2.position.y = 0.68; g.add(rib2);
+      // 🛍️ v11.7.0 3D 精品道具商店（店面＋遮陽棚＋屋頂旋轉金幣招牌）
+      const shopBody = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.96, 1.05), new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.38, metalness: 0.25 }));
+      shopBody.position.y = 0.62; g.add(shopBody);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.16, 0.48), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }));
+      awning.position.set(0, 1.02, 0.44); awning.rotation.x = 0.35; g.add(awning);
+      const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.08), new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+      winGlass.position.set(0, 0.56, 0.52); g.add(winGlass);
+      const roofCoin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.10, 16), goldMat);
+      roofCoin.rotation.x = Math.PI / 2; roofCoin.position.y = 1.48; g.add(roofCoin);
+      landmarkAnimItems.push({ mesh: roofCoin, kind: 'spinY', speed: 2.2 });
     } else if (n.includes('豆漿')) {
       // 巷口豆漿店：暖白小店＋屋頂冒氣大碗公豆漿
       const shop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.05), creamMat);
@@ -4884,14 +4887,26 @@ window.Board3D = (function () {
     }
   }
 
+  // ✨ v11.6.0 柔和四邊光暈取代刺眼全螢幕強光閃屏（中央 3D 棋盤保持清晰不晃眼！）
   function spawn2DFlash(rgba) {
     const layer = document.getElementById('fx-layer');
     if (!layer) return;
+    const rawStr = String(rgba || 'rgba(56,189,248,0.22)');
+    let softColor = rawStr;
+    const lc = rawStr.lastIndexOf(',');
+    const rp = rawStr.lastIndexOf(String.fromCharCode(41));
+    if (lc !== -1 && rp > lc) {
+      const parsedA = parseFloat(rawStr.slice(lc + 1, rp));
+      if (Number.isFinite(parsedA)) {
+        const capped = Math.min(0.26, Math.max(0.10, parsedA * 0.42));
+        softColor = rawStr.slice(0, lc + 1) + ' ' + capped.toFixed(2) + rawStr.slice(rp);
+      }
+    }
     const el = document.createElement('div');
     el.className = 'fx-flash';
-    el.style.background = rgba;
+    el.style.background = `radial-gradient(circle at center, transparent 44%, ${softColor} 100%)`;
     layer.appendChild(el);
-    setTimeout(() => el.remove(), 800);
+    setTimeout(() => el.remove(), 700);
   }
 
   function spawn2DRain(emoji, count = 16) {

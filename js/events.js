@@ -11,7 +11,7 @@ window.EVENT_ENGINE = (function () {
       hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
       openModal, openTimedModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
       renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
-      setLastPlayedActionId, destroyPrimeTile, attachDeityWithRules, teleportPlayerSmooth, swapPlayersSmooth, runSequentialSteps
+      setLastPlayedActionId, destroyPrimeTile, attachDeityWithRules, teleportPlayerSmooth, swapPlayersSmooth, runSequentialSteps, markFreshBuff
     } = ctx;
     const origDone = done;
     let _doneCalled = false;
@@ -207,7 +207,7 @@ window.EVENT_ENGINE = (function () {
           const tasks = [];
           if (p.pos < 3) p.reverseStartDebt = (p.reverseStartDebt || 0) + 1;
           const pDest = ((p.pos < mainN14 ? p.pos : 0) - 3 + mainN14) % mainN14;
-          p.halfRentTurns = Math.max(p.halfRentTurns, 2); p.cash += 600; Board3D.spawnFloatingCash(p.id, 600);
+          p.halfRentTurns = Math.max(p.halfRentTurns, 2); if (markFreshBuff) markFreshBuff(p, 'halfRentTurns'); p.cash += 600; Board3D.spawnFloatingCash(p.id, 600);
           if (teleportPlayerSmooth && !ctx.isSandbox) tasks.push(teleportPlayerSmooth(p, pDest, { colorHex: 0xfdcb6e }));
           else p.pos = pDest;
           if (t) {
@@ -238,7 +238,7 @@ window.EVENT_ENGINE = (function () {
             pushBroadcast('⚡', `雅玲威壓・${o.name} 上繳 ${fmt(f)}！`, `10% 翊幣匯入聚富第`, 'loss', -f);
           }
         })), { isSandbox: ctx.isSandbox });
-        p.banItemTurns = 1; done(); return;
+        p.banItemTurns = 1; if (markFreshBuff) markFreshBuff(p, 'banItemTurns'); done(); return;
       }
       case 16: // 抱樹吧你
         p.hugTreeTurns = 1; p.cash += 1000; p.freePassShield = (p.freePassShield || 0) + 1; Board3D.spawnFloatingCash(p.id, 1000); Board3D.syncPlayers(state.players); addLog(`🌳 ${p.name} 去抱樹冷靜 1 回合，領取 1,000 翊幣 療癒金＋免租通行證 1 次！`); done(); return;
@@ -277,11 +277,23 @@ window.EVENT_ENGINE = (function () {
           done();
         });
         return;
-      case 21: { // 嚕一發？
+      case 21: { // 嚕一發？（支援 🎰賭神 +15% ／ 🌧️衰神 -10% 機率連動！）
+        const isGam21 = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+        const pBig = isGam21 ? 0.50 : (isUnluckyEv ? 0.30 : 0.40);
+        const pMid = isGam21 ? 0.90 : (isUnluckyEv ? 0.65 : 0.75);
         const r = Math.random();
-        if (r < 0.40) { p.cash += 2800; Board3D.spawnFloatingCash(p.id, 2800); SFX.fanfare(); Board3D.showBanner('🎰 大吉！爽領 2,800 翊幣！'); }
-        else if (r < 0.75) { giveRandomItem(p); giveRandomItem(p); p.cash += 600; Board3D.spawnFloatingCash(p.id, 600); SFX.coin(); Board3D.showBanner('🎰 中吉！獲得 2 個道具＋600 翊幣！'); }
-        else { p.cash -= 500; addToVault(500, true); Board3D.spawnFloatingCash(p.id, -500); Board3D.showBanner('🎰 小凶！罰款 500 翊幣 進聚富第！'); }
+        if (r < pBig) {
+          const bonus21 = (isGam21 ? 1000 : 0) + (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0);
+          const amt = 2800 + bonus21;
+          p.cash += amt; Board3D.spawnFloatingCash(p.id, amt); SFX.fanfare();
+          Board3D.showBanner(`🎰 大吉！爽領 ${fmt(amt)}！`);
+        } else if (r < pMid) {
+          giveRandomItem(p); giveRandomItem(p); p.cash += 600; Board3D.spawnFloatingCash(p.id, 600); SFX.coin();
+          Board3D.showBanner('🎰 中吉！獲得 2 個道具＋600 翊幣！');
+        } else {
+          p.cash -= 500; addToVault(500, true); Board3D.spawnFloatingCash(p.id, -500);
+          Board3D.showBanner('🎰 小凶！罰款 500 翊幣 進聚富第！');
+        }
         done(); return;
       }
       case 22: // 宗聖回手掏
@@ -291,7 +303,7 @@ window.EVENT_ENGINE = (function () {
       case 23: // 你手放在下面幹什麼
         askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: '即將繳交 <strong>600 翊幣</strong> 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？' },
           (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋 600 翊幣 封口費！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 600 翊幣 封口費！`); done(); },
-          () => { p.exposedTurns = 2; p.cash -= 600; addToVault(600, true); Board3D.spawnFloatingCash(p.id, -600); addLog(`👀 當場社死！${p.name} 繳交 600 翊幣 封口費進聚富第！`); checkBankruptcy(p, done); }
+          () => { p.exposedTurns = 2; if (markFreshBuff) markFreshBuff(p, 'exposedTurns'); p.cash -= 600; addToVault(600, true); Board3D.spawnFloatingCash(p.id, -600); addLog(`👀 當場社死！${p.name} 繳交 600 翊幣 封口費進聚富第！`); checkBankruptcy(p, done); }
         );
         return;
       case 24: { // 捶爆你的麵包
@@ -305,13 +317,13 @@ window.EVENT_ENGINE = (function () {
       }
       case 25: // 你不該有褲子
         if (p.isAI) {
-          if (p.cash >= 2200) { p.cash -= 700; addToVault(700, true); } else { p.noPantsTurns = 2; }
+          if (p.cash >= 2200) { p.cash -= 700; addToVault(700, true); } else { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); }
           done(); return;
         }
         openTimedModal('👖 你不該有褲子', '<p>你要急花 700 翊幣 買新褲，還是光腿省錢（2 回合無法收租）？</p>', [
           { text: '👖 花 700 翊幣 買新褲', cls: 'btn-gold', onClick: () => { p.cash -= 700; addToVault(700, true); checkBankruptcy(p, done); } },
-          { text: '🩲 我不在乎（光腿省錢）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; Board3D.syncPlayers(state.players); done(); } }
-        ], 25, () => { p.noPantsTurns = 2; Board3D.syncPlayers(state.players); done(); });
+          { text: '🩲 我不在乎（光腿省錢）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); Board3D.syncPlayers(state.players); done(); } }
+        ], 25, () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); Board3D.syncPlayers(state.players); done(); });
         return;
       case 26: // 去操場舉柑橘
         pickOtherPlayer(p, '🍊 選 1 位玩家陪你去中央舉大柑橘！', (t) => {
@@ -353,7 +365,7 @@ window.EVENT_ENGINE = (function () {
           others.forEach(o => o.cash += each);
           addLog(`🗑️ ${p.name} 狂奔灑出 ${fmt(share)}（每人分得 ${fmt(each)}），獲得 1 回合垃圾桶護體！`);
         }
-        p.trashShieldTurns = 1;
+        p.trashShieldTurns = 1; if (markFreshBuff) markFreshBuff(p, 'trashShieldTurns');
         Board3D.syncPlayers(state.players);
         done(); return;
       }
@@ -515,7 +527,8 @@ window.EVENT_ENGINE = (function () {
           if (bet <= 0 || p.cash < bet) { addLog(`🎲 ${p.name} 放棄莊家比大小。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const roll = useCharm ? 6 : Math.min(6, Math.floor(Math.random() * 6) + 1 + (isGamblerEv ? 1 : 0));
+          let roll = useCharm ? 6 : Math.min(6, Math.floor(Math.random() * 6) + 1 + (isGamblerEv ? 1 : 0));
+          if (!useCharm && !isGamblerEv && isUnluckyEv && Math.random() < 0.60) roll = Math.max(1, roll - 1);
           if (roll === 6) {
             const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             const winAmt = bet * 2 + gBonus;
