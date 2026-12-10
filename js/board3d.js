@@ -5693,6 +5693,35 @@ window.Board3D = (function () {
     playShockwave(tileId, 0xffd700);
   }
 
+  // 🎥 v11.4.0 平滑移鏡至指定玩家或地塊並等待到位，供逐一循序演出使用（不刺眼跳鏡！）
+  function focusTargetSmooth({ playerId = null, tileId = null, waitMs = 680 } = {}) {
+    return new Promise((resolve) => {
+      let pt = null;
+      if (playerId != null && playerMeshes[playerId] && (playerMeshes[playerId].visible || playerMeshes[playerId].userData.isAnimating)) {
+        const pm = playerMeshes[playerId];
+        pt = { x: pm.position.x, y: Math.max(0.5, pm.position.y * 0.25 + 0.5), z: pm.position.z };
+      } else if (tileId != null) {
+        const tc = getTileCoords(tileId);
+        if (tc) {
+          pt = { x: tc.x, y: 0.5, z: tc.z };
+          highlightTile(tileId);
+        }
+      }
+      if (!pt) { resolve(); return; }
+      camGoals = null;
+      followingPlayerId = null;
+      followActiveTurn = false;
+      userCameraHoldUntil = Date.now() + Math.max(2500, waitMs + 1200);
+      targetGoal.set(pt.x, pt.y, pt.z);
+      const dur = Math.max(0.28, Math.min(1.1, (waitMs / 1000) * animSpeedMul));
+      runningAnimations.push({
+        t: 0, dur,
+        update() { targetGoal.set(pt.x, pt.y, pt.z); },
+        done() { resolve(); }
+      });
+    });
+  }
+
   function resetCamera() {
     followingPlayerId = null;
     followActiveTurn = false;
@@ -5975,7 +6004,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
-    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
+    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateTrashRun, focusTargetSmooth, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };

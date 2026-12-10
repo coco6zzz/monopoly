@@ -904,6 +904,7 @@ window.Game = (function () {
         attachDeityWithRules: (pl, dId) => { sbState.deities.push({ type: dId, tileId: null, ownerId: pl.id, turns: 3, ttl: 4 }); return { status: 'attached', tag: dId }; },
         teleportPlayerSmooth: (pl, destId) => { pl.pos = destId; return Promise.resolve(); },
         swapPlayersSmooth: (a, b) => { const tmp = a.pos; a.pos = b.pos; b.pos = tmp; return Promise.resolve(); },
+        runSequentialSteps: async (steps) => { for (const s of (steps || [])) { if (s && typeof s.run === 'function') await s.run(); } },
         calcRent: () => 500,
         doRollDice: noop,
         emitFx: async () => {},
@@ -2098,6 +2099,33 @@ window.Game = (function () {
       });
     }
     Board3D.syncPlayers(state.players);
+  }
+
+  // 🎬 v11.4.0 全場循序演出協調器：先移鏡至目標玩家／地塊 → 執行單步與動畫 → 等待動畫結束 → 留白閱讀再換下一個！
+  async function runSequentialSteps(steps = [], opts = {}) {
+    if (!Array.isArray(steps) || steps.length === 0) return;
+    const mySession = gameSessionId;
+    for (let i = 0; i < steps.length; i++) {
+      if (!state || state.finished || mySession !== gameSessionId) return;
+      const st = steps[i];
+      if (!st) continue;
+      if (!opts.isSandbox && Board3D.focusTargetSmooth && (st.playerId != null || st.tileId != null)) {
+        await Board3D.focusTargetSmooth({
+          playerId: st.playerId != null ? st.playerId : null,
+          tileId: st.tileId != null ? st.tileId : null,
+          waitMs: st.focusMs || 520
+        });
+      }
+      if (!state || state.finished || mySession !== gameSessionId) return;
+      if (typeof st.run === 'function') {
+        await st.run();
+      }
+      if (!opts.isSandbox) {
+        if (Board3D.waitForAnimations) await Board3D.waitForAnimations(3600);
+        const pauseMs = Math.round((st.pauseMs || 850) * Board3D.getAnimSpeed());
+        if (pauseMs > 0) await new Promise(r => setTimeout(r, pauseMs));
+      }
+    }
   }
 
   let remoteActionQueue = [];
@@ -5019,16 +5047,23 @@ window.Game = (function () {
           pushBroadcast('⚡', `神力共鳴！${p.name} 的鴨鴨之神覺醒！`, `立刻加贈【🎲狂飆三骰卡】＋ 5% 翊幣 (+${fmt(b)})！`, 'gain', b);
           addLog(`⚡ ${p.name} 在神力共鳴祭壇強化鴨鴨之神，領三骰卡＋${fmt(b)}！`);
         } else if (curD && curD.type === 'asura_god') {
+          const victims3 = state.players.filter(o => o.id !== p.id && !o.bankrupt);
           let loot = 0;
-          state.players.forEach(o => {
-            if (o.id !== p.id && !o.bankrupt) {
+          await runSequentialSteps(victims3.map(o => ({
+            playerId: o.id,
+            tileId: o.pos,
+            pauseMs: 850,
+            run: () => {
               const tk = Math.min(600, Math.max(0, o.cash));
-              if (tk > 0) { o.cash -= tk; loot += tk; Board3D.spawnFloatingCash(o.id, -tk); }
+              if (tk > 0) {
+                o.cash -= tk; loot += tk; p.cash += tk;
+                Board3D.spawnFloatingCash(o.id, -tk);
+                Board3D.spawnFloatingCash(p.id, tk);
+                pushBroadcast('👹', `修羅掠奪・向 ${o.name} 收取 ${fmt(tk)}！`, `已匯入 ${p.name}`, 'gain', tk);
+              }
             }
-          });
-          if (loot > 0) { p.cash += loot; Board3D.spawnFloatingCash(p.id, loot); }
+          })));
           SFX.fanfare();
-          pushBroadcast('👹', `神力共鳴！${p.name} 強制發動修羅掠奪！`, `從全場對手共吸走 +${fmt(loot)}！`, 'gain', loot);
           addLog(`⚡ ${p.name} 在神力共鳴祭壇激發修羅神，掠奪全場 +${fmt(loot)}！`);
         } else if (curD && isBadDeity(curD.type)) {
           curD.ownerId = null; curD.turns = 0; curD.tileId = pickSafeDeityTile(state.tiles, state.deities, state.players);
@@ -6831,7 +6866,7 @@ window.Game = (function () {
         hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
         openModal, openTimedModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
         renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
-        setLastPlayedActionId: (id) => { lastPlayedActionId = id; }, destroyPrimeTile, attachDeityWithRules, teleportPlayerSmooth, swapPlayersSmooth
+        setLastPlayedActionId: (id) => { lastPlayedActionId = id; }, destroyPrimeTile, attachDeityWithRules, teleportPlayerSmooth, swapPlayersSmooth, runSequentialSteps
       }, ev, p, done);
     } catch (err) {
       recordRuntimeError(`事件 #${ev ? ev.id : '?'} (${ev ? ev.name : '?'})`, err);
@@ -6940,7 +6975,7 @@ window.Game = (function () {
       }
     } else {
       const elapsedSinceBc = Date.now() - lastBroadcastAt;
-      const minReadMs = Math.round((p && p.isAI ? 3000 : 1800) * Board3D.getAnimSpeed());
+      const minReadMs = Math.round((p && p.isAI ? 3400 : 2200) * Board3D.getAnimSpeed());
       if (lastBroadcastAt > 0 && elapsedSinceBc < minReadMs) {
         await new Promise(r => setTimeout(r, minReadMs - elapsedSinceBc));
       }
@@ -8561,7 +8596,8 @@ window.Game = (function () {
               &nbsp;&nbsp;<strong>④ 原地結算</strong>：事件／補給／扣稅／聚富第／買地／收租。<br>
               &nbsp;&nbsp;<strong>⑤ 回合末結算</strong>：返主圈 → 🎡鴻運道具轉盤 → ⏱️時間暫停／🔥豹子連發 → 業火／蛋黃房股息／神明回合效果 → 🛡️全場破產安全掃描 → ✅真人確認鍵 → 換人／新大回合。<br>
               • <strong>🛡️ 攻擊與拆房免疫優先級</strong>：🛡️茶哩王盾牌／🗑️垃圾桶護體（全道具隨機攻擊免疫）＞ 🌟天堂聖光保護罩（免疫徵收、貼條查封、理髮卷、鐵拳、雷公與小男孩拆房）＞ ⏳時空女神（免疫小黑屋／教務處／地雷／香蕉皮）＞ 👼天使之翼（免疫路障／地雷／香蕉皮）。<br>
-              • <strong>🌀 3D 傳送過場優先與演出規則</strong>：全系統 14 處傳送與位移皆採中速度三階段動畫（原地升空淡化 → 高空平滑運鏡 → 目標格降下顯形），消除畫面跳閃並保持多角色同格整齊站位。<br>
+              • <strong>🎬 全場循序演出與 3D 傳送規則</strong>：所有事件與多目標效果皆採「先移鏡目標 → 逐一播報與動畫 → 留白閱讀再換下一個」循序演出，不並行亂閃；14 處傳送與位移皆為中速度三階段動畫（升空淡化 → 流光滑行 → 降下顯形）。<br>
+              • <strong>🌦️ 6 大世界線與 3D 天氣對照</strong>：全系統 14 處傳送與位移皆採中速度三階段動畫（原地升空淡化 → 高空平滑運鏡 → 目標格降下顯形），消除畫面跳閃並保持多角色同格整齊站位。<br>
               • <strong>🌦️ 6 大世界線與 3D 天氣對照</strong>：🌐正常（☀️晴朗）｜🔄逆向（☀️晴朗・逆時針單骰）｜🏗️都更（☀️晴朗・蓋房 7 折）｜💸雙倍通膨（🪙金幣雨・過路費 ×2／薪水 ×1.5）｜🎉全民免稅（🪙金幣雨・免扣稅＋每大回領 +400 翊幣）｜🚩共產主義（⛈️暴風雨・過路費全充公進聚富第）。3D 天氣為氛圍演出，所有數值皆以對應世界線與事件為準。
             </div>
           </div>

@@ -490,7 +490,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v11.3.0';
+  const APP_VERSION = 'v11.4.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -507,6 +507,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v11.4.0',
+      date: '2026-12-10',
+      title: 'v11.4 全場循序演出引擎（Sequencer）：先移鏡目標 → 逐一播報與動畫 → 多目標逐位結算 → 再接下一事件！',
+      items: [
+        '🎬 新增全場循序演出佇列（runSequentialSteps / focusTargetSmooth）：多目標事件與效果（如 #3 迷因爆紅、#4 南工街團購、#6 均富卡、#7 房市泡沫、#13 翊起來嗨、#15 雅玲威壓、#19 愚人節、#33 豪宅稅與神廟修羅掠奪）皆先平滑移鏡至目標玩家／地塊，再逐一顯示播報、播放特效並等待完成，絕不並行亂閃！',
+        '⏱️ 放慢整體事件與播報演出節奏：回合結算播報閱讀時間延長（AI 約 3.4 秒、真人約 2.2 秒），多目標之間自動留出清晰停頓，讓全場清楚看懂每一步發生了什麼！',
+        '📐 同步更新圖鑑【📐 公式/優先級】第 6 張卡，完整標註全場循序演出與 3D 傳送規則！'
+      ]
+    },
     {
       version: 'v11.3.0',
       date: '2026-12-10',

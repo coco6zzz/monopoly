@@ -11,7 +11,7 @@ window.EVENT_ENGINE = (function () {
       hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
       openModal, openTimedModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
       renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
-      setLastPlayedActionId, destroyPrimeTile, attachDeityWithRules, teleportPlayerSmooth, swapPlayersSmooth
+      setLastPlayedActionId, destroyPrimeTile, attachDeityWithRules, teleportPlayerSmooth, swapPlayersSmooth, runSequentialSteps
     } = ctx;
     const origDone = done;
     let _doneCalled = false;
@@ -52,40 +52,101 @@ window.EVENT_ENGINE = (function () {
         syncCloud();
         done(); return;
       }
-      case 3: // 迷因爆紅（與圖鑑 600 翊幣 一致）
-        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 600; p.cash += 600; } });
+      case 3: { // 迷因爆紅（逐位向每位對手收取 600 翊幣）
+        const targets3 = state.players.filter(o => o.id !== p.id && !o.bankrupt);
+        await runSequentialSteps(targets3.map(o => ({
+          playerId: o.id,
+          tileId: o.pos,
+          pauseMs: 850,
+          run: () => {
+            o.cash -= 600; p.cash += 600;
+            Board3D.spawnFloatingCash(o.id, -600);
+            Board3D.spawnFloatingCash(p.id, 600);
+            pushBroadcast('😂', `${o.name} 被迷因笑到打賞 ${p.name}！`, `打賞 600 翊幣`, 'event', -600);
+          }
+        })), { isSandbox: ctx.isSandbox });
         done(); return;
-      case 4: { // 南工街大團購
+      }
+      case 4: { // 南工街大團購（逐位扣 500 翊幣＋抽卡者領道具）
         const boss = state.players.find(x => !x.bankrupt && isGroupMonopoly(x.id, 'nangong'));
-        let pool = 0;
-        state.players.forEach(o => { if (!o.bankrupt) { o.cash -= 500; pool += 500; } }); giveRandomItem(p);
-        if (boss) { boss.cash += pool; addLog(`🍢 南工街扛壩子 ${boss.name} 獨吞團購費 ${fmt(pool)}！`); }
-        else addToVault(pool, false);
+        const targets4 = state.players.filter(o => !o.bankrupt);
+        await runSequentialSteps(targets4.map(o => ({
+          playerId: o.id,
+          tileId: o.pos,
+          pauseMs: 800,
+          run: () => {
+            o.cash -= 500;
+            Board3D.spawnFloatingCash(o.id, -500);
+            if (boss) { boss.cash += 500; Board3D.spawnFloatingCash(boss.id, 500); }
+            else { addToVault(500, false); }
+            pushBroadcast('🍢', `南工街團購・${o.name} 付款 500 翊幣`, boss ? `匯入扛壩子 ${boss.name}` : '匯入聚富第', 'event', -500);
+          }
+        })), { isSandbox: ctx.isSandbox });
+        if (boss) addLog(`🍢 南工街扛壩子 ${boss.name} 獨吞團購費！`);
+        const it4 = giveRandomItem(p);
+        pushBroadcast('🎁', `${p.name} 團購抽獎獲得道具！`, `獲得【${it4 ? it4.name : '道具'}】！`, 'gain');
         done(); return;
       }
       case 5: p.cash += 1800; Board3D.spawnFloatingCash(p.id, 1800); p.skipTurns += 1; addLog(`🤖 AI 取代工作！${p.name} 領取資遣費 1,800 翊幣，下回合暫停行動 1 次。`); done(); return;
-      case 6: { // 均富卡
+      case 6: { // 均富卡（先移鏡首富扣 20%，再逐位發給最窮者）
         const alive = state.players.filter(x => !x.bankrupt).sort((a, b) => b.cash - a.cash);
         if (alive.length >= 2) {
-          const take = Math.round(Math.max(0, alive[0].cash) * 0.2);
-          alive[0].cash -= take;
+          const rich = alive[0];
+          const take = Math.round(Math.max(0, rich.cash) * 0.2);
           const poor = alive.slice(-2);
-          poor.forEach(x => x.cash += Math.round(take / poor.length));
+          const each = Math.round(take / Math.max(1, poor.length));
+          const steps6 = [{
+            playerId: rich.id,
+            tileId: rich.pos,
+            pauseMs: 950,
+            run: () => {
+              rich.cash -= take;
+              Board3D.spawnFloatingCash(rich.id, -take);
+              pushBroadcast('⚖️', `劫富濟貧・首富 ${rich.name} 分出 20%！`, `釋出 ${fmt(take)} 均分給最窮者`, 'loss', -take);
+            }
+          }];
+          poor.forEach(pr => {
+            steps6.push({
+              playerId: pr.id,
+              tileId: pr.pos,
+              pauseMs: 900,
+              run: () => {
+                pr.cash += each;
+                Board3D.spawnFloatingCash(pr.id, each);
+                pushBroadcast('🍀', `劫富濟貧・${pr.name} 領取均富紅包！`, `獲得 +${fmt(each)}`, 'gain', each);
+              }
+            });
+          });
+          await runSequentialSteps(steps6, { isSandbox: ctx.isSandbox });
         }
         done(); return;
       }
-      case 7: { // 房市泡沫（排除蛋黃區租用增益房 prime_buff！）
+      case 7: { // 房市泡沫（逐位移鏡結算名下主圈建築維修稅）
         let totalBubble = 0;
-        Object.entries(state.boardState).forEach(([tid, bs]) => {
-          const tObj = state.tiles[tid];
-          if (bs && bs.level > 0 && bs.owner != null && tObj && tObj.type === 'prop') {
-            const fee = bs.level * 350;
-            state.players[bs.owner].cash -= fee;
-            addToVault(fee, true);
-            Board3D.spawnFloatingCash(bs.owner, -fee);
-            totalBubble += fee;
+        const targets7 = state.players.filter(o => !o.bankrupt);
+        await runSequentialSteps(targets7.map(o => ({
+          playerId: o.id,
+          tileId: o.pos,
+          pauseMs: 850,
+          run: () => {
+            let myFee = 0;
+            Object.entries(state.boardState).forEach(([tid, bs]) => {
+              const tObj = state.tiles[tid];
+              if (bs && bs.level > 0 && bs.owner === o.id && tObj && tObj.type === 'prop') {
+                myFee += bs.level * 350;
+              }
+            });
+            if (myFee > 0) {
+              o.cash -= myFee;
+              addToVault(myFee, true);
+              Board3D.spawnFloatingCash(o.id, -myFee);
+              totalBubble += myFee;
+              pushBroadcast('🏚️', `房市泡沫・${o.name} 繳維修稅 ${fmt(myFee)}`, `70% 匯入聚富第`, 'loss', -myFee);
+            } else {
+              pushBroadcast('😌', `房市泡沫・${o.name} 無主圈建築免稅`, '', 'info');
+            }
           }
-        });
+        })), { isSandbox: ctx.isSandbox });
         addLog(`🏚️ 房市泡沫預警！全場主圈建築共繳交 ${fmt(totalBubble)} 維修稅（70% 匯入聚富第）！`);
         done(); return;
       }
@@ -120,20 +181,23 @@ window.EVENT_ENGINE = (function () {
         ], 25, () => resolveGuess(true));
         return;
       }
-      case 13: { // 翊起來嗨（安全限制於主圈・全員中速度飛升前進）
+      case 13: { // 翊起來嗨（安全限制於主圈・逐位飛升前進並發紅包，一個完再換下一個）
         const mainN13 = state.tiles.filter(t => !t.isBranch).length || 32;
-        const hops = [];
-        state.players.forEach(o => {
-          if (!o.bankrupt) {
+        const targets13 = state.players.filter(o => !o.bankrupt);
+        await runSequentialSteps(targets13.map(o => ({
+          playerId: o.id,
+          tileId: o.pos,
+          pauseMs: 850,
+          run: async () => {
             const dest = ((o.pos < mainN13 ? o.pos : 0) + Math.floor(Math.random() * 6) + 1) % mainN13;
             const b = o.id === p.id ? 1500 : 800;
             o.cash += b; Board3D.spawnFloatingCash(o.id, b);
-            if (teleportPlayerSmooth && !ctx.isSandbox) hops.push(teleportPlayerSmooth(o, dest, { colorHex: 0xfd79a8, broadcastAction: false }));
+            pushBroadcast('🎉', `翊起來嗨・${o.name} 衝刺至 #${dest}！`, `領取派對紅包 +${fmt(b)}`, 'gain', b);
+            if (teleportPlayerSmooth && !ctx.isSandbox) await teleportPlayerSmooth(o, dest, { colorHex: 0xfd79a8, broadcastAction: false });
             else o.pos = dest;
           }
-        });
-        if (hops.length > 0) await Promise.all(hops);
-        else Board3D.syncPlayers(state.players);
+        })), { isSandbox: ctx.isSandbox });
+        if (ctx.isSandbox) Board3D.syncPlayers(state.players);
         done();
         return;
       }
@@ -159,12 +223,23 @@ window.EVENT_ENGINE = (function () {
         });
         return;
       }
-      case 15: // 雅玲的威壓 -> 全場暴雨閃電！
+      case 15: { // 雅玲的威壓 -> 全場暴雨閃電（逐位扣 10% 翊幣並播報）
         Board3D.setWeather('storm'); Board3D.shakeCamera(0.75, 0.35);
-        state.players.forEach(o => {
-          if (!o.bankrupt) { const f = Math.max(300, Math.round(Math.max(0, o.cash) * 0.10)); o.cash -= f; Board3D.spawnFloatingCash(o.id, -f); addToVault(f, false); }
-        });
+        const targets15 = state.players.filter(o => !o.bankrupt);
+        await runSequentialSteps(targets15.map(o => ({
+          playerId: o.id,
+          tileId: o.pos,
+          pauseMs: 900,
+          run: () => {
+            const f = Math.max(300, Math.round(Math.max(0, o.cash) * 0.10));
+            o.cash -= f;
+            Board3D.spawnFloatingCash(o.id, -f);
+            addToVault(f, false);
+            pushBroadcast('⚡', `雅玲威壓・${o.name} 上繳 ${fmt(f)}！`, `10% 翊幣匯入聚富第`, 'loss', -f);
+          }
+        })), { isSandbox: ctx.isSandbox });
         p.banItemTurns = 1; done(); return;
+      }
       case 16: // 抱樹吧你
         p.hugTreeTurns = 1; p.cash += 1000; p.freePassShield = (p.freePassShield || 0) + 1; Board3D.spawnFloatingCash(p.id, 1000); Board3D.syncPlayers(state.players); addLog(`🌳 ${p.name} 去抱樹冷靜 1 回合，領取 1,000 翊幣 療癒金＋免租通行證 1 次！`); done(); return;
       case 17: // 廁所是你的歸宿
@@ -175,11 +250,23 @@ window.EVENT_ENGINE = (function () {
           done();
         });
         return;
-      case 19: // 愚人節笑話（全場每人打賞 500 翊幣 ＋ 立即獲得 1 層免死金牌護盾！）
-        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 500; p.cash += 500; Board3D.spawnFloatingCash(o.id, -500); } });
+      case 19: { // 愚人節笑話（逐位打賞 500 翊幣 ＋ 立即獲得 1 層免死金牌護盾！）
+        const targets19 = state.players.filter(o => o.id !== p.id && !o.bankrupt);
+        await runSequentialSteps(targets19.map(o => ({
+          playerId: o.id,
+          tileId: o.pos,
+          pauseMs: 800,
+          run: () => {
+            o.cash -= 500; p.cash += 500;
+            Board3D.spawnFloatingCash(o.id, -500);
+            Board3D.spawnFloatingCash(p.id, 500);
+            pushBroadcast('🤡', `${o.name} 打賞 ${p.name} 500 翊幣同情費！`, '', 'event', -500);
+          }
+        })), { isSandbox: ctx.isSandbox });
         p.deathShield = (p.deathShield || 0) + 1;
         addLog(`🤡 ${p.name} 獲得全場打賞同情費與 1 層【免死金牌】護盾！`);
         done(); return;
+      }
       case 20: // 你啦你啦我生氣
         pickOtherPlayer(p, '💢 選 1 人當出氣筒', (t) => {
           if (t && t.trashShieldTurns <= 0) {
@@ -362,29 +449,31 @@ window.EVENT_ENGINE = (function () {
         syncCloud();
         done(); return;
       }
-      case 33: { // 💎 豪宅稅與居住正義：主圈每棟 Lv.2 以上建築繳 500 翊幣（上限 1,500 翊幣），無者反領 1,000 翊幣 補助！
-        state.players.forEach(pl => {
-          if (pl.bankrupt) return;
-          const highCnt = Object.entries(state.boardState).filter(([tid, bs]) =>
-            bs && bs.owner === pl.id && (bs.level || 0) >= 2 && state.tiles[tid] && state.tiles[tid].type === 'prop'
-          ).length;
-          if (highCnt > 0) {
-            const tax = highCnt * 500;
-            pl.cash -= tax;
-            addToVault(tax, true);
-            Board3D.spawnFloatingCash(pl.id, -tax);
-            addLog(`💎 ${pl.name} 擁有 ${highCnt} 棟 Lv.2+ 豪宅，繳納豪宅稅 ${fmt(tax)} 進聚富第！`);
-          } else {
-            pl.cash += 1000;
-            Board3D.spawnFloatingCash(pl.id, 1000);
-            addLog(`🏠 ${pl.name} 無 Lv.2+ 豪宅，獲得 1,000 翊幣 居住正義補助！`);
+      case 33: { // 💎 豪宅稅與居住正義（逐位移鏡結算豪宅稅或補助）
+        const targets33 = state.players.filter(pl => !pl.bankrupt);
+        await runSequentialSteps(targets33.map(pl => ({
+          playerId: pl.id,
+          tileId: pl.pos,
+          pauseMs: 850,
+          run: () => {
+            const highCnt = Object.entries(state.boardState).filter(([tid, bs]) =>
+              bs && bs.owner === pl.id && (bs.level || 0) >= 2 && state.tiles[tid] && state.tiles[tid].type === 'prop'
+            ).length;
+            if (highCnt > 0) {
+              const tax = highCnt * 500;
+              pl.cash -= tax; addToVault(tax, true); Board3D.spawnFloatingCash(pl.id, -tax);
+              pushBroadcast('💎', `豪宅稅・${pl.name} 繳交 ${fmt(tax)}`, `${highCnt} 棟 Lv.2+ 建築（每棟 500 翊幣）`, 'loss', -tax);
+              addLog(`💎 ${pl.name} 擁有 ${highCnt} 棟 Lv.2+ 豪宅，繳交豪宅稅 ${fmt(tax)} 進聚富第！`);
+            } else {
+              pl.cash += 1000; Board3D.spawnFloatingCash(pl.id, 1000);
+              pushBroadcast('🏠', `居住正義・${pl.name} 領 +1,000 翊幣`, `無 Lv.2+ 豪宅補助`, 'gain', 1000);
+              addLog(`🏠 ${pl.name} 無 Lv.2+ 豪宅，領取居住正義補助 +1,000 翊幣！`);
+            }
           }
-        });
-        SFX.coin();
-        pushBroadcast('💎', '豪宅稅與居住正義開徵！', '主圈 Lv.2+ 豪宅每棟繳 500 翊幣（無上限），無豪宅者領 1,000 翊幣 補助！', 'event');
-        syncCloud();
-        checkBankruptcy(p, done); return;
+        })), { isSandbox: ctx.isSandbox });
+        done(); return;
       }
+
       case 34: { // 🎰 地下德州撲克（1,000 翊幣 / 2,500 翊幣 / 4,000 翊幣，55% ×2 倍，45% 沒收）
         const runPoker = (bet, useCharm = false) => {
           if (bet <= 0 || p.cash < bet) { addLog(`🎰 ${p.name} 選擇放棄德州撲克。`); done(); return; }
