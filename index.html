@@ -9,7 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
   <title>踩到就翻臉 3D：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v10.1.1" />
+  <link rel="stylesheet" href="css/style.css?v=v10.5.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -25,7 +25,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v10.1.1</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v10.5.0</span></div>
           <h1 class="lobby-title">踩到就翻臉 3D</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -187,10 +187,10 @@
         <button id="btn-start-game" class="btn btn-gold btn-lg full-width">🚀 立即進入 3D 城鎮開局！</button>
       </div>
 
-      <!-- 📖 v10.1.1 主頁完整遊戲規則與系統指南（五大分頁・一覽無遺） -->
+      <!-- 📖 v10.5.0 主頁完整遊戲規則與系統指南（五大分頁・一覽無遺） -->
       <div id="lobby-rules-section" class="sub-panel rules-guide-panel">
         <div class="panel-title-row">
-          <span>📜 完整遊戲規則與系統指南（踩到就翻臉 3D・v10.1）</span>
+          <span>📜 完整遊戲規則與系統指南（踩到就翻臉 3D・v10.5）</span>
           <span class="room-hint-badge">點選分頁快速查閱</span>
         </div>
         <div class="rules-tabs" id="lobby-rules-tabs">
@@ -211,7 +211,7 @@
               <br>• <strong>📉 逆風救濟</strong>：第 2 回合起，總資產低於全場平均 65% 自動發放 <strong>$900–$1,500</strong>。
               <br>• <strong>💼 主動打工</strong>：輪到自己時可點擊底部「💼 打工」現領 <strong>$1,000–$1,800</strong>（冷卻 2 回合，30% 機率額外撿到 1 個隨機道具）。
               <br>• <strong>📢 每 3 回合全服事件</strong>：隨機觸發全民紅包雨、聚富第加碼、全服幸運抽獎或物資大放送。
-              <br>• <strong>🏛️ 每 5 回合富人分配</strong>：現金首富繳納 10% 超額稅（上限 $3,000），50% 進聚富第、50% 分給最窮 2 人；<strong>第 5 回合</strong>更有<strong>🏯 聚富第神</strong>降臨，為每位存活玩家免費隨機分發 1 棟記名蛋黃房！
+              <br>• <strong>🏛️ 每 5 回合富人分配</strong>：現金首富繳納完整 10% 超額稅（無上限），50% 進聚富第、50% 分給最窮 2 人；<strong>第 5 回合</strong>更有<strong>🏯 聚富第神</strong>降臨，為每位存活玩家免費隨機分發 1 棟記名蛋黃房！
             </li>
           </ul>
         </div>
@@ -243,7 +243,7 @@
               <br>• <strong>5點｜🎴 百家樂・龍虎鬥</strong>：單張比龍虎（<strong>×2</strong>），開和局全額退本再額外送 <strong>1 個隨機道具</strong>！
               <br>• <strong>6點｜💎 VIP 黃金大獎台</strong>：付 $1,500 轉 VIP 輪，抽 <strong>+$4,500 頭獎</strong>、<strong>隨機道具 ×2</strong> 或<strong>瓜分聚富第 25%</strong>！
             </li>
-            <li><strong>🃏 🎰 賭神附身 3 重專屬特權</strong>：身上有賭神附身時，每回合行動前可直接<strong>免費傳送直通賭場</strong>（打完回原位照常擲骰！），且場內享有：① 全賭台<strong>勝率 +20%</strong>（777 與幸運 0 機率翻倍）、② 輸錢自動<strong>退還 50% 本金</strong>、③ 贏錢額外領 <strong>+$1,000</strong> 賭神紅利！</li>
+            <li><strong>🃏 🎰 賭神附身 3 重專屬特權</strong>：身上有賭神附身時，每回合行動前可直接<strong>免費傳送直通賭場</strong>（打完回原位照常擲骰！），且場內享有：① 全賭台<strong>勝率 +20%</strong>（777 與幸運 0 機率翻倍）、② 輸錢自動<strong>退還 50% 本金</strong>、③ 贏錢額外領 <strong>+$1,000</strong>（可與👑凱旋門 <strong>+$500</strong> 疊加為 <strong>+$1,500</strong>），且四大賭博事件同步享勝率 +15%！</li>
           </ul>
         </div>
 
@@ -252,7 +252,7 @@
           <ul class="rules-list">
             <li><strong>🧧 神明系統 2.0（共 11 位神明・權重總和 100%）</strong>：32／40 格地圖場上維持 2 位、60 格地圖維持 3 位（同種唯一）。<strong>嚴格最終落點附身</strong> 2–3 回合，吉神在身會自動彈開惡神；惡神離開後獲 2 回合壞神免疫；閒置 4 大回合自動雲遊移位刷新。</li>
             <li><strong>✨ 頂級神明速覽</strong>：
-              <br>• <strong>🔴 神話（各 3%）</strong>：☀️<strong>黃金天帝</strong>（買空地5折・免租免稅・每回領地產8%紅利）、⏳<strong>時空命運女神</strong>（擲骰後點擊棋盤自由微調 ±2 步・免疫小黑屋／教務處／地雷／香蕉皮）。
+              <br>• <strong>🔴 神話（各 3%）</strong>：☀️<strong>黃金天帝</strong>（買空地5折・免租免稅・每回領地產 8% 紅利（無上限））、⏳<strong>時空命運女神</strong>（擲骰後點擊棋盤自由微調 ±2 步・免疫小黑屋／教務處／地雷／香蕉皮）。
               <br>• <strong>👑 傳奇</strong>：⚖️<strong>審判冥王</strong>（踩富人地免單反罰 50%・每回向首富收 $600）、🦊<strong>九尾幻狐</strong>（路過敵地 50% 偷 $500・收租 +30%・打工翻倍）、🧧<strong>財神</strong>（免過路費・買地 8 折）。
               <br>• <strong>💜 史詩／💎 稀有／⚪ 普通</strong>：🍀福神（每回送道具）、🎰賭神（直通賭場＋機率加成）、🏗️魯班神（蓋房半價＋買地送 Lv.1）、⚡戰神雷公（過路費減半＋落雷拆房／炸蛋黃房）、🌧️衰神、💀窮神。
             </li>
@@ -271,7 +271,7 @@
               <br>② <strong>優先觸發零消耗被動免疫／反殺</strong>（黃金天帝 → 審判冥王 → 財神 → 茶哩盾 → 垃圾桶護體 → 乾爹 → 聖光反饋盾 → 反殺盾 → 兩根中指）。
               <br>③ 確認仍須付費才詢問是否消耗<strong>🔴 神話道具（空白支票／黑卡）</strong> → <strong>🛡️ 主動防禦（免費通行證／免死金牌）</strong> → 求饒盾 3 折 → 扣款。
             </li>
-            <li><strong>👻 破產幽靈復仇模式（v10.1 新功能）</strong>：破產出局後不再只能乾等！每隔 <strong>2 大回合</strong>可點擊底部「<strong>👻 幽靈復仇</strong>」對場上任一存活玩家施放 <strong>拖後腿（下次擲骰 -1 步）</strong>、<strong>神助攻（下次擲骰 +1 步）</strong> 或 <strong>吹冷風（吸走 $300 進聚富第）</strong>，出局照樣能左右戰局！</li>
+            <li><strong>👻 破產幽靈復仇模式（v10.5 新功能）</strong>：破產出局後不再只能乾等！每隔 <strong>2 大回合</strong>可點擊底部「<strong>👻 幽靈復仇</strong>」對場上任一存活玩家施放 <strong>拖後腿（下次擲骰 -1 步）</strong>、<strong>神助攻（下次擲骰 +1 步）</strong> 或 <strong>吹冷風（吸走 $300 進聚富第）</strong>，出局照樣能左右戰局！</li>
             <li><strong>⛓️ 小黑屋與 🏫 教務處</strong>：進小黑屋可繳 <strong>$500 交保</strong>（地獄稱號半價 $250）立刻出獄，或擲出豹子越獄；禁閉期間鎖定道具、打工與交易。</li>
             <li><strong>✅ 閱讀節奏與 3D 棋盤操作</strong>：
               <br>• <strong>真人回合確認鍵</strong>：回合結算完畢會整理本回合所有事件與收支清單，須由<strong>當下執行玩家親手點擊「✅ 確認」</strong>才換下一位；AI 回合則自動保留 <strong>3 秒</strong>閱讀時間。
@@ -399,7 +399,7 @@
     </div>
   </div>
 
-  <!-- 🗺️ v10.1.1 可收回 3D 棋盤直接選格浮動條 -->
+  <!-- 🗺️ v10.5.0 可收回 3D 棋盤直接選格浮動條 -->
   <div id="tile-pick-bar" class="tile-pick-bar hidden">
     <div class="tpb-text">
       <strong id="tpb-title">🗺️ 請直接點擊棋盤上發光的目標格</strong>
@@ -455,14 +455,14 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v10.1.1"></script>
-  <script src="js/data.js?v=v10.1.1"></script>
-  <script src="js/audio.js?v=v10.1.1"></script>
-  <script src="js/board3d.js?v=v10.1.1"></script>
-  <script src="js/network.js?v=v10.1.1"></script>
-  <script src="js/deities.js?v=v10.1.1"></script>
-  <script src="js/items.js?v=v10.1.1"></script>
-  <script src="js/events.js?v=v10.1.1"></script>
-  <script src="js/game.js?v=v10.1.1"></script>
+  <script src="js/config.js?v=v10.5.0"></script>
+  <script src="js/data.js?v=v10.5.0"></script>
+  <script src="js/audio.js?v=v10.5.0"></script>
+  <script src="js/board3d.js?v=v10.5.0"></script>
+  <script src="js/network.js?v=v10.5.0"></script>
+  <script src="js/deities.js?v=v10.5.0"></script>
+  <script src="js/items.js?v=v10.5.0"></script>
+  <script src="js/events.js?v=v10.5.0"></script>
+  <script src="js/game.js?v=v10.5.0"></script>
 </body>
 </html>

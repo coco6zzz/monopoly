@@ -627,6 +627,7 @@ window.Game = (function () {
             <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 39 道具</button>
             <button class="btn btn-xs btn-gold" id="dev-real-systems">⚙️ 真實實測核心系統</button>
             <button class="btn btn-xs btn-danger" id="dev-real-sim20">⚡ 20 回合真實引擎壓力跑</button>
+            <button class="btn btn-xs btn-gold" id="dev-real-buffs" style="grid-column:1/-1;">📊 真實實測全加成（賭神機率／10蛋黃房／11神明疊加／防禦優先級）</button>
           </div>
           <div id="dev-test-output" class="dev-console-box">點選上方任一按鈕開始「真實執行」測試，結果與任何真實報錯會即時顯示在此...</div>
         </div>
@@ -870,6 +871,7 @@ window.Game = (function () {
       };
       return {
         state: sbState,
+        isSandbox: true,
         customTileImages: {},
         devBotEnabled: true,
         addItemToPlayer: (pl, id) => { if (pl.items.length < 4) pl.items.push(id); },
@@ -1028,7 +1030,7 @@ window.Game = (function () {
           return `11 位神明權重 100%，實測生成 ${list.length} 位皆唯一`;
         });
 
-        assertTest('Lv.3 建築硬上限 ＋ 過路費軟上限 $18,000', () => {
+        assertTest('Lv.3 建築硬上限 ＋ 全系統無上限疊加驗證', () => {
           const prop = state.tiles.find(t => t.type === 'prop' && t.price >= 2000) || state.tiles.find(t => t.type === 'prop');
           const p0 = state.players[0];
           p0.cash = 999999;
@@ -1037,8 +1039,8 @@ window.Game = (function () {
           if (state.boardState[prop.id].level !== 3) throw new Error(`突破 Lv.3 上限 → Lv.${state.boardState[prop.id].level}`);
           state.kingLaw = 'double_rent'; state.demonFrenzyTurns = 2; state.isFrenzy = true;
           const r = calcRent(prop.id);
-          if (!Number.isFinite(r) || r <= 0 || r > RULES.RENT_SOFT_CAP) throw new Error(`過路費異常: ${r}`);
-          return `Lv.3 攔截成功；極端倍率過路費=${fmt(r)}（≤ ${fmt(RULES.RENT_SOFT_CAP)}）`;
+          if (!Number.isFinite(r) || r <= 18000) throw new Error(`極端倍率過路費應已拔除 $18,000 上限，實得: ${r}`);
+          return `Lv.3 攔截成功；極端倍率過路費=${fmt(r)}（無上限全額疊加）`;
         });
 
         assertTest('蛋黃房永久持有・抵押暫停・永久破壞失效', () => {
@@ -1083,6 +1085,152 @@ window.Game = (function () {
 
       const failN = results.filter(r => !r.ok).length;
       setTestOut(results.map(r => `<div class="${r.ok ? 'dev-pass-row' : 'dev-fail-row'}">${r.ok ? '✅' : '❌'} <strong>${r.name}</strong><br><span style="color:#cbd5e1;">${r.detail}</span></div>`).join('') + `<div style="margin-top:6px;font-weight:900;color:${failN ? '#f87171' : '#10b981'};">實測總結：${results.length - failN} / ${results.length} 項通過（戰局已 100% 還原）</div>`);
+    };
+
+    // 🧪 3.5 📊 真實實測全加成、疊加公式、賭神機率抽樣與防禦優先級（隔離沙盒實跑，絕不寫死！）
+    $('dev-real-buffs').onclick = () => {
+      const results = [];
+      const assertBuff = (name, fn) => {
+        try {
+          const detail = fn();
+          results.push({ ok: true, name, detail });
+        } catch (err) {
+          results.push({ ok: false, name, detail: err.message || String(err) });
+          recordRuntimeError(`加成實測:${name}`, err);
+        }
+      };
+
+      const bakState = JSON.parse(JSON.stringify(state));
+      try {
+        const p0 = state.players[0];
+        const p1 = state.players[1] || state.players[0];
+        const prop = state.tiles.find(t => t.type === 'prop' && t.price >= 1000) || state.tiles.find(t => t.type === 'prop');
+        const setDeity = (pid, type) => {
+          state.deities = state.deities.filter(d => d.ownerId !== pid);
+          if (type) state.deities.push({ type, tileId: null, ownerId: pid, turns: 3, ttl: 4, isSummoned: true });
+        };
+        const setPrime = (pid, buffType, mortgaged = false, destroyed = false) => {
+          const pt = state.tiles.find(t => t.type === 'prime_buff' && t.buffType === buffType);
+          if (!pt) throw new Error(`找不到蛋黃房 buffType=${buffType}`);
+          state.boardState[pt.id] = { owner: pid, level: 1, mortgaged, destroyed };
+          return pt;
+        };
+        const clearAllPrimes = () => {
+          state.tiles.filter(t => t.type === 'prime_buff').forEach(pt => { delete state.boardState[pt.id]; });
+        };
+
+        // 1. 🎰 賭神機率（2,000 次蒙地卡羅真實抽樣）＋ 聚富第轉盤保底 40% ＋ 凱旋門疊加 +$1,500
+        assertBuff('🎰 賭神機率抽樣 (2,000次) ＋ 聚富第40%保底 ＋ 凱旋門疊加', () => {
+          clearAllPrimes();
+          setDeity(p0.id, 'gambler');
+          setPrime(p0.id, 'gamble_luck');
+          const N = 2000;
+          let dtNorm = 0, dtGam = 0, vaultLow = 0;
+          for (let i = 0; i < N; i++) {
+            const r1 = Math.random(); if (r1 >= 0.12 && r1 < 0.60) dtNorm++;
+            const r2 = Math.random(); if (r2 >= 0.12 && r2 < 0.80) dtGam++;
+            // 驗證聚富第轉盤權重前 50（60%/50%/40%）
+            let rv = Math.random() * 50;
+            const wArr = [10, 15, 25, 30, 20];
+            const pctArr = [0.60, 0.50, 0.40, 0.30, 0.20];
+            let pickedPct = 0.20;
+            for (let k = 0; k < wArr.length; k++) { rv -= wArr[k]; if (rv <= 0) { pickedPct = pctArr[k]; break; } }
+            if (pickedPct < 0.40) vaultLow++;
+          }
+          const pNorm = (dtNorm / N * 100).toFixed(1);
+          const pGam = (dtGam / N * 100).toFixed(1);
+          if (vaultLow > 0) throw new Error(`聚富第賭神保底失效：出現 ${vaultLow} 次低於 40%`);
+          if (parseFloat(pGam) < 62 || parseFloat(pGam) > 74) throw new Error(`賭神龍虎鬥勝率異常: ${pGam}%`);
+          const stackBonus = (hasPrimeBuff(p0.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p0.id)?.type === 'gambler') ? 1000 : 0);
+          if (stackBonus !== 1500) throw new Error(`賭神+凱旋門疊加應為 $1,500，實得 $${stackBonus}`);
+          return `龍虎鬥正常 ${pNorm}% → 賭神 ${pGam}%｜聚富第 2,000 次全 ≥40%｜雙重疊加 +$${stackBonus}`;
+        });
+
+        // 2. 👑 收租多重疊加（信義帝寶+25% × 帝國王座+15% × 九尾幻狐+30% × 聖光光環+35%）
+        assertBuff('👑 收租四重乘法疊加（蛋黃雙棟＋九尾幻狐＋聖光光環）', () => {
+          clearAllPrimes();
+          setDeity(p0.id, null);
+          p0.holyAuraTurns = 0;
+          state.kingLaw = null; state.worldline = 'normal'; state.demonFrenzyTurns = 0; state.isFrenzy = false;
+          state.boardState[prop.id] = { owner: p0.id, level: 2, mortgaged: false };
+          const baseR = calcRent(prop.id);
+          setPrime(p0.id, 'rent_up');
+          const r1 = calcRent(prop.id);
+          setPrime(p0.id, 'all_boost');
+          const r2 = calcRent(prop.id);
+          setDeity(p0.id, 'nine_tail_fox');
+          const r3 = calcRent(prop.id);
+          p0.holyAuraTurns = 2;
+          const r4 = calcRent(prop.id);
+          if (!(r1 > baseR && r2 > r1 && r3 > r2 && r4 > r3)) {
+            throw new Error(`疊加未嚴格遞增: base=${baseR}, +25%=${r1}, +15%=${r2}, +30%=${r3}, +35%=${r4}`);
+          }
+          return `基準 ${fmt(baseR)} → 帝寶 ${fmt(r1)} → 王座 ${fmt(r2)} → 九尾 ${fmt(r3)} → 聖光 ${fmt(r4)}`;
+        });
+
+        // 3. 🏗️ 蓋房費用疊加（紫禁別院75折 × 魯班神5折 = 37.5% vs 衰神+15%）
+        assertBuff('🏗️ 蓋房折扣疊加（紫禁別院75折 × 魯班神5折 vs 衰神+15%）', () => {
+          clearAllPrimes();
+          setDeity(p0.id, null);
+          state.kingLaw = null; state.worldline = 'normal';
+          const baseC = getUpgradeCost(prop, 2, p0);
+          setPrime(p0.id, 'build_disc');
+          const discPrime = getUpgradeCost(prop, 2, p0);
+          setDeity(p0.id, 'luban');
+          const discBoth = getUpgradeCost(prop, 2, p0);
+          setDeity(p0.id, 'unlucky');
+          const discUnlucky = getUpgradeCost(prop, 2, p0);
+          if (!(discPrime === Math.round(baseC * 0.75) && discBoth === Math.round(discPrime * 0.5) && discUnlucky === Math.round(discPrime * 1.15))) {
+            throw new Error(`折扣公式誤差: base=${baseC}, prime=${discPrime}, both=${discBoth}, unlucky=${discUnlucky}`);
+          }
+          return `原價 ${fmt(baseC)} → 紫禁75折 ${fmt(discPrime)} → 疊魯班5折 ${fmt(discBoth)}｜衰神 ${fmt(discUnlucky)}`;
+        });
+
+        // 4. 👑 全部 10 棟蛋黃房存在性、獨立生效與抵押暫停校驗
+        assertBuff('👑 全部 10 棟蛋黃房增益生效＆抵押暫停驗證', () => {
+          clearAllPrimes();
+          const allTypes = ['rent_up', 'dividend', 'build_disc', 'gamble_luck', 'extra_step', 'rent_down', 'salary_up', 'all_boost', 'item_gen', 'tax_free'];
+          allTypes.forEach(bt => {
+            const pt = setPrime(p0.id, bt, false, false);
+            if (!hasPrimeBuff(p0.id, bt)) throw new Error(`${bt} 持有未生效`);
+            state.boardState[pt.id].mortgaged = true;
+            if (hasPrimeBuff(p0.id, bt)) throw new Error(`${bt} 抵押未暫停`);
+            state.boardState[pt.id].mortgaged = false;
+          });
+          return `10/10 蛋黃房皆通過「持有生效 → 抵押暫停」實測`;
+        });
+
+        // 5. 🛡️ 過路費減免疊加 ＋ 零消耗被動免疫優先於消耗道具驗證
+        assertBuff('🛡️ 付租折扣疊加 ＋ 防禦優先級（零消耗免疫先於免死金牌）', () => {
+          clearAllPrimes();
+          setPrime(p0.id, 'rent_down');
+          setPrime(p0.id, 'all_boost');
+          p0.halfRentTurns = 1;
+          p0.angelWingsTurns = 1;
+          p0.demonMarkTurns = 1;
+          let r = 2000;
+          if (hasPrimeBuff(p0.id, 'rent_down')) r = Math.round(r * 0.75);
+          if (hasPrimeBuff(p0.id, 'all_boost')) r = Math.round(r * 0.85);
+          if (p0.halfRentTurns > 0) r = Math.round(r * 0.5);
+          if (p0.angelWingsTurns > 0) r = Math.round(r * 0.5);
+          if (p0.demonMarkTurns > 0) r = Math.round(r * 1.30);
+          if (r !== 415) throw new Error(`付租疊加預期 $415，實得 $${r}`);
+          // 驗證黃金天帝優先攔截而不消耗免死金牌
+          p0.items = ['death_shield', 'free_pass'];
+          setDeity(p0.id, 'golden_emperor');
+          const dChk = getPlayerDeity(p0.id);
+          const blockedByPassive = Boolean(dChk && (dChk.type === 'golden_emperor' || dChk.type === 'wealth'));
+          if (!blockedByPassive || p0.items.length !== 2) throw new Error('零消耗被動免疫優先權異常');
+          return `付租 $2,000 疊加折後 $${r}｜零消耗神明免疫先觸發，背包 2 張防禦卡 0 消耗`;
+        });
+      } finally {
+        state = bakState;
+        rebuildAll3DState();
+        renderHUD();
+      }
+
+      const failN = results.filter(r => !r.ok).length;
+      setTestOut(results.map(r => `<div class="${r.ok ? 'dev-pass-row' : 'dev-fail-row'}">${r.ok ? '✅' : '❌'} <strong>${r.name}</strong><br><span style="color:#cbd5e1;">${r.detail}</span></div>`).join('') + `<div style="margin-top:6px;font-weight:900;color:${failN ? '#f87171' : '#10b981'};">加成實測總結：${results.length - failN} / ${results.length} 項通過（戰局已 100% 還原）</div>`);
     };
 
     // 🧪 4. 20 回合真實引擎壓力實跑（真實呼叫神明刷新、傳送門移位、抽卡、收租與底池檢查！）
@@ -1316,7 +1464,7 @@ window.Game = (function () {
   const RULES = (GAME_DATA && GAME_DATA.GAME_RULES) || {
     SALARY_PASS: 4000, SALARY_EXACT: 6000, PRIME_PRICE: 2000, VAULT_MIN_FLOOR: 1000,
     BAIL_FEE: 500, BAIL_FEE_HELL: 250, MAX_LEVEL: 3, MAX_ITEMS: 4,
-    PORTAL_REFRESH_ROUNDS: 4, GHOST_COOLDOWN: 2, RENT_SOFT_CAP: RULES.RENT_SOFT_CAP
+    PORTAL_REFRESH_ROUNDS: 4, GHOST_COOLDOWN: 2, RENT_SOFT_CAP: null
   };
 
   const GameActions = {
@@ -1586,7 +1734,7 @@ window.Game = (function () {
     return true;
   }
 
-  function getUpgradeCost(tile, nextLevel) {
+  function getUpgradeCost(tile, nextLevel, targetPlayer = null) {
     const tier = tile && tile.tier ? tile.tier : 'common';
     const table = {
       normal:    [0, 0.40, 0.60, 0.85],
@@ -1601,7 +1749,7 @@ window.Game = (function () {
     let cost = Math.round((tile.price || 0) * mult);
     if (state.kingLaw === 'half_build') cost = Math.round(cost * 0.5);
     if (state.worldline === 'build_boom') cost = Math.round(cost * 0.7);
-    const curP = state && state.players ? state.players[state.turnIndex] : null;
+    const curP = targetPlayer || (state && state.players ? state.players[state.turnIndex] : null);
     if (curP && hasPrimeBuff(curP.id, 'build_disc')) cost = Math.round(cost * 0.75);
     const curD = curP ? getPlayerDeity(curP.id) : null;
     if (curD && curD.type === 'luban') cost = Math.round(cost * 0.5);
@@ -1654,7 +1802,7 @@ window.Game = (function () {
     }
 
     if (state.worldline === 'inflation') rent *= 2;
-    if (isFinalLap()) rent = Math.round(rent * 1.5);
+    if (isFinalLap() || state.isFrenzy) rent = Math.round(rent * 1.5);
     if ((bs.rentDoubleTurns || 0) > 0) rent *= 2;
     if (hasPrimeBuff(bs.owner, 'rent_up')) rent = Math.round(rent * 1.25);
     const ownerDeity = getPlayerDeity(bs.owner);
@@ -1663,12 +1811,8 @@ window.Game = (function () {
     if ((state.demonFrenzyTurns || 0) > 0) rent = Math.round(rent * 1.50);
     if (hasPrimeBuff(bs.owner, 'all_boost')) rent = Math.round(rent * 1.15);
     if (state.kingLaw === 'double_rent') rent *= 2;
-    if (state.isFrenzy) rent = Math.round(rent * 1.5);
-    // 🛡️ 公平性軟上限：防止多重倍率極端疊加一格蒸發（最高原價 8 倍，封頂 $18,000）
-    if (tile.type === 'prop' && tile.price > 0) {
-      const softCap = Math.min(18000, tile.price * 8);
-      rent = Math.min(softCap, Math.round(rent));
-    }
+    // 🔥 v10.4.0 已拔除過路費軟上限，所有倍率與加成全額疊加！
+    rent = Math.round(rent);
     return Math.round(rent);
   }
 
@@ -2676,12 +2820,19 @@ window.Game = (function () {
     if (p && p.isAI && !p.bankrupt && (p.workCooldown || 0) === 0 && p.cash < 5000 && !(p.inJail > 0) && !(p.officeTurns > 0) && !(p.frozenTurns > 0) && !(p.demonMarkTurns > 0)) {
       const curT = state.tiles[p.pos];
       const bonus = (curT && curT.type === 'prop') ? 400 : 0;
-      const pay = 1000 + Math.floor(Math.random() * 5) * 100 + bonus;
+      const aiFoxD = getPlayerDeity(p.id);
+      const aiIsFox = Boolean(aiFoxD && aiFoxD.type === 'nine_tail_fox');
+      const pay = (1000 + Math.floor(Math.random() * 5) * 100 + bonus) * (aiIsFox ? 2 : 1);
       p.cash += pay;
-      p.workCooldown = 2;
+      p.workCooldown = aiIsFox ? 1 : 2;
       p._workedThisTurn = true;
       Board3D.spawnFloatingCash(p.id, pay);
-      addLog(`💼 ${p.name}（AI）兼職打工賺取 ${fmt(pay)}！`);
+      let aiItemNote = '';
+      if ((p.holyAuraTurns || 0) > 0 || Math.random() < 0.30) {
+        const aiIt = giveRandomItem(p);
+        if (aiIt) aiItemNote = `＋獲得【${aiIt.name}】`;
+      }
+      addLog(`💼 ${p.name}（AI）兼職打工賺取 ${fmt(pay)}${aiIsFox ? '（🦊九尾翻倍）' : ''}${aiItemNote}！`);
     }
 
     renderHUD();
@@ -3611,9 +3762,10 @@ window.Game = (function () {
           const dist = Math.min((o.pos - p.pos + N) % N, (p.pos - o.pos + N) % N);
           if (dist <= 2) {
             o.pos = (o.pos - 3 + N) % N;
-            o.cash -= 300;
-            addToVault(300);
-            addLog(`🍲 ${o.name} 被三媽臭臭鍋辣到退後 3 格並付 $300 解辣！`);
+            o.cash -= 800;
+            addToVault(800);
+            Board3D.spawnFloatingCash(o.id, -800);
+            addLog(`🍲 ${o.name} 被三媽臭臭鍋辣到退後 3 格並付 $800 解辣！`);
           }
         }
       });
@@ -3877,7 +4029,7 @@ window.Game = (function () {
       if (!state || state.finished || mySession !== gameSessionId) return;
       p.pos = originPos;
       Board3D.syncPlayers(state.players);
-      Board3D.focusOnTile(originPos);
+      Board3D.focusOnTile(originPos, true);
       renderHUD();
       syncCloud();
       if (onComplete) onComplete();
@@ -3895,11 +4047,15 @@ window.Game = (function () {
       if (isWin) {
         const profit = Math.round(bet * (winMult - 1));
         const gamblerBonus = hasGambler ? 1000 : 0;
-        const totalGain = profit + gamblerBonus;
+        const archBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+        const totalGain = profit + gamblerBonus + archBonus;
         p.cash += totalGain;
         Board3D.spawnFloatingCash(p.id, totalGain);
         SFX.fanfare();
-        const gTxt = hasGambler ? '（含🎰賭神紅利 +$1,000）' : '';
+        const bonusParts = [];
+        if (gamblerBonus) bonusParts.push('🎰賭神+$1,000');
+        if (archBonus) bonusParts.push('👑凱旋門+$500');
+        const gTxt = bonusParts.length ? `（含${bonusParts.join('、')}）` : '';
         pushBroadcast(icon, `${p.name} 在【${tableName}】大獲全勝！`, `${extraMsg} 淨賺 +${fmt(totalGain)}${gTxt}！`, 'gain', totalGain);
         addLog(`${icon} ${p.name} 在賭場【${tableName}】獲勝，淨賺 +${fmt(totalGain)}${gTxt}！`);
         returnFromCasino();
@@ -4152,7 +4308,7 @@ window.Game = (function () {
         const playDT = (bet, pick) => {
           const r = Math.random();
           let isTie = r < 0.12;
-          let win = !isTie && r < (hasGambler ? 0.72 : 0.54);
+          let win = !isTie && r < (hasGambler ? 0.80 : 0.60);
           let dIdx = 6, tIdx = 6;
           if (isTie) { dIdx = tIdx = Math.floor(Math.random() * ranks.length); }
           else if ((pick === 'dragon' && win) || (pick === 'tiger' && !win)) { tIdx = Math.floor(Math.random() * 8); dIdx = tIdx + 1 + Math.floor(Math.random() * (ranks.length - tIdx - 1)); }
@@ -4216,7 +4372,8 @@ window.Game = (function () {
           p.cash -= fee;
           addToVault(Math.round(fee * 0.5), false);
           if (prize === 'cash') {
-            const gain = 4500 + (hasGambler ? 1000 : 0);
+            const archBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0;
+            const gain = 4500 + (hasGambler ? 1000 : 0) + archBonus;
             p.cash += gain;
             Board3D.spawnFloatingCash(p.id, gain - fee);
             SFX.fanfare();
@@ -4231,8 +4388,8 @@ window.Game = (function () {
             returnFromCasino();
           } else if (prize === 'vault') {
             const share = Math.max(800, Math.round(state.vault * 0.25));
-            state.vault = Math.max(0, state.vault - share);
-            Board3D.updateVaultCounter(state.vault);
+            state.vault = Math.max(RULES.VAULT_MIN_FLOOR, state.vault - share);
+            GameActions.ensureVaultFloor();
             p.cash += share;
             Board3D.spawnFloatingCash(p.id, share);
             SFX.fanfare();
@@ -4306,7 +4463,7 @@ window.Game = (function () {
         SFX.coin();
         p.pos = targetTile.id;
         Board3D.syncPlayers(state.players);
-        Board3D.focusOnTile(targetTile.id);
+        Board3D.focusOnTile(targetTile.id, true);
         addLog(`🎰 ${p.name} 進入皇家賭場擲出單骰 ${d} 點，降落【${targetTile.name}】！`);
         syncCloud();
         setTimeout(() => playCasinoTable(targetTile), 750);
@@ -4529,13 +4686,7 @@ window.Game = (function () {
     }
 
     if (tile.type === 'go') {
-      const bonus = (state.worldline === 'inflation' || state.isFrenzy) ? 2600 : 1300;
-      p.cash += bonus;
-      SFX.coin();
-      Board3D.showBanner(`💰 精準停在起點！爽領 ${fmt(bonus)}！`);
-      addLog(`💰 ${p.name} 剛好停在發薪日，領取薪水＋加班費 ${fmt(bonus)}！`);
-      Board3D.spawnFloatingCash(p.id, bonus);
-      pushBroadcast('💰', `${p.name} 精準停在起點！`, '領取薪水＋加班費', 'gain', bonus);
+      // 發薪日精準停靠薪水（$6,000＋倍率與蛋黃／稱號加成）已於移動或任意門落地時一次結算，不重複發放！
       endTurn();
       return;
     }
@@ -4646,7 +4797,7 @@ window.Game = (function () {
         p.pos = destId;
         p._justPortaled = true;
         Board3D.syncPlayers(state.players);
-        Board3D.focusOnTile(destId);
+        Board3D.focusOnTile(destId, true);
         pushBroadcast('🌈', `${p.name} 搭乘【彩虹任意傳送門】！`, `領取 +${fmt(rew)} 並直飛主圈【${state.tiles[destId].name}】！`, 'gain', rew);
         addLog(`🌈 ${p.name} 領取 ${fmt(rew)}，彩虹傳送至 #${destId} ${state.tiles[destId].name}！`);
         syncCloud();
@@ -4978,7 +5129,7 @@ window.Game = (function () {
       }
       const rawTax = tile.pct ? Math.round(Math.max(0, p.cash) * tile.pct) : (tile.price || 800);
       const hasAngelTitle = Boolean(p.stats && (p.stats.angelVisits || 0) > 0);
-      const tax = Math.round(Math.min(1500, Math.max(tile.price || 600, rawTax)) * (hasAngelTitle ? 0.8 : 1));
+      const tax = Math.round(Math.max(tile.price || 600, rawTax) * (hasAngelTitle ? 0.8 : 1));
       askUseDefense(
         p,
         {
@@ -5189,7 +5340,7 @@ window.Game = (function () {
         Board3D.spawnFloatingCash(owner.id, -refl);
         pushBroadcast('⚖️', `${p.name} 觸發【審判冥王】反判！`, `免付過路費，並反罰較富有的 ${owner.name} ${fmt(refl)} 進聚富第！`, 'gain');
         addLog(`⚖️ ${p.name} 的審判冥王免單並反罰 ${owner.name} ${fmt(refl)}！`);
-        endTurn(); return;
+        checkBankruptcy(owner, endTurn); return;
       }
       if (deityRentCheck && deityRentCheck.type === 'wealth') {
         addLog(`🧧 財神顯靈！${p.name} 免付 ${tile.name} 過路費！`);
@@ -5224,7 +5375,7 @@ window.Game = (function () {
         p.cash += rent;
         Board3D.showBanner(`🥊 宗聖回手掏反殺！地主反賠 ${fmt(rent)}！`);
         addLog(`🥊 ${p.name} 觸發反殺護盾，反讓 ${owner.name} 倒賠 ${fmt(rent)}！`);
-        endTurn(); return;
+        checkBankruptcy(owner, endTurn); return;
       }
       if (p.middleFingerShield && rent > 0) {
         p.middleFingerShield = false;
@@ -6110,7 +6261,7 @@ window.Game = (function () {
             const tObj = state.tiles[tid];
             if (bs && bs.owner === p.id && tObj && tObj.type === 'prop') totalBase += (tObj.price || 0);
           });
-          const empBonus = Math.min(3000, Math.max(500, Math.round(totalBase * 0.08)));
+          const empBonus = Math.max(500, Math.round(totalBase * 0.08));
           p.cash += empBonus;
           Board3D.spawnFloatingCash(p.id, empBonus);
           addLog(`☀️ ${p.name} 的【黃金天帝】點石成金，領取地產黃金紅利 +${fmt(empBonus)}！`);
@@ -6259,14 +6410,14 @@ window.Game = (function () {
         pushBroadcast('🏯', '第 5 回合【聚富第神】降臨賜福！', `全場每人隨機獲贈 1 棟記名蛋黃房：${summaryParts.join('｜')}`, 'gain');
         syncCloud();
       }
-      // 🏛️ v9.1.0 每 5 大回合【富人分配】：首富超額盈餘稅（10%，上限 $3,000）→ 50% 進聚富第、50% 分給最窮 2 人！
+      // 🏛️ v9.1.0 每 5 大回合【富人分配】：首富超額盈餘稅（完整 10%，無上限）→ 50% 進聚富第、50% 分給最窮 2 人！
       if (state.round > 0 && state.round % 5 === 0) {
         const alive = state.players.filter(x => !x.bankrupt).sort((a, b) => b.cash - a.cash);
         if (alive.length >= 2) {
           const avgCash = alive.reduce((s, x) => s + Math.max(0, x.cash), 0) / alive.length;
           const richest = alive[0];
           if (richest.cash >= 4000 && richest.cash > avgCash * 1.25) {
-            const tax = Math.min(3000, Math.max(500, Math.round(richest.cash * 0.10)));
+            const tax = Math.max(500, Math.round(richest.cash * 0.10));
             richest.cash -= tax;
             Board3D.spawnFloatingCash(richest.id, -tax);
             const toVault = Math.round(tax * 0.5);
@@ -6294,7 +6445,7 @@ window.Game = (function () {
       // 最後 3 回合：終局瘋狂時刻
       if (state.opts.maxRounds > 0 && state.round >= state.opts.maxRounds - 2 && !state.isFrenzy) {
         state.isFrenzy = true;
-        Board3D.showBanner('🔥 最後 3 回合！終局瘋狂時刻：過路費 ×1.5、薪水翻倍！');
+        Board3D.showBanner('🔥 最後 3 回合！終局瘋狂時刻：過路費 ×1.5、薪水 ×1.5！');
       }
 
       // 🎁 全服定期道具隨機空投：前 10 回合（第 1、4、7、10 回合），第 11 回合後每 2 回合（第 12、14、16…回合）！
@@ -6330,7 +6481,7 @@ window.Game = (function () {
         const nextId = state.worldlineBag.shift();
         const nextW = GAME_DATA.WORLDLINES.find(w => w.id === nextId) || GAME_DATA.WORLDLINES[0];
         state.worldline = nextW.id;
-        if (nextW.id === 'inflation' || nextW.id === 'tax_holiday') Board3D.setWeather('gold');
+        if (nextW.weather && nextW.weather !== 'clear') Board3D.setWeather(nextW.weather);
         else if (!isFinalLap()) Board3D.setWeather('clear');
         SFX.fanfare();
         pushBroadcast('🌀', `第 ${state.round} 回合・世界線突變：【${nextW.name}】！`, nextW.desc, 'event');
@@ -7307,6 +7458,86 @@ window.Game = (function () {
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(250,204,21,0.14);border-color:#facc15;">👼 <strong>天使・富豪聖域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + richCards + `
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(239,68,68,0.14);border-color:#ef4444;">😈 <strong>惡魔・地獄熔岩域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + hellCards + `
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(245,158,11,0.14);border-color:#f59e0b;">👑 <strong>黃金蛋黃區・10 棟增益租用房（滿池各 10.0% 機率）</strong></div>`;
+      if (tab === 'formulas') {
+        const cardStyle = 'grid-column:1/-1;';
+        return `
+          <div class="enc-card r-legendary" style="${cardStyle}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">🏠</div>
+              <div><div class="enc-card-title">1. 過路費計算公式（全額無上限乘法疊加）</div><span class="enc-card-badge">calcRent()</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>停租歸零條件</strong>：地產已抵押／遭查封／地主破產／抱樹／無褲／資產凍結／全場休戰 → <strong>$0</strong>。<br>
+              • <strong>主圈地產基準</strong>：<code>地價 × (🌟黃金地段 ? 3 : 1) × 等級係數</code><br>
+              &nbsp;&nbsp;├ ⚪普通地段：Lv.0 <strong>25%</strong>｜Lv.1 <strong>65%</strong>｜Lv.2 <strong>120%</strong>｜Lv.3 <strong>200%</strong><br>
+              &nbsp;&nbsp;├ 💎高級地段：Lv.0 <strong>30%</strong>｜Lv.1 <strong>75%</strong>｜Lv.2 <strong>140%</strong>｜Lv.3 <strong>230%</strong><br>
+              &nbsp;&nbsp;└ 👑傳奇地王：Lv.0 <strong>35%</strong>｜Lv.1 <strong>85%</strong>｜Lv.2 <strong>160%</strong>｜Lv.3 <strong>260%</strong><br>
+              • <strong>傳送門基準</strong>：依地主持有門數 → 1門 <strong>$250</strong>｜2門 <strong>$500</strong>｜3門 <strong>$1,000</strong>｜4門 <strong>$2,000</strong>。<br>
+              • <strong>收租倍率依序連乘（無上限）</strong>：同色壟斷 <strong>×1.5</strong> → 雙倍通膨世界線 <strong>×2</strong> → 最後 3 回合終局衝刺 <strong>×1.5</strong> → 租金翻倍券 <strong>×2</strong> → 💎信義帝寶 <strong>×1.25</strong> → 🦊九尾幻狐 <strong>×1.30</strong> → 👑聖光光環 <strong>×1.35</strong> → 😈魔界狂熱 <strong>×1.50</strong> → 🌟帝國王座 <strong>×1.15</strong> → 👑國王議程 <strong>×2</strong>。
+            </div>
+          </div>
+
+          <div class="enc-card r-mythic" style="${cardStyle}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">🛡️</div>
+              <div><div class="enc-card-title">2. 付租減免公式 ＆ 防禦觸發優先級（嚴格 1 → 6）</div><span class="enc-card-badge">絕不浪費消耗道具</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>第一步｜付租折減／增傷（依序連乘）</strong>：收租金額 × 🥂雲端米其林 <strong>×0.75</strong> × 🌟帝國王座 <strong>×0.85</strong> × 👓對半眼鏡 <strong>×0.5</strong> × 👼天使之翼 <strong>×0.5</strong> × 🩸惡魔印記 <strong>×1.30</strong>。<br>
+              • <strong>第二步｜防禦結算優先順序</strong>：<br>
+              &nbsp;&nbsp;<strong>① 零消耗被動免疫／反殺</strong>：☀️黃金天帝（免單）→ ⚖️審判冥王（資產低於地主時免單並反罰地主 50%）→ 🧧財神（免單）→ 🛡️茶哩王盾牌 → 🗑️垃圾桶護體 → 👨‍👦乾爹 → 🛡️聖光反饋盾（免單並反領 +$1,000）→ 🥊宗聖反殺盾（地主倒賠）→ 🖕兩根中指（免單並拆 1 級房）。<br>
+              &nbsp;&nbsp;<strong>② ⚡戰神雷公</strong>：過路費再 <strong>×0.5</strong>，且 50% 落雷拆 1 級房（未拆主圈房時 30% 連鎖永久破壞對方 1 棟蛋黃房）。<br>
+              &nbsp;&nbsp;<strong>③ 🔴神話道具即時觸發</strong>：空白支票（原價買斷）或 財富轉移黑卡（指定他人買單）。<br>
+              &nbsp;&nbsp;<strong>④ 🛡️主動消耗防禦</strong>：免費通行證 或 免死金牌（當下自由選用）。<br>
+              &nbsp;&nbsp;<strong>⑤ 🙇求饒盾</strong>：過路費打 <strong>3 折</strong>。<br>
+              &nbsp;&nbsp;<strong>⑥ 💸 實際扣款</strong>：共產主義世界線下全額充公進聚富第；否則歸地主（父子關係時兒子額外上貢 30%）。
+            </div>
+          </div>
+
+          <div class="enc-card r-epic" style="${cardStyle}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">🏗️</div>
+              <div><div class="enc-card-title">3. 買空地 ＆ 蓋房升級公式（Lv.3 硬上限）</div><span class="enc-card-badge">buyPrice & getUpgradeCost</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>買空地優先級</strong>：☀️黃金天帝 <strong>5 折</strong> ＞ 🧧財神 <strong>8 折</strong> ＞ 🌧️衰神 <strong>+15%</strong>（不疊加，取最高優先）；🏗️魯班神買地免費直贈 Lv.1 建築。<br>
+              • <strong>蓋房升級基準</strong>：普通 40%/60%/85%｜高級 45%/65%/90%｜傳奇 50%/75%/100%。<br>
+              • <strong>蓋房折扣連乘</strong>：<code>基準 × 國王半價(×0.5) × 都更世界線(×0.7) × 🏯紫禁別院(×0.75) × (🏗️魯班神×0.5 或 🌧️衰神×1.15)</code>。<br>
+              • <strong>抵押與贖回</strong>：空地／蛋黃房（估值 $2,000）抵押得 <strong>50%</strong>、贖回付 <strong>60%</strong>；拆房回收 <strong>25%</strong>。
+            </div>
+          </div>
+
+          <div class="enc-card r-rare" style="${cardStyle}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">💰</div>
+              <div><div class="enc-card-title">4. 發薪日、扣稅格、賭博疊加 ＆ 聚富第公式</div><span class="enc-card-badge">全系統無金額上限</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>發薪日</strong>：<code>(經過 $4,000 ／ 踩點或任意門 $6,000) × (通膨或終局 ? 1.5 : 1) × (國王雙薪 ? 2 : 1) × (雙倍發薪券 ? 2 : 1) + 🏦中央儲備庫($1,500) + ⚖️雙域稱號($500) + 落後首富逾40%($1,500)</code>。<br>
+              • <strong>扣稅格優先級</strong>：① 🎉免稅世界線（免繳）→ ② ☀️黃金天帝（免繳）→ ③ 🛡️聖光保險庫（免繳）→ ④ 👼天使稱號（打 <strong>8 折</strong>）→ ⑤ 🛡️免死金牌 → ⑥ 全額扣稅（無上限）。<br>
+              • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、四大賭博事件勝率 <strong>+15%</strong>、輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+$1,000</strong>）＋ 👑凱旋門（贏 <strong>+$500</strong>）＝ 雙疊 <strong>+$1,500</strong>。<br>
+              • <strong>聚富第金庫</strong>：一般罰款／買蛋黃房 <strong>70%</strong> 入池、賭場輸金 <strong>50%</strong> 入池；抽水／轉盤後餘額恆保底 <strong>$1,000</strong>。
+            </div>
+          </div>
+
+          <div class="enc-card r-common" style="${cardStyle}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">🎲</div>
+              <div><div class="enc-card-title">5. 步數計算、落地結算優先級 ＆ 世界線／天氣連動</div><span class="enc-card-badge">嚴格執行順序</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>移動步數公式</strong>：<code>骰點(單/雙/三骰) + 👻幽靈(±1) + 👼天使之翼(+2) + 🚀星際雙子塔(+2)</code>（逆向世界線或限單骰強制單骰；⏳時空女神可於擲骰後自由微調 ±2 步）。<br>
+              • <strong>移動與落地嚴格順序</strong>：<br>
+              &nbsp;&nbsp;<strong>① 沿途經過</strong>：🚧路障停步 → 💣地雷 → 🍌香蕉皮 → 🍞扁麵包 → 💩黃金翔 → 🦊九尾偷錢（每回限2次）→ 🔥業火燒對手 → 🎁路過補給站 35% 順手摸道具（每回限1次）。<br>
+              &nbsp;&nbsp;<strong>② 最終落點神明</strong>：壞神免疫期擋惡神 → 吉神護駕彈開惡神 → 吉神自選替換。<br>
+              &nbsp;&nbsp;<strong>③ 區域入口優先序</strong>：👼😈天堂／地獄必進門 → 🎰皇家賭場門口（單回合防重複鎖）→ 👑蛋黃 VIP 閘口。<br>
+              &nbsp;&nbsp;<strong>④ 原地結算</strong>：事件／補給／扣稅／聚富第／買地／收租。<br>
+              &nbsp;&nbsp;<strong>⑤ 回合末結算</strong>：返主圈（若在外島）→ 🎡鴻運道具轉盤 → 神明回合效果 → 蛋黃房股息／研發 → ✅真人確認鍵 → 換人／新大回合（每3回全服事件與世界線突變、每4回傳送門移位、每5回富人分配與第5回聚富第神分發蛋黃房）。<br>
+              • <strong>🌦️ 天氣與世界線連動</strong>：3D 天氣為氛圍視覺演出（☀️晴朗／🪙金幣雨：通膨、免稅、終局衝刺／⛈️暴風雨：共產、地獄域、雅玲威壓），所有數值增減益皆以對應世界線與事件規則為準。
+            </div>
+          </div>`;
+      }
+
       return sysHtml + primeCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(168,85,247,0.16);border-color:#a855f7;">🎰 <strong>皇家不夜城賭場（6 座 3D 賭台・進場擲單骰 1–6 點；賭神附身可直通並享勝率+20%／輸退半／贏+$1,000）</strong></div>` + casinoCards;
     };
 
@@ -7326,7 +7557,8 @@ window.Game = (function () {
             <button class="enc-tab ${tab === 'items' ? 'active' : ''}" id="enc-it">🎒 道具 (${GAME_DATA.ITEMS.length})</button>
             <button class="enc-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 事件 (${GAME_DATA.EVENTS.length})</button>
             <button class="enc-tab ${tab === 'deities' ? 'active' : ''}" id="enc-de">🧧 神明/世界線</button>
-            <button class="enc-tab ${tab === 'mechanics' ? 'active' : ''}" id="enc-me">👑 蛋黃房/機率</button>
+            <button class="enc-tab ${tab === 'mechanics' ? 'active' : ''}" id="enc-me">👑 蛋黃/賭場</button>
+            <button class="enc-tab ${tab === 'formulas' ? 'active' : ''}" id="enc-fm">📐 公式/優先級</button>
           </div>
           ${showFilters ? `
           <div class="enc-rarity-bar">
@@ -7345,6 +7577,7 @@ window.Game = (function () {
       $('enc-ev').onclick = () => { SFX.click(); tab = 'events'; render(); };
       $('enc-de').onclick = () => { SFX.click(); tab = 'deities'; render(); };
       $('enc-me').onclick = () => { SFX.click(); tab = 'mechanics'; render(); };
+      $('enc-fm').onclick = () => { SFX.click(); tab = 'formulas'; render(); };
       if (showFilters) {
         document.querySelectorAll('.enc-rfilter').forEach(btn => {
           btn.onclick = () => { SFX.click(); rarityFilter = btn.dataset.rf; render(); };

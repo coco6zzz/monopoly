@@ -60,7 +60,7 @@ window.ITEM_ENGINE = (function () {
               ], true);
             }
             else if (it.id === 'roadblock' || it.id === 'landmine') {
-              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
               const dir = state.worldline === 'reverse' ? -1 : 1;
               const validIds = [];
               for (let s = 1; s <= 8; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -87,7 +87,7 @@ window.ITEM_ENGINE = (function () {
               });
             }
             else if (it.id === 'scooter') {
-              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
               const dir = state.worldline === 'reverse' ? -1 : 1;
               const validIds = [];
               for (let s = 1; s <= 12; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -221,7 +221,7 @@ window.ITEM_ENGINE = (function () {
                   doRollDice(Math.floor(Math.random() * 6) + 1);
                   return;
                 }
-                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
+                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
                 const dir = state.worldline === 'reverse' ? -1 : 1;
                 const validIds = [];
                 for (let s = 1; s <= 6; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -291,7 +291,7 @@ window.ITEM_ENGINE = (function () {
                   Board3D.syncPlayers(state.players);
                   Board3D.shakeCamera(0.6, 0.3);
 
-                  const steal = Math.min(2500, Math.max(800, Math.round(Math.max(0, t.cash) * 0.10)));
+                  const steal = Math.max(800, Math.round(Math.max(0, t.cash) * 0.10));
                   let totalGain = steal;
                   const bs = state.boardState[t.pos];
                   const landedTile = state.tiles[t.pos];
@@ -326,7 +326,7 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('🛡️', `${rich.name} 護盾擋下了信用卡盜刷！`, '', 'gain');
                   addLog(`🛡️ ${rich.name} 的護盾擋下了信用卡盜刷！`);
                 } else {
-                  const steal = Math.min(2800, Math.max(500, Math.round(Math.max(0, rich.cash) * 0.15)));
+                  const steal = Math.max(500, Math.round(Math.max(0, rich.cash) * 0.15));
                   rich.cash -= steal;
                   p.cash += steal;
                   SFX.coin();
@@ -374,7 +374,7 @@ window.ITEM_ENGINE = (function () {
                 addLog(`🔨 ${p.name} 免費將 ${state.tiles[tid].name} 升級至 Lv.${bs.level}！`);
               } else if (it.id === 'force_buy') {
                 const targets = Object.entries(state.boardState)
-                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && (bs.level || 0) <= 2 && state.tiles[tid] && state.tiles[tid].type === 'prop')
+                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && (bs.level || 0) <= 2 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop')
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
                 if (targets.length === 0) { Board3D.showBanner('場上沒有 Lv.2 以下的對手地產可徵收！'); return; }
                 const [tidStr, bs] = targets[0];
@@ -498,7 +498,7 @@ window.ITEM_ENGINE = (function () {
                 pushBroadcast('🧲', `${p.name} 啟動【聚富第抽水機】！`, `直接從金庫抽走 30% 現金（金庫保底 $1,000）！`, 'gain', take);
                 addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
               } else if (it.id === 'any_door') {
-                const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell');
+                const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino');
                 const validIds = mainTiles.map(t => t.id);
                 openTilePicker({
                   title: '🚪 【🔴神話】任意門：點擊主圈任意發光格傳送',
@@ -518,9 +518,20 @@ window.ITEM_ENGINE = (function () {
                         p.reverseStartDebt--;
                         addLog(`🚪 ${p.name} 用任意門飛到起點，抵銷先前逆行跨越紀錄（不重複領薪）。`);
                       } else {
-                        p.cash += 6000;
-                        Board3D.spawnFloatingCash(p.id, 6000);
-                        pushBroadcast('🚪', `${p.name} 任意門直飛發薪日！`, '精準降落領取 $6,000！', 'gain', 6000);
+                        let goSal = 6000;
+                        if (state.worldline === 'inflation' || state.isFrenzy) goSal = Math.round(goSal * 1.5);
+                        if (state.kingLaw === 'double_salary') goSal *= 2;
+                        if (p.doubleSalaryBuff > 0) { p.doubleSalaryBuff--; goSal *= 2; }
+                        else if (Array.isArray(p.items) && p.items.includes('double_salary')) {
+                          p.items.splice(p.items.indexOf('double_salary'), 1);
+                          goSal *= 2;
+                        }
+                        if (Object.entries(state.boardState || {}).some(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && !bs.destroyed && state.tiles[tid] && state.tiles[tid].buffType === 'salary_up')) goSal += 1500;
+                        if (p.stats && (p.stats.angelVisits || 0) > 0 && (p.stats.demonVisits || 0) > 0) goSal += 500;
+                        p.cash += goSal;
+                        Board3D.spawnFloatingCash(p.id, goSal);
+                        pushBroadcast('🚪', `${p.name} 任意門直飛發薪日！`, `精準降落領取 ${fmt(goSal)}（含所有發薪加成）！`, 'gain', goSal);
+                        addLog(`🚪 ${p.name} 用任意門直飛發薪日領取 ${fmt(goSal)}！`);
                       }
                     } else {
                       const tObj = state.tiles[destId];

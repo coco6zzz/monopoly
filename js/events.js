@@ -44,8 +44,8 @@ window.EVENT_ENGINE = (function () {
         syncCloud();
         done(); return;
       }
-      case 3: // 迷因爆紅
-        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 500; p.cash += 500; } });
+      case 3: // 迷因爆紅（與圖鑑 $600 一致）
+        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 600; p.cash += 600; } });
         done(); return;
       case 4: { // 南工街大團購
         const boss = state.players.find(x => !x.bankrupt && isGroupMonopoly(x.id, 'nangong'));
@@ -55,7 +55,7 @@ window.EVENT_ENGINE = (function () {
         else addToVault(pool, false);
         done(); return;
       }
-      case 5: p.cash += 2500; Board3D.spawnFloatingCash(p.id, 2500); p.skipTurns += 1; addLog(`🤖 AI 取代工作！${p.name} 領取資遣費 $2,500，下回合暫停行動 1 次。`); done(); return;
+      case 5: p.cash += 1800; Board3D.spawnFloatingCash(p.id, 1800); p.skipTurns += 1; addLog(`🤖 AI 取代工作！${p.name} 領取資遣費 $1,800，下回合暫停行動 1 次。`); done(); return;
       case 6: { // 均富卡
         const alive = state.players.filter(x => !x.bankrupt).sort((a, b) => b.cash - a.cash);
         if (alive.length >= 2) {
@@ -104,7 +104,7 @@ window.EVENT_ENGINE = (function () {
           else { p.cash -= 600; addToVault(600, true); Board3D.spawnFloatingCash(p.id, -600); Board3D.showBanner(`😅 擲出 ${roll} 猜錯！罰款 $600 進聚富第！`); }
           done();
         };
-        if (p.isAI) { resolveGuess(Math.random() < 0.5); return; }
+        if (p.isAI || devBotEnabled) { resolveGuess(Math.random() < 0.5); return; }
         openTimedModal('🎯 bingo答對了', '<p>猜下一擲點數總和是單數還是雙數？</p>', [
           { text: '猜單數', cls: 'btn-gold', onClick: () => resolveGuess(true) },
           { text: '猜雙數', cls: 'btn-primary', onClick: () => resolveGuess(false) }
@@ -129,7 +129,7 @@ window.EVENT_ENGINE = (function () {
       case 15: // 雅玲的威壓 -> 全場暴雨閃電！
         Board3D.setWeather('storm'); Board3D.shakeCamera(0.75, 0.35);
         state.players.forEach(o => {
-          if (!o.bankrupt) { const f = Math.min(800, Math.max(300, Math.round(Math.max(0, o.cash) * 0.10))); o.cash -= f; addToVault(f, false); }
+          if (!o.bankrupt) { const f = Math.max(300, Math.round(Math.max(0, o.cash) * 0.10)); o.cash -= f; Board3D.spawnFloatingCash(o.id, -f); addToVault(f, false); }
         });
         p.banItemTurns = 1; done(); return;
       case 16: // 抱樹吧你
@@ -142,8 +142,10 @@ window.EVENT_ENGINE = (function () {
           done();
         });
         return;
-      case 19: // 愚人節笑話
-        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 500; p.cash += 500; } });
+      case 19: // 愚人節笑話（全場每人打賞 $500 ＋ 立即獲得 1 層免死金牌護盾！）
+        state.players.forEach(o => { if (o.id !== p.id && !o.bankrupt) { o.cash -= 500; p.cash += 500; Board3D.spawnFloatingCash(o.id, -500); } });
+        p.deathShield = (p.deathShield || 0) + 1;
+        addLog(`🤡 ${p.name} 獲得全場打賞同情費與 1 層【免死金牌】護盾！`);
         done(); return;
       case 20: // 你啦你啦我生氣
         pickOtherPlayer(p, '💢 選 1 人當出氣筒', (t) => {
@@ -209,7 +211,7 @@ window.EVENT_ENGINE = (function () {
         const mainN = state.opts.boardSize || 32;
         p.runningTrashCan = true;
         const trashActId = Date.now() + Math.floor(Math.random() * 1000);
-        setLastPlayedActionId, destroyPrimeTile(trashActId);
+        setLastPlayedActionId(trashActId);
         state.lastAction = {
           id: trashActId,
           type: 'trash_run',
@@ -221,7 +223,7 @@ window.EVENT_ENGINE = (function () {
         syncCloud();
         pushBroadcast('🗑️', `${p.name} 抱起 3D 垃圾桶繞場狂奔！`, '全程直播跑完一整圈，沿途灑錢並獲得護體！', 'event');
         Board3D.showBanner(`🗑️ ${p.name} 抱起 3D 垃圾桶繞場狂奔一圈！`);
-        await Board3D.animateTrashRun(p.id, p.pos, mainN);
+        if (!ctx.isSandbox) await Board3D.animateTrashRun(p.id, p.pos, mainN);
         p.runningTrashCan = false;
         const share = Math.round(Math.max(0, p.cash) * 0.1);
         const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
@@ -334,7 +336,7 @@ window.EVENT_ENGINE = (function () {
             bs && bs.owner === pl.id && (bs.level || 0) >= 2 && state.tiles[tid] && state.tiles[tid].type === 'prop'
           ).length;
           if (highCnt > 0) {
-            const tax = Math.min(1500, highCnt * 500);
+            const tax = highCnt * 500;
             pl.cash -= tax;
             addToVault(tax, true);
             Board3D.spawnFloatingCash(pl.id, -tax);
@@ -346,7 +348,7 @@ window.EVENT_ENGINE = (function () {
           }
         });
         SFX.coin();
-        pushBroadcast('💎', '豪宅稅與居住正義開徵！', '主圈 Lv.2+ 豪宅每棟繳 $500（上限 $1,500），無豪宅者領 $1,000 補助！', 'event');
+        pushBroadcast('💎', '豪宅稅與居住正義開徵！', '主圈 Lv.2+ 豪宅每棟繳 $500（無上限），無豪宅者領 $1,000 補助！', 'event');
         syncCloud();
         checkBankruptcy(p, done); return;
       }
@@ -354,13 +356,14 @@ window.EVENT_ENGINE = (function () {
         const runPoker = (bet, useCharm = false) => {
           if (bet <= 0 || p.cash < bet) { addLog(`🎰 ${p.name} 選擇放棄德州撲克。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
-          const win = useCharm || (Math.random() < 0.55);
+          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+          const win = useCharm || (Math.random() < (isGamblerEv ? 0.70 : 0.55));
           if (win) {
             const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
-            pushBroadcast('🎰', `${p.name} 德州撲克大勝！`, `押注 ${fmt(bet)} 翻倍狂賺${gBonus ? '（凱旋門額外+$500）' : ''}！`, 'gain', bet + gBonus);
+            pushBroadcast('🎰', `${p.name} 德州撲克大勝！`, `押注 ${fmt(bet)} 翻倍狂賺${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', bet + gBonus);
             addLog(`🎰 ${p.name} 德州撲克獲勝，淨賺 ${fmt(bet)}！`);
           } else {
             p.cash -= bet;
@@ -389,7 +392,8 @@ window.EVENT_ENGINE = (function () {
         const runHiLo = (bet, useCharm = false) => {
           if (bet <= 0 || p.cash < bet) { addLog(`🎲 ${p.name} 放棄莊家比大小。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
-          const roll = useCharm ? 6 : (Math.floor(Math.random() * 6) + 1);
+          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+          const roll = useCharm ? 6 : Math.min(6, Math.floor(Math.random() * 6) + 1 + (isGamblerEv ? 1 : 0));
           if (roll === 6) {
             const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             const winAmt = bet * 2 + gBonus;
@@ -404,7 +408,7 @@ window.EVENT_ENGINE = (function () {
             p.cash += bet + gBonus;
             SFX.coin();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
-            pushBroadcast('🎲', `${p.name} 擲出 ${roll} 點大獲全勝！`, `籌碼 ×2 倍帶走${gBonus ? '（凱旋門+$500）' : ''}！`, 'gain', bet + gBonus);
+            pushBroadcast('🎲', `${p.name} 擲出 ${roll} 點大獲全勝！`, `籌碼 ×2 倍帶走${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', bet + gBonus);
             addLog(`🎲 ${p.name} 比大小擲出 ${roll} 點，淨賺 ${fmt(bet)}！`);
           } else {
             p.cash -= bet;
@@ -430,16 +434,17 @@ window.EVENT_ENGINE = (function () {
         const runCrypto = (bet, useCharm = false) => {
           if (bet <= 0 || p.cash < bet) { addLog(`📈 ${p.name} 放棄幣圈合約。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
+          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           const r = useCharm ? 0.1 : Math.random();
-          if (r < 0.35) {
+          if (r < (isGamblerEv ? 0.50 : 0.35)) {
             const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             const winAmt = bet * 2 + gBonus;
             p.cash += winAmt;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, winAmt);
-            pushBroadcast('🚀', `${p.name} 幣圈合約暴漲 ×3 倍！`, `直接財富自由${gBonus ? '（凱旋門+$500）' : ''}！`, 'gain', winAmt);
+            pushBroadcast('🚀', `${p.name} 幣圈合約暴漲 ×3 倍！`, `直接財富自由${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', winAmt);
             addLog(`📈 ${p.name} 幣圈合約暴漲 ×3，淨賺 ${fmt(winAmt)}！`);
-          } else if (r < 0.60) {
+          } else if (r < (isGamblerEv ? 0.75 : 0.60)) {
             const winAmt = Math.round(bet * 0.5);
             p.cash += winAmt;
             SFX.coin();
@@ -471,15 +476,16 @@ window.EVENT_ENGINE = (function () {
           const cost = 2000;
           if (!play || p.cash < cost) { addLog(`🎡 ${p.name} 放棄皇家幸運輪盤。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
+          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           const r = useCharm ? 0.1 : Math.random();
-          if (r < 0.40) {
+          if (r < (isGamblerEv ? 0.55 : 0.40)) {
             const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += 3000 + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, 3000 + gBonus);
-            pushBroadcast('🎡', `${p.name} 幸運輪盤中大獎 $5,000！`, `扣除門票淨賺 ${fmt(3000 + gBonus)}${gBonus ? '（含凱旋門+$500）' : ''}！`, 'gain', 3000 + gBonus);
+            pushBroadcast('🎡', `${p.name} 幸運輪盤中大獎 $5,000！`, `扣除門票淨賺 ${fmt(3000 + gBonus)}${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', 3000 + gBonus);
             addLog(`🎡 ${p.name} 轉中皇家幸運輪盤大獎，淨賺 $3,000！`);
-          } else if (r < 0.70) {
+          } else if (r < (isGamblerEv ? 0.85 : 0.70)) {
             p.cash += 500;
             SFX.coin();
             Board3D.spawnFloatingCash(p.id, 500);

@@ -195,9 +195,6 @@ window.Board3D = (function () {
 
   function applyQualitySettings() {
     powerSave = (qualityMode === 'eco');
-  let brightnessLevel = localStorage.getItem('monopoly_brightness') || 'bright';
-  let ambLightRef = null, dirLightRef = null;
-  if (!['soft', 'bright', 'vivid'].includes(brightnessLevel)) brightnessLevel = 'bright';
     if (!renderer) return;
     const dpr = window.devicePixelRatio || 1;
     if (qualityMode === 'eco') {
@@ -210,6 +207,7 @@ window.Board3D = (function () {
       renderer.setPixelRatio(Math.min(dpr, 1.75));
       renderer.shadowMap.enabled = true;
     }
+    if (dirLightRef) dirLightRef.castShadow = (qualityMode === 'high');
   }
 
   function setQualityMode(mode) {
@@ -289,9 +287,12 @@ window.Board3D = (function () {
 
   // 512x512 清新高對比大字地塊貼圖（溫潤象牙底＋深墨藍粗體字，完全不用白字，遠近都超清晰！）
   function makeTileTexture(tile, ownerColor, customImg, ownerName = '', level = 0) {
+    const useLowResTex = (isTouchMobile() && qualityMode !== 'high') || qualityMode === 'eco';
+    const texDim = useLowResTex ? 256 : 512;
     const c = document.createElement('canvas');
-    c.width = 512; c.height = 512;
+    c.width = texDim; c.height = texDim;
     const ctx = c.getContext('2d');
+    if (useLowResTex) ctx.scale(0.5, 0.5);
     const bandColor = GAME_DATA.GROUP_COLORS[tile.group] || '#f39c12';
 
     // 1. 清新柔和象牙漸層底色
@@ -5086,7 +5087,8 @@ window.Board3D = (function () {
     function onMove(x, y) {
       if (!dragging) return;
       const dx = x - lastX, dy = y - lastY;
-      if (Math.hypot(x - startX, y - startY) > 6) {
+      const moveThreshold = isTouchMobile() ? 12 : 6;
+      if (Math.hypot(x - startX, y - startY) > moveThreshold) {
         moved = true;
         followingPlayerId = null;
         followActiveTurn = false;
@@ -5142,10 +5144,13 @@ window.Board3D = (function () {
       camDist = Math.max(10, Math.min(maxD, camDist + e.deltaY * 0.025));
     }, { passive: true });
 
+    let wasPinching = false;
+
     canvas.addEventListener('touchstart', e => {
-      if (e.touches.length === 1) {
+      if (e.touches.length === 1 && !wasPinching) {
         onDown(e.touches[0].clientX, e.touches[0].clientY, false);
-      } else if (e.touches.length === 2) {
+      } else if (e.touches.length >= 2) {
+        wasPinching = true;
         clearTileLongPress();
         camGoals = null;
         userControllingCam = true;
@@ -5161,9 +5166,10 @@ window.Board3D = (function () {
     }, { passive: true });
 
     canvas.addEventListener('touchmove', e => {
-      if (e.touches.length === 1) {
+      if (e.touches.length === 1 && !wasPinching) {
         onMove(e.touches[0].clientX, e.touches[0].clientY);
       } else if (e.touches.length === 2) {
+        wasPinching = true;
         const d = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
@@ -5188,11 +5194,16 @@ window.Board3D = (function () {
     }, { passive: true });
 
     canvas.addEventListener('touchend', e => {
-      if (e.changedTouches.length === 1) {
+      if (!wasPinching && e.changedTouches.length === 1) {
         onUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      } else {
+        clearTileLongPress();
       }
-      dragging = false;
-      userControllingCam = false;
+      if (e.touches.length === 0) {
+        wasPinching = false;
+        dragging = false;
+        userControllingCam = false;
+      }
     }, { passive: true });
   }
 
@@ -5282,12 +5293,14 @@ window.Board3D = (function () {
   }
 
   // 一鍵將鏡頭飛向指定 3D 地塊並高亮
-  function focusOnTile(tileId) {
-    followingPlayerId = null;
-    followActiveTurn = false;
+  function focusOnTile(tileId, preserveFollow = false) {
+    if (!preserveFollow) {
+      followingPlayerId = null;
+      followActiveTurn = false;
+    }
     const p = getTileCoords(tileId);
     if (!p) return;
-    userCameraHoldUntil = Date.now() + 8000;
+    if (!preserveFollow) userCameraHoldUntil = Date.now() + 8000;
     targetGoal.set(p.x, 0.5, p.z);
     camGoals = { azimuth: camAzimuth, polar: 0.78, dist: 20 };
     highlightTile(tileId);

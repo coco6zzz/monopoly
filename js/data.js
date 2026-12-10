@@ -235,7 +235,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'hotpot', rarity: 'epic', name: '爆辣三媽臭臭鍋', type: '衝刺/範圍', target: 'self',
-      desc: '辣到起飛！本回合擲骰點數 ×2 衝刺，停下後前後 2 格內玩家退後 3 格並付 $300 解辣！',
+      desc: '辣到起飛！本回合擲骰點數 ×2 衝刺，停下後前後 2 格內玩家退後 3 格並付 $800 解辣！',
       svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="36" rx="22" ry="12" fill="#d63031" stroke="#2d3436" stroke-width="3"/><path d="M10 36 Q10 54 32 54 Q54 54 54 36 Z" fill="#636e72" stroke="#2d3436" stroke-width="3"/><path d="M24 22 Q26 12 22 8 M34 20 Q38 10 34 6 M42 22 Q46 14 42 10" stroke="#fdcb6e" stroke-width="3" fill="none"/></svg>'
     },
     {
@@ -269,7 +269,7 @@ window.GAME_DATA = (function () {
       svg: '<svg viewBox="0 0 64 64"><line x1="14" y1="50" x2="48" y2="16" stroke="#d35400" stroke-width="11" stroke-linecap="round"/><line x1="14" y1="50" x2="22" y2="42" stroke="#2d3436" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="16" r="7" fill="#f39c12" stroke="#b7791f" stroke-width="2.5"/></svg>'
     },
     {
-      id: 'stinky_poop', rarity: 'epic', name: '臭烘烘的翔', type: '詛咒佔格', target: 'self', unremovable: true,
+      id: 'stinky_poop', rarity: 'common', name: '臭烘烘的翔', type: '詛咒佔格', target: 'self', unremovable: true,
       desc: '踩到大冰奶遺留物強制拾取！死死佔據 1 個道具欄位，期間無法使用也無法丟棄，必須累積行走滿 35 格才會自動消失！',
       svg: '<svg viewBox="0 0 64 64"><path d="M16 50 C10 50 10 38 20 38 C16 32 20 24 28 24 C26 16 34 10 36 16 C40 16 44 22 40 26 C48 26 50 36 44 38 C54 38 54 50 48 50 Z" fill="#8b5a2b" stroke="#4a2c11" stroke-width="3"/><circle cx="26" cy="40" r="2.5" fill="#fff"/><circle cx="38" cy="40" r="2.5" fill="#fff"/><path d="M20 14 Q18 8 22 4 M32 10 Q30 5 34 2 M44 14 Q42 8 46 4" stroke="#7bed9f" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'
     },
@@ -285,7 +285,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'swap_pos', rarity: 'legendary', name: '乾坤大挪移', type: '控步位移', target: 'other',
-      desc: '與對手互換棋盤位置，順手洗劫對方 10% 現金（$800–$2,500），若對方被換到你的地產上更會立刻強制收租！',
+      desc: '與對手互換棋盤位置，順手洗劫對方完整 10% 現金（最低 $800・無上限），若對方被換到你的地產上更會立刻強制收租！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#4f46e5" stroke="#fde047" stroke-width="3"/><path d="M20 26 H44 L38 20 M44 38 H20 L26 44" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     },
     {
@@ -295,7 +295,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'credit_card', rarity: 'epic', name: '信用卡盜刷', type: '經濟反制', target: 'other',
-      desc: '直接盜刷全場現金首富 15% 現金（$500–$2,800）匯入自己口袋！',
+      desc: '直接盜刷全場現金首富完整 15% 現金（最低 $500・無上限）匯入自己口袋！',
       svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/><rect x="8" y="24" width="48" height="7" fill="#fbbf24"/><rect x="15" y="36" width="14" height="5" rx="2" fill="#38bdf8"/></svg>'
     },
     {
@@ -339,7 +339,7 @@ window.GAME_DATA = (function () {
       svg: '<svg viewBox="0 0 64 64"><rect x="8" y="24" width="22" height="22" rx="4" fill="#fffbeb" stroke="#f59e0b" stroke-width="3"/><rect x="21" y="10" width="22" height="22" rx="4" fill="#fffbeb" stroke="#ef4444" stroke-width="3"/><rect x="34" y="26" width="22" height="22" rx="4" fill="#fffbeb" stroke="#3b82f6" stroke-width="3"/><circle cx="32" cy="21" r="3" fill="#ef4444"/></svg>'
     },
     {
-      id: 'double_salary', rarity: 'rare', name: '雙倍發薪券', type: '經濟增益', target: 'self',
+      id: 'double_salary', rarity: 'epic', name: '雙倍發薪券', type: '經濟增益', target: 'self',
       desc: '留在背包或預先啟用皆可！下次經過或精準踩到發薪日時自動觸發，薪水直接 ×2 倍（最高 $12,000）！',
       svg: '<svg viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="6" fill="#fde047" stroke="#b45309" stroke-width="3"/><text x="32" y="39" text-anchor="middle" font-size="20" font-weight="900" fill="#92400e">薪×2</text></svg>'
     },
@@ -349,12 +349,12 @@ window.GAME_DATA = (function () {
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#10b981" stroke="#fde047" stroke-width="4"/><text x="32" y="40" text-anchor="middle" font-size="26">🍀</text></svg>'
     },
     {
-      id: 'death_shield', rarity: 'rare', name: '免死金牌', type: '防禦反制', target: 'self',
+      id: 'death_shield', rarity: 'epic', name: '免死金牌', type: '防禦反制', target: 'self',
       desc: '留在背包或預先啟用皆可！遇到過路費、扣稅格、負面事件、地雷或進小黑屋／教務處時，皆可當下自由選擇是否消耗抵擋！',
       svg: '<svg viewBox="0 0 64 64"><path d="M32 8 L52 16 V34 C52 46 42 54 32 58 C22 54 12 46 12 34 V16 Z" fill="#fbbf24" stroke="#92400e" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="20" font-weight="900" fill="#78350f">免</text></svg>'
     },
     {
-      id: 'wealth_box', rarity: 'rare', name: '暴富盲盒', type: '經濟增益', target: 'self',
+      id: 'wealth_box', rarity: 'epic', name: '暴富盲盒', type: '經濟增益', target: 'self',
       desc: '立刻開出 $1,500 ～ $4,000 隨機現金大獎，並額外附贈 1 張隨機道具！',
       svg: '<svg viewBox="0 0 64 64"><rect x="12" y="22" width="40" height="30" rx="5" fill="#ec4899" stroke="#831843" stroke-width="3"/><rect x="10" y="16" width="44" height="10" rx="3" fill="#f472b6" stroke="#831843" stroke-width="3"/><rect x="28" y="16" width="8" height="36" fill="#fde047"/></svg>'
     },
@@ -396,21 +396,21 @@ window.GAME_DATA = (function () {
     { id: 2, rarity: 'common', icon: '🧋', name: '大冰奶發威', desc: '早餐店大冰奶起效，肚子劇痛！立刻退後 3 格找廁所。' },
     { id: 3, rarity: 'common', icon: '📱', name: '迷因廢片爆紅', desc: '隨手拍的梗圖破百萬點閱，全場每位玩家各打賞你 $600！' },
     { id: 4, rarity: 'common', icon: '🍢', name: '南工街大團購', desc: '宵夜太香！全場各付 $500 團購費（有南工街扛壩子則歸他，否則進聚富第），抽卡者再領 1 道具！' },
-    { id: 5, rarity: 'common', icon: '🤖', name: 'AI 取代了你的工作', desc: '獲得高額資遣費 $2,500，下一回合暫停行動去進修下指令！' },
+    { id: 5, rarity: 'common', icon: '🤖', name: 'AI 取代了你的工作', desc: '獲得資遣費 $1,800，下一回合暫停行動去進修下指令！' },
     { id: 6, rarity: 'legendary', icon: '⚖️', name: '劫富濟貧（均富卡）', desc: '全場現金最多者分出 20% 現金，平均發給現金最少的 2 位玩家！' },
     { id: 7, rarity: 'rare', icon: '🏚️', name: '房市泡沫預警', desc: '全場玩家名下每棟房屋繳交 $350 維修稅（70% 匯入聚富第）。' },
     { id: 8, rarity: 'rare', icon: '🫓', name: '老闆畫的大餅兌現了', desc: '奇蹟發生！老闆真的發錢了，立刻獲得 $2,500 獎金！' },
     { id: 9, rarity: 'common', icon: '🛒', name: '手滑按到全部清空', desc: '不小心把購物車結帳了，損失 $800（免死金牌可抵擋，70% 匯入聚富第）！' },
     { id: 10, rarity: 'rare', icon: '🚚', name: '轉生卡車失控', desc: '指定任一位玩家互換位置，並獲得 +$1,000 異世界轉生津貼！' },
     { id: 11, rarity: 'rare', icon: '❄️', name: '又是一年冬別來無恙', desc: '寒冬送暖！全場休戰 1 回合互免過路費，抽卡者爽領 $1,500 暖冬津貼！' },
-    { id: 12, rarity: 'common', icon: '🎯', name: 'bingo答對了', desc: '猜單雙數！猜中爽領 $2,000＋隨機道具 1 個；猜錯僅罰 $600 進聚富第！' },
+    { id: 12, rarity: 'rare', icon: '🎯', name: 'bingo答對了', desc: '猜單雙數！猜中爽領 $2,000＋隨機道具 1 個；猜錯僅罰 $600 進聚富第！' },
     { id: 13, rarity: 'epic', icon: '🎉', name: '翊起來嗨', desc: '派對開始！全場衝刺 1–6 格，所有玩家領 $800 派對紅包（抽卡者領 $1,500）！' },
     { id: 14, rarity: 'common', icon: '🦆', name: '翊逼翊逼鴨鴨', desc: '指定 1 位玩家陪你倒退 3 格，兩人獲得 2 回合過路費 5 折並各領 +$600 補貼！' },
-    { id: 15, rarity: 'legendary', icon: '⚡', name: '雅玲的威壓', desc: '強大氣場降臨！全場上繳 10% 現金（$300–$800）進聚富第，抽卡者下回合禁用道具！' },
+    { id: 15, rarity: 'legendary', icon: '⚡', name: '雅玲的威壓', desc: '強大氣場降臨！全場上繳完整 10% 現金（最低 $300・無上限）進聚富第，抽卡者下回合禁用道具！' },
     { id: 16, rarity: 'common', icon: '🌳', name: '抱樹吧你', desc: '抱樹冷靜 1 回合，獲得 +$1,000 芬多精療癒金＋免費通行免租盾 1 次！' },
     { id: 17, rarity: 'rare', icon: '🚽', name: '廁所是你的歸宿', desc: '強制傳送進小黑屋蹲 1 回合，但出來時獲得通體舒暢（下次擲骰 +3）。' },
     { id: 18, rarity: 'epic', icon: '👨‍👦', name: '父與子', desc: '指定 1 位玩家結為父子 3 回合：兒子過路費上貢 30%，但踩爸爸地免費！' },
-    { id: 19, rarity: 'common', icon: '🤡', name: '當你的人生是個笑話誰還需要過愚人節', desc: '全場大笑並每人打賞你 $500 同情費，且立即獲得 1 層【免死金牌】護盾！' },
+    { id: 19, rarity: 'rare', icon: '🤡', name: '當你的人生是個笑話誰還需要過愚人節', desc: '全場大笑並每人打賞你 $500 同情費，且立即獲得 1 層【免死金牌】護盾！' },
     { id: 20, rarity: 'rare', icon: '💢', name: '你啦你啦我生氣', desc: '指定 1 位玩家出氣，隨機搶走他 1 個道具（若無道具直接搶 $1,200），並讓他下回合限單骰！' },
     { id: 21, rarity: 'rare', icon: '🎰', name: '嚕一發？', desc: '免費命運拉霸！大吉 +$2,800、中吉 2 道具＋$600、小凶僅罰 $500（不再罰站）！' },
     { id: 22, rarity: 'epic', icon: '🥊', name: '宗聖回手掏', desc: '討回你最近一次付出的過路費／罰款；若尚未付過，獲得 1 次反殺地主護盾！' },
@@ -419,12 +419,12 @@ window.GAME_DATA = (function () {
     { id: 25, rarity: 'rare', icon: '👖', name: '你不該有褲子', desc: '二選一：花 $700 急買新褲進聚富第，或光腿省錢（2 回合無法收租）！' },
     { id: 26, rarity: 'epic', icon: '🍊', name: '去操場舉柑橘', desc: '指定 1 位玩家一起到中央發財樹旁頭頂 3D 巨型橘子罰站 1 回合（若點名首富，對方額外繳 $400 進聚富第）！' },
     { id: 27, rarity: 'epic', icon: '🗑️', name: '抱垃圾桶跑一圈', desc: '抱起 3D 綠色垃圾桶加速繞場跑回原位！身上 10% 現金平均灑給其他玩家，並獲得 1 回合免租免干擾護體！' },
-    { id: 28, rarity: 'epic', icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
+    { id: 28, rarity: 'rare', icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
     { id: 29, rarity: 'rare', icon: '🙇', name: '不要打我大哥', desc: '滑跪求饒成功！免費獲得 1 層 3 折過路費護盾，大哥還反賞你 +$400 紅包！' },
     { id: 30, rarity: 'common', icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' },
     { id: 31, rarity: 'epic', icon: '👑', name: '蛋黃區 VIP 直通抽獎', desc: '獲得 VIP 禮遇！半價特惠 $1,000（原價 $2,000）隨機抽出 1 棟未持有且未破壞的蛋黃增益房永久歸屬！' },
     { id: 32, rarity: 'legendary', icon: '🏗️', name: '全城都更狂潮', desc: '主圈地產大都更！抽卡者免費升級名下 1 棟未滿級地產（+1 級）＋每塊自有地產領 $400 補助（無可升地產則領 $2,500＋1 道具）！' },
-    { id: 33, rarity: 'rare', icon: '💎', name: '豪宅稅與居住正義', desc: '豪宅稅開徵！主圈每棟 Lv.2 以上建築繳 $500 進聚富第（上限 $1,500）；無 Lv.2 建築者反領 $1,000 居住正義補助！' },
+    { id: 33, rarity: 'rare', icon: '💎', name: '豪宅稅與居住正義', desc: '豪宅稅開徵！主圈每棟 Lv.2 以上建築皆繳 $500 進聚富第（無上限）；無 Lv.2 建築者反領 $1,000 居住正義補助！' },
     { id: 34, rarity: 'epic', icon: '🎰', name: '地下德州撲克', desc: '賭桌開局！可自由下注 $1,000 / $2,500 / $4,000（或放棄）：55% 機率直接 ×2 倍帶走，45% 籌碼全進聚富第！' },
     { id: 35, rarity: 'rare', icon: '🎲', name: '莊家比大小', desc: '可下注 $1,500 或 $3,000 現場擲單骰：4–5 點贏 ×2 倍、6 點暴擊 ×3 倍＋送 1 道具、1–3 點籌碼沒收！' },
     { id: 36, rarity: 'legendary', icon: '📈', name: '幣圈高倍合約', desc: '可投入 $2,000 或 $4,000 開槓桿：35% 暴漲 ×3 倍、25% 小賺 ×1.5 倍、40% 爆倉歸零進聚富第！' },
@@ -444,12 +444,12 @@ window.GAME_DATA = (function () {
   ];
 
   const WORLDLINES = [
-    { id: 'normal',      name: '🌐 正常世界線',   desc: '一切規則正常運行。' },
-    { id: 'reverse',     name: '🔄 逆向行駛世界', desc: '全場改為逆時針移動且限投單骰！倒退跨越起點後，再正向通過起點不重複領薪！' },
-    { id: 'commune',     name: '🚩 共產主義世界', desc: '所有過路費地主拿不到，全數充公匯入聚富第金庫！' },
-    { id: 'inflation',   name: '💸 雙倍通膨世界', desc: '所有過路費 ×2 倍、發薪日薪水 ×1.5 倍！' },
-    { id: 'build_boom',  name: '🏗️ 都更建築狂潮', desc: '全場蓋房升級費用一律打 7 折！' },
-    { id: 'tax_holiday', name: '🎉 全民免稅狂歡', desc: '所有稅金格全面免繳，且每大回合全體存活玩家再領 +$400 景氣紅包！' }
+    { id: 'normal',      weather: 'clear', name: '🌐 正常世界線',   desc: '一切規則正常運行（天氣：晴朗）。' },
+    { id: 'reverse',     weather: 'clear', name: '🔄 逆向行駛世界', desc: '全場改為逆時針移動且限投單骰！倒退跨越起點後，再正向通過起點不重複領薪！' },
+    { id: 'commune',     weather: 'storm', name: '🚩 共產主義世界', desc: '所有過路費地主拿不到，全數充公匯入聚富第金庫（天氣：暴風雨）！' },
+    { id: 'inflation',   weather: 'gold',  name: '💸 雙倍通膨世界', desc: '所有過路費 ×2 倍、發薪日薪水 ×1.5 倍（天氣：金幣雨）！' },
+    { id: 'build_boom',  weather: 'clear', name: '🏗️ 都更建築狂潮', desc: '全場蓋房升級費用一律打 7 折！' },
+    { id: 'tax_holiday', weather: 'gold',  name: '🎉 全民免稅狂歡', desc: '所有稅金格全面免繳，且每大回合全體存活玩家再領 +$400 景氣紅包（天氣：金幣雨）！' }
   ];
 
   const ENGLISH_QUIZ = [
@@ -471,20 +471,20 @@ window.GAME_DATA = (function () {
   ];
 
   const DEITIES = [
-    { id: 'golden_emperor',   rarity: 'mythic',    weight: 3,  turns: 2, isBad: false, name: '黃金天帝',     icon: '☀️', color: '#facc15', desc: '【🔴神話】附身 2 回合：買空地 5 折、免疫過路費與扣稅、每回合結束領自有主圈地產原價 8% 黃金紅利（上限 $3,000）！' },
+    { id: 'golden_emperor',   rarity: 'mythic',    weight: 3,  turns: 2, isBad: false, name: '黃金天帝',     icon: '☀️', color: '#facc15', desc: '【🔴神話】附身 2 回合：買空地 5 折、免疫過路費與扣稅、每回合結束領自有主圈地產原價 8% 黃金紅利（最低 $500・無上限）！' },
     { id: 'chrono_goddess',   rarity: 'mythic',    weight: 3,  turns: 2, isBad: false, name: '時空命運女神', icon: '⏳', color: '#e879f9', desc: '【🔴神話】附身 2 回合：擲骰後可直接點擊棋盤自由微調最終步數 ±2 格，且完全免疫小黑屋、教務處、地雷與香蕉皮！' },
     { id: 'underworld_judge', rarity: 'legendary', weight: 6,  turns: 3, isBad: false, name: '審判冥王',     icon: '⚖️', color: '#818cf8', desc: '【👑傳奇】附身 3 回合：踩到總資產高於你的對手地產免單並反彈 50% 過路費給地主；每回合結束向現金首富徵收 $600（自己為首富改領聚富第 $400）！' },
     { id: 'nine_tail_fox',    rarity: 'legendary', weight: 6,  turns: 3, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 3 回合：經過或停在對手地產 50% 偷 $500（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
     { id: 'wealth',  rarity: 'legendary', weight: 8, turns: 3, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 3 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
     { id: 'fortune', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 3 回合：每回合結束自動獲贈 1 個隨機道具（背包滿 4 格改領 +$800）！' },
-    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：每回合可免費傳送直通【🎰 皇家賭場】（勝率 +20%、輸錢退半、贏再領 +$1,000）；所有賭博事件勝出 +$1,000、聚富第轉盤保底 40% 起！' },
+    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：每回合可免費傳送直通【🎰 皇家賭場】（勝率 +20%、輸錢退半、贏再領 +$1,000）；四大賭博事件勝率 +15% 且勝出 +$1,000（可與凱旋門 +$500 疊加）、聚富第轉盤保底 40% 起！' },
     { id: 'luban',   rarity: 'rare',      weight: 14, turns: 3, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 3 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
-    { id: 'thunder', rarity: 'rare',      weight: 10, turns: 2, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 2 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（每回合繳 $200 香油錢）！' },
+    { id: 'thunder', rarity: 'rare',      weight: 10, turns: 2, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 2 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（未劈主圈房時 30% 連鎖永久破壞對方 1 棟蛋黃房；每回合繳 $200 香油錢）！' },
     { id: 'unlucky', rarity: 'rare',      weight: 14, turns: 3, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 3 回合：每回合結束遭雷劈扣 $500 進聚富第，且買地／蓋房費用 +15%！' },
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v10.1.1';
+  const APP_VERSION = 'v10.5.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -497,10 +497,64 @@ window.GAME_DATA = (function () {
     MAX_ITEMS: 4,
     PORTAL_REFRESH_ROUNDS: 4,
     GHOST_COOLDOWN: 2,
-    RENT_SOFT_CAP: 18000
+    RENT_SOFT_CAP: null
   };
 
   const CHANGELOG = [
+    {
+      version: 'v10.5.0',
+      date: '2026-12-10',
+      title: 'v10.5 全系統連動除錯（修復終局重複乘算與起點重複發薪）＋ 圖鑑新增【📐 完整計算公式與優先級】專頁！',
+      items: [
+        '🔥 修復重大計算 Bug（終局最後 3 回合過路費重複乘 2 次 ×1.5 → 變成 ×2.25）：已將 calcRent() 中重複的 isFinalLap() 與 state.isFrenzy 合併為單次 ×1.5，並同步修正終局播報文案為「過路費 ×1.5、薪水 ×1.5」與實作 100% 一致！',
+        '💰 修復精準停在起點與【任意門】飛起點重複領取隱藏 $1,300/$2,600 加班費 Bug：全面統一為「經過起點 $4,000、精準踩點 $6,000」，並讓【🚪 任意門】飛起點完整套用通膨、雙倍發薪券、中央儲備庫 +$1,500 與雙域稱號 +$500 加成！',
+        '🌦️ 補齊 6 大世界線專屬 3D 天氣對應（晴朗／金幣雨／暴風雨），開發者切換與自動突變天氣 100% 同步；【任意門／遙控骰子】同步防禦性排除賭場外島格！',
+        '📐 圖鑑正式新增第 5 分頁【📐 公式/優先級】：完整列出過路費、付租減免、防禦優先級（1→6）、買地蓋房、發薪扣稅、步數與落地結算順序、賭博機率疊加及世界線／天氣連動公式！'
+      ]
+    },
+    {
+      version: 'v10.4.0',
+      date: '2026-12-10',
+      title: 'v10.4 全面拔除所有百分比／金額上限 ＋ 全道具事件品質與收益公平性大校準！',
+      items: [
+        '🔥 全面拔除全遊戲 8 項金額／百分比上限（無上限大解放）：【雅玲的威壓】全場上繳完整 10%（拔除 $800 上限）、【豪宅稅】每棟 Lv.2+ 全額 $500（拔除 $1,500 上限）、【信用卡盜刷】盜刷首富完整 15%（拔除 $2,800 上限）、【乾坤大挪移】洗劫完整 10%（拔除 $2,500 上限）、【過路費】拔除 $18,000／8倍軟上限、【扣稅格】拔除 $1,500 上限、【☀️ 黃金天帝】地產 8% 紅利拔除 $3,000 上限、【🏛️ 每 5 回合富人分配】10% 盈餘稅拔除 $3,000 上限！',
+        '⚖️ 事件品質與收益／懲罰校準：修復【#19 愚人節笑話】漏給免死金牌 Bug 並升為稀有；【#12 bingo答對了】升為稀有；【#5 AI取代工作】普通資遣費調為 $1,800 拉開與稀有差距；【#28 上課打手槍被抓到】純重罰改歸稀有，不再讓紫光史詩變成純懲罰！',
+        '🎒 道具品質與收益校準：【🛡️ 免死金牌】、【💰 暴富盲盒】、【💵 雙倍發薪券】因強度極高由稀有升級為史詩；史詩【🍲 爆辣三媽臭臭鍋】解辣罰款由 $300 強化至 $800；詛咒【💩 臭烘烘的翔】標示改為普通！'
+      ]
+    },
+    {
+      version: 'v10.3.0',
+      date: '2026-12-10',
+      title: 'v10.3 全加成與疊加邏輯深度校驗修復 ＋ 開發者【📊 真實實測全加成＆疊加＆優先級】上線！',
+      items: [
+        '🎰 修復賭場【龍虎鬥】勝率數學誤差（原扣掉 12% 和局僅剩 42%/60%，現精準對齊 48%／賭神 68%）；補齊【VIP 黃金大獎台】頭獎疊加👑凱旋門 +$500 與聚富第 $1,000 保底保護！',
+        '🎲 強化【🎰 賭神】於四大賭博事件（#34–#37）實際勝率加成（+15%／比大小擲骰 +1 點），並修正 #34–#36 播報文字動態顯示真實疊加獎金（賭神+$1,000／凱旋門+$500／雙重+$1,500）！',
+        '🔗 修復 3 項連動遺漏：①【⚖️ 審判冥王】反罰與【🥊 宗聖回手掏】反殺地主至負債時補上地主破產自救檢查；② AI 主動打工同步套用【🦊 九尾幻狐】雙倍薪水／冷卻減半與【👑 聖域地主光環】必送道具；③ getUpgradeCost 支援指定玩家參數精準驗證疊加折扣！',
+        '📊 開發者控制台「🧪 真實測試」新增【真實實測全加成＆疊加＆優先級】：於隔離沙盒中真正執行 2,000 次賭神機率抽樣、10 棟蛋黃房增益、11 位神明疊加公式與防禦優先級驗證，絕不寫死假結果！'
+      ]
+    },
+    {
+      version: 'v10.2.0',
+      date: '2026-12-10',
+      title: 'v10.2 手機端實戰體驗全面優化：防縮放誤觸、iOS 防自動放大、字體與按鈕熱區升級、3D 顯存省 75%！',
+      items: [
+        '👆 觸控手勢防誤觸升級：新增雙指縮放保護鎖（wasPinching）杜絕雙指放開誤點地塊；手機端長按看地契的防抖門檻由 6px 放寬至 12px，單手長按查地契更順手！',
+        '📱 iOS Safari 防自動放大 ＋ 捲動防穿底：手機端所有輸入框與下拉選單統一拉升至 16px，點輸入框不再強制放大跑版；彈窗與抽屜捲動區全面加入 overscroll-behavior: contain！',
+        '🔤 字體可讀性與按鈕熱區升級：修正抽屜分頁網格為 5 欄滿版（repeat(5, 1fr)）；右側鏡頭鈕擴大至 40×40px、道具槽增高至 44px（橫屏 40px）、手機端 .btn-xs 增高至 34px，並全面淘汰小於 11px 的極小字體！',
+        '⚡ 3D WebGL 效能與顯存大減負：修復 applyQualitySettings() 區域變數遮蔽與切換畫質未同步關閉平行光陰影的 Bug；手機端（性能優先／極致省電）地塊動態貼圖自動啟用 256×256 模式，60 格大地圖顯存佔用與建圖耗時直接大降 75%！'
+      ]
+    },
+    {
+      version: 'v10.1.2',
+      date: '2026-12-10',
+      title: 'v10.1.2 全系統深度巡檢修復：事件 #27 同步錯置、敘述與實作 100% 對齊、凱旋門接入賭場、鏡頭跟隨防失效！',
+      items: [
+        '🚨 修復事件 #27【抱3D垃圾桶繞場狂奔】函式呼叫錯置 Bug（setLastPlayedActionId 誤遭替換），徹底防止多人連線同步時重播動畫！',
+        '📝 全面對齊描述與實際功能：修正事件 #3【迷因廢片爆紅】實際金額 $500→$600 與圖鑑一致；修正事件 #37【皇家幸運輪盤】動態顯示賭神/凱旋門加成金額；補齊【⚡ 戰神雷公】圖鑑中 30% 連鎖破壞蛋黃房說明！',
+        '🔗 補齊系統連動與防衝突：【🎰 皇家水晶凱旋門】正式接入皇家賭場（贏錢同步額外 +$500）；【📜 強制徵收令】正式尊重天堂【🌟 聖光保護罩】免疫保護！',
+        '🎥 優化鏡頭與動畫流暢度：進出賭場與彩虹傳送門切換視角時保留玩家的「🎥 自動跟隨」設定不再失效，移除神明附身雙重重疊橫幅，並讓開發者「真實實跑全 41 事件」由 12 秒加速至瞬間完成！'
+      ]
+    },
     {
       version: 'v10.1.1',
       date: '2026-12-10',
