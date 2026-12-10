@@ -490,7 +490,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v11.4.0';
+  const APP_VERSION = 'v11.5.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -507,6 +507,17 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v11.5.0',
+      date: '2026-12-10',
+      title: 'v11.5 新手精簡模式 ＋ 大廳第一屏減負與智慧回合建議 ＋ Three.js 多重 CDN 備援 ＋ PWA 圖示與 Firebase 安全規則！',
+      items: [
+        '🌱 新增【新手精簡模式】：一鍵開啟後自動關閉世界線突變、紀元雙神、皇家賭場與遠古神廟等高複雜度系統，並預設 15 回合標準節奏，新朋友第一局也能輕鬆上手！',
+        '🎯 大廳第一屏減負與智慧回合建議：將進階細項與五大規則分頁改為可折疊收納，並依參賽人數自動計算建議回合數（2–3人建議25回、4–5人建議20回、6–7人建議15回、8–10人建議12回），一鍵即可套用！',
+        '🌐 新增 Three.js r128 三重 CDN 自動備援（cdnjs → jsDelivr → unpkg）與離線提示視窗，避免單一 CDN 波動導致畫面無法開啟！',
+        '📱 修復 index.html 版本號顯示、優化 manifest.json 桌面簡稱（翊幣大富翁）與 SVG 向量圖示，並隨包附上 Firebase Realtime Database 安全規則檔（database.rules.json）！'
+      ]
+    },
     {
       version: 'v11.4.0',
       date: '2026-12-10',

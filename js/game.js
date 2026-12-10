@@ -2186,6 +2186,8 @@ window.Game = (function () {
       box.appendChild(row);
     });
 
+    if (typeof updateRoundSuggestion === 'function') updateRoundSuggestion(lobbyPlayers.length);
+
     // 6 人以上自動建議切換 40 格大局
     if (lobbyPlayers.length >= 6 && $('opt-board-size').value === '32') {
       $('opt-board-size').value = '40';
@@ -2237,7 +2239,8 @@ window.Game = (function () {
       buyout: false,
       fastStart: false,
       auction: false,
-      worldline: $('opt-worldline').checked,
+      rookieMode: Boolean($('opt-rookie-mode') && $('opt-rookie-mode').checked),
+      worldline: Boolean($('opt-rookie-mode') && $('opt-rookie-mode').checked) ? false : $('opt-worldline').checked,
       roles: false
     };
 
@@ -2853,7 +2856,8 @@ window.Game = (function () {
       };
     }
 
-    const tCasino = pickDynamicPortalTile(4);
+    const isRookiePortals = Boolean(state && state.opts && state.opts.rookieMode);
+    const tCasino = isRookiePortals ? null : pickDynamicPortalTile(4);
     if (tCasino && casinoTiles.length > 0) {
       tCasino.casinoPortal = {
         realm: 'casino',
@@ -2863,7 +2867,7 @@ window.Game = (function () {
       };
     }
 
-    const tTemple = pickDynamicPortalTile(4);
+    const tTemple = isRookiePortals ? null : pickDynamicPortalTile(4);
     if (tTemple && templeTiles.length > 0) {
       tTemple.templePortal = {
         realm: 'temple',
@@ -8826,7 +8830,7 @@ window.Game = (function () {
 
   // ========== 主頁房主專屬設定權限與即時同步 ==========
   const SETTING_IDS = [
-    'opt-board-size', 'opt-map-theme', 'opt-start-cash', 'opt-win-mode', 'opt-custom-rounds', 'opt-turn-timer',
+    'opt-board-size', 'opt-map-theme', 'opt-start-cash', 'opt-win-mode', 'opt-custom-rounds', 'opt-turn-timer', 'opt-rookie-mode',
     'opt-independent-view',
     'opt-worldline', 'opt-dev-mode'
   ];
@@ -9310,6 +9314,28 @@ window.Game = (function () {
     };
     if ($('opt-win-mode')) $('opt-win-mode').addEventListener('change', syncCustomRoundsVis);
     syncCustomRoundsVis();
+    window.updateRoundSuggestion = (cnt) => {
+      const n = cnt || lobbyPlayers.length || 4;
+      const rec = n <= 3 ? 25 : (n <= 5 ? 20 : (n <= 7 ? 15 : 12));
+      const txtEl = $('round-suggest-text');
+      if (txtEl) txtEl.innerHTML = `💡 目前 <strong>${n} 人局</strong>：建議設定 <strong>${rec} 回合</strong>（節奏最剛好）`;
+      const applyBtn = $('btn-apply-suggested-rounds');
+      if (applyBtn) {
+        applyBtn.dataset.rec = String(rec);
+        applyBtn.onclick = () => {
+          if (Network.isOnline() && !Network.isHost()) return;
+          SFX.click();
+          if ($('opt-win-mode')) $('opt-win-mode').value = 'rounds-custom';
+          if ($('opt-custom-rounds')) $('opt-custom-rounds').value = String(rec);
+          syncCustomRoundsVis();
+          Board3D.showBanner(`🎯 已套用 ${n} 人局建議回合數：${rec} 回合！`);
+          if (Network.isOnline() && Network.isHost()) {
+            Network.updateRoomSettings(collectLobbySettings()).catch(() => {});
+          }
+        };
+      }
+    };
+    updateRoundSuggestion(lobbyPlayers.length);
     if ($('btn-fullscreen-lobby')) $('btn-fullscreen-lobby').onclick = toggleFullscreen;
     if ($('btn-fullscreen-game')) if ($('btn-fullscreen-game')) $('btn-fullscreen-game').onclick = toggleFullscreen;
     if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
@@ -9449,7 +9475,17 @@ window.Game = (function () {
         const mode = btn.dataset.preset;
         const setVal = (id, val) => { const el = $(id); if (el) el.value = String(val); };
         const setChk = (id, val) => { const el = $(id); if (el) el.checked = Boolean(val); };
-        if (mode === 'speed') {
+        if (mode === 'rookie') {
+          setVal('opt-board-size', '32');
+          setVal('opt-start-cash', '6000');
+          setVal('opt-win-mode', 'rounds-15');
+          setVal('opt-turn-timer', '60');
+          setChk('opt-rookie-mode', true);
+          setChk('opt-worldline', false);
+          if ($('custom-rounds-wrap')) $('custom-rounds-wrap').style.display = 'none';
+          Board3D.showBanner('🌱 已套用【新手精簡模式】！已關閉世界線、紀元神明與賭場/神廟');
+        } else if (mode === 'speed') {
+          setChk('opt-rookie-mode', false);
           setVal('opt-board-size', '32');
           setVal('opt-start-cash', '9000');
           setVal('opt-win-mode', 'rounds-15');
@@ -9457,6 +9493,7 @@ window.Game = (function () {
           setChk('opt-fast-start', true);
           setChk('opt-buyout', true);
           setChk('opt-worldline', true);
+          if ($('custom-rounds-wrap')) $('custom-rounds-wrap').style.display = 'none';
           Board3D.showBanner('⚡ 已套用【15分鐘極速局】預設！');
         } else if (mode === 'chaos') {
           setVal('opt-board-size', '40');

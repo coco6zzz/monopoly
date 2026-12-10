@@ -49,7 +49,8 @@ window.DEITY_ENGINE = (function () {
   function spawnUniqueDeity(ctx, tilesList, existingDeities = [], playersList = [], forceMode = null) {
     const { state, pickWeighted } = ctx;
     const usedTypes = new Set(existingDeities.map(d => d.type));
-    let pool = GAME_DATA.DEITIES.filter(d => !usedTypes.has(d.id));
+    const isRookie = Boolean(state && state.opts && state.opts.rookieMode);
+    let pool = GAME_DATA.DEITIES.filter(d => !usedTypes.has(d.id) && (!isRookie || d.rarity !== 'epoch'));
     if (forceMode === 'good') {
       const gPool = pool.filter(d => !d.isBad);
       if (gPool.length > 0) pool = gPool;

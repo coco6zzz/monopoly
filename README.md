@@ -1,18 +1,20 @@
-# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版：大富翁4 3D立體版（模組化正式版）
+# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版（v11.5.0）
 
 支援 2–10 人免費線上連線（Firebase Realtime Database）與 GitHub Pages 零成本部署。
 
-## 資料夾結構
-- `index.html`：主頁面骨架
-- `css/style.css`：暖象牙鎏金 × 深色星夜樣式表（手機／電腦響應式）
+## 資料夾結構（上傳 GitHub 時請保留子資料夾層級）
+- `index.html`：主頁面骨架（內建 Three.js r128 三重 CDN 自動備援）
+- `manifest.json` & `icons/`：PWA 手機桌面安裝設定與向量圖示（`short_name: 翊幣大富翁`）
+- `database.rules.json`：Firebase Realtime Database 安全存取規則範本
+- `css/style.css`：暖象牙鎏金 × 深色星夜樣式表
 - `js/config.js`：**Firebase 連線金鑰設定檔（上線前只需改這支！）**
-- `js/data.js`：32／40 格地圖、27 張事件卡、10 大道具、隱藏身分與世界線
+- `js/data.js`：32／40／60 格地圖、44 張事件卡、39 種道具、13 位神明與 6 大世界線
 - `js/audio.js`：Web Audio API 合成音效引擎
-- `js/board3d.js`：Three.js 3D 城鎮、360° 旋轉鏡頭、漸進式豪宅、校準 3D 雙骰與粒子動畫
-- `js/network.js`：Firebase 匿名登入、斷線自動託管、房主移交與 `?room=` 邀請連結
-- `js/game.js`：核心回合規則、經濟平衡、8 秒拍賣、破產自救與圖鑑編輯器
+- `js/board3d.js`：Three.js 3D 城鎮、四大外島、漸進式豪宅與中速度三階段傳送動畫
+- `js/deities.js` / `js/items.js` / `js/events.js` / `js/game.js`：核心規則與全場循序演出引擎
 
 ## 2 分鐘上線步驟
 1. 打開 `js/config.js`，將 Firebase Console 的 `firebaseConfig` 貼入對應欄位。
-2. 將本資料夾內的所有檔案（確保 `index.html` 在最外層）上傳到你的 GitHub Public Repository。
-3. 到 GitHub 專案的 **Settings → Pages**，將 Branch 選為 `main` 與 `/ (root)` 並按 Save，1–2 分鐘後即可取得正式遊戲網址！
+2. 到 Firebase Console → **Realtime Database → 規則（Rules）**，貼上 `database.rules.json` 的內容並發布（僅允許已匿名登入且在房內的玩家讀寫房間狀態）。
+3. 將解壓縮後的**所有檔案與資料夾**（確保 `index.html` 在最外層，且 `css/`、`js/`、`icons/` 子資料夾完整保留）上傳到 GitHub Public Repository。
+4. 到 GitHub 專案的 **Settings → Pages**，將 Branch 選為 `main` 與 `/ (root)` 並按 Save，1–2 分鐘後即可取得正式遊戲網址！
