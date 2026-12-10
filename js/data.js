@@ -484,7 +484,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v10.1.0';
+  const APP_VERSION = 'v10.1.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -501,6 +501,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v10.1.1',
+      date: '2026-12-10',
+      title: 'v10.1.1 緊急修復「真實測試」立大功抓出的重大 Bug：js/events.js 的 done 回呼自我覆寫導致 40 張事件卡無法結束回合！',
+      items: [
+        '🚨 開發者控制台 2.0 真實執行引擎立大功！第一時間抓出 js/events.js 開頭 done = safeDone 自我覆寫（未先保存 origDone），導致 #2–#41 號事件卡呼叫 done() 時遞迴中斷、永遠沒有真正觸發 endTurn() 的嚴重 Bug！',
+        '✅ 已補上 const origDone = done; 並於 safeDone 內正確呼叫 origDone()，全 41 張事件卡皆已恢復正常結算與交棒！'
+      ]
+    },
     {
       version: 'v10.1.0',
       date: '2026-12-10',

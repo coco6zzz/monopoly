@@ -13,11 +13,12 @@ window.EVENT_ENGINE = (function () {
       renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
       setLastPlayedActionId, destroyPrimeTile
     } = ctx;
+    const origDone = done;
     let _doneCalled = false;
     const safeDone = () => {
       if (_doneCalled) return;
       _doneCalled = true;
-      if (typeof done === 'function') done();
+      if (typeof origDone === 'function') origDone();
     };
     done = safeDone;
     try {
