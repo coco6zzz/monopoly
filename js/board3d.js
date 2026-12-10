@@ -4174,7 +4174,7 @@ window.Board3D = (function () {
   }
 
 
-  // ✨ v11.1.0 調整 3D 棋子（含頭像精靈圖與標籤）整體透明度，並完整保留原始材質設定
+  // ✨ v11.1.1 調整 3D 棋子（含頭像精靈圖與標籤）整體透明度（強制觸發 Three.js 著色器更新，確保模型真正淡出淡入！）
   function setPawnOpacity(obj, alpha) {
     if (!obj) return;
     const clamped = Math.max(0, Math.min(1, alpha));
@@ -4185,13 +4185,19 @@ window.Board3D = (function () {
         if (m.userData._origTransparent === undefined) {
           m.userData._origTransparent = Boolean(m.transparent);
           m.userData._origOpacity = (typeof m.opacity === 'number') ? m.opacity : 1;
+          m.userData._origDepthWrite = (m.depthWrite !== undefined) ? m.depthWrite : true;
+        }
+        const wantTransparent = clamped < 0.999 ? true : m.userData._origTransparent;
+        if (m.transparent !== wantTransparent) {
+          m.transparent = wantTransparent;
+          m.needsUpdate = true;
         }
         if (clamped >= 0.999) {
           m.opacity = m.userData._origOpacity;
-          m.transparent = m.userData._origTransparent;
+          m.depthWrite = m.userData._origDepthWrite;
         } else {
-          m.transparent = true;
           m.opacity = m.userData._origOpacity * clamped;
+          if (clamped < 0.85) m.depthWrite = false;
         }
       });
     });
@@ -4200,19 +4206,19 @@ window.Board3D = (function () {
   function spawnTeleportRing(x, y, z, colorHex = 0x38bdf8, rising = true) {
     if (!fxGroup) return;
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.28, 0.56, 24),
-      new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      new THREE.RingGeometry(0.32, 0.68, 28),
+      new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(x, Math.max(0.22, y + 0.06), z);
+    ring.position.set(x, Math.max(0.24, y + 0.08), z);
     fxGroup.add(ring);
     runningAnimations.push({
-      t: 0, dur: 0.55 * animSpeedMul,
+      t: 0, dur: 0.68 * animSpeedMul,
       update(k) {
-        const s = rising ? (1 + k * 2.2) : (2.6 - k * 1.8);
+        const s = rising ? (1 + k * 2.4) : (2.8 - k * 1.9);
         ring.scale.set(s, s, 1);
-        ring.position.y = Math.max(0.22, y + 0.06) + (rising ? k * 1.4 : (1 - k) * 1.2);
-        ring.material.opacity = 0.85 * (1 - k);
+        ring.position.y = Math.max(0.24, y + 0.08) + (rising ? k * 1.8 : (1 - k) * 1.6);
+        ring.material.opacity = 0.9 * (1 - k);
       },
       done() {
         fxGroup.remove(ring);
@@ -4222,7 +4228,7 @@ window.Board3D = (function () {
     });
   }
 
-  // 🌀 v11.1.0 中速度三階段 3D 傳送動畫：原地螺旋升空淡化 → 高空平滑運鏡 → 目標格降下顯形（告別硬切瞬移與閃屏！）
+  // 🌀 v11.1.1 中速度三階段 3D 傳送動畫：原地螺旋升空淡化 → 高空流光靈球滑行運鏡 → 目標格降下顯形（絕不瞬移閃現！）
   function animatePlayerTeleport(playerId, fromTileId, toTileId, opts = {}) {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
@@ -4236,14 +4242,37 @@ window.Board3D = (function () {
       const endY = (mapTiles[toTileId] && mapTiles[toTileId].isBranch) ? 0.42 : 0.16;
       const end = new THREE.Vector3(endC.x, endY, endC.z);
       const colorHex = opts.colorHex || 0x38bdf8;
-      const dur = (opts.fast ? 0.24 : 1.35) * animSpeedMul;
+      // 中速度節奏：正常 1.65s（升空淡出 0.56s → 高空流光平移 0.53s → 降落漸顯 0.56s），2x 機器人下仍保留 0.78s 清晰過場
+      const dur = (opts.fast ? 0.78 : 1.65) * animSpeedMul;
 
       obj.userData.isAnimating = true;
+      obj.visible = true;
       obj.position.copy(start);
       setPawnOpacity(obj, 1);
       spawnTeleportRing(start.x, start.y, start.z, colorHex, true);
-      if (!powerSave) spawnParticles(new THREE.Vector3(start.x, start.y + 0.4, start.z), colorHex, 10);
+      if (!powerSave) spawnParticles(new THREE.Vector3(start.x, start.y + 0.5, start.z), colorHex, 12);
 
+      // 建立高空流光靈球（在角色升空淡化後於高空弧線滑行至目標格上方，讓玩家視覺清楚追蹤去向！）
+      let soulOrb = null;
+      if (fxGroup) {
+        soulOrb = new THREE.Group();
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 14, 14),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 })
+        );
+        const halo = new THREE.Mesh(
+          new THREE.SphereGeometry(0.76, 14, 14),
+          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0 })
+        );
+        soulOrb.add(core);
+        soulOrb.add(halo);
+        soulOrb.userData = { coreMat: core.material, haloMat: halo.material };
+        soulOrb.position.set(start.x, start.y + 4.8, start.z);
+        fxGroup.add(soulOrb);
+      }
+
+      // 取消強制拉近 camGoals，改由平滑平移 targetGoal 跟隨角色弧線（不拉近不拉遠、不閃跳！）
+      camGoals = null;
       const prevFollow = followingPlayerId;
       const tempFollow = shouldAutoFollow() || Boolean(opts.followCamera);
       if (tempFollow) {
@@ -4255,40 +4284,63 @@ window.Board3D = (function () {
       runningAnimations.push({
         t: 0, dur,
         update(k) {
-          if (k < 0.40) {
-            // 第一階段：原地螺旋升空並平滑淡出（1.0 -> 0.0）
-            const p = k / 0.40;
+          if (k < 0.34) {
+            // 第一階段（0%–34%）：原地螺旋升空並平滑淡出（1.0 -> 0.0）
+            const p = k / 0.34;
             const ease = p * p * (3 - 2 * p);
-            obj.position.set(start.x, start.y + ease * 4.6, start.z);
-            obj.rotation.y = ease * Math.PI * 2;
-            obj.scale.set(1 - ease * 0.14, 1 + ease * 0.22, 1 - ease * 0.14);
+            obj.visible = true;
+            obj.position.set(start.x, start.y + ease * 4.8, start.z);
+            obj.rotation.y = ease * Math.PI * 2.5;
+            obj.scale.set(1 - ease * 0.16, 1 + ease * 0.24, 1 - ease * 0.16);
             setPawnOpacity(obj, 1 - ease);
-          } else if (k < 0.62) {
-            // 第二階段：高空隱形狀態平滑平移至目標格上方（帶動鏡頭柔和滑過棋盤，絕不瞬間跳格）
-            const p = (k - 0.40) / 0.22;
+            if (soulOrb) {
+              soulOrb.position.set(start.x, start.y + ease * 4.8, start.z);
+              soulOrb.userData.coreMat.opacity = ease * 0.95;
+              soulOrb.userData.haloMat.opacity = ease * 0.55;
+            }
+          } else if (k < 0.66) {
+            // 第二階段（34%–66%）：角色已完全淡出隱形，高空流光靈球沿平滑弧線滑向目標格上方
+            const p = (k - 0.34) / 0.32;
             const ease = p * p * (3 - 2 * p);
-            obj.position.set(
-              start.x + (end.x - start.x) * ease,
-              Math.max(start.y, end.y) + 4.6,
-              start.z + (end.z - start.z) * ease
-            );
+            const skyY = Math.max(start.y, end.y) + 4.8 + Math.sin(ease * Math.PI) * 1.4;
+            const curX = start.x + (end.x - start.x) * ease;
+            const curZ = start.z + (end.z - start.z) * ease;
+            obj.position.set(curX, skyY, curZ);
             setPawnOpacity(obj, 0);
-            if (!arrivalFxPlayed && p >= 0.45) {
+            obj.visible = false;
+            if (soulOrb) {
+              soulOrb.position.set(curX, skyY, curZ);
+              soulOrb.userData.coreMat.opacity = 0.95;
+              soulOrb.userData.haloMat.opacity = 0.55 + Math.sin(ease * Math.PI) * 0.25;
+              soulOrb.scale.setScalar(1 + Math.sin(ease * Math.PI) * 0.35);
+            }
+            if (!arrivalFxPlayed && p >= 0.55) {
               arrivalFxPlayed = true;
               highlightTile(toTileId);
               spawnTeleportRing(end.x, end.y, end.z, colorHex, false);
             }
           } else {
-            // 第三階段：於目標格上方螺旋降落並漸顯（0.0 -> 1.0）
-            const p = (k - 0.62) / 0.38;
+            // 第三階段（66%–100%）：流光靈球消散，角色於目標格上方螺旋降落並平滑漸顯（0.0 -> 1.0）
+            const p = (k - 0.66) / 0.34;
             const ease = 1 - Math.pow(1 - p, 2.2);
-            obj.position.set(end.x, end.y + (1 - ease) * 4.6, end.z);
-            obj.rotation.y = (1 - ease) * Math.PI * 2;
-            obj.scale.set(0.86 + ease * 0.14, 1.22 - ease * 0.22, 0.86 + ease * 0.14);
+            obj.visible = true;
+            obj.position.set(end.x, end.y + (1 - ease) * 4.8, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2.5;
+            obj.scale.set(0.84 + ease * 0.16, 1.24 - ease * 0.24, 0.84 + ease * 0.16);
             setPawnOpacity(obj, ease);
+            if (soulOrb) {
+              soulOrb.position.set(end.x, end.y + (1 - ease) * 4.8, end.z);
+              soulOrb.userData.coreMat.opacity = (1 - ease) * 0.95;
+              soulOrb.userData.haloMat.opacity = (1 - ease) * 0.55;
+            }
           }
         },
         done() {
+          if (soulOrb && fxGroup) {
+            fxGroup.remove(soulOrb);
+            soulOrb.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); });
+          }
+          obj.visible = true;
           obj.position.copy(end);
           obj.rotation.y = 0;
           obj.scale.set(1, 1, 1);
@@ -4296,14 +4348,14 @@ window.Board3D = (function () {
           obj.userData.isAnimating = false;
           if (tempFollow) followingPlayerId = prevFollow;
           spawnLandingDust(end.x, end.y, end.z);
-          if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 0.3, end.z), colorHex, 10);
+          if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 0.35, end.z), colorHex, 12);
           resolve();
         }
       });
     });
   }
 
-  // 🔄 v11.1.0 雙人位置互換同步傳送動畫（兩人同時升空淡化 → 高空交錯 → 降下顯形）
+  // 🔄 v11.1.1 雙人位置互換同步傳送動畫（兩人同時升空淡化 → 高空交錯 → 降下顯形）
   function animatePlayerSwap(p1Id, from1, to1, p2Id, from2, to2, opts = {}) {
     return Promise.all([
       animatePlayerTeleport(p1Id, from1, to1, { colorHex: opts.colorHex || 0xa855f7, fast: opts.fast, followCamera: true }),
@@ -4317,32 +4369,38 @@ window.Board3D = (function () {
       const obj = playerMeshes[playerId];
       if (!obj) { resolve(); return; }
       obj.userData.isAnimating = true;
+      obj.visible = true;
       const start = obj.position.clone();
       const end = getJailCellPos();
-      const dur = 1.15 * animSpeedMul;
+      const dur = 1.45 * animSpeedMul;
       spawnTeleportRing(start.x, start.y, start.z, 0xe74c3c, true);
       if (shouldAutoFollow()) targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
       runningAnimations.push({
         t: 0, dur,
         update(k) {
-          if (k < 0.38) {
-            const p = k / 0.38;
-            obj.position.set(start.x, start.y + p * 4.4, start.z);
+          if (k < 0.35) {
+            const p = k / 0.35;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 4.6, start.z);
             obj.rotation.y = p * Math.PI * 2;
             setPawnOpacity(obj, 1 - p);
-          } else if (k < 0.62) {
-            const p = (k - 0.38) / 0.24;
-            obj.position.set(start.x + (end.x - start.x) * p, 4.7, start.z + (end.z - start.z) * p);
+          } else if (k < 0.65) {
+            const p = (k - 0.35) / 0.30;
+            obj.position.set(start.x + (end.x - start.x) * p, 4.9, start.z + (end.z - start.z) * p);
             setPawnOpacity(obj, 0);
+            obj.visible = false;
           } else {
-            const p = (k - 0.62) / 0.38;
+            const p = (k - 0.65) / 0.35;
             const ease = 1 - Math.pow(1 - p, 2);
-            obj.position.set(end.x, 0.32 + (1 - ease) * 4.4, end.z);
+            obj.visible = true;
+            obj.position.set(end.x, 0.32 + (1 - ease) * 4.6, end.z);
             obj.rotation.y = (1 - ease) * Math.PI * 2;
             setPawnOpacity(obj, ease);
           }
         },
         done() {
+          obj.visible = true;
+          obj.visible = true;
           obj.position.copy(end);
           obj.rotation.y = 0;
           setPawnOpacity(obj, 1);
@@ -4399,19 +4457,22 @@ window.Board3D = (function () {
       runningAnimations.push({
         t: 0, dur,
         update(k) {
-          if (k < 0.38) {
-            const p = k / 0.38;
-            obj.position.set(start.x, start.y + p * 4.5, start.z);
+          if (k < 0.35) {
+            const p = k / 0.35;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 4.6, start.z);
             obj.rotation.y = p * Math.PI * 2;
             setPawnOpacity(obj, 1 - p);
-          } else if (k < 0.62) {
-            const p = (k - 0.38) / 0.24;
-            obj.position.set(start.x + (end.x - start.x) * p, 4.8, start.z + (end.z - start.z) * p);
+          } else if (k < 0.65) {
+            const p = (k - 0.35) / 0.30;
+            obj.position.set(start.x + (end.x - start.x) * p, 4.9, start.z + (end.z - start.z) * p);
             setPawnOpacity(obj, 0);
+            obj.visible = false;
           } else {
-            const p = (k - 0.62) / 0.38;
+            const p = (k - 0.65) / 0.35;
             const ease = 1 - Math.pow(1 - p, 2);
-            obj.position.set(end.x, 0.35 + (1 - ease) * 4.5, end.z);
+            obj.visible = true;
+            obj.position.set(end.x, 0.35 + (1 - ease) * 4.6, end.z);
             obj.rotation.y = (1 - ease) * Math.PI * 2;
             setPawnOpacity(obj, ease);
           }

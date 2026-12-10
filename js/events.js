@@ -27,8 +27,9 @@ window.EVENT_ENGINE = (function () {
 
     switch (ev.id) {
       case 1: // 直達聚富第（中速度升空淡化→降落顯形傳送）
-        if (teleportPlayerSmooth) {
-          teleportPlayerSmooth(p, vaultIdx, { colorHex: 0xfacc15, isSandbox: ctx.isSandbox }).then(() => resolveLanding(p));
+        if (teleportPlayerSmooth && !ctx.isSandbox) {
+          await teleportPlayerSmooth(p, vaultIdx, { colorHex: 0xfacc15 });
+          resolveLanding(p);
         } else {
           p.pos = vaultIdx; Board3D.syncPlayers(state.players); resolveLanding(p);
         }
@@ -126,28 +127,29 @@ window.EVENT_ENGINE = (function () {
             const dest = ((o.pos < mainN13 ? o.pos : 0) + Math.floor(Math.random() * 6) + 1) % mainN13;
             const b = o.id === p.id ? 1500 : 800;
             o.cash += b; Board3D.spawnFloatingCash(o.id, b);
-            if (teleportPlayerSmooth) hops.push(teleportPlayerSmooth(o, dest, { colorHex: 0xfd79a8, isSandbox: ctx.isSandbox, broadcastAction: false }));
+            if (teleportPlayerSmooth && !ctx.isSandbox) hops.push(teleportPlayerSmooth(o, dest, { colorHex: 0xfd79a8, broadcastAction: false }));
             else o.pos = dest;
           }
         });
-        if (hops.length > 0) Promise.all(hops).then(() => done());
-        else { Board3D.syncPlayers(state.players); done(); }
+        if (hops.length > 0) await Promise.all(hops);
+        else Board3D.syncPlayers(state.players);
+        done();
         return;
       }
       case 14: { // 翊逼翊逼鴨鴨（安全限制於主圈）
         const mainN14 = state.tiles.filter(t => !t.isBranch).length || 32;
-        pickOtherPlayer(p, '🦆 選 1 人陪你倒退 3 格', async (t) => {
+        return pickOtherPlayer(p, '🦆 選 1 人陪你倒退 3 格', async (t) => {
           const tasks = [];
           if (p.pos < 3) p.reverseStartDebt = (p.reverseStartDebt || 0) + 1;
           const pDest = ((p.pos < mainN14 ? p.pos : 0) - 3 + mainN14) % mainN14;
           p.halfRentTurns = Math.max(p.halfRentTurns, 2); p.cash += 600; Board3D.spawnFloatingCash(p.id, 600);
-          if (teleportPlayerSmooth) tasks.push(teleportPlayerSmooth(p, pDest, { colorHex: 0xfdcb6e, isSandbox: ctx.isSandbox }));
+          if (teleportPlayerSmooth && !ctx.isSandbox) tasks.push(teleportPlayerSmooth(p, pDest, { colorHex: 0xfdcb6e }));
           else p.pos = pDest;
           if (t) {
             if (t.pos < 3) t.reverseStartDebt = (t.reverseStartDebt || 0) + 1;
             const tDest = ((t.pos < mainN14 ? t.pos : 0) - 3 + mainN14) % mainN14;
             t.halfRentTurns = Math.max(t.halfRentTurns, 2); t.cash += 600; Board3D.spawnFloatingCash(t.id, 600);
-            if (teleportPlayerSmooth) tasks.push(teleportPlayerSmooth(t, tDest, { colorHex: 0xfdcb6e, isSandbox: ctx.isSandbox }));
+            if (teleportPlayerSmooth && !ctx.isSandbox) tasks.push(teleportPlayerSmooth(t, tDest, { colorHex: 0xfdcb6e }));
             else t.pos = tDest;
           }
           if (tasks.length > 0) await Promise.all(tasks);

@@ -628,7 +628,7 @@ window.Game = (function () {
             <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 39 道具</button>
             <button class="btn btn-xs btn-gold" id="dev-real-systems">⚙️ 真實實測核心系統</button>
             <button class="btn btn-xs btn-danger" id="dev-real-sim20">⚡ 20 回合真實引擎壓力跑</button>
-            <button class="btn btn-xs btn-gold" id="dev-real-buffs" style="grid-column:1/-1;">📊 真實實測全加成（賭神機率／10蛋黃房／11神明疊加／防禦優先級）</button>
+            <button class="btn btn-xs btn-gold" id="dev-real-buffs" style="grid-column:1/-1;">📊 真實實測全加成（賭神機率／10蛋黃房／13神明疊加（含紀元雙神）／防禦優先級）</button>
           </div>
           <div id="dev-test-output" class="dev-console-box">點選上方任一按鈕開始「真實執行」測試，結果與任何真實報錯會即時顯示在此...</div>
         </div>
@@ -855,7 +855,7 @@ window.Game = (function () {
       const sbAddLog = noop;
       const sbPickOther = (pl, _t, cb) => {
         const o = sbState.players.find(x => x.id !== pl.id && !x.bankrupt) || null;
-        if (cb) cb(o);
+        return cb ? cb(o) : null;
       };
       const sbOpenModal = (_title, _body, btns) => {
         if (Array.isArray(btns) && btns.length > 0 && btns[0].onClick) btns[0].onClick();
@@ -1010,7 +1010,7 @@ window.Game = (function () {
       `);
     };
 
-    // 🧪 3. 真實實測核心系統（Lv.3 軟硬上限、蛋黃房破壞與抵押、11 神明權重、幽靈干擾、動態傳送門！）
+    // 🧪 3. 真實實測核心系統（Lv.3 軟硬上限、蛋黃房破壞與抵押、13 神明權重、幽靈干擾、動態傳送門！）
     $('dev-real-systems').onclick = () => {
       const results = [];
       const assertTest = (name, fn) => {
@@ -3856,7 +3856,7 @@ window.Game = (function () {
     addLog(diceMsg);
     showRollCallout(diceMsg);
 
-    const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
+    const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple').length || (state.opts.boardSize || 32);
     // ⏳ 【🔴神話神明】時空命運女神：擲骰後可自由微調最終步數 ±2 格（直接點擊棋盤落點！）
     const activeDeityRoll = getPlayerDeity(p.id);
     if (activeDeityRoll && activeDeityRoll.type === 'chrono_goddess' && fixedSteps == null && !p.isAI && !devBotEnabled) {
@@ -3890,6 +3890,7 @@ window.Game = (function () {
     p._foxStealCount = 0;
     p._passSupplyUsed = false;
     p._casinoVisitedThisTurn = false;
+    p._templeVisitedThisTurn = false;
     p._hellfireBurnCnt = 0;
     const oldPos = p.pos;
     let curTileId = oldPos;
@@ -5004,7 +5005,8 @@ window.Game = (function () {
           Board3D.syncDeities(state.deities, state.players);
           pushBroadcast('🌀', `${p.name} 發動【移形換神陣】！`, `從 ${target.name} 身上奪走神明！`, 'event');
           addLog(`🌀 ${p.name} 在移形換神陣與 ${target.name} 強制互換神明！`);
-          checkBankruptcy(p, returnFromTemple);
+          if (target.cash < 0 && !target.bankrupt) checkBankruptcy(target, () => checkBankruptcy(p, returnFromTemple));
+          else checkBankruptcy(p, returnFromTemple);
         };
         if (p.isAI || devBotEnabled) { doSwapDeity(oppWithDeity[0]); return; }
         openTimedModal(
@@ -5035,6 +5037,9 @@ window.Game = (function () {
             if (idx < holders.length && Math.random() < 0.65) {
               d.ownerId = holders[idx].id;
               d.turns = d.permanent ? 999 : Math.max(2, d.turns || 3);
+              if (d.type === 'yibi_duck_god' || d.type === 'asura_god') {
+                triggerEpochDeityEffect(holders[idx], d, 'attach');
+              }
             } else {
               d.tileId = pickSafeDeityTile(state.tiles, shuffled, state.players);
               d.ttl = 4;
@@ -5112,7 +5117,6 @@ window.Game = (function () {
 
     const rolled = Math.floor(Math.random() * 6) + 1;
     const targetTile = templeTiles[rolled - 1];
-    Board3D.focusOnTile(templeTiles[0].id, true);
 
     if (p.isAI || devBotEnabled) {
       resolveTempleTile(targetTile);
@@ -8262,7 +8266,7 @@ window.Game = (function () {
             </div>`;
         }).join('');
 
-        return `<div class="enc-summary-bar" style="grid-column:1/-1;">🧧 神明嚴格「最終落點」附身 3 回合（離開後 2 回合壞神免疫）｜🌀 世界線每 3 回合採「不重複洗牌袋」均勻輪轉 5 大特殊世界線！</div>` + deityCards + wlCards;
+        return `<div class="enc-summary-bar" style="grid-column:1/-1;">🧧 共 13 位神明（權重 100%）：嚴格「最終落點」附身（一般神 2–3 回、👹修羅神 6 回、🦆鴨鴨之神永久∞；壞神離開後 2 回合免疫）｜💠 紀元雙神附身當下即依大回合單／雙數觸發｜🌀 世界線每 3 回合採「不重複洗牌袋」輪轉 5 大特殊世界線！</div>` + deityCards + wlCards;
       }
 
       // tab === 'mechanics' (蛋黃增益房 + 聚富第黃金轉盤 + 天堂地獄 + 經濟規則機率總覽)
@@ -8424,7 +8428,7 @@ window.Game = (function () {
               <div><div class="enc-card-title">3. 買地、蓋房、抵押 ＆ 總資產估值公式</div><span class="enc-card-badge">Lv.3 硬上限</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>買空地神明優先級（不疊加・取最高）</strong>：☀️黃金天帝 <strong>5 折</strong> ＞ 🧧財神 <strong>8 折</strong> ＞ 🌧️衰神 <strong>+15%</strong>；🏗️魯班神買主圈空地免費直贈 Lv.1 建築。<br>
+              • <strong>買空地禁令與神明優先級（不疊加・取最高）</strong>：🧊資產凍結／👹修羅神單數反噬（禁止買空地）＞ ☀️黃金天帝 <strong>5 折</strong> ＞ 🧧財神 <strong>8 折</strong> ＞ 🌧️衰神 <strong>+15%</strong>；🏗️魯班神買主圈空地免費直贈 Lv.1 建築。<br>
               • <strong>蓋房升級基準（限主圈・上限 Lv.3）</strong>：普通 40%/60%/85%｜高級 45%/65%/90%｜傳奇 50%/75%/100%。<br>
               • <strong>蓋房 4 層折扣連乘</strong>：<code>基準 × 國王半價(×0.5) × 都更世界線(×0.7) × 🏯紫禁別院(×0.75) × (🏗️魯班神×0.5 或 🌧️衰神×1.15)</code>。<br>
               • <strong>抵押／贖回／拆房</strong>：空地或蛋黃房（原值 2,000 翊幣）抵押得 <strong>50%</strong>、贖回付 <strong>60%</strong>（抵押期間停租／蛋黃增益暫停）；拆主圈房 1 級回收原價 <strong>25%</strong>。<br>
@@ -8441,7 +8445,7 @@ window.Game = (function () {
               • <strong>發薪日公式</strong>：<code>(經過 4,000 翊幣 ／ 踩點或🚪任意門 6,000 翊幣) × (通膨或終局 ? 1.5 : 1) × (國王雙薪 ? 2 : 1) × (雙倍發薪券 ? 2 : 1) + 🏦中央儲備庫(1,500 翊幣) + ⚖️雙域稱號(500 翊幣) + 落後首富逾40%(1,500 翊幣)</code>。<br>
               • <strong>扣稅格優先級</strong>：① 🎉免稅世界線 → ② ☀️黃金天帝 → ③ 🛡️聖光保險庫（全免）→ ④ 👼天使稱號（打 <strong>8 折</strong>）→ ⑤ 🛡️免死金牌 → ⑥ <code>max(格價, 翊幣×10%/12%)</code> 全額無上限扣款（70% 入聚富第）。<br>
               • <strong>聚富第金庫</strong>：一般罰款／買蛋黃房 <strong>70%</strong> 入池、賭場輸金 <strong>50%</strong> 入池；抽水／轉盤後餘額恆保底 <strong>1,000 翊幣</strong>。<br>
-              • <strong>經濟追趕與打工</strong>：📉逆風救濟（第 2 回起總資產低於平均 65% 自動領 900 翊幣–1,500 翊幣）｜💼主動打工（1,000 翊幣–1,400 翊幣，停地產 +400 翊幣，🦊九尾翻倍且冷卻 2→1 回；30% 撿道具，👑聖光光環 100% 必送）。<br>
+              • <strong>經濟追趕與打工</strong>：📉逆風救濟（第 2 回起總資產低於平均 65% 自動領 900 翊幣–1,500 翊幣）｜💼主動打工（1,000–1,400 翊幣，停地產 +400 翊幣，🦊九尾翻倍且冷卻 2→1 回；30% 撿道具，👑聖光光環 100% 必送；小黑屋／教務處／🧊凍結／🩸惡魔印記／👹修羅單數反噬期間禁工）。<br>
               • <strong>大回合排程</strong>：每 <strong>3 回</strong>全服事件＆世界線突變｜每 <strong>4 回</strong>動態傳送門移位｜每 <strong>5 回</strong>富人分配（首富繳完整 10% 無上限，半進金庫、半分最窮 2 人）｜<strong>第 5 回</strong>聚富第神免費分發每人 1 棟永久蛋黃房！
             </div>
           </div>
@@ -8468,7 +8472,7 @@ window.Game = (function () {
               <div><div class="enc-card-title">6. 步數、落地順序、免疫與神明優先級 ＆ 世界線／天氣對照</div><span class="enc-card-badge">嚴格執行序</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>移動步數公式</strong>：<code>max(1, 骰點 + 👻幽靈(±1) + 🦆鴨鴨之神雙數回(-2)) + 👼天使之翼(+2) + 🚀星際雙子塔(+2)</code>（逆向世界線或限單骰強制單骰；⏳時空女神擲骰後可微調 ±2 步）。<br>
+              • <strong>移動步數完整公式（依序結算）</strong>：<code>max(1, 骰點(單/雙/三骰) × (🍲三媽臭臭鍋?2:1) + 🚽廁所通暢(+3) + 👻幽靈(±1) + 🦆鴨鴨之神雙數回(-2)) + 👼天使之翼(+2) + 🚀星際雙子塔(+2)</code>（逆向世界線或限單骰強制單骰；⏳時空女神擲骰後可自由微調 ±2 步）。<br>
               • <strong>移動與落地嚴格順序</strong>：<br>
               &nbsp;&nbsp;<strong>① 沿途經過</strong>：🚧路障停步 → 💣地雷 → 🍌香蕉皮 → 🍞扁麵包 → 💩黃金翔 → 🦊九尾偷錢（每回限2次）→ 🔥業火燒對手（每回限2次）→ 🎁路過補給站 35% 摸道具（每回限1次）。<br>
               &nbsp;&nbsp;<strong>② 最終落點神明優先序（嚴格一人一神）</strong>：<strong>🦆鴨鴨之神欺善怕惡</strong>（遇好神驅除回主圈；遇惡神或修羅神立即逃跑並捲走 8% 翊幣）＞ <strong>👹修羅神煞氣</strong>（不可被吉神彈開）＞ 壞神免疫期（2回）擋惡神 ＞ 吉神護駕抵銷惡神 ＞ 吉神雙遇自選替換。<strong>💠紀元神明附身當下立刻依當下大回合單／雙數觸發效果！</strong><br>
@@ -8478,6 +8482,18 @@ window.Game = (function () {
               • <strong>🛡️ 攻擊與拆房免疫優先級</strong>：🛡️茶哩王盾牌／🗑️垃圾桶護體（全道具隨機攻擊免疫）＞ 🌟天堂聖光保護罩（免疫徵收、貼條查封、理髮卷、鐵拳、雷公與小男孩拆房）＞ ⏳時空女神（免疫小黑屋／教務處／地雷／香蕉皮）＞ 👼天使之翼（免疫路障／地雷／香蕉皮）。<br>
               • <strong>🌀 3D 傳送過場優先與演出規則</strong>：全系統 14 處傳送與位移皆採中速度三階段動畫（原地升空淡化 → 高空平滑運鏡 → 目標格降下顯形），消除畫面跳閃並保持多角色同格整齊站位。<br>
               • <strong>🌦️ 6 大世界線與 3D 天氣對照</strong>：🌐正常（☀️晴朗）｜🔄逆向（☀️晴朗・逆時針單骰）｜🏗️都更（☀️晴朗・蓋房 7 折）｜💸雙倍通膨（🪙金幣雨・過路費 ×2／薪水 ×1.5）｜🎉全民免稅（🪙金幣雨・免扣稅＋每大回領 +400 翊幣）｜🚩共產主義（⛈️暴風雨・過路費全充公進聚富第）。3D 天氣為氛圍演出，所有數值皆以對應世界線與事件為準。
+            </div>
+          </div>
+
+          <div class="enc-card r-epoch" style="${cardStyle}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">💠</div>
+              <div><div class="enc-card-title">7. 紀元品階雙神（霓虹藍）＆ 遠古神廟完整公式與優先級</div><span class="enc-card-badge">附身當下依單雙回合立刻觸發</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>🦆 翊幣翊幣鴨鴨之神（永久∞・權重 1%）</strong>：單數大回合獲贈 <strong>【🎲狂飆三骰卡】×1</strong>；雙數大回合擲骰後步數 <strong>-2（保底 1 步）</strong>，移動結束領取 <strong>當前翊幣 × 5%（無上限）</strong>。<strong>欺善怕惡最高優先</strong>：遇好神將其驅除至主圈隨機格；遇惡神或修羅神立即嚇跑脫離並捲走 <strong>8% 當前翊幣</strong>（70% 進聚富第）。<br>
+              • <strong>👹 修羅神（持續 6 回合・權重 1%）</strong>：具紀元煞氣（不可被吉神彈開且會嚇跑鴨鴨）。<strong>單數回合（負面・修羅反噬）</strong>：血祭扣 <strong>10% 當前翊幣（最低 800 翊幣・無上限）</strong>、付租 <strong>+50%</strong>、禁止打工與買空地；<strong>雙數回合（正面・修羅霸體）</strong>：向全場每位對手各掠奪 <strong>600 翊幣</strong>、免付過路費、自地收租 <strong>×1.50</strong>、踩敵地 <strong>100% 拆 1 級房</strong>（無房 40% 永久炸毀對方 1 棟蛋黃房，受聖光罩阻擋）。<br>
+              • <strong>🏛️ 遠古神廟（東北浮空 6 格・每 4 回合入口移位）</strong>：進場擲霓虹藍單骰（1–6 點，各 16.7%）→ 1點紀元神龕（付 max(1,500, 20%) 50% 直請/強搶紀元雙神）｜2點祈願池（3選1好神）｜3點共鳴祭壇（好神+2回／鴨鴨立發三骰+5%／修羅立發掠奪／惡神淨化+1,000）｜4點移形換神陣（強搶/互換神明）｜5點眾神大洗牌（洗牌或穩領 1,800+道具+2回免惡神）｜6點遠古封印禁地（60% 領 3,500+傳說/神話道具，40% 惡神附身）。
             </div>
           </div>`;
       }
