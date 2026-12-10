@@ -1493,6 +1493,8 @@ window.Game = (function () {
     if (!s.mapTheme) s.mapTheme = 'classic';
     if (!Array.isArray(s.bets)) s.bets = [];
     if (!Array.isArray(s.logs)) s.logs = [];
+    if (s.bankRateCutTurns == null) s.bankRateCutTurns = 0;
+    if (!Array.isArray(s.broadcastFeed)) s.broadcastFeed = [];
     if (!Array.isArray(s.tiles)) s.tiles = JSON.parse(JSON.stringify(GAME_DATA.MAP_32));
     if (!Array.isArray(s.players)) s.players = [];
     s.players.forEach((p, idx) => {
@@ -4316,6 +4318,10 @@ window.Game = (function () {
     if (fixedSteps == null && p.ghostStepMod) {
       const gMod = p.ghostStepMod;
       p.ghostStepMod = 0;
+    p.trapImmuneTurns = 0;
+    p.bankLoanAmt = 0; p.bankLoanTurns = 0;
+    p.bankDepositAmt = 0; p.bankDepositTurns = 0;
+    p.bankBondTurns = 0; p.bankBondCapUsed = 0;
       total = Math.max(1, total + gMod);
       addLog(`👻 幽靈干擾生效！${p.name} 本次移動步數 ${gMod > 0 ? '+1' : '-1'} → 共 ${total} 步！`);
     }
@@ -5378,7 +5384,7 @@ window.Game = (function () {
     const returnFromTemple = async () => {
       inTempleFlow = false;
       if (!state || state.finished || mySession !== gameSessionId) return;
-      await teleportPlayerSmooth(p, originPos, { colorHex: 0x00f0ff });
+      if (!p.bankrupt) await teleportPlayerSmooth(p, originPos, { colorHex: 0x00f0ff });
       renderHUD();
       syncCloud();
       if (onFinish) onFinish();
@@ -5413,7 +5419,7 @@ window.Game = (function () {
         const btns = [];
         if (p.cash >= fee) btns.push({ text: `💠 誠心供奉 ${fmt(fee)}（50% 紀元雙神）`, cls: 'btn-gold', onClick: doOffer });
         btns.push({ text: '🚶 離開神廟', cls: 'btn-outline', onClick: returnFromTemple });
-        openTimedModal('💠 紀元神龕・雙神試煉（1點祭壇）', `<div class="temple-stage"><p style="font-size:13.5px;margin:0;">繳納 <strong>${fmt(fee)}</strong> 供奉：<strong>50%</strong> 直接恭請紀元神明（<strong>🦆鴨鴨之神 / 👹修羅神</strong> 各半，若已被他人持有直接搶過來！）；<strong>50%</strong> 賜予史詩以上好神 3 回合！</p></div>`, btns, 20, returnFromTemple);
+        openTimedModal('💠 紀元神龕・雙神試煉（1點祭壇）', `<div class="temple-stage"><p style="font-size:13.5px;margin:0;">繳納 <strong>${fmt(fee)}</strong> 供奉：<strong>50%</strong> 直接恭請紀元神明（<strong>🦆鴨鴨之神 / 👹修羅神</strong> 各半，若已被他人持有直接搶過來！）；<strong>50%</strong> 賜予史詩以上好神 4–5 回合！</p></div>`, btns, 20, returnFromTemple);
         return;
       }
 
@@ -5436,7 +5442,7 @@ window.Game = (function () {
         if (p.isAI || devBotEnabled) { chooseWish(picks[0].id); return; }
         openTimedModal(
           '🧧 眾神祈願池（2點祭壇）',
-          `<div class="temple-stage"><p style="font-size:13px;margin:0;">從以下 3 位正面神明中任選 1 位立刻附身 3 回合（帶鴨鴨之神將觸發欺善驅除並改領 +1,500 翊幣）：</p></div>`,
+          `<div class="temple-stage"><p style="font-size:13px;margin:0;">從以下 3 位正面神明中任選 1 位立刻附身（4–5 回合）（帶鴨鴨之神將觸發欺善驅除並改領 +1,500 翊幣）：</p></div>`,
           picks.map(d => ({ text: `${d.icon} 祈請【${d.name}】`, cls: 'btn-gold', onClick: () => chooseWish(d.id) })),
           20,
           () => chooseWish(picks[0].id)
@@ -5624,7 +5630,7 @@ window.Game = (function () {
       if (p.isAI || devBotEnabled) { openTomb(); return; }
       openTimedModal(
         '💀 遠古封印禁地（6點祭壇）',
-        `<div class="temple-stage"><p style="font-size:13px;margin:0;">• <strong>強開石棺</strong>：<strong>60%</strong> 領 +3,500 翊幣＋傳說/神話道具；<strong>40%</strong> 驚動惡神附身 3 回合（帶鴨鴨會當場嚇跑噴 8%！）<br>• <strong>轉身離去</strong>：付 500 翊幣平安返程。</p></div>`,
+        `<div class="temple-stage"><p style="font-size:13px;margin:0;">• <strong>強開石棺</strong>：<strong>60%</strong> 領 +3,500 翊幣＋傳說/神話道具；<strong>40%</strong> 驚動惡神附身 4 回合（帶鴨鴨會當場嚇跑噴 8%！）<br>• <strong>轉身離去</strong>：付 500 翊幣平安返程。</p></div>`,
         [
           { text: '💀 強行開啟遠古石棺 (60%大獎)', cls: 'btn-danger', onClick: openTomb },
           { text: '🚶 付 500 翊幣平安離開', cls: 'btn-outline', onClick: leaveTomb }
@@ -6061,7 +6067,7 @@ window.Game = (function () {
     const returnFromBank = async () => {
       inBankFlow = false;
       if (!state || state.finished || mySession !== gameSessionId) return;
-      await teleportPlayerSmooth(p, originPos, { colorHex: 0x10b981 });
+      if (!p.bankrupt) await teleportPlayerSmooth(p, originPos, { colorHex: 0x10b981 });
       renderHUD();
       syncCloud();
       if (onFinish) onFinish();
@@ -6165,6 +6171,7 @@ window.Game = (function () {
           p.cash -= 800;
           addToVault(400, false);
           topBs.holyShieldTurns = Math.max(topBs.holyShieldTurns || 0, 4);
+          topBs.justShielded = true;
           Board3D.spawnFloatingCash(p.id, -800);
           SFX.fanfare();
           pushBroadcast('🛡️', `${p.name} 為【${topTile.name}】投保皇家聖光罩！`, '4 回合完全免疫拆房、貼條查封與強制徵收！', 'gain', -800);
@@ -6190,6 +6197,11 @@ window.Game = (function () {
 
       // 4點：🔨 法拍撿漏拍賣廳
       if (bt.type === 'bank_foreclose') {
+        if ((p.frozenTurns || 0) > 0) {
+          pushBroadcast('🧊', `${p.name} 處於資產凍結狀態`, '凍結期間無法參與銀行法拍購地！', 'loss');
+          returnFromBank();
+          return;
+        }
         const mortgagedCands = Object.entries(state.boardState)
           .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop')
           .map(([tid]) => state.tiles[tid]);
@@ -6384,7 +6396,7 @@ window.Game = (function () {
     const returnFromArena = async () => {
       inArenaFlow = false;
       if (!state || state.finished || mySession !== gameSessionId) return;
-      await teleportPlayerSmooth(p, originPos, { colorHex: 0xf97316 });
+      if (!p.bankrupt) await teleportPlayerSmooth(p, originPos, { colorHex: 0xf97316 });
       renderHUD();
       syncCloud();
       if (onFinish) onFinish();
@@ -6801,7 +6813,7 @@ window.Game = (function () {
       }
       openTimedModal(
         '🏛️ 抵達【遠古神廟入口】！',
-        `<p style="font-size:14px;">霓虹藍遠古神殿傳送陣已開啟！進場將擲 1 顆單骰（1–6 點）降臨 6 座專屬神明祭壇（有機會恭請 <strong>💠 紀元神明</strong> 或搶奪對手神明），結束後返回此格繼續結算：</p>`,
+        `<p style="font-size:14px;">霓虹藍遠古神殿傳送陣已開啟！進場將擲 1 顆單骰（1–6 點）降臨 6 座專屬神明祭壇（有機會恭請 <strong>💠 紀元神明</strong> 或搶奪對手神明），結束後返回此格並結束本回合（不重疊買地／收租）：</p>`,
         [
           { text: '🏛️ 進入遠古神廟（擲神骰 1–6）', cls: 'btn-gold', onClick: enterNow },
           { text: '🚶 路過不進（結束回合）', cls: 'btn-outline', onClick: skipNow }
@@ -6823,7 +6835,7 @@ window.Game = (function () {
       }
       openTimedModal(
         '🏦 抵達【皇家中央銀行入口】！',
-        `<p style="font-size:14px;">西南浮空金融特區大門已開啟！進場擲單骰（1–6 點）可辦理信用融資、135% 高利定存、地產聖光保險、法拍 7 折撿漏、黃金債券或央行升／降息，結束後返回此格結算：</p>`,
+        `<p style="font-size:14px;">西南浮空金融特區大門已開啟！進場擲單骰（1–6 點）可辦理信用融資、135% 高利定存、地產聖光保險、法拍 7 折撿漏、黃金債券或央行升／降息，結束後返回此格並結束本回合（不重疊買地／收租）：</p>`,
         [
           { text: '🏦 進入中央銀行（擲金融骰 1–6）', cls: 'btn-gold', onClick: enterNow },
           { text: '🚶 路過不進（結束回合）', cls: 'btn-outline', onClick: skipNow }
@@ -6845,7 +6857,7 @@ window.Game = (function () {
       }
       openTimedModal(
         '⚔️ 抵達【羅馬決鬥競技場入口】！',
-        `<p style="font-size:14px;">東南浮空羅馬競技場戰鼓響起！進場擲單骰（1–6 點）發起雙骰對決、猜拳掠奪 12%、奪寶戰、地契豪賭、討伐首富或全場混戰，結束後返回此格結算：</p>`,
+        `<p style="font-size:14px;">東南浮空羅馬競技場戰鼓響起！進場擲單骰（1–6 點）發起雙骰對決、猜拳掠奪 12%、奪寶戰、地契豪賭、討伐首富或全場混戰，結束後返回此格並結束本回合（不重疊買地／收租）：</p>`,
         [
           { text: '⚔️ 踏入競技場（擲決鬥骰 1–6）', cls: 'btn-danger', onClick: enterNow },
           { text: '🚶 避戰路過（結束回合）', cls: 'btn-outline', onClick: skipNow }
@@ -6870,7 +6882,7 @@ window.Game = (function () {
       }
       openTimedModal(
         '🎰 抵達【皇家不夜城賭場】門口',
-        '<p style="font-size:14px;">是否進入西北浮空賭場？進場後將擲 <strong>1 顆單骰（1–6點）</strong> 決定前往 6 座專屬賭台之一押注；賭局結束後自動返回本格並接續結算原地事件！</p>',
+        '<p style="font-size:14px;">是否進入西北浮空賭場？進場後將擲 <strong>1 顆單骰（1–6點）</strong> 決定前往 6 座專屬賭台之一押注；賭局結束後自動返回本格並結束本回合（不重疊買地／收租）！</p>',
         [
           { text: '🎰 進入賭場試手氣！', cls: 'btn-gold', onClick: enterNow },
           { text: '🚶 路過不進（結束回合）', cls: 'btn-outline', onClick: skipCasino }
@@ -7001,6 +7013,7 @@ window.Game = (function () {
           Board3D.spawnFloatingCash(p.id, 1500);
         }
         bs.holyShieldTurns = 3;
+        bs.justShielded = true;
         SFX.fanfare();
         const mTxt = didUpg
           ? `${state.tiles[tid].name} 免費升級至 Lv.${bs.level} 並獲 3 回合聖光保護罩！`
@@ -8267,7 +8280,7 @@ window.Game = (function () {
     if (Array.isArray(state.deities)) {
       state.deities.forEach(d => {
         if (d.ownerId === p.id) {
-          d.ownerId = null; d.turns = 0; d.tileId = pickSafeDeityTile(state.tiles, state.deities, state.players);
+          d.ownerId = null; d.turns = 0; d.epochTriggeredRound = null; d.tileId = pickSafeDeityTile(state.tiles, state.deities, state.players);
         }
       });
       Board3D.syncDeities(state.deities, state.players);
@@ -8624,7 +8637,7 @@ window.Game = (function () {
       if (!bs || bs.owner !== p.id) return;
       const tid = parseInt(tidStr, 10);
       const t = state.tiles[tid];
-      if ((bs.holyShieldTurns || 0) > 0) bs.holyShieldTurns--;
+      if (bs.justShielded) { bs.justShielded = false; } else if ((bs.holyShieldTurns || 0) > 0) bs.holyShieldTurns--;
       if (t && t.type === 'prime_buff' && !bs.mortgaged && !bs.destroyed) {
         if (bs.justLeased) {
           bs.justLeased = false;
@@ -10142,7 +10155,30 @@ window.Game = (function () {
             <div class="enc-card-body" style="line-height:1.6;">
               • <strong>🦆 翊幣翊幣鴨鴨之神（永久∞・權重 1%）</strong>：單數大回合獲贈 <strong>【🎲狂飆三骰卡】×1</strong>；雙數大回合擲骰後步數 <strong>-2（保底 1 步）</strong>，移動結束領取 <strong>當前翊幣 × 5%（無上限）</strong>。<strong>欺善怕惡最高優先</strong>：遇好神將其驅除至主圈隨機格；遇惡神或修羅神立即嚇跑脫離並捲走 <strong>8% 當前翊幣</strong>（70% 進聚富第）。<br>
               • <strong>👹 修羅神（持續 6 回合・權重 1%）</strong>：具紀元煞氣（不可被吉神彈開且會嚇跑鴨鴨）。<strong>單數回合（負面・修羅反噬）</strong>：血祭扣 <strong>10% 當前翊幣（最低 800 翊幣・無上限）</strong>、付租 <strong>+50%</strong>、禁止打工與買空地；<strong>雙數回合（正面・修羅霸體）</strong>：向全場每位對手各掠奪 <strong>600 翊幣</strong>、免付過路費、自地收租 <strong>×1.50</strong>、踩敵地 <strong>100% 拆 1 級房</strong>（無房 40% 永久炸毀對方 1 棟蛋黃房，受聖光罩阻擋）。<br>
-              • <strong>🏛️ 遠古神廟（東北浮空 6 格・每 4 回合入口移位）</strong>：進場擲霓虹藍單骰（1–6 點，各 16.7%）→ 1點紀元神龕（付 max(1,500, 20%) 50% 直請/強搶紀元雙神）｜2點祈願池（3選1好神）｜3點共鳴祭壇（好神+2回／鴨鴨立發三骰+5%／修羅立發掠奪／惡神淨化+1,000）｜4點移形換神陣（強搶/互換神明）｜5點眾神大洗牌（洗牌或穩領 1,800+道具+2回免惡神）｜6點遠古封印禁地（60% 領 3,500+傳說/神話道具，40% 惡神附身）。
+              • <strong>🏛️ 遠古神廟（東北浮空 6 格・每 4 回合入口移位）</strong>：進場擲霓虹藍單骰（1–6 點，各 16.7%）→ 1點紀元神龕（付 max(1,500, 20%) 50% 直請/強搶紀元雙神）｜2點祈願池（3選1好神）｜3點共鳴祭壇（好神+2回／鴨鴨立發三骰+5%／修羅立發掠奪／惡神淨化+1,000）｜4點移形換神陣（強搶/互換神明）｜5點眾神大洗牌（洗牌或穩領 1,800+道具+2回免惡神）｜6點遠古封印禁地（60% 領 3,500+傳說/神話道具，40% 惡神附身 4 回合；受衰神 -10% 影響）。
+            </div>
+          </div>
+
+          <div class="enc-card r-epic" style="${cardStyle}border-color:#10b981;">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">🏦</div>
+              <div><div class="enc-card-title">8. 皇家中央銀行（西南6格）＆ 羅馬決鬥競技場（東南6格）公式與優先級</div><span class="enc-card-badge">六島星環・專屬入口不混買地</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>🏦 皇家中央銀行（西南島・擲金融單骰 1–6 點各 16.7%）</strong>：<br>
+                &nbsp;&nbsp;├ <strong>1點 信用融資</strong>：立即領 <strong>+3,000 翊幣</strong>，3 回合後自動扣還 <strong>3,600 翊幣</strong>（同時限背 1 筆，到期觸發破產檢查）。<br>
+                &nbsp;&nbsp;├ <strong>2點 高利定存</strong>：鎖定 1,500／3,000 翊幣存 3 回合，到期返還 <strong>135%</strong>（+525／+1,050 淨利）。<br>
+                &nbsp;&nbsp;├ <strong>3點 皇家保險</strong>：付 800 翊幣為最高價地產／蛋黃房套 <strong>4 回合聖光保護罩</strong>（免拆／免查封／免徵收；無房領 +1,000）。<br>
+                &nbsp;&nbsp;├ <strong>4點 法拍撿漏</strong>：<strong>原價 7 折</strong>買下抵押地或無主高價地（🧊凍結禁買；原抵押地主獲半數法拍款補償；無標的領 +1,500）。<br>
+                &nbsp;&nbsp;├ <strong>5點 黃金債券</strong>：付 1,000 翊幣持 3 回合，場上任何玩家繳過路費或扣稅自動分潤 <strong>10%</strong>（每大回上限 2,000 翊幣）。<br>
+                &nbsp;&nbsp;└ <strong>6點 央行利率</strong>：降息（全場 2 回合蓋房費再 <strong>×0.80</strong>＋領 1,000）或升息（現金 &gt; 6,000 對手各徵 <strong>8% 金融稅</strong>，半進金庫半進自己口袋）。<br>
+              • <strong>⚔️ 羅馬決鬥競技場（東南島・擲決鬥單骰 1–6 點各 16.7%｜支援 🎰賭神 +1 ／ 🌧️衰神 -1 點數修正）</strong>：<br>
+                &nbsp;&nbsp;├ <strong>1點 宿命雙骰</strong>：各擲 2 骰比大小，勝者贏 <strong>1,500 翊幣</strong>（平手各領 +300）。<br>
+                &nbsp;&nbsp;├ <strong>2點 猜拳生死擂</strong>：一拳定生死，勝者掠奪對方 <strong>12% 當前翊幣（最低 1,000・無上限）</strong>（平手各 +400）。<br>
+                &nbsp;&nbsp;├ <strong>3點 兵器奪寶戰</strong>：單骰對決（平手攻方勝），勝者搶走 1 張非詛咒道具，敗者罰 800 翊幣進聚富第。<br>
+                &nbsp;&nbsp;├ <strong>4點 地契豪賭</strong>：各押 1 塊 Lv.1 以下無罩主圈地對賭吞併地契（或改打 1,500 翊幣現金局）。<br>
+                &nbsp;&nbsp;├ <strong>5點 討伐首富賽</strong>：強制挑戰資產首富（首富迎戰最窮者），勝出瓜分 <strong>15% 當前翊幣（最低 1,000）</strong>並送小黑屋 1 回，敗者罰 1,000。<br>
+                &nbsp;&nbsp;└ <strong>6點 全場大混戰</strong>：全員循序各繳 600 翊幣擲單骰，最高點者獨吞獎池（同分平分）並自動掃描全場破產。
             </div>
           </div>`;
       }

@@ -24,6 +24,26 @@ window.GAME_DATA = (function () {
     special: '#f39c12'
   };
 
+  const GROUP_NAMES = {
+    brown: '🤎 底層起步街',
+    cyan: '🩵 河畔輕旅區',
+    nangong: '🏮 南工街商圈',
+    orange: '🧡 鬧區美食街',
+    red: '❤️ 都會核心區',
+    yellow: '💛 黃金商業區',
+    green: '💚 翡翠豪宅區',
+    blue: '💙 頂級地王區',
+    indigo: '💜 科技新貴區',
+    teal: '💎 濱海度假區',
+    portal: '🌀 交通傳送門',
+    special: '✨ 特殊功能格',
+    prime: '👑 黃金蛋黃區',
+    casino: '🎰 皇家賭場',
+    temple: '🏛️ 遠古神廟',
+    bank: '🏦 皇家中央銀行',
+    arena: '⚔️ 決鬥競技場'
+  };
+
   function makeAvatarSvg(color, emoji) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
       <defs><radialGradient id="g" cx="35%" cy="30%" r="70%">
@@ -490,7 +510,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v12.1.0';
+  const APP_VERSION = 'v12.1.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -507,6 +527,17 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v12.1.1',
+      date: '2026-12-10',
+      title: 'v12.1.1 全系統終極體檢修復：補回 3D 動畫同步鎖與開局飛躍匯出 ＋ 中文街區標頭 ＋ 保險護罩防提前扣回 ＋ 圖鑑第 8 專章！',
+      items: [
+        '🎬 修復重大遺漏：js/board3d.js 正式補匯出 waitForAnimations() 與 playIntroFlyover()！先前兩者未列入匯出清單導致開局高空運鏡略過、以及循序演出／回合結束未真正等待 3D 動畫播完，修復後多段動畫與結算銜接 100% 絲滑不重疊！',
+        '🏷️ 補齊 GAME_DATA.GROUP_NAMES 中文街區名稱映射：3D 棋盤上所有主圈地產頂部色帶全面顯示清晰中文街區名（如「🏮 南工街商圈」、「💙 頂級地王區」），告別原本的英文代號！',
+        '🛡️ 修復 4 項邊界狀態與連動：① 銀行地產保險（4回）與天界奇蹟（3回）的聖光保護罩新增 justShielded 當回合防提前扣減；② 破產時徹底清空銀行貸款／定存／債券與神明 epochTriggeredRound 殘留；③ 央行法拍撿漏補上 🧊 資產凍結禁買檢查；④ 競技場／銀行返程補上破產防呆與雲端 normalizeState 完整還原！',
+        '📐 圖鑑與大廳規則 100% 對齊：圖鑑【📐 公式/優先級】新增第 8 專章完整列出【🏦 皇家中央銀行】與【⚔️ 羅馬決鬥競技場】公式與優先序，並同步校正四大入口彈窗文案、遠古神廟 4–5 回合神明敘述與大廳規則！'
+      ]
+    },
     {
       version: 'v12.1.0',
       date: '2026-12-10',
@@ -2140,12 +2171,12 @@ window.GAME_DATA = (function () {
     const templeTileR = 11.4;
     const templeStartId = casinoStartId + casinoTiles.length;
     const templeDefs = [
-      { type: 'temple_epoch',     templeIdx: 1, name: '💠 紀元神龕・雙神試煉', icon: '💠', desc: '【🏛️遠古神廟・1點】可繳納 max(1,500 翊幣, 20% 翊幣) 供奉：50% 直接恭請紀元神明（🦆鴨鴨之神／👹修羅神各半，可跨場強搶！）；50% 賜予史詩以上好神 3 回合！' },
-      { type: 'temple_wish',      templeIdx: 2, name: '🧧 眾神祈願池',       icon: '🧧', desc: '【🏛️遠古神廟・2點】從隨機展示的 3 位正面神明中任選 1 位附身 3 回合（若身上有鴨鴨之神，依欺善規則驅除好神並改領 +1,500 翊幣）！' },
+      { type: 'temple_epoch',     templeIdx: 1, name: '💠 紀元神龕・雙神試煉', icon: '💠', desc: '【🏛️遠古神廟・1點】可繳納 max(1,500 翊幣, 20% 翊幣) 供奉：50% 直接恭請紀元神明（🦆鴨鴨之神／👹修羅神各半，可跨場強搶！）；50% 賜予史詩以上好神 4–5 回合！' },
+      { type: 'temple_wish',      templeIdx: 2, name: '🧧 眾神祈願池',       icon: '🧧', desc: '【🏛️遠古神廟・2點】從隨機展示的 3 位正面神明中任選 1 位附身（4–5 回合）（若身上有鴨鴨之神，依欺善規則驅除好神並改領 +1,500 翊幣）！' },
       { type: 'temple_resonance', templeIdx: 3, name: '⚡ 神力共鳴祭壇',     icon: '⚡', desc: '【🏛️遠古神廟・3點】有好神則附身 +2 回合（鴨鴨之神立送三骰卡＋5%翊幣；修羅神立發全場掠奪）；有惡神立刻淨化並領 +1,000 翊幣；無神則免費附身隨機好神 2 回合＋800 翊幣！' },
       { type: 'temple_swap',      templeIdx: 4, name: '🌀 移形換神陣',       icon: '🌀', desc: '【🏛️遠古神廟・4點】指定場上任一位帶神對手，強制奪取／互換神明（可跨場強搶對手的紀元神明，若自身帶有惡神／修羅神也會一併轉嫁給對方；無人帶神改領 1 道具＋1,000 翊幣）！' },
       { type: 'temple_shuffle',   templeIdx: 5, name: '⚖️ 眾神大洗牌祭壇',   icon: '⚖️', desc: '【🏛️遠古神廟・5點】二選一：① 全場所有野生與附身神明（含紀元雙神）大洗牌重新隨機分配；② 穩領 1,800 翊幣＋1 隨機道具＋2 回合壞神免疫！' },
-      { type: 'temple_seal',      templeIdx: 6, name: '💀 遠古封印禁地',     icon: '💀', desc: '【🏛️遠古神廟・6點】二選一：① 強開遠古石棺（60% 領 3,500 翊幣＋傳說/神話道具；40% 驚動惡神附身 3 回合，帶鴨鴨將觸發怕惡逃跑噴 8%）；② 付 500 翊幣平安離開！' }
+      { type: 'temple_seal',      templeIdx: 6, name: '💀 遠古封印禁地',     icon: '💀', desc: '【🏛️遠古神廟・6點】二選一：① 強開遠古石棺（60% 領 3,500 翊幣＋傳說/神話道具；40% 驚動惡神附身 4 回合，帶鴨鴨將觸發怕惡逃跑噴 8%）；② 付 500 翊幣平安離開！' }
     ];
     const templeTiles = templeDefs.map((def, i) => {
       const ang = -Math.PI * 0.5 + (i / templeDefs.length) * Math.PI * 2;
@@ -2246,7 +2277,7 @@ window.GAME_DATA = (function () {
 
   return {
     APP_VERSION, GAME_RULES, RARITIES, PROPERTY_TIERS, buildBranchingMap, CHANGELOG,
-    PLAYER_COLORS, GROUP_COLORS, DEFAULT_AVATARS,
+    PLAYER_COLORS, GROUP_COLORS, GROUP_NAMES, DEFAULT_AVATARS,
     MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
     ENGLISH_QUIZ, BARRAGE_PRESETS, DEITIES
   };
