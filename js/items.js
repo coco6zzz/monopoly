@@ -161,14 +161,14 @@ window.ITEM_ENGINE = (function () {
                   const [pTid] = ownedPrimes[Math.floor(Math.random() * ownedPrimes.length)];
                   const loot = 1200;
                   t.cash -= loot; p.cash += loot;
-                  Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot);
+                  Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot); if (Board3D.playCoinArc) Board3D.playCoinArc(t.pos, p.pos, loot);
                   if (destroyPrimeTile) destroyPrimeTile(parseInt(pTid, 10), p.name, '👊', `喆威鐵拳（另掠奪 ${fmt(loot)}）`);
                 } else if (owned.length > 0) {
                   const [tid, bs] = owned[0];
                   bs.level--;
                   const loot = 1200;
                   t.cash -= loot; p.cash += loot;
-                  Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot);
+                  Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot); if (Board3D.playCoinArc) Board3D.playCoinArc(t.pos, p.pos, loot);
                   Board3D.updateHouse(tid, bs.level, t.color, true);
                   Board3D.refreshTile(tid, t.color, customTileImages[tid] || null, t.name, bs.level);
                   SFX.fanfare();
@@ -177,7 +177,7 @@ window.ITEM_ENGINE = (function () {
                 } else {
                   const loot = 1800;
                   t.cash -= loot; p.cash += loot;
-                  Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot);
+                  Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot); if (Board3D.playCoinArc) Board3D.playCoinArc(t.pos, p.pos, loot);
                   SFX.fanfare();
                   pushBroadcast('👊', `${p.name} 喆威鐵拳指定暴擊 ${t.name}！`, `無房可拆，直接掠奪 ${fmt(loot)} 進自己口袋！`, 'gain', loot);
                   addLog(`👊 ${p.name} 用【喆威鐵拳】指定重創 ${t.name} 並掠奪 ${fmt(loot)}！`);
@@ -399,6 +399,8 @@ window.ITEM_ENGINE = (function () {
                   owner.cash -= 600;
                   addToVault(600, true);
                   Board3D.spawnFloatingCash(owner.id, -600);
+                  const vIdxF = Math.max(0, state.tiles.findIndex(x => x.type === 'vault'));
+                  if (Board3D.playCoinArc) Board3D.playCoinArc(owner.pos, vIdxF, 600);
                 }
                 SFX.alert();
                 pushBroadcast('🚧', `${p.name} 查封了 ${owner.name} 的【${state.tiles[tid].name}】！`, '查封 3 回合無法收租與蓋房，並對地主開罰 600 翊幣 進聚富第！', 'event', -600);
@@ -548,6 +550,8 @@ window.ITEM_ENGINE = (function () {
                 Board3D.updateVaultCounter(state.vault);
                 SFX.fanfare();
                 Board3D.spawnFloatingCash(p.id, take);
+                const vIdxS = Math.max(0, state.tiles.findIndex(x => x.type === 'vault'));
+                if (Board3D.playCoinArc) Board3D.playCoinArc(vIdxS, p.pos, take);
                 pushBroadcast('🧲', `${p.name} 啟動【聚富第抽水機】！`, `直接從金庫抽走 45% 翊幣（保底 1,800 翊幣）！`, 'gain', take);
                 addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
               } else if (it.id === 'any_door') {

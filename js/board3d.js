@@ -12,7 +12,7 @@ window.Board3D = (function () {
   let treeGroup, treeCoins = [], mansionGroup, vaultCounterSprite, jailhouseGroup, jailSirenRed, jailSirenBlue, officeGroup;
   let eventDeckGroup = null, itemDeckGroup = null;
   let podiumGroup = null, victoryCelebrators = [], victoryTimer = null;
-  let dice1, dice2, focusFrame;
+  let dice1, dice2, dice3, neonDice, focusFrame;
   let mapTiles = [];
   let sideCount = 9;
   let mainRingCount = 32;
@@ -3362,8 +3362,32 @@ window.Board3D = (function () {
 
     const basePos = lm.userData.basePos || lm.position.clone();
     if (level <= 0) {
-      lm.position.set(basePos.x, 0, basePos.z);
-      lm.scale.set(1, 1, 1);
+      if (isDemolish) {
+        // 💥 v11.9.0 Lv.1 → Lv.0 震碎拆屋演出：劇烈震動下沉 ＋ 碎石粒子飛散 ＋ 煙塵氣浪！
+        const fromY0 = lm.position.y;
+        const fromS0 = lm.scale.x;
+        spawnLandingDust(basePos.x, 0.22, basePos.z);
+        if (!powerSave) {
+          spawnParticles(new THREE.Vector3(basePos.x, 0.9, basePos.z), 0x94a3b8, 12);
+          spawnParticles(new THREE.Vector3(basePos.x, 0.7, basePos.z), 0xef4444, 6);
+        }
+        runningAnimations.push({
+          t: 0, dur: 0.52 * animSpeedMul,
+          update(k) {
+            const ease = 1 - Math.pow(1 - k, 3);
+            const shake = Math.sin(k * 44) * 0.24 * (1 - k);
+            lm.position.set(basePos.x + shake, THREE.MathUtils.lerp(fromY0, 0, ease), basePos.z);
+            lm.scale.setScalar(THREE.MathUtils.lerp(fromS0, 1, ease));
+          },
+          done() {
+            lm.position.set(basePos.x, 0, basePos.z);
+            lm.scale.set(1, 1, 1);
+          }
+        });
+      } else {
+        lm.position.set(basePos.x, 0, basePos.z);
+        lm.scale.set(1, 1, 1);
+      }
       return;
     }
 
@@ -3378,18 +3402,37 @@ window.Board3D = (function () {
 
     const fromY = lm.position.y;
     const fromScale = lm.scale.x;
+    if (isDemolish) {
+      spawnLandingDust(basePos.x, 0.24, basePos.z);
+      if (!powerSave) {
+        spawnParticles(new THREE.Vector3(basePos.x, towerH + 0.6, basePos.z), 0x94a3b8, 12);
+        spawnParticles(new THREE.Vector3(basePos.x, towerH + 0.4, basePos.z), 0xf97316, 6);
+      }
+    } else {
+      // 🏗️ 蓋房冒煙彈跳升起（Lv.3 傳奇奇觀額外綻放金色沖天光柱！）
+      spawnLandingDust(basePos.x, 0.22, basePos.z);
+      if (!powerSave) spawnParticles(new THREE.Vector3(basePos.x, 0.55, basePos.z), 0xf8fafc, 10);
+      if (level >= 3) {
+        playBeam(tileId, 0xfacc15);
+        if (!powerSave) spawnParticles(new THREE.Vector3(basePos.x, towerH + 1.1, basePos.z), 0xffd700, 18);
+      }
+    }
+
     runningAnimations.push({
-      t: 0, dur: 0.48,
+      t: 0, dur: (isDemolish ? 0.54 : 0.58) * animSpeedMul,
       update(k) {
         const ease = 1 - Math.pow(1 - k, 3);
         if (isDemolish) {
-          const shake = Math.sin(k * 36) * 0.18 * (1 - k);
+          const shake = Math.sin(k * 44) * 0.24 * (1 - k);
           pedestal.position.x = basePos.x + shake;
           lm.position.set(basePos.x + shake, THREE.MathUtils.lerp(fromY, towerH, ease), basePos.z);
           lm.scale.setScalar(THREE.MathUtils.lerp(fromScale, targetScale, ease));
         } else {
-          pedestal.scale.set(1, Math.max(0.05, ease), 1);
-          const pop = Math.sin(k * Math.PI) * 0.22;
+          // 彈性過衝升起（easeOutBack）
+          const c1 = 1.70158, c3 = c1 + 1;
+          const back = 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+          pedestal.scale.set(1, Math.max(0.08, back), 1);
+          const pop = Math.sin(k * Math.PI) * 0.34;
           lm.position.set(basePos.x, THREE.MathUtils.lerp(fromY, towerH, ease) + pop, basePos.z);
           lm.scale.setScalar(THREE.MathUtils.lerp(fromScale, targetScale, ease));
         }
@@ -3401,11 +3444,8 @@ window.Board3D = (function () {
         lm.scale.setScalar(targetScale);
       }
     });
-
-    spawnParticles(new THREE.Vector3(basePos.x, towerH + 1.2, basePos.z), isDemolish ? 0xe74c3c : 0xffd700, 14);
   }
 
-  // 掉落 3D 扁麵包道具
   function setDroppedBread(tileId, exists) {
     if (breadMeshes[tileId]) {
       boardGroup.remove(breadMeshes[tileId]);
@@ -3787,6 +3827,18 @@ window.Board3D = (function () {
     spawnParticles(new THREE.Vector3(obj.position.x, obj.position.y + 1.2, obj.position.z), 0xffd700, 14);
   }
 
+  // 🎥 v11.9.0 換人回合前「鏡頭平滑回正」：優雅拉回下一位行動玩家與舒適俯角（不閃屏不突兀！）
+  function recenterOnPlayer(playerId) {
+    const obj = playerMeshes[playerId];
+    if (!obj || !obj.visible) return;
+    if (userControllingCam) return;
+    followingPlayerId = playerId;
+    userCameraHoldUntil = 0;
+    targetGoal.set(obj.position.x, Math.max(0.5, obj.position.y * 0.35 + 0.5), obj.position.z);
+    const stdDist = Math.min(27, Math.max(19, computeFitDist() * 0.80));
+    camGoals = { azimuth: camAzimuth, polar: getDefaultPolar(), dist: stdDist };
+  }
+
   function setAutoFollow(enabled) {
     autoFollowEnabled = Boolean(enabled);
     followActiveTurn = autoFollowEnabled;
@@ -4079,7 +4131,8 @@ window.Board3D = (function () {
           done() {
             obj.position.copy(end);
             obj.scale.set(1, 1, 1);
-            if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 0.15, end.z), 0xfef3c7, 4);
+            spawnLandingDust(end.x, end.y, end.z);
+            if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 0.15, end.z), 0xfef3c7, 5);
             i++;
             nextHop();
           }
@@ -4680,16 +4733,27 @@ window.Board3D = (function () {
     });
   }
 
-  // ========== 精準校準 3D 雙骰 ==========
-  function makeDieFace(num) {
+  // ========== 🎲 v11.9.0 精準校準 3D 物理彈跳骰子（1–3 顆象牙金骰 ＋ 遠古神廟霓虹藍發光神骰！） ==========
+  function makeDieFace(num, isNeon = false) {
     const c = document.createElement('canvas');
     c.width = 128; c.height = 128;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fffdf5';
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.strokeStyle = '#d4a349';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 120, 120);
+    if (isNeon) {
+      const grad = ctx.createLinearGradient(0, 0, 128, 128);
+      grad.addColorStop(0, '#041c32');
+      grad.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#00f0ff';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 118, 118);
+    } else {
+      ctx.fillStyle = '#fffdf5';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#d4a349';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 120, 120);
+    }
 
     const pips = {
       1: [[64, 64]],
@@ -4699,28 +4763,31 @@ window.Board3D = (function () {
       5: [[34, 34], [94, 34], [64, 64], [34, 94], [94, 94]],
       6: [[34, 30], [94, 30], [34, 64], [94, 64], [34, 98], [94, 98]]
     };
-    ctx.fillStyle = (num === 1 || num === 4) ? '#d63031' : '#2d3436';
+    ctx.fillStyle = isNeon ? '#67e8f9' : ((num === 1 || num === 4) ? '#d63031' : '#1e293b');
     (pips[num] || []).forEach(([x, y]) => {
       ctx.beginPath();
-      ctx.arc(x, y, num === 1 ? 15 : 11, 0, Math.PI * 2);
+      ctx.arc(x, y, num === 1 ? 16 : 11.5, 0, Math.PI * 2);
       ctx.fill();
     });
-    return new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c) });
+    const matCfg = { map: new THREE.CanvasTexture(c), roughness: isNeon ? 0.25 : 0.35, metalness: isNeon ? 0.45 : 0.12 };
+    if (isNeon) { matCfg.emissive = new THREE.Color(0x0284c7); matCfg.emissiveIntensity = 0.55; }
+    return new THREE.MeshStandardMaterial(matCfg);
   }
 
   // 材質順序對應 [+X, -X, +Y, -Y, +Z, -Z] = [3, 4, 1, 6, 2, 5]
   function buildDice() {
-    const mats = [3, 4, 1, 6, 2, 5].map(makeDieFace);
-    const geo = new THREE.BoxGeometry(1.4, 1.4, 1.4);
+    const mats = [3, 4, 1, 6, 2, 5].map(n => makeDieFace(n, false));
+    const neonMats = [3, 4, 1, 6, 2, 5].map(n => makeDieFace(n, true));
+    const geo = new THREE.BoxGeometry(1.55, 1.55, 1.55);
     dice1 = new THREE.Mesh(geo, mats);
     dice2 = new THREE.Mesh(geo, mats);
-    dice1.castShadow = true;
-    dice2.castShadow = true;
-    dice1.position.set(-1.1, 1.1, 4.2);
-    dice2.position.set(1.1, 1.1, 4.2);
-    // v8.2.1 效能減負：移除棋盤中央 3D 骰子模型（保留螢幕 2D 立體擲骰舞台）
-    dice1.visible = false;
-    dice2.visible = false;
+    dice3 = new THREE.Mesh(geo, mats);
+    neonDice = new THREE.Mesh(geo, neonMats);
+    [dice1, dice2, dice3, neonDice].forEach(dm => {
+      dm.castShadow = true;
+      dm.visible = false;
+      boardGroup.add(dm);
+    });
   }
 
   // 讓指定點數精準朝上 (+Y) 的歐拉角
@@ -4733,6 +4800,81 @@ window.Board3D = (function () {
       case 3: return new THREE.Euler(0, 0, Math.PI / 2);
       case 4: return new THREE.Euler(0, 0, -Math.PI / 2);
       default: return new THREE.Euler(0, 0, 0);
+    }
+  }
+
+  // 🎲 在 3D 棋盤中央上方拋出真實物理彈跳 3D 骰子（0 閒置效能耗損，擲完自動收起！）
+  function launch3DBouncingDice(values = [1], isNeon = false, durSec = 0.85) {
+    if (!boardGroup || powerSave) return;
+    const meshes = isNeon ? [neonDice] : [dice1, dice2, dice3];
+    [dice1, dice2, dice3, neonDice].forEach(m => { if (m) m.visible = false; });
+
+    const count = Math.min(meshes.length, values.length);
+    const baseZ = 3.2;
+    const xOffsets = count === 1 ? [0] : (count === 2 ? [-1.55, 1.55] : [-2.35, 0, 2.35]);
+
+    for (let idx = 0; idx < count; idx++) {
+      const dm = meshes[idx];
+      if (!dm) continue;
+      const val = values[idx] || 1;
+      const targetEuler = getDiceEuler(val);
+      const landX = xOffsets[idx];
+      const landZ = baseZ + (idx % 2 === 0 ? -0.3 : 0.35);
+      const startX = landX + (idx - (count - 1) / 2) * 2.2;
+      const startZ = landZ + 3.6;
+      const startY = 8.4 + idx * 0.8;
+      const spinX = targetEuler.x + Math.PI * 2 * (2 + (idx % 2));
+      const spinY = targetEuler.y + Math.PI * 2 * 2;
+      const spinZ = targetEuler.z + Math.PI * 2 * (2 + ((idx + 1) % 2));
+
+      dm.visible = true;
+      dm.position.set(startX, startY, startZ);
+      dm.scale.setScalar(1.0);
+      let bounced1 = false, bounced2 = false;
+
+      runningAnimations.push({
+        t: 0, dur: durSec,
+        update(k) {
+          const ease = 1 - Math.pow(1 - k, 2.2);
+          const x = startX + (landX - startX) * ease;
+          const z = startZ + (landZ - startZ) * ease;
+          // 三段真實阻尼重力彈跳曲線（落地高度 0.86）
+          let y = 0.86;
+          if (k < 0.48) {
+            const p = k / 0.48;
+            y = 0.86 + (1 - p * p) * (startY - 0.86);
+          } else if (k < 0.78) {
+            if (!bounced1) {
+              bounced1 = true;
+              spawnLandingDust(x, 0.25, z);
+              spawnParticles(new THREE.Vector3(x, 0.8, z), isNeon ? 0x00f0ff : 0xfacc15, 6);
+            }
+            const p = (k - 0.48) / 0.30;
+            y = 0.86 + Math.sin(p * Math.PI) * 2.6;
+          } else {
+            if (!bounced2) {
+              bounced2 = true;
+              spawnLandingDust(x, 0.25, z);
+            }
+            const p = (k - 0.78) / 0.22;
+            y = 0.86 + Math.sin(p * Math.PI) * 0.75;
+          }
+          dm.position.set(x, y, z);
+          const rotEase = Math.min(1, k / 0.88);
+          const rSmooth = 1 - Math.pow(1 - rotEase, 3);
+          dm.rotation.set(
+            THREE.MathUtils.lerp(spinX, targetEuler.x, rSmooth),
+            THREE.MathUtils.lerp(spinY, targetEuler.y, rSmooth),
+            THREE.MathUtils.lerp(spinZ, targetEuler.z, rSmooth)
+          );
+        },
+        done() {
+          dm.position.set(landX, 0.86, landZ);
+          dm.rotation.copy(targetEuler);
+          spawnParticles(new THREE.Vector3(landX, 1.0, landZ), isNeon ? 0x00f0ff : 0xffd700, 8);
+          setTimeout(() => { dm.visible = false; }, Math.round(920 * animSpeedMul));
+        }
+      });
     }
   }
 
@@ -4759,11 +4901,18 @@ window.Board3D = (function () {
   let diceSpotlightTimer = null;
   let diceRollShuffleIv = null;
 
-  // v8.2.1：完整保留螢幕 2D 立體擲骰舞台（#dice-spotlight），移除棋盤中央 3D 骰子彈跳運算
-  function rollDiceAnim(d1, d2, actorInfo = null, d3 = 0) {
+  // v11.9.0：3D 物理彈跳骰子 ＋ 螢幕立體擲骰舞台雙重同步演出（支援 1–3 顆與霓虹藍遠古神骰！）
+  function rollDiceAnim(d1, d2, actorInfo = null, d3 = 0, opts = {}) {
     return new Promise((resolve) => {
       if (SFX.dice) SFX.dice();
       const single = (d2 === 0);
+      const isNeon = Boolean(opts && opts.neonBlue);
+      const diceVals = single ? [d1] : (d3 > 0 ? [d1, d2, d3] : [d1, d2]);
+      const rollMs = Math.round(920 * animSpeedMul);
+
+      // 啟動棋盤中央 3D 物理彈跳骰子！
+      launch3DBouncingDice(diceVals, isNeon, Math.max(0.45, rollMs / 1000));
+
       const spot = document.getElementById('dice-spotlight');
       if (diceSpotlightTimer) { clearTimeout(diceSpotlightTimer); diceSpotlightTimer = null; }
       if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
@@ -4777,13 +4926,13 @@ window.Board3D = (function () {
         if (bf) bf.innerHTML = '';
         spot.classList.remove('hidden', 'fade-out');
         spot.innerHTML = `
-          <div class="ds-actor">${actorAv}<span>${actorName} 正在擲骰...</span></div>
+          <div class="ds-actor">${actorAv}<span>${isNeon ? `🏛️ ${actorName} 投擲遠古神骰...` : `${actorName} 正在擲骰...`}</span></div>
           <div class="ds-dice-row" id="ds-dice-row">
             ${buildDieFaceHtml(1, 'rolling')}
             ${single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(6, 'rolling')}
             ${d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(4, 'rolling') : ''}
           </div>
-          <div class="ds-result is-rolling" id="ds-result-tag">🎲 骰子高速翻滾中...</div>
+          <div class="ds-result is-rolling" id="ds-result-tag">${isNeon ? '💠 霓虹藍神骰彈跳中...' : '🎲 3D 骰子物理彈跳中...'}</div>
         `;
         diceRollShuffleIv = setInterval(() => {
           const row = document.getElementById('ds-dice-row');
@@ -4792,10 +4941,9 @@ window.Board3D = (function () {
           const r2 = Math.floor(Math.random() * 6) + 1;
           const r3 = Math.floor(Math.random() * 6) + 1;
           row.innerHTML = buildDieFaceHtml(r1, 'rolling') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(r2, 'rolling')) + (d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(r3, 'rolling') : '');
-        }, 95);
+        }, 90);
       }
 
-      const rollMs = Math.round(950 * animSpeedMul);
       setTimeout(() => {
         if (diceRollShuffleIv) { clearInterval(diceRollShuffleIv); diceRollShuffleIv = null; }
         if (spot) {
@@ -4804,23 +4952,24 @@ window.Board3D = (function () {
           const row = document.getElementById('ds-dice-row');
           const res = document.getElementById('ds-result-tag');
           const actEl = spot.querySelector('.ds-actor span');
-          if (actEl) actEl.textContent = `${actorName} 擲出結果！`;
+          if (actEl) actEl.textContent = isNeon ? `🏛️ ${actorName} 遠古神骰揭曉！` : `${actorName} 擲出結果！`;
           if (row) {
             row.innerHTML = buildDieFaceHtml(d1, 'landed') + (single ? '' : '<span class="ds-plus">+</span>' + buildDieFaceHtml(d2, 'landed')) + (d3 > 0 ? '<span class="ds-plus">+</span>' + buildDieFaceHtml(d3, 'landed') : '');
           }
           if (res) {
             res.classList.remove('is-rolling');
-            res.textContent = isDouble ? `🔥 豹子！共 ${total} 點！` : `✨ 共前進 ${total} 步！`;
+            res.textContent = isNeon ? `💠 神諭降臨：${total} 點！` : (isDouble ? `🔥 豹子！共 ${total} 點！` : `✨ 共前進 ${total} 步！`);
           }
           diceSpotlightTimer = setTimeout(() => {
             spot.classList.add('fade-out');
             setTimeout(() => spot.classList.add('hidden'), 260);
-          }, Math.round(850 * animSpeedMul));
+          }, Math.round(920 * animSpeedMul));
         }
-        setTimeout(resolve, Math.round(350 * animSpeedMul));
+        resolve();
       }, rollMs);
     });
   }
+
   function playShockwave(tileId, colorHex = 0xffd700) {
     const p = getTileCoords(tileId || 0);
     const ring = new THREE.Mesh(
@@ -4861,29 +5010,46 @@ window.Board3D = (function () {
     });
   }
 
-  function playCoinArc(fromTileId, toTileId) {
+  // 💸 v11.9.0 3D 飛行金幣弧線：依金額縮放 3–8 枚發光金幣拋物線飛向收款方並爆出落點金光（完整釋放 GPU 資源）
+  function playCoinArc(fromTileId, toTileId, amount = 1000) {
     const p1 = getTileCoords(fromTileId || 0);
     const p2 = getTileCoords(toTileId || 0);
-    const count = powerSave ? 3 : 7;
-    const coinGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.08, 12);
-    const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2 });
+    if (!p1 || !p2) return;
+    const scaled = amount >= 3000 ? 8 : (amount >= 1500 ? 6 : (amount >= 600 ? 5 : 3));
+    const count = powerSave ? Math.min(3, scaled) : scaled;
+    const coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.82, roughness: 0.18 });
+    let finished = 0;
 
     for (let i = 0; i < count; i++) {
       setTimeout(() => {
         const coin = new THREE.Mesh(coinGeo, coinMat);
         coin.rotation.x = Math.PI / 2;
-        coin.position.set(p1.x, 0.8, p1.z);
+        coin.position.set(p1.x, 0.9, p1.z);
         boardGroup.add(coin);
+        const arcPeak = 3.8 + (i % 3) * 0.75;
+        const spreadX = ((i % 3) - 1) * 0.35;
         runningAnimations.push({
-          t: 0, dur: 0.65,
+          t: 0, dur: 0.68 * animSpeedMul,
           update(k) {
-            coin.position.lerpVectors(p1, p2, k);
-            coin.position.y = 0.8 + Math.sin(k * Math.PI) * 4.2;
-            coin.rotation.z += 0.35;
+            const ease = k * k * (3 - 2 * k);
+            coin.position.x = THREE.MathUtils.lerp(p1.x, p2.x, ease) + Math.sin(k * Math.PI) * spreadX;
+            coin.position.z = THREE.MathUtils.lerp(p1.z, p2.z, ease);
+            coin.position.y = 0.9 + Math.sin(k * Math.PI) * arcPeak;
+            coin.rotation.z += 0.38;
+            coin.rotation.y += 0.22;
           },
-          done() { boardGroup.remove(coin); }
+          done() {
+            boardGroup.remove(coin);
+            finished++;
+            if (finished === count) {
+              if (!powerSave) spawnParticles(new THREE.Vector3(p2.x, 1.1, p2.z), 0xffd700, 10);
+              coinGeo.dispose();
+              coinMat.dispose();
+            }
+          }
         });
-      }, i * 65);
+      }, i * 58);
     }
   }
 
@@ -6018,7 +6184,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
-    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
+    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateTrashRun, focusTargetSmooth, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
