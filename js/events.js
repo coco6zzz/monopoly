@@ -531,6 +531,10 @@ window.EVENT_ENGINE = (function () {
           const targets = (groupMap[gKey] || []).sort((a, b) => (b.bs.level || 0) - (a.bs.level || 0)).slice(0, 3);
           const names = [];
           targets.forEach(({ tid, bs, tObj }) => {
+            if ((bs.holyShieldTurns || 0) > 0) {
+              addLog(`🌟 【${tObj.name}】受聖光保護罩庇護，免疫了小男孩核爆！`);
+              return;
+            }
             const o = state.players[bs.owner];
             bs.level = 0;
             Board3D.updateHouse(tid, 0, o ? o.color : null, true);

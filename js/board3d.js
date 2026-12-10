@@ -3146,12 +3146,16 @@ window.Board3D = (function () {
 
   // 真 3D 立體神明模型工廠（財神／窮神／衰神＋超顯眼發光光環）
   function createDeity3DModel(type, extraTag = '') {
-    if (['fortune', 'gambler', 'luban', 'thunder'].includes(type)) {
+    if (['fortune', 'gambler', 'luban', 'thunder', 'golden_emperor', 'chrono_goddess', 'underworld_judge', 'nine_tail_fox'].includes(type)) {
       const cfg = {
         fortune: { robe: 0x10b981, ring: 0x34d399, label: '🍀 福神',     bg: '#047857' },
         gambler: { robe: 0xd97706, ring: 0xfbbf24, label: '🎰 賭神',     bg: '#b45309' },
         luban:   { robe: 0x2563eb, ring: 0x60a5fa, label: '🏗️ 魯班神',   bg: '#1d4ed8' },
-        thunder: { robe: 0xca8a04, ring: 0xfde047, label: '⚡ 戰神雷公', bg: '#854d0e' }
+        thunder:          { robe: 0xca8a04, ring: 0xfde047, label: '⚡ 戰神雷公',   bg: '#854d0e' },
+        golden_emperor:   { robe: 0xf59e0b, ring: 0xfef08a, label: '☀️ 黃金天帝',   bg: '#b45309' },
+        chrono_goddess:   { robe: 0xc026d3, ring: 0xf0abfc, label: '⏳ 時空女神',   bg: '#86198f' },
+        underworld_judge: { robe: 0x4338ca, ring: 0xa5b4fc, label: '⚖️ 審判冥王',   bg: '#312e81' },
+        nine_tail_fox:    { robe: 0xe11d48, ring: 0xfda4af, label: '🦊 九尾幻狐',   bg: '#9f1239' }
       }[type];
       const g = new THREE.Group();
       const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.52, 1.22, 12), new THREE.MeshStandardMaterial({ color: cfg.robe, roughness: 0.45 }));
@@ -3825,7 +3829,7 @@ window.Board3D = (function () {
       });
 
       // 冠軍光柱與頂部祝賀橫幅
-      const bannerSp = makeTextSprite('🏆 頒獎典禮・萬界大富豪 🏆', '#241302', '#ffe58f');
+      const bannerSp = makeTextSprite('🏆 頒獎典禮・踩到就翻臉 3D 🏆', '#241302', '#ffe58f');
       bannerSp.position.set(0, 5.2, -0.4);
       bannerSp.scale.set(5.6, 1.25, 1);
       podiumGroup.add(bannerSp);
@@ -4722,11 +4726,34 @@ window.Board3D = (function () {
       lastX = x; lastY = y;
     }
 
-    function onUp() {
+    function onUp(x, y) {
       clearTileLongPress();
+      const wasClick = dragging && !moved;
       dragging = false;
       userControllingCam = false;
       if (moved) userCameraHoldUntil = Date.now() + 8000;
+
+      // 🗺️ v9.2.0 3D 棋盤直接選格模式：短按高亮格位立即選取！
+      if (wasClick && tilePickState && typeof tilePickState.onPick === 'function') {
+        const cx = (typeof x === 'number') ? x : startX;
+        const cy = (typeof y === 'number') ? y : startY;
+        const rect = canvas.getBoundingClientRect();
+        const mouse = new THREE.Vector2(
+          ((cx - rect.left) / rect.width) * 2 - 1,
+          -((cy - rect.top) / rect.height) * 2 + 1
+        );
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(tileMeshes);
+        if (hits.length > 0) {
+          const tid = hits[0].object.userData.tileId;
+          if (tilePickState.validSet.has(tid)) {
+            const cb = tilePickState.onPick;
+            stopTilePickMode();
+            highlightTile(tid);
+            cb(tid);
+          }
+        }
+      }
     }
 
     canvas.addEventListener('mousedown', e => onDown(e.clientX, e.clientY, e.button === 2 || e.button === 1 || e.shiftKey));
@@ -4831,7 +4858,7 @@ window.Board3D = (function () {
       camTarget.set(0, 18, 0);
       targetGoal.set(0, 18, 0);
 
-      spawn2DCenterEmblem('👑', '萬界大富豪 3D・降臨星環！', 'linear-gradient(135deg,#fbbf24,#2563eb)');
+      spawn2DCenterEmblem('👑', '踩到就翻臉 3D・降臨星環！', 'linear-gradient(135deg,#fbbf24,#2563eb)');
       spawnParticles(new THREE.Vector3(0, 4, 0), 0xffd700, 22);
 
       runningAnimations.push({
@@ -5131,8 +5158,47 @@ window.Board3D = (function () {
     renderer.render(scene, camera);
   }
 
+  let tilePickState = null;
+  let tilePickGroup = null;
+
+  function stopTilePickMode() {
+    tilePickState = null;
+    if (tilePickGroup) {
+      boardGroup.remove(tilePickGroup);
+      tilePickGroup = null;
+    }
+  }
+
+  function startTilePickMode(validTileIds, colorHex = 0xfbbf24, onPick = null) {
+    stopTilePickMode();
+    if (!Array.isArray(validTileIds) || validTileIds.length === 0) return;
+    tilePickState = {
+      validSet: new Set(validTileIds),
+      onPick
+    };
+    tilePickGroup = new THREE.Group();
+    const ringGeo = new THREE.RingGeometry(1.15, 1.55, 24);
+    const ringMat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+    const coneGeo = new THREE.ConeGeometry(0.36, 0.72, 6);
+    const coneMat = new THREE.MeshBasicMaterial({ color: colorHex });
+    validTileIds.forEach((tid) => {
+      const pos = getTileCoords(tid);
+      if (!pos) return;
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(pos.x, 0.24, pos.z);
+      tilePickGroup.add(ring);
+
+      const beacon = new THREE.Mesh(coneGeo, coneMat);
+      beacon.rotation.x = Math.PI;
+      beacon.position.set(pos.x, 2.05, pos.z);
+      tilePickGroup.add(beacon);
+    });
+    boardGroup.add(tilePickGroup);
+  }
+
   return {
-    init, buildBoard, refreshTile, highlightTile,
+    init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,

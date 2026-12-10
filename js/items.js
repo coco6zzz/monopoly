@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker
     } = ctx;
 
     const itemId = p.items[slotIdx];
@@ -60,39 +60,49 @@ window.ITEM_ENGINE = (function () {
               ], true);
             }
             else if (it.id === 'roadblock' || it.id === 'landmine') {
-              const N = state.tiles.length;
-              const btns = [];
-              for (let s = 1; s <= 8; s++) {
-                const tid = (p.pos + s) % N;
-                btns.push({
-                  text: `+${s}格 (${state.tiles[tid].name})`,
-                  cls: it.id === 'landmine' ? 'btn-danger' : 'btn-gold',
-                  onClick: () => {
-                    consume();
-                    if (it.id === 'roadblock') {
-                      state.roadblocks[tid] = { ownerId: p.id };
-                      Board3D.setRoadblock(tid, true);
-                      addLog(`🚧 ${p.name} 在 ${state.tiles[tid].name} 擺下了 3D 三角錐路障！`);
-                    } else {
-                      state.landmines[tid] = true;
-                      Board3D.setLandmine(tid, true);
-                      addLog(`💣 ${p.name} 在 ${state.tiles[tid].name} 埋下了 3D 實體地雷！`);
-                    }
-                    syncCloud();
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
+              const dir = state.worldline === 'reverse' ? -1 : 1;
+              const validIds = [];
+              for (let s = 1; s <= 8; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
+              openTilePicker({
+                title: it.id === 'roadblock' ? '🚧 點擊棋盤發光格擺放路障' : '💣 點擊棋盤發光格埋設地雷',
+                subtitle: '可直接點擊前方 1–8 格發光地塊，或點「展開清單」選擇',
+                validTileIds: validIds,
+                colorHex: it.id === 'landmine' ? 0xef4444 : 0xf59e0b,
+                btnCls: it.id === 'landmine' ? 'btn-danger' : 'btn-gold',
+                renderLabel: (tid, idx) => `+${idx + 1}格 (#${tid} ${state.tiles[tid].name})`,
+                onPick: (tid) => {
+                  consume();
+                  if (it.id === 'roadblock') {
+                    state.roadblocks[tid] = { ownerId: p.id };
+                    Board3D.setRoadblock(tid, true);
+                    addLog(`🚧 ${p.name} 在 #${tid} ${state.tiles[tid].name} 擺下了 3D 三角錐路障！`);
+                  } else {
+                    state.landmines[tid] = true;
+                    Board3D.setLandmine(tid, true);
+                    addLog(`💣 ${p.name} 在 #${tid} ${state.tiles[tid].name} 埋下了 3D 實體地雷！`);
                   }
-                });
-              }
-              openModal(it.id === 'roadblock' ? '🚧 選擇擺放路障位置' : '💣 選擇埋設地雷位置', '<p>請選擇要在前方哪一格設置陷阱：</p>', btns, true);
+                  syncCloud();
+                }
+              });
             }
             else if (it.id === 'scooter') {
-              const btns = [];
-              for (let s = 1; s <= 12; s++) {
-                btns.push({
-                  text: `${s} 格`, cls: 'btn-primary',
-                  onClick: () => { consume(); doRollDice(s); }
-                });
-              }
-              openModal('🛵 跨殺小歐兜賣', '<p>選擇要精準飆車前進的步數：</p>', btns, true);
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
+              const dir = state.worldline === 'reverse' ? -1 : 1;
+              const validIds = [];
+              for (let s = 1; s <= 12; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
+              openTilePicker({
+                title: '🛵 跨殺小歐兜賣：點擊棋盤發光格飆車',
+                subtitle: '直接點選前方 1–12 格發光地塊衝刺，或展開清單選步數',
+                validTileIds: validIds,
+                colorHex: 0xec4899,
+                btnCls: 'btn-primary',
+                renderLabel: (tid, idx) => `前進 ${idx + 1} 格 (#${tid} ${state.tiles[tid].name})`,
+                onPick: (tid) => {
+                  const step = validIds.indexOf(tid) + 1;
+                  if (step > 0) { consume(); doRollDice(step); }
+                }
+              });
             }
             else if (it.id === 'pigeon') {
               openModal('🕊️ 蛋黃鴿：選擇使用方式', '<p>選自己原地躺平，或「隨機」放一位其他玩家鴿子（不可指定針對）！</p>', [
@@ -141,7 +151,7 @@ window.ITEM_ENGINE = (function () {
                   addLog(`📱 ${p.name} 用 iPhone6 從 ${t.name} 搶走 $1,000！`);
                 }
               } else if (it.id === 'haircut') {
-                const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
+                const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
                 if (owned.length > 0) {
                   const [tid, bs] = owned[0];
                   bs.level--;
@@ -168,19 +178,19 @@ window.ITEM_ENGINE = (function () {
                 if (t.chaliShieldTurns > 0) {
                   pushBroadcast('🛡️', `${t.name} 的茶哩王盾牌擋下了喆威鐵拳！`, '', 'gain');
                 } else {
-                  const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
+                  const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
                   if (owned.length > 0) {
                     const [tid, bs] = owned[0];
                     bs.level--;
                     t.cash -= 1200; addToVault(1200, true);
                     Board3D.updateHouse(tid, bs.level, t.color, true);
                     Board3D.refreshTile(tid, t.color, customTileImages[tid] || null, t.name, bs.level);
-                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, `${state.tiles[tid].name} 震掉 1 級並罰 $500！`, 'loss', -500);
-                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機震掉 ${t.name} 的 ${state.tiles[tid].name} 1 級並罰 $500！`);
+                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, `${state.tiles[tid].name} 震掉 1 級並罰 $1,200！`, 'loss', -1200);
+                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機震掉 ${t.name} 的 ${state.tiles[tid].name} 1 級並罰 $1,200！`);
                   } else {
                     t.cash -= 1500; addToVault(1500, true);
-                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, '無房可拆改重罰 $800 進聚富第！', 'loss', -800);
-                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機重創 ${t.name} 罰款 $800！`);
+                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, '無房可拆改重罰 $1,500 進聚富第！', 'loss', -1500);
+                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機重創 ${t.name} 罰款 $1,500！`);
                   }
                 }
               } else if (it.id === 'curry_bat') {
@@ -201,21 +211,26 @@ window.ITEM_ENGINE = (function () {
                   doRollDice(Math.floor(Math.random() * 6) + 1);
                   return;
                 }
-                openTimedModal(
-                  '🎲 遙控骰子：指定步數',
-                  '<p style="font-size:14px;">選擇你想精準前進的步數（1～6 格）：</p>',
-                  [1, 2, 3, 4, 5, 6].map(step => ({
-                    text: `🎯 前進 ${step} 格`,
-                    cls: 'btn-gold',
-                    onClick: () => {
+                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
+                const dir = state.worldline === 'reverse' ? -1 : 1;
+                const validIds = [];
+                for (let s = 1; s <= 6; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
+                openTilePicker({
+                  title: '🎲 遙控骰子：直接點擊前方 1–6 格',
+                  subtitle: '點擊發光目標格精準降落，或展開清單選步數',
+                  validTileIds: validIds,
+                  colorHex: 0x38bdf8,
+                  btnCls: 'btn-gold',
+                  renderLabel: (tid, idx) => `🎯 前進 ${idx + 1} 格 (#${tid} ${state.tiles[tid].name})`,
+                  onPick: (tid) => {
+                    const step = validIds.indexOf(tid) + 1;
+                    if (step > 0) {
                       consume();
                       addLog(`🎲 ${p.name} 使用【遙控骰子】精準前進 ${step} 格！`);
                       doRollDice(step);
                     }
-                  })),
-                  25,
-                  () => { consume(); doRollDice(3); }
-                );
+                  }
+                });
                 return;
               } else if (it.id === 'magnet') {
                 const t = pickRandomOtherPlayer(p);
@@ -323,7 +338,7 @@ window.ITEM_ENGINE = (function () {
                 addLog(`📈 ${p.name} 的 ${state.tiles[tid].name} 過路費翻倍 3 回合！`);
               } else if (it.id === 'shop_seal') {
                 const oppProps = Object.entries(state.boardState)
-                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && !bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop')
+                  .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && !bs.mortgaged && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop')
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
                 if (oppProps.length === 0) { Board3D.showBanner('對手目前沒有可查封的地產！'); return; }
                 const [tid, bs] = oppProps[0];
@@ -474,55 +489,38 @@ window.ITEM_ENGINE = (function () {
                 addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
               } else if (it.id === 'any_door') {
                 const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell');
-                const opts = mainTiles.map(t => `<option value="${t.id}">#${t.id} ${t.icon || ''} ${t.name}</option>`).join('');
-                openModal(
-                  '🚪 【🔴神話】任意門・時空躍遷',
-                  `<p style="font-size:13.5px;">選擇主圈任意一格直接傳送並立刻執行落點結算（取代本次擲骰）：</p>
-                   <select id="any-door-sel" style="width:100%;padding:8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${opts}</select>`,
-                  [
-                    {
-                      text: '🚪 立刻傳送！',
-                      cls: 'btn-danger',
-                      onClick: () => {
-                        const destId = parseInt(document.getElementById('any-door-sel').value, 10) || 0;
-                        consume();
-                        p.pos = destId;
-                        Board3D.syncPlayers(state.players);
-                        Board3D.focusOnTile(destId);
-                        SFX.fanfare();
-                        if (destId === 0) {
-                          if ((p.reverseStartDebt || 0) > 0) {
-                            p.reverseStartDebt--;
-                            addLog(`🚪 ${p.name} 用任意門飛到起點，抵銷先前逆行跨越紀錄（不重複領薪）。`);
-                          } else {
-                            p.cash += 6000;
-                            Board3D.spawnFloatingCash(p.id, 6000);
-                            pushBroadcast('🚪', `${p.name} 任意門直飛發薪日！`, '精準降落領取 $6,000！', 'gain', 6000);
-                          }
-                        } else {
-                          const tObj = state.tiles[destId];
-                          pushBroadcast('🚪', `${p.name} 發動神話【任意門】！`, `瞬間傳送至【${tObj ? tObj.name : '#' + destId}】！`, 'event');
-                          addLog(`🚪 ${p.name} 使用任意門直接傳送至 #${destId} ${tObj ? tObj.name : ''}！`);
-                        }
-                        syncCloud();
-                        if (resolveLanding) resolveLanding(p);
+                const validIds = mainTiles.map(t => t.id);
+                openTilePicker({
+                  title: '🚪 【🔴神話】任意門：點擊主圈任意發光格傳送',
+                  subtitle: '直接點擊棋盤上想去的任意主圈地塊，或展開清單選取',
+                  validTileIds: validIds,
+                  colorHex: 0xec4899,
+                  btnCls: 'btn-danger',
+                  renderLabel: (tid) => `#${tid} ${state.tiles[tid].icon || ''} ${state.tiles[tid].name}`,
+                  onPick: (destId) => {
+                    consume();
+                    p.pos = destId;
+                    Board3D.syncPlayers(state.players);
+                    Board3D.focusOnTile(destId);
+                    SFX.fanfare();
+                    if (destId === 0) {
+                      if ((p.reverseStartDebt || 0) > 0) {
+                        p.reverseStartDebt--;
+                        addLog(`🚪 ${p.name} 用任意門飛到起點，抵銷先前逆行跨越紀錄（不重複領薪）。`);
+                      } else {
+                        p.cash += 6000;
+                        Board3D.spawnFloatingCash(p.id, 6000);
+                        pushBroadcast('🚪', `${p.name} 任意門直飛發薪日！`, '精準降落領取 $6,000！', 'gain', 6000);
                       }
-                    },
-                    { text: '取消', cls: 'btn-outline' }
-                  ],
-                  true
-                );
-                return;
-              } else if (it.id === 'blank_check' || it.id === 'black_card') {
-                Board3D.showBanner(`🔴 【${it.name}】不需提前點開！踩到對手地產時會自動出現紅色專屬按鈕讓你選用！`);
-                return;
-              } else if (it.id === 'time_hourglass') {
-                if (!p.turnSnapshot) {
-                  Board3D.showBanner('⏳ 尚無上回合快照可讀檔！');
-                  return;
-                }
-                consume();
-                if (restoreTurnSnapshot) restoreTurnSnapshot(p, '手動發動');
+                    } else {
+                      const tObj = state.tiles[destId];
+                      pushBroadcast('🚪', `${p.name} 發動神話【任意門】！`, `瞬間傳送至【${tObj ? tObj.name : '#' + destId}】！`, 'event');
+                      addLog(`🚪 ${p.name} 使用任意門直接傳送至 #${destId} ${tObj ? tObj.name : ''}！`);
+                    }
+                    syncCloud();
+                    if (resolveLanding) resolveLanding(p);
+                  }
+                });
                 return;
               } else if (it.id === 'golden_plot') {
                 const alreadyHas = Object.values(state.boardState).some(bs => bs && bs.owner === p.id && bs.goldenPlot);
