@@ -484,7 +484,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v10.6.2';
+  const APP_VERSION = 'v10.6.3';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -501,6 +501,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v10.6.3',
+      date: '2026-12-10',
+      title: 'v10.6.3 緊急修復 v10.6.2 圖鑑樣板字串多出一個反引號導致整頁無法點擊的語法錯誤！',
+      items: [
+        '🚨 緊急修復 js/game.js 在 v10.6.2 補寫特殊地塊圖鑑時多出一個反引號（``）造成的 SyntaxError，全面恢復大廳與遊戲內所有按鈕正常點擊！',
+        '✅ 新增全檔案反引號與字串配對自動化語法健檢，杜絕此類語法錯誤再次發生！'
+      ]
+    },
     {
       version: 'v10.6.2',
       date: '2026-12-10',

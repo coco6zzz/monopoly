@@ -7600,7 +7600,7 @@ window.Game = (function () {
         </div>`).join('');
 
       const sysHtml = `
-        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(56,189,248,0.16);border-color:#38bdf8;">🗺️ <strong>主圈特殊地塊 ＆ 動態區域傳送門（完整觸發條件一覽）</strong></div>` + specialTileCards + ``
+        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(56,189,248,0.16);border-color:#38bdf8;">🗺️ <strong>主圈特殊地塊 ＆ 動態區域傳送門（完整觸發條件一覽）</strong></div>` + specialTileCards + `
         <div class="enc-summary-bar" style="grid-column:1/-1;flex-direction:column;gap:5px;">
           <div>🏯 <strong>第 5 回合【聚富第神】賜福</strong>：進入第 5 大回合時，聚富第神為全場每位存活玩家隨機分發 <strong>1 棟記名蛋黃房</strong>（永久持有；若無空房改發 $2,000）！</div>
           <div>👑 <strong>黃金蛋黃區 VIP 閘口（永久持有＋可抵押）</strong>：主圈 4 處閘口付 <strong>$2,000</strong>（🍀賭神護符 <strong>$1,500</strong>），系統直接隨機抽出 1 棟蛋黃房<strong>永久歸屬直到出局</strong>（可抵押 +$1,000、贖回 $1,200，抵押期間增益暫停；若遭破壞則本局永久失效）！</div>

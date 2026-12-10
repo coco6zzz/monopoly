@@ -9,7 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
   <title>踩到就翻臉 3D：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v10.6.2.1" />
+  <link rel="stylesheet" href="css/style.css?v=v10.6.3.1" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -25,7 +25,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v10.6.2.1</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v10.6.3.1</span></div>
           <h1 class="lobby-title">踩到就翻臉 3D</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -187,10 +187,10 @@
         <button id="btn-start-game" class="btn btn-gold btn-lg full-width">🚀 立即進入 3D 城鎮開局！</button>
       </div>
 
-      <!-- 📖 v10.6.2.1 主頁完整遊戲規則與系統指南（五大分頁・一覽無遺） -->
+      <!-- 📖 v10.6.3.1 主頁完整遊戲規則與系統指南（五大分頁・一覽無遺） -->
       <div id="lobby-rules-section" class="sub-panel rules-guide-panel">
         <div class="panel-title-row">
-          <span>📜 完整遊戲規則與系統指南（踩到就翻臉 3D・v10.6.2）</span>
+          <span>📜 完整遊戲規則與系統指南（踩到就翻臉 3D・v10.6.3）</span>
           <span class="room-hint-badge">點選分頁快速查閱</span>
         </div>
         <div class="rules-tabs" id="lobby-rules-tabs">
@@ -271,7 +271,7 @@
               <br>② <strong>優先觸發零消耗被動免疫／反殺</strong>（黃金天帝 → 審判冥王 → 財神 → 茶哩盾 → 垃圾桶護體 → 乾爹 → 聖光反饋盾 → 反殺盾 → 兩根中指）。
               <br>③ 確認仍須付費才詢問是否消耗<strong>🔴 神話道具（空白支票／黑卡）</strong> → <strong>🛡️ 主動防禦（免費通行證／免死金牌）</strong> → 求饒盾 3 折 → 扣款。
             </li>
-            <li><strong>👻 破產幽靈復仇模式（v10.6.2 新功能）</strong>：破產出局後不再只能乾等！每隔 <strong>2 大回合</strong>可點擊底部「<strong>👻 幽靈復仇</strong>」對場上任一存活玩家施放 <strong>拖後腿（下次擲骰 -1 步）</strong>、<strong>神助攻（下次擲骰 +1 步）</strong> 或 <strong>吹冷風（吸走 $300 進聚富第）</strong>，出局照樣能左右戰局！</li>
+            <li><strong>👻 破產幽靈復仇模式（v10.6.3 新功能）</strong>：破產出局後不再只能乾等！每隔 <strong>2 大回合</strong>可點擊底部「<strong>👻 幽靈復仇</strong>」對場上任一存活玩家施放 <strong>拖後腿（下次擲骰 -1 步）</strong>、<strong>神助攻（下次擲骰 +1 步）</strong> 或 <strong>吹冷風（吸走 $300 進聚富第）</strong>，出局照樣能左右戰局！</li>
             <li><strong>⛓️ 小黑屋與 🏫 教務處</strong>：進小黑屋可繳 <strong>$500 交保</strong>（地獄稱號半價 $250）立刻出獄，或擲出豹子越獄；禁閉期間鎖定道具、打工與交易。</li>
             <li><strong>✅ 閱讀節奏與 3D 棋盤操作</strong>：
               <br>• <strong>真人回合確認鍵</strong>：回合結算完畢會整理本回合所有事件與收支清單，須由<strong>當下執行玩家親手點擊「✅ 確認」</strong>才換下一位；AI 回合則自動保留 <strong>3 秒</strong>閱讀時間。
@@ -399,7 +399,7 @@
     </div>
   </div>
 
-  <!-- 🗺️ v10.6.2.1 可收回 3D 棋盤直接選格浮動條 -->
+  <!-- 🗺️ v10.6.3.1 可收回 3D 棋盤直接選格浮動條 -->
   <div id="tile-pick-bar" class="tile-pick-bar hidden">
     <div class="tpb-text">
       <strong id="tpb-title">🗺️ 請直接點擊棋盤上發光的目標格</strong>
@@ -455,14 +455,14 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v10.6.2.1"></script>
-  <script src="js/data.js?v=v10.6.2.1"></script>
-  <script src="js/audio.js?v=v10.6.2.1"></script>
-  <script src="js/board3d.js?v=v10.6.2.1"></script>
-  <script src="js/network.js?v=v10.6.2.1"></script>
-  <script src="js/deities.js?v=v10.6.2.1"></script>
-  <script src="js/items.js?v=v10.6.2.1"></script>
-  <script src="js/events.js?v=v10.6.2.1"></script>
-  <script src="js/game.js?v=v10.6.2.1"></script>
+  <script src="js/config.js?v=v10.6.3.1"></script>
+  <script src="js/data.js?v=v10.6.3.1"></script>
+  <script src="js/audio.js?v=v10.6.3.1"></script>
+  <script src="js/board3d.js?v=v10.6.3.1"></script>
+  <script src="js/network.js?v=v10.6.3.1"></script>
+  <script src="js/deities.js?v=v10.6.3.1"></script>
+  <script src="js/items.js?v=v10.6.3.1"></script>
+  <script src="js/events.js?v=v10.6.3.1"></script>
+  <script src="js/game.js?v=v10.6.3.1"></script>
 </body>
 </html>
