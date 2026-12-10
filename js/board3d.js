@@ -493,6 +493,65 @@ window.Board3D = (function () {
     return tex;
   }
 
+  // 🌀 v9.8.0 動態重建主圈所有區域傳送門 3D 光環與招牌（支援開局隨機與每 4 回合移位刷新！）
+  function syncPortalBeacons(tiles) {
+    if (!boardGroup || !Array.isArray(tiles)) return;
+    while (realmPortalGates.length > 0) {
+      const oldG = realmPortalGates.pop();
+      if (oldG && oldG.parent) oldG.parent.remove(oldG);
+    }
+    const addPortalTileBeacon = (tileObj, primaryHex, accentHex, labelText, bgHex) => {
+      if (!tileObj) return;
+      const g = new THREE.Group();
+      g.position.set(tileObj.x, 0.22, tileObj.z);
+
+      const outerRMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.11, 10, 32),
+        new THREE.MeshBasicMaterial({ color: primaryHex })
+      );
+      outerRMesh.rotation.x = Math.PI / 2;
+      g.add(outerRMesh);
+
+      const innerRMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(1.38, 0.065, 8, 28),
+        new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.9 })
+      );
+      innerRMesh.rotation.x = Math.PI / 2;
+      innerRMesh.position.y = 0.14;
+      g.add(innerRMesh);
+
+      [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(([cx, cz]) => {
+        const gem = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.18, 0),
+          new THREE.MeshBasicMaterial({ color: accentHex })
+        );
+        gem.position.set(cx, 0.42, cz);
+        g.add(gem);
+      });
+
+      const sign = makeTextSprite(labelText, '#ffffff', bgHex);
+      sign.position.set(0, 2.35, 0);
+      sign.scale.set(3.6, 0.86, 1);
+      g.add(sign);
+
+      g.userData = { outerRing: outerRMesh, innerRing: innerRMesh };
+      boardGroup.add(g);
+      realmPortalGates.push(g);
+    };
+
+    tiles.forEach(t => {
+      if (t.realmPortal && t.realmPortal.realm === 'rich') {
+        addPortalTileBeacon(t, 0xfde047, 0xffffff, '👼 天堂必進門', '#d97706');
+      } else if (t.realmPortal && t.realmPortal.realm === 'hell') {
+        addPortalTileBeacon(t, 0xff3b30, 0xff9f0a, '😈 地獄必進門', '#b91c1c');
+      } else if (t.primePortal) {
+        addPortalTileBeacon(t, 0xfbbf24, 0x34d399, '👑 蛋黃VIP閘口', '#be123c');
+      } else if (t.casinoPortal) {
+        addPortalTileBeacon(t, 0xa855f7, 0xfacc15, '🎰 皇家賭場', '#6b21a8');
+      }
+    });
+  }
+
   function buildBoard(tiles) {
     mapTiles = tiles;
     mainRingCount = tiles.filter(t => !t.isBranch).length || tiles.length;
@@ -898,59 +957,7 @@ window.Board3D = (function () {
     boardGroup.add(casinoRealm);
 
     // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
-    const addPortalTileBeacon = (tileObj, primaryHex, accentHex, labelText, bgHex) => {
-      if (!tileObj) return;
-      const g = new THREE.Group();
-      g.position.set(tileObj.x, 0.22, tileObj.z);
-
-      // 雙層地塊專屬旋轉魔法陣光環（緊貼地塊外緣，超好辨認！）
-      const outerRMesh = new THREE.Mesh(
-        new THREE.TorusGeometry(1.75, 0.11, 10, 32),
-        new THREE.MeshBasicMaterial({ color: primaryHex })
-      );
-      outerRMesh.rotation.x = Math.PI / 2;
-      g.add(outerRMesh);
-
-      const innerRMesh = new THREE.Mesh(
-        new THREE.TorusGeometry(1.38, 0.065, 8, 28),
-        new THREE.MeshBasicMaterial({ color: accentHex, transparent: true, opacity: 0.9 })
-      );
-      innerRMesh.rotation.x = Math.PI / 2;
-      innerRMesh.position.y = 0.14;
-      g.add(innerRMesh);
-
-      // 四角立體發光角標
-      [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(([cx, cz]) => {
-        const gem = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.18, 0),
-          new THREE.MeshBasicMaterial({ color: accentHex })
-        );
-        gem.position.set(cx, 0.42, cz);
-        g.add(gem);
-      });
-
-      // 顯眼懸浮識別標牌
-      const sign = makeTextSprite(labelText, '#ffffff', bgHex);
-      sign.position.set(0, 2.35, 0);
-      sign.scale.set(3.6, 0.86, 1);
-      g.add(sign);
-
-      g.userData = { outerRing: outerRMesh, innerRing: innerRMesh };
-      boardGroup.add(g);
-      realmPortalGates.push(g);
-    };
-
-    tiles.forEach(t => {
-      if (t.realmPortal && t.realmPortal.realm === 'rich') {
-        addPortalTileBeacon(t, 0xfde047, 0xffffff, '👼 天堂必進門', '#d97706');
-      } else if (t.realmPortal && t.realmPortal.realm === 'hell') {
-        addPortalTileBeacon(t, 0xff3b30, 0xff9f0a, '😈 地獄必進門', '#b91c1c');
-      } else if (t.primePortal) {
-        addPortalTileBeacon(t, 0xfbbf24, 0x34d399, '👑 蛋黃VIP閘口', '#be123c');
-      } else if (t.casinoPortal) {
-        addPortalTileBeacon(t, 0xa855f7, 0xfacc15, '🎰 皇家賭場', '#6b21a8');
-      }
-    });
+    syncPortalBeacons(tiles);
 
     clouds = [];
     portalRings = [];
@@ -5528,7 +5535,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
-    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
+    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera

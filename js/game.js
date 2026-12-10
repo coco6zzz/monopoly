@@ -431,11 +431,11 @@ window.Game = (function () {
           const isPos = rec.amount > 0;
           amtTag = `<span style="margin-left:auto;font-weight:900;color:${isPos ? '#10b981' : '#f87171'};white-space:nowrap;">${isPos ? '+' : '-'}${fmt(Math.abs(rec.amount))}</span>`;
         }
-        return `<div class="list-card" style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin-bottom:6px;border-left:3px solid ${rec.tone === 'gain' ? '#10b981' : (rec.tone === 'loss' ? '#ef4444' : '#f59e0b')};">
-          <span style="font-size:18px;line-height:1.2;">${rec.icon || '📌'}</span>
+        return `<div class="log-compact-item ${rec.tone !== 'info' ? 'log-hl' : ''}" style="align-items:center;border-left-color:${rec.tone === 'gain' ? '#10b981' : (rec.tone === 'loss' ? '#ef4444' : '#f59e0b')};">
+          <span style="font-size:16px;">${rec.icon || '📌'}</span>
           <div style="flex:1;min-width:0;">
-            <div style="font-size:13px;font-weight:900;color:var(--text-main);">${idx + 1}. ${rec.title}</div>
-            ${rec.detail ? `<div style="font-size:12px;color:var(--text-sub);margin-top:2px;line-height:1.35;">${rec.detail}</div>` : ''}
+            <div style="font-size:12.5px;font-weight:900;">${rec.title}</div>
+            ${rec.detail ? `<div style="font-size:11.5px;color:var(--text-sub);">${rec.detail}</div>` : ''}
           </div>
           ${amtTag}
         </div>`;
@@ -681,6 +681,7 @@ window.Game = (function () {
           dObj.tileId = null;
           dObj.turns = 3;
           Board3D.syncDeities(state.deities, state.players);
+    if (Board3D.syncPortalBeacons) Board3D.syncPortalBeacons(state.tiles);
           pushBroadcast(def.icon, `開發者測試：${def.name}附身 ${t.name}`, def.desc, 'event');
           renderHUD(); syncCloud();
         }
@@ -1889,6 +1890,7 @@ window.Game = (function () {
     }
 
     state = buildInitialState(src);
+    refreshRegionPortals(true);
 
     // 決定獨立視角 viewerId
     if (Network.isOnline()) {
@@ -2088,7 +2090,7 @@ window.Game = (function () {
       if (tile) {
         const bs = state.boardState[cur.pos];
         const ownerTxt = bs && bs.owner != null ? `｜地主：${state.players[bs.owner].name}` : '';
-        $('tile-signpost').textContent = `📍 #${cur.pos} ${tile.name}${ownerTxt}`;
+        if ($('tile-signpost')) $('tile-signpost').textContent = `📍 #${cur.pos} ${tile.name}${ownerTxt}`;
         const tickerEl = $('news-ticker');
         if (tickerEl && Array.isArray(state.logs) && state.logs.length > 0) {
           const latestMsg = String(state.logs[0]).replace(/^\[R\d+\]\s*/, '');
@@ -2241,6 +2243,119 @@ window.Game = (function () {
   }
 
   // ========== 回合流轉 ==========
+  // 🌀 v9.8.0 區域傳送門動態隨機生成與每 4 大回合空間移位刷新（天使／地獄／賭場／4處蛋黃VIP）
+  function refreshRegionPortals(isInit = false) {
+    if (!state || !Array.isArray(state.tiles)) return;
+    const tiles = state.tiles;
+    const mainTiles = tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino');
+    const richTiles = tiles.filter(t => t.realm === 'rich');
+    const hellTiles = tiles.filter(t => t.realm === 'hell');
+    const primeTiles = tiles.filter(t => t.realm === 'prime');
+    const casinoTiles = tiles.filter(t => t.realm === 'casino');
+    const N = mainTiles.length || 32;
+
+    mainTiles.forEach(t => {
+      delete t.realmPortal;
+      delete t.primePortal;
+      delete t.casinoPortal;
+    });
+
+    const occupiedPlayers = new Set((state.players || []).filter(pl => !pl.bankrupt).map(pl => pl.pos));
+    const occupiedDeities = new Set((state.deities || []).filter(d => d && d.ownerId == null && d.tileId != null).map(d => d.tileId));
+    const chosenIds = new Set();
+
+    const pickDynamicPortalTile = (minDist = 4) => {
+      const isOk = (t, dist) => {
+        if (!t || t.id === 0) return false;
+        if (t.type !== 'prop' && t.type !== 'portal') return false;
+        if (chosenIds.has(t.id)) return false;
+        if (!isInit && (occupiedPlayers.has(t.id) || occupiedDeities.has(t.id))) return false;
+        if (state.landmines && state.landmines[t.id]) return false;
+        if (state.roadblocks && state.roadblocks[t.id]) return false;
+        for (const cid of chosenIds) {
+          const diff = Math.abs(t.id - cid);
+          if (Math.min(diff, N - diff) < dist) return false;
+        }
+        return true;
+      };
+      let cands = mainTiles.filter(t => isOk(t, minDist));
+      if (cands.length === 0) cands = mainTiles.filter(t => isOk(t, 2));
+      if (cands.length === 0) cands = mainTiles.filter(t => (t.type === 'prop' || t.type === 'portal') && !chosenIds.has(t.id));
+      if (cands.length === 0) return null;
+      const picked = cands[Math.floor(Math.random() * cands.length)];
+      chosenIds.add(picked.id);
+      return picked;
+    };
+
+    const tRich = pickDynamicPortalTile(5);
+    if (tRich && richTiles.length > 0) {
+      tRich.realmPortal = {
+        realm: 'rich',
+        name: '👼 天使・富豪聖域',
+        desc: '落點必進！隨機觸發 5 大聖光增益與奇蹟之一，並獲得永久領域稱號！',
+        tileIds: richTiles.map(t => t.id)
+      };
+    }
+
+    const tHell = pickDynamicPortalTile(5);
+    if (tHell && hellTiles.length > 0) {
+      tHell.realmPortal = {
+        realm: 'hell',
+        name: '😈 惡魔・地獄熔岩域',
+        desc: '落點必進！隨機觸發 5 大魔鬼契約與混亂互害之一，並獲得永久領域稱號！',
+        tileIds: hellTiles.map(t => t.id)
+      };
+    }
+
+    const tCasino = pickDynamicPortalTile(4);
+    if (tCasino && casinoTiles.length > 0) {
+      tCasino.casinoPortal = {
+        realm: 'casino',
+        name: '🎰 皇家不夜城賭場',
+        desc: '自選進入西北浮空賭城，擲單骰（1–6點）前往 6 座專屬賭台押注！',
+        tileIds: casinoTiles.map(t => t.id)
+      };
+    }
+
+    const usedPrimeIds = new Set();
+    primeTiles.forEach(pt => { pt.primeExitTo = null; });
+    for (let k = 0; k < 4; k++) {
+      const tPrime = pickDynamicPortalTile(4);
+      if (!tPrime) continue;
+      let bestPt = null, bestD = Infinity;
+      primeTiles.forEach(pt => {
+        if (usedPrimeIds.has(pt.id)) return;
+        const d = Math.hypot((tPrime.x || 0) - (pt.x || 0), (tPrime.z || 0) - (pt.z || 0));
+        if (d < bestD) { bestD = d; bestPt = pt; }
+      });
+      if (bestPt) {
+        usedPrimeIds.add(bestPt.id);
+        bestPt.primeExitTo = tPrime.id;
+        tPrime.primePortal = {
+          entryTileId: bestPt.id,
+          name: '👑 黃金蛋黃區（皇家內環大道）',
+          fee: 2000
+        };
+      }
+    }
+
+    state.nextPortalRefreshRound = (state.round || 1) + 4;
+    if (typeof Board3D !== 'undefined' && Board3D.syncPortalBeacons) {
+      Board3D.syncPortalBeacons(state.tiles);
+    }
+    if (!isInit) {
+      const pSummary = [
+        tRich ? `👼#${tRich.id}` : '',
+        tHell ? `😈#${tHell.id}` : '',
+        tCasino ? `🎰#${tCasino.id}` : ''
+      ].filter(Boolean).join('｜');
+      SFX.fanfare();
+      pushBroadcast('🌀', `第 ${state.round} 回合・區域傳送門全面移位！`, `傳送門已隨機刷新位置（${pSummary}），可於【📋 面板 → 📡 場上】查看！`, 'event');
+      addLog(`🌀 第 ${state.round} 回合區域傳送門隨機刷新！${pSummary}（下次刷新：第 ${state.nextPortalRefreshRound} 回合）`);
+      syncCloud();
+    }
+  }
+
   let inCasinoFlow = false;
   function startTurn() {
     resetTurnActionRecap();
@@ -5848,6 +5963,9 @@ window.Game = (function () {
       if (state.truceTurns > 0) state.truceTurns--;
       if ((state.demonFrenzyTurns || 0) > 0) state.demonFrenzyTurns--;
       refreshIdleDeitiesOnNewRound();
+      if (state.round > 1 && state.round >= (state.nextPortalRefreshRound || 5)) {
+        refreshRegionPortals(false);
+      }
       // 📢 v9.3.0 每 3 大回合【全服公共事件】（純獎勵與互動，絕不含交換道具！）
       if (state.round > 0 && state.round % 3 === 0) {
         const alivePub = state.players.filter(x => !x.bankrupt);
@@ -6461,24 +6579,95 @@ window.Game = (function () {
           renderHUD(); renderDrawer(); syncCloud();
         };
       });
-    } else if (activeDrawerTab === 'items') {
-      const me = state.players[viewerId];
-      body.innerHTML = me.items.length === 0 ? '<p>你的道具欄目前是空的。</p>' : me.items.map(id => {
-        const it = GAME_DATA.ITEMS.find(x => x.id === id);
-        return `<div class="list-card"><strong>${it.name}</strong>（${it.type}）<div>${it.desc}</div></div>`;
-      }).join('');
-    } else if (activeDrawerTab === 'bet') {
-      body.innerHTML = `<p>🎰 <strong>南工街地下賭盤</strong>：看誰順眼就買他 1 股（$300），他勝出或踩大獎你爽分紅！</p>` +
-        state.players.filter(p => !p.bankrupt).map(p => `<div class="list-card list-card-row"><span>${p.name}</span><button class="btn btn-xs btn-gold" data-bet="${p.id}">下注 $300</button></div>`).join('');
-      body.querySelectorAll('button[data-bet]').forEach(btn => {
+    } else if (activeDrawerTab === 'field') {
+      const nextRef = state.nextPortalRefreshRound || 5;
+      const portals = [];
+      state.tiles.forEach(t => {
+        if (t.realmPortal && t.realmPortal.realm === 'rich') portals.push({ icon: '👼', title: '天使・富豪聖域入口', tile: t });
+        else if (t.realmPortal && t.realmPortal.realm === 'hell') portals.push({ icon: '😈', title: '惡魔・地獄熔岩入口', tile: t });
+        else if (t.casinoPortal) portals.push({ icon: '🎰', title: '皇家不夜城賭場門口', tile: t });
+        else if (t.primePortal) portals.push({ icon: '👑', title: '黃金蛋黃 VIP 閘口', tile: t });
+      });
+
+      const portalRows = portals.map(x => `
+        <div class="radar-row">
+          <div class="radar-row-main">
+            <div class="radar-row-title">${x.icon} ${x.title}</div>
+            <div class="radar-row-sub">目前位置：#${x.tile.id} ${x.tile.name}</div>
+          </div>
+          <button class="btn btn-xs btn-outline" data-focus-tid="${x.tile.id}">📍 定位</button>
+        </div>`).join('');
+
+      const deityRows = (state.deities || []).map(d => {
+        const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
+        const name = def ? `${def.icon} ${def.name}` : d.type;
+        if (d.ownerId != null && state.players[d.ownerId]) {
+          const pl = state.players[d.ownerId];
+          return `<div class="radar-row">
+            <div class="radar-row-main">
+              <div class="radar-row-title">${name}（附身中）</div>
+              <div class="radar-row-sub">宿主：${pl.name}｜剩餘 ${d.turns} 回合</div>
+            </div>
+            <button class="btn btn-xs btn-outline" data-focus-tid="${pl.pos}">📍 定位</button>
+          </div>`;
+        }
+        const t = state.tiles[d.tileId];
+        return `<div class="radar-row">
+          <div class="radar-row-main">
+            <div class="radar-row-title">${name}（場上雲遊）</div>
+            <div class="radar-row-sub">位置：#${d.tileId} ${t ? t.name : ''}｜${d.ttl || 4} 回後移位</div>
+          </div>
+          <button class="btn btn-xs btn-outline" data-focus-tid="${d.tileId}">📍 定位</button>
+        </div>`;
+      }).join('') || '<div class="radar-row"><span class="radar-row-sub">場上目前無神明</span></div>';
+
+      const traps = [];
+      const pushTrapMap = (mapObj, icon, label) => {
+        if (!mapObj) return;
+        Object.keys(mapObj).forEach(k => {
+          const tid = parseInt(k, 10);
+          if (mapObj[k] && state.tiles[tid]) traps.push({ icon, label, tid, tName: state.tiles[tid].name });
+        });
+      };
+      pushTrapMap(state.landmines, '💣', '實體地雷');
+      pushTrapMap(state.roadblocks, '🚧', '三角錐路障');
+      pushTrapMap(state.droppedBananas, '🍌', '滑溜香蕉皮');
+      pushTrapMap(state.droppedBreads, '🍞', '扁麵包');
+      pushTrapMap(state.droppedPoops, '💩', '黃金翔');
+
+      const trapRows = traps.length > 0 ? traps.map(tr => `
+        <div class="radar-row">
+          <div class="radar-row-main">
+            <div class="radar-row-title">${tr.icon} ${tr.label}</div>
+            <div class="radar-row-sub">位於：#${tr.tid} ${tr.tName}</div>
+          </div>
+          <button class="btn btn-xs btn-outline" data-focus-tid="${tr.tid}">📍 定位</button>
+        </div>`).join('') : '<div class="radar-row"><span class="radar-row-sub">✅ 目前主圈道路暢通，無任何地雷或陷阱。</span></div>';
+
+      const primeAll = state.tiles.filter(t => t.type === 'prime_buff');
+      let pAvail = 0, pOwned = 0, pDead = 0;
+      primeAll.forEach(pt => {
+        const bs = state.boardState[pt.id];
+        if (bs && bs.destroyed) pDead++;
+        else if (bs && bs.owner != null) pOwned++;
+        else pAvail++;
+      });
+
+      body.innerHTML = `
+        <div class="radar-sec-title"><span>🌀 區域傳送門（動態隨機）</span><span>第 ${nextRef} 回合移位</span></div>
+        ${portalRows}
+        <div class="radar-sec-title"><span>🧧 場上神明狀態</span><span>共 ${(state.deities || []).length} 位</span></div>
+        ${deityRows}
+        <div class="radar-sec-title"><span>💣 地上陷阱與掉落物</span><span>共 ${traps.length} 處</span></div>
+        ${trapRows}
+        <div class="radar-sec-title"><span>👑 蛋黃區現況</span><span>可抽 ${pAvail}｜已持有 ${pOwned}｜已毀 ${pDead}</span></div>`;
+
+      body.querySelectorAll('[data-focus-tid]').forEach(btn => {
         btn.onclick = () => {
-          const me = state.players[viewerId];
-          if (me.bankrupt) { Board3D.showBanner('💀 已破產無法下注！'); return; }
-          if (me.cash < 300) { Board3D.showBanner('現金不足 $300！'); return; }
-          me.cash -= 300;
-          state.bets.push({ bettorId: me.id, targetId: parseInt(btn.dataset.bet, 10), amount: 300 });
-          Board3D.showBanner('🎰 下注成功！');
-          renderHUD();
+          const tid = parseInt(btn.dataset.focusTid, 10);
+          SFX.click();
+          $('drawer-overlay').classList.add('hidden');
+          Board3D.focusOnTile(tid);
         };
       });
     } else if (activeDrawerTab === 'trade') {
@@ -6592,7 +6781,28 @@ window.Game = (function () {
         };
       }
     } else {
-      body.innerHTML = state.logs.map(l => `<div class="list-card" style="padding:6px 10px;">${l}</div>`).join('');
+      const lf = window._logFilterMode || 'all';
+      const isHighlight = (s) => /傳送門|神明|蛋黃|賭場|天使|惡魔|神話|破產|全服|聚富第神|摧毀|小黑屋/.test(s);
+      const isMoney = (s) => /\$|過路費|買下|升級|發薪|分紅|打工|稅|抵押/.test(s);
+      const list = (state.logs || []).filter(l => lf === 'all' ? true : (lf === 'hl' ? isHighlight(l) : isMoney(l))).slice(0, 35);
+      const rows = list.length === 0
+        ? '<div class="radar-row"><span class="radar-row-sub">目前尚無符合條件的戰報紀錄。</span></div>'
+        : list.map(l => {
+            const m = String(l).match(/^(\[R\d+\])\s*(.*)$/);
+            const rTag = m ? `<span class="log-round-tag">${m[1]}</span>` : '';
+            const txt = m ? m[2] : l;
+            return `<div class="log-compact-item ${isHighlight(l) ? 'log-hl' : ''}">${rTag}<span>${txt}</span></div>`;
+          }).join('');
+      body.innerHTML = `
+        <div class="log-filter-bar">
+          <button class="log-filter-btn ${lf === 'all' ? 'active' : ''}" data-lf="all">📋 全部</button>
+          <button class="log-filter-btn ${lf === 'hl' ? 'active' : ''}" data-lf="hl">⭐ 重要事件</button>
+          <button class="log-filter-btn ${lf === 'money' ? 'active' : ''}" data-lf="money">💰 收支</button>
+        </div>
+        ${rows}`;
+      body.querySelectorAll('[data-lf]').forEach(btn => {
+        btn.onclick = () => { SFX.click(); window._logFilterMode = btn.dataset.lf; renderDrawer(); };
+      });
     }
   }
 
@@ -7511,14 +7721,14 @@ window.Game = (function () {
     // 大廳按鈕
     $('btn-theme-lobby').onclick = toggleTheme;
     if ($('btn-fullscreen-lobby')) $('btn-fullscreen-lobby').onclick = toggleFullscreen;
-    if ($('btn-fullscreen-game')) $('btn-fullscreen-game').onclick = toggleFullscreen;
+    if ($('btn-fullscreen-game')) if ($('btn-fullscreen-game')) $('btn-fullscreen-game').onclick = toggleFullscreen;
     if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
     if ($('btn-scale-down-lobby')) $('btn-scale-down-lobby').onclick = () => adjustUiScale(-10);
     if ($('btn-scale-up-lobby')) $('btn-scale-up-lobby').onclick = () => adjustUiScale(10);
-    if ($('btn-scale-down-game')) $('btn-scale-down-game').onclick = () => adjustUiScale(-10);
-    if ($('btn-scale-up-game')) $('btn-scale-up-game').onclick = () => adjustUiScale(10);
+    if ($('btn-scale-down-game')) if ($('btn-scale-down-game')) $('btn-scale-down-game').onclick = () => adjustUiScale(-10);
+    if ($('btn-scale-up-game')) if ($('btn-scale-up-game')) $('btn-scale-up-game').onclick = () => adjustUiScale(10);
     if ($('btn-changelog-lobby')) $('btn-changelog-lobby').onclick = () => openChangelog(true);
-    $('btn-theme-game').onclick = toggleTheme;
+    if ($('btn-theme-game')) $('btn-theme-game').onclick = toggleTheme;
     $('btn-encyclopedia-lobby').onclick = openEncyclopedia;
     $('btn-map-editor').onclick = openMapEditor;
     $('file-upload-input').onchange = handleFileUpload;
@@ -7768,7 +7978,7 @@ window.Game = (function () {
     };
     syncAudioUI();
     if ($('btn-bgm-toggle')) {
-      $('btn-bgm-toggle').onclick = () => {
+      if ($('btn-bgm-toggle')) $('btn-bgm-toggle').onclick = () => {
         const on = SFX.toggleBgm();
         syncAudioUI();
         Board3D.showBanner(on ? '🎵 派對背景音樂已開啟' : '🔇 背景音樂已靜音');
@@ -7827,7 +8037,7 @@ window.Game = (function () {
     }
     $('btn-cam-left').onclick = () => Board3D.rotateStep(-90);
     $('btn-cam-right').onclick = () => Board3D.rotateStep(90);
-    $('btn-cam-pitch').onclick = () => Board3D.togglePitch();
+    if ($('btn-cam-pitch')) $('btn-cam-pitch').onclick = () => Board3D.togglePitch();
     const focusActivePlayer = () => {
       if (!state) return;
       const cur = state.players[state.turnIndex];
@@ -7856,7 +8066,7 @@ window.Game = (function () {
         Board3D.showBanner(next ? '🎥 已開啟【自動跟隨鏡頭】（每回合自動追蹤操作者）！' : '🎥 已關閉【自動跟隨鏡頭】（自由視角模式）！');
       };
     }
-    if ($('btn-cam-active')) $('btn-cam-active').onclick = focusActivePlayer;
+    if ($('btn-cam-active')) if ($('btn-cam-active')) $('btn-cam-active').onclick = focusActivePlayer;
     if ($('btn-turn-focus')) $('btn-turn-focus').onclick = focusActivePlayer;
 
     if ($('btn-cam-me')) {
@@ -7872,7 +8082,7 @@ window.Game = (function () {
       Board3D.resetCamera();
       Board3D.showBanner('🎯 已重新定位至完整棋盤視角');
     };
-    $('tile-signpost').onclick = () => { if (state) openTileDeed(state.players[state.turnIndex].pos); };
+    if ($('tile-signpost')) $('tile-signpost').onclick = () => { if (state) openTileDeed(state.players[state.turnIndex].pos); };
     if ($('btn-peek-toggle')) $('btn-peek-toggle').onclick = () => {
       hideMyInfo = !hideMyInfo;
       $('btn-peek-toggle').textContent = hideMyInfo ? '🙈 已遮蔽' : '👁️ 保密';

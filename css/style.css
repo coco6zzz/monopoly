@@ -3177,3 +3177,97 @@ body.device-mobile-portrait .item-slots .item-slot {
   text-align: center;
   min-height: 22px;
 }
+
+/* =========================================================
+   v9.8.0 場上雷達面板 ＋ 簡潔戰報時間軸樣式
+   ========================================================= */
+.radar-sec-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--gold-1);
+  margin: 10px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed var(--glass-border);
+}
+.radar-sec-title:first-child { margin-top: 2px; }
+.radar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  margin-bottom: 5px;
+  border-radius: 10px;
+  background: var(--panel-item);
+  border: 1px solid var(--glass-border);
+  font-size: 12px;
+}
+.radar-row-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.radar-row-title {
+  font-weight: 900;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.radar-row-sub {
+  font-size: 11px;
+  color: var(--text-sub);
+  margin-top: 1px;
+}
+.log-filter-bar {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.log-filter-btn {
+  flex: 1;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--panel-item);
+  color: var(--text-sub);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.log-filter-btn.active {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #1c1002;
+  border-color: #fde047;
+}
+.log-compact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 8px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.42);
+  border-left: 2.5px solid rgba(148, 163, 184, 0.45);
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--text-main);
+}
+.log-compact-item.log-hl {
+  border-left-color: #facc15;
+  background: rgba(250, 204, 21, 0.08);
+}
+.log-round-tag {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  flex-shrink: 0;
+  margin-top: 1px;
+}

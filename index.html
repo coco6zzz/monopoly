@@ -9,7 +9,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
   <title>踩到就翻臉 3D：大富翁4 3D立體版</title>
-  <link rel="stylesheet" href="css/style.css?v=v9.7.1" />
+  <link rel="stylesheet" href="css/style.css?v=v9.8.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -25,7 +25,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v9.7.1</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v9.8.0</span></div>
           <h1 class="lobby-title">踩到就翻臉 3D</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -199,16 +199,8 @@
         <div id="hud-frenzy" class="pill-badge frenzy-pill hidden">🔥 終局瘋狂 ×1.5</div>
       </div>
       <div class="hud-top-right">
-        <div class="scale-ctrl-group" title="調整 UI 與字體大小">
-          <button id="btn-scale-down-game" class="btn btn-xs btn-outline">➖</button>
-          <span id="lbl-scale-game" class="scale-lbl">100%</span>
-          <button id="btn-scale-up-game" class="btn btn-xs btn-outline">➕</button>
-        </div>
-        <button id="btn-fullscreen-game" class="btn-icon" title="切換全螢幕">⛶</button>
-        <button id="btn-theme-game" class="btn-icon" title="深淺色切換">🌙</button>
         <div class="audio-menu-wrap">
-          <button id="btn-bgm-toggle" class="btn-icon" title="背景音樂開關">🎵</button>
-          <button id="btn-sound" class="btn-icon" title="音量控制面板">🔊</button>
+          <button id="btn-sound" class="btn-icon" title="音量與音樂控制">🔊</button>
           <div id="audio-mixer-popover" class="audio-mixer-popover glass-panel hidden">
             <div class="mixer-title">🎵 派對混音台</div>
             <div class="mixer-row">
@@ -264,17 +256,14 @@
       <button id="btn-cam-mode" class="cam-mode-btn" title="切換固定視角／自由滑動視角">🔒<span class="cam-mini-lbl">固定</span></button>
       <button id="btn-cam-left" title="逆時針轉 90°">↺</button>
       <button id="btn-cam-right" title="順時針轉 90°">↻</button>
-      <button id="btn-cam-pitch" title="切換俯視／街道視角">🔭</button>
       <button id="btn-cam-follow" title="開關自動跟隨當前操作者鏡頭">🎥<span class="cam-mini-lbl">跟隨</span></button>
-      <button id="btn-cam-active" title="一鍵移至當前操作者視角">👁️<span class="cam-mini-lbl">當前</span></button>
       <button id="btn-cam-me" title="一鍵飛向自己所在位置">📍<span class="cam-mini-lbl">找我</span></button>
       <button id="btn-cam-reset" title="重新定位完整棋盤視角">🎯<span class="cam-mini-lbl">全景</span></button>
     </div>
 
     <!-- 底部操作區 -->
     <div class="hud-bottom">
-      <!-- 目前所在格大路標 + 快訊 -->
-      <div id="tile-signpost" class="signpost clickable">📍 #0 發薪日（起點）</div>
+      <!-- 即時快訊 -->
       <div id="news-ticker" class="news-ticker">歡迎來到踩到就翻臉 3D！長按 3D 土地可檢視詳細資訊。</div>
 
       <!-- 個人視角豪華主控台 -->
@@ -315,7 +304,7 @@
     </div>
   </div>
 
-  <!-- 🗺️ v9.7.1 可收回 3D 棋盤直接選格浮動條 -->
+  <!-- 🗺️ v9.8.0 可收回 3D 棋盤直接選格浮動條 -->
   <div id="tile-pick-bar" class="tile-pick-bar hidden">
     <div class="tpb-text">
       <strong id="tpb-title">🗺️ 請直接點擊棋盤上發光的目標格</strong>
@@ -336,8 +325,8 @@
       </div>
       <div class="drawer-tabs">
         <button class="drawer-tab active" data-tab="players">👥 玩家</button>
+        <button class="drawer-tab" data-tab="field">📡 場上</button>
         <button class="drawer-tab" data-tab="props">🏠 地產</button>
-        <button class="drawer-tab" data-tab="items">🎒 道具</button>
         <button class="drawer-tab" data-tab="trade">🤝 交易</button>
         <button class="drawer-tab" data-tab="logs">📜 戰報</button>
       </div>
@@ -371,14 +360,14 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v9.7.1"></script>
-  <script src="js/data.js?v=v9.7.1"></script>
-  <script src="js/audio.js?v=v9.7.1"></script>
-  <script src="js/board3d.js?v=v9.7.1"></script>
-  <script src="js/network.js?v=v9.7.1"></script>
-  <script src="js/deities.js?v=v9.7.1"></script>
-  <script src="js/items.js?v=v9.7.1"></script>
-  <script src="js/events.js?v=v9.7.1"></script>
-  <script src="js/game.js?v=v9.7.1"></script>
+  <script src="js/config.js?v=v9.8.0"></script>
+  <script src="js/data.js?v=v9.8.0"></script>
+  <script src="js/audio.js?v=v9.8.0"></script>
+  <script src="js/board3d.js?v=v9.8.0"></script>
+  <script src="js/network.js?v=v9.8.0"></script>
+  <script src="js/deities.js?v=v9.8.0"></script>
+  <script src="js/items.js?v=v9.8.0"></script>
+  <script src="js/events.js?v=v9.8.0"></script>
+  <script src="js/game.js?v=v9.8.0"></script>
 </body>
 </html>
