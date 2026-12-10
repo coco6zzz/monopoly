@@ -487,7 +487,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v10.7.1';
+  const APP_VERSION = 'v10.7.2';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -504,6 +504,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v10.7.2',
+      date: '2026-12-10',
+      title: 'v10.7.2 徹底修復「事件／彈窗選擇中後台倒數繼續跑並強制跳下一回合」的計時器衝突 Bug！',
+      items: [
+        '⏱️ 修復回合倒數（turnTimerId）後台偷跑 Bug：當場上有事件、道具決策彈窗、3D 選格條、賭場流程或全場投票進行中時，回合倒數會自動暫停（顯示 ⏸️）；進入擲骰、落地結算或事件執行時立即清除回合倒數，絕不再強制插隊擲骰或直接跳下一回合！',
+        '🔒 新增彈窗會話鎖（modalSessionId）＋ openModal() 自動清除舊倒數：每次切換新彈窗或點擊任意按鈕（包含 close: false 的子選單）皆立即中止舊彈窗計時器，徹底杜絕舊彈窗的逾時回呼在背景偷跑並把新事件強制關閉跳回合！',
+        '🎚️ 優化互動拖拉體驗：於幣圈合約等事件彈窗內拖動槓桿／倉位條或切換方向時，若剩餘時間不足 15 秒將自動延長至 15 秒，避免正在調整數值時突然超時放棄！'
+      ]
+    },
     {
       version: 'v10.7.1',
       date: '2026-12-10',

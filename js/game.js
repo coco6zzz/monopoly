@@ -1882,7 +1882,27 @@ window.Game = (function () {
     enterBoardMode();
   }
 
+  let modalSessionId = 0;
+
+  function clearTurnTimer() {
+    if (turnTimerId) {
+      clearInterval(turnTimerId);
+      turnTimerId = null;
+    }
+    if ($('hud-timer')) $('hud-timer').textContent = '';
+  }
+
+  function clearModalTimer() {
+    if (modalTimerId) {
+      clearInterval(modalTimerId);
+      modalTimerId = null;
+    }
+  }
+
   function openModal(title, htmlBody, buttons = [], closable = true) {
+    // 🔒 v10.7.2 任何新彈窗開啟時一律清除舊彈窗倒數並遞增會話 ID，杜絕舊逾時回呼偷跑！
+    clearModalTimer();
+    modalSessionId++;
     $('modal-title').textContent = title;
     $('modal-body').innerHTML = htmlBody;
     const footer = $('modal-footer');
@@ -1893,6 +1913,7 @@ window.Game = (function () {
       btn.textContent = b.text;
       btn.onclick = () => {
         SFX.click();
+        clearModalTimer();
         if (b.close !== false) closeModal();
         if (b.onClick) b.onClick();
       };
@@ -1902,36 +1923,30 @@ window.Game = (function () {
     $('modal-overlay').classList.remove('hidden');
   }
 
-  function clearModalTimer() {
-    if (modalTimerId) {
-      clearInterval(modalTimerId);
-      modalTimerId = null;
-    }
-  }
-
   // 徹底清除所有計時器與排程（防止遊戲結束或返回大廳後還繼續擲骰！）
   function clearAllGameTimers() {
-    clearInterval(turnTimerId); turnTimerId = null;
+    clearTurnTimer();
     clearTimeout(aiTurnTimerId); aiTurnTimerId = null;
     clearTimeout(endTurnTimerId); endTurnTimerId = null;
     clearTimeout(skipTurnTimerId); skipTurnTimerId = null;
     clearInterval(auctionTimerId); auctionTimerId = null;
     clearModalTimer();
-    if ($('hud-timer')) $('hud-timer').textContent = '';
   }
 
   function closeModal() {
+    modalSessionId++;
     clearModalTimer();
     $('modal-overlay').classList.add('hidden');
   }
 
-  // 帶倒數進度條的決策彈窗（開發者模式可暫停時間動態；2x除錯機器人會自動決策）
+  // 帶倒數進度條的決策彈窗（開發者模式可暫停時間動態；2x除錯機器人會自動決策；具會話鎖防舊計時偷跑）
   function openTimedModal(title, htmlBody, buttons = [], seconds = 25, onTimeout = null) {
     clearModalTimer();
     if (devBotEnabled && buttons.length > 0) {
       openModal(title, htmlBody, buttons, false);
+      const botSess = modalSessionId;
       setTimeout(() => {
-        if ($('modal-overlay').classList.contains('hidden')) return;
+        if (botSess !== modalSessionId || $('modal-overlay').classList.contains('hidden')) return;
         const b0 = buttons[0];
         if (b0 && b0.close !== false) closeModal();
         if (b0 && b0.onClick) b0.onClick();
@@ -1954,9 +1969,28 @@ window.Game = (function () {
         </div>
       </div>`;
     openModal(title, htmlBody + timerHtml, buttons, false);
+    const myModalSess = modalSessionId;
 
     let left = seconds;
+    // 🎚️ 玩家在彈窗內互動（拖拉桿／切換按鈕）時若剩餘不足 15 秒自動延長，避免操作到一半被斷！
+    const extendOnInteract = () => {
+      if (myModalSess === modalSessionId && left < 15) {
+        left = Math.min(seconds, 15);
+        const secEl = $('modal-timer-sec');
+        if (secEl) secEl.textContent = `${left}s`;
+      }
+    };
+    const bodyEl = $('modal-body');
+    if (bodyEl) {
+      bodyEl.addEventListener('input', extendOnInteract);
+      bodyEl.addEventListener('click', extendOnInteract);
+    }
+
     modalTimerId = setInterval(() => {
+      if (myModalSess !== modalSessionId || $('modal-overlay').classList.contains('hidden') || !state || state.finished) {
+        clearModalTimer();
+        return;
+      }
       left--;
       const secEl = $('modal-timer-sec');
       const fillEl = $('modal-timer-fill');
@@ -2967,21 +3001,26 @@ window.Game = (function () {
       aiTurnTimerId = setTimeout(() => { if (state && !state.finished && sId === gameSessionId && devBotEnabled && !isBusy) doRollDice(); }, 320);
       return;
     }
-    // 倒數計時器（受開發者時間動態開關控制）
+    // 倒數計時器（受開發者時間動態開關控制；事件／彈窗／選格／賭場進行中自動暫停，絕不後台偷跑！）
+    clearTurnTimer();
     if (timersEnabled && state.opts.turnTimer > 0 && !p.isAI) {
       turnTimeLeft = state.opts.turnTimer;
-      $('hud-timer').textContent = `${turnTimeLeft}s`;
+      if ($('hud-timer')) $('hud-timer').textContent = `${turnTimeLeft}s`;
       turnTimerId = setInterval(() => {
+        if (!state || state.finished) { clearTurnTimer(); return; }
+        const modalOpen = Boolean($('modal-overlay') && !$('modal-overlay').classList.contains('hidden'));
+        const pickerOpen = Boolean($('tile-pick-bar') && !$('tile-pick-bar').classList.contains('hidden'));
+        if (isBusy || turnEnding || inCasinoFlow || Boolean(state.cryptoVote) || modalOpen || pickerOpen) {
+          if ($('hud-timer')) $('hud-timer').textContent = '⏸️';
+          return;
+        }
         turnTimeLeft--;
-        $('hud-timer').textContent = `${turnTimeLeft}s`;
-        if (!state || state.finished) { clearInterval(turnTimerId); turnTimerId = null; return; }
+        if ($('hud-timer')) $('hud-timer').textContent = `${turnTimeLeft}s`;
         if (turnTimeLeft <= 0) {
-          clearInterval(turnTimerId); turnTimerId = null;
-          if (!isBusy && state && !state.finished) doRollDice();
+          clearTurnTimer();
+          if (!isBusy && !turnEnding && state && !state.finished) doRollDice();
         }
       }, 1000);
-    } else {
-      $('hud-timer').textContent = '';
     }
 
     // AI 自動行動（單機由本機執行，線上模式由房主穩定代打）
@@ -3379,7 +3418,7 @@ window.Game = (function () {
     if (isBusy || !state || state.finished) return;
     if (!canControlCurrentTurn()) return;
     isBusy = true;
-    clearInterval(turnTimerId);
+    clearTurnTimer();
     renderHUD();
     try {
 
@@ -4022,6 +4061,7 @@ window.Game = (function () {
     const casinoTiles = state.tiles.filter(t => t.realm === 'casino').sort((a, b) => (a.casinoIdx || 0) - (b.casinoIdx || 0));
     if (casinoTiles.length === 0) { if (onComplete) onComplete(); return; }
 
+    clearTurnTimer();
     inCasinoFlow = true;
     const mySession = gameSessionId;
     const curD = getPlayerDeity(p.id);
@@ -4492,6 +4532,7 @@ window.Game = (function () {
   }
 
   function resolveLanding(p) {
+    clearTurnTimer();
     if (!state || state.finished || !p) return;
     if (p.bankrupt) { endTurn(); return; }
     const tile = state.tiles[p.pos];
@@ -6038,6 +6079,7 @@ window.Game = (function () {
   }
 
   async function executeEvent(ev, p, done) {
+    clearTurnTimer();
     if (!window.EVENT_ENGINE) { if (done) done(); return; }
     try {
       return await window.EVENT_ENGINE.executeEvent({
@@ -8041,7 +8083,7 @@ window.Game = (function () {
       if (cur.uid && cur.uid !== Network.getUid()) {
         const mem = latestRoomMembers.find(m => m.uid === cur.uid);
         const offlineMs = mem && mem.lastSeen ? (Date.now() - mem.lastSeen) : 0;
-        if (offlineMs >= 10000 && !isBusy && !turnEnding && !aiTurnTimerId && !endTurnTimerId) {
+        if (offlineMs >= 10000 && !isBusy && !turnEnding && !state.cryptoVote && !aiTurnTimerId && !endTurnTimerId) {
           pushBroadcast('📡', `【${cur.name}】斷線超過 10 秒`, '已由房主啟動 AI 自動代打託管本回合！', 'event');
           addLog(`📡 ${cur.name} 斷線超過 10 秒，由房主自動代打託管！`);
           const wasAI = cur.isAI;
