@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06142e"/>
+      <stop offset="55%" stop-color="#0f2952"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="50%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="94" fill="none" stroke="#00f0ff" stroke-width="10" stroke-opacity="0.85"/>
+  <circle cx="256" cy="240" r="148" fill="url(#gold)" stroke="#fffbeb" stroke-width="10"/>
+  <circle cx="256" cy="240" r="122" fill="none" stroke="#92400e" stroke-width="5" stroke-dasharray="14 10"/>
+  <text x="256" y="276" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="136" fill="#1e1b08">翊</text>
+  <rect x="116" y="396" width="280" height="54" rx="27" fill="#021329" stroke="#00f0ff" stroke-width="4"/>
+  <text x="256" y="432" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="30" fill="#67e8f9">翊幣大富翁 3D</text>
+</svg>
