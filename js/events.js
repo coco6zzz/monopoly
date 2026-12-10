@@ -11,7 +11,7 @@ window.EVENT_ENGINE = (function () {
       hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
       openTimedModal, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
       renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
-      setLastPlayedActionId
+      setLastPlayedActionId, destroyPrimeTile
     } = ctx;
     let _doneCalled = false;
     const safeDone = () => {
@@ -208,7 +208,7 @@ window.EVENT_ENGINE = (function () {
         const mainN = state.opts.boardSize || 32;
         p.runningTrashCan = true;
         const trashActId = Date.now() + Math.floor(Math.random() * 1000);
-        setLastPlayedActionId(trashActId);
+        setLastPlayedActionId, destroyPrimeTile(trashActId);
         state.lastAction = {
           id: trashActId,
           type: 'trash_run',
@@ -513,10 +513,15 @@ window.EVENT_ENGINE = (function () {
         Object.entries(state.boardState).forEach(([tidStr, bs]) => {
           const tid = parseInt(tidStr, 10);
           const tObj = state.tiles[tid];
-          if (bs && bs.owner != null && (bs.level || 0) > 0 && tObj && tObj.type === 'prop') {
-            const gKey = tObj.group || 'other';
-            if (!groupMap[gKey]) groupMap[gKey] = [];
-            groupMap[gKey].push({ tid, bs, tObj });
+          if (bs && bs.owner != null && !bs.destroyed && tObj) {
+            if (tObj.type === 'prime_buff') {
+              if (!groupMap['prime']) groupMap['prime'] = [];
+              groupMap['prime'].push({ tid, bs, tObj });
+            } else if ((bs.level || 0) > 0 && tObj.type === 'prop') {
+              const gKey = tObj.group || 'other';
+              if (!groupMap[gKey]) groupMap[gKey] = [];
+              groupMap[gKey].push({ tid, bs, tObj });
+            }
           }
         });
         const activeGroups = Object.entries(groupMap);
@@ -530,9 +535,15 @@ window.EVENT_ENGINE = (function () {
         const nukeGroup = (gKey) => {
           const targets = (groupMap[gKey] || []).sort((a, b) => (b.bs.level || 0) - (a.bs.level || 0)).slice(0, 3);
           const names = [];
-          targets.forEach(({ tid, bs, tObj }) => {
+          const maxHits = gKey === 'prime' ? 2 : 3;
+          targets.slice(0, maxHits).forEach(({ tid, bs, tObj }) => {
             if ((bs.holyShieldTurns || 0) > 0) {
               addLog(`🌟 【${tObj.name}】受聖光保護罩庇護，免疫了小男孩核爆！`);
+              return;
+            }
+            if (tObj.type === 'prime_buff') {
+              if (destroyPrimeTile) destroyPrimeTile(tid, p.name, '☢️', '神話【小男孩】核爆');
+              names.push(`${tObj.name}(永久破壞)`);
               return;
             }
             const o = state.players[bs.owner];

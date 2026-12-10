@@ -472,7 +472,7 @@ window.Game = (function () {
           <select id="dev-prime-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">
             ${state.tiles.filter(t => t.type === 'prime_buff').map(t => `<option value="${t.id}">${t.icon} ${t.name}</option>`).join('')}
           </select>
-          <button class="btn btn-xs btn-primary" id="dev-lease-prime">👑 免費租3回</button>
+          <button class="btn btn-xs btn-primary" id="dev-lease-prime">👑 永久獲得</button>
           <button class="btn btn-xs btn-outline" id="dev-clear-prime">🗑️ 清空租約</button>
         </div>
       </div>
@@ -1106,9 +1106,14 @@ window.Game = (function () {
   function getNetWorth(p) {
     let total = p.cash;
     Object.entries(state.boardState).forEach(([tid, bs]) => {
-      if (bs.owner === p.id) {
+      if (bs.owner === p.id && !bs.destroyed) {
         const tile = state.tiles[tid];
-        if (!tile || tile.type === 'prime_buff') return;
+        if (!tile) return;
+        if (tile.type === 'prime_buff') {
+          const pBase = tile.price || 2000;
+          total += bs.mortgaged ? Math.round(pBase * 0.5) : pBase;
+          return;
+        }
         const base = tile.price || 0;
         const houseVal = (bs.level || 0) * Math.round(base * 0.5);
         total += bs.mortgaged ? Math.round(base * 0.5) : (base + houseVal);
@@ -1292,10 +1297,29 @@ window.Game = (function () {
   function hasPrimeBuff(playerId, buffType) {
     if (!state || !state.boardState) return false;
     return Object.entries(state.boardState).some(([tid, bs]) => {
-      if (!bs || bs.owner !== playerId || (bs.leaseTurns || 0) <= 0) return false;
+      if (!bs || bs.owner !== playerId || bs.mortgaged || bs.destroyed) return false;
       const t = state.tiles[tid];
       return t && t.type === 'prime_buff' && t.buffType === buffType;
     });
+  }
+
+  // 💥 v9.5.0 永久破壞蛋黃區記名房產（本局遊戲中永久失效，無法再抽選或重建！）
+  function destroyPrimeTile(tid, attackerName = '神秘力量', reasonIcon = '💥', reasonTitle = '破壞效果') {
+    const t = state && state.tiles ? state.tiles[tid] : null;
+    const bs = state && state.boardState ? state.boardState[tid] : null;
+    if (!t || t.type !== 'prime_buff' || !bs || bs.destroyed) return false;
+    const oldOwner = bs.owner != null ? state.players[bs.owner] : null;
+    state.boardState[tid] = { owner: null, level: 0, mortgaged: false, destroyed: true };
+    Board3D.updateHouse(tid, 0, '#475569', true);
+    Board3D.refreshTile(tid, '#334155', null, '💀 已永久破壞', 0);
+    Board3D.shakeCamera(0.8, 0.38);
+    SFX.alert();
+    const oName = oldOwner ? oldOwner.name : '原持有者';
+    pushBroadcast(reasonIcon, `💥 蛋黃房【${t.name}】遭永久摧毀！`, `${attackerName} 以${reasonTitle}炸毀 ${oName} 的蛋黃房，本局永久失效！`, 'loss');
+    addLog(`💥 ${attackerName} 以${reasonTitle}摧毀了 ${oName} 的蛋黃房【${t.name}】，該房於本局遊戲中永久失效！`);
+    renderHUD();
+    syncCloud();
+    return true;
   }
 
   function getUpgradeCost(tile, nextLevel) {
@@ -1836,11 +1860,18 @@ window.Game = (function () {
     if (!state) return;
     state.tiles.forEach((t, i) => {
       const bs = state.boardState[i];
-      const ownerObj = bs && bs.owner != null ? state.players[bs.owner] : null;
-      const ownerColor = ownerObj ? ownerObj.color : null;
-      const tileLbl = (t.type === 'prime_buff' && ownerObj && bs && bs.leaseTurns > 0) ? `${ownerObj.name}(租${bs.leaseTurns}回)` : (ownerObj ? (bs && bs.goldenPlot ? `🌟${ownerObj.name}(×3)` : ownerObj.name) : '');
-      Board3D.refreshTile(i, ownerColor, customTileImages[i] || null, tileLbl, bs ? (bs.level || 0) : 0);
-      Board3D.updateHouse(i, (bs && bs.level > 0) ? bs.level : 0, ownerColor);
+      if (t.type === 'prime_buff' && bs && bs.destroyed) {
+        Board3D.refreshTile(i, '#334155', null, '💀 已永久破壞', 0);
+        Board3D.updateHouse(i, 0, '#475569');
+      } else {
+        const ownerObj = bs && bs.owner != null ? state.players[bs.owner] : null;
+        const ownerColor = ownerObj ? ownerObj.color : null;
+        const tileLbl = (t.type === 'prime_buff' && ownerObj)
+          ? `${ownerObj.name}${bs && bs.mortgaged ? '(已抵押)' : '(永久)'}`
+          : (ownerObj ? (bs && bs.goldenPlot ? `🌟${ownerObj.name}(×3)` : ownerObj.name) : '');
+        Board3D.refreshTile(i, ownerColor, customTileImages[i] || null, tileLbl, bs ? (bs.level || 0) : 0);
+        Board3D.updateHouse(i, (bs && bs.level > 0) ? bs.level : 0, ownerColor);
+      }
       Board3D.setDroppedBread(i, Boolean(state.droppedBreads[i]));
       Board3D.setDroppedPoop(i, Boolean(state.droppedPoops && state.droppedPoops[i]));
       Board3D.setBananaPeel(i, Boolean(state.droppedBananas && state.droppedBananas[i]));
@@ -3476,102 +3507,60 @@ window.Game = (function () {
     }
 
     // 3. 👑 黃金蛋黃區 VIP 閘口：-$300 試手氣（65% 機率／賭神護符必中），隨機抽取 1 棟未出租的增益型蛋黃房產詢問是否租用！
+    // 3. 👑 v9.5.0 黃金蛋黃區 VIP 閘口：付費後由系統隨機抽取 1 棟未持有且未破壞的蛋黃增益房【永久獲得直到出局】！
     if (tile && tile.primePortal && !p._justPortaled) {
-      const pp = tile.primePortal;
-      const fee = pp.fee || 300;
       const hasCharm = hasGambleCharm(p);
+      const fee = hasCharm ? 1500 : 2000;
+      const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
 
-      const openPrimeLeaseOffer = (drawnTile) => {
-        const perTurn = drawnTile.rentPerTurn || 350;
-        const cost3 = perTurn * 3;
-        const cost5 = Math.round(perTurn * 5 * 0.9);
-        const doLease = (turns, totalCost) => {
-          if (p.cash < totalCost) { Board3D.showBanner('⚠️ 現金不足！'); endTurn(); return; }
-          p.cash -= totalCost;
-          addToVault(totalCost, true);
-          state.boardState[drawnTile.id] = { owner: p.id, level: 1, leaseTurns: turns, leaseStep: 0, justLeased: true, mortgaged: false };
-          Board3D.updateHouse(drawnTile.id, 1, p.color);
-          Board3D.refreshTile(drawnTile.id, p.color, null, `${p.name}(租${turns}回)`, 1);
-          Board3D.spawnFloatingCash(p.id, -totalCost);
-          SFX.fanfare();
-          pushBroadcast('👑', `${p.name} 租用蛋黃房【${drawnTile.name}】！`, `租期 ${turns} 回合，立即啟用專屬增益！`, 'gain', -totalCost);
-          addLog(`👑 ${p.name} 花費 ${fmt(totalCost)} 租用蛋黃區【${drawnTile.name}】${turns} 回合！`);
-          renderHUD(); syncCloud();
-          endTurn();
-        };
-
-        if (p.isAI || devBotEnabled) {
-          if (p.cash >= cost3 + 1500) doLease(3, cost3);
-          else endTurn();
-          return;
-        }
-
-        const btns = [];
-        if (p.cash >= cost3) btns.push({ text: `👑 租用 3 回合 (${fmt(cost3)})`, cls: 'btn-primary', onClick: () => doLease(3, cost3) });
-        if (p.cash >= cost5) btns.push({ text: `💎 租用 5 回合・9折 (${fmt(cost5)})`, cls: 'btn-gold', onClick: () => doLease(5, cost5) });
-        btns.push({ text: '放棄租用（結束回合）', cls: 'btn-outline', onClick: endTurn });
-
-        openTimedModal(
-          `👑 抽中蛋黃區增益房：${drawnTile.name}`,
-          `<div class="deed-card">
-            <div class="deed-banner" style="background:linear-gradient(135deg,#e11d48,#f59e0b);">
-              <div class="deed-banner-icon">${drawnTile.icon}</div>
-              <div>
-                <div class="deed-banner-title">${drawnTile.name}（Lv.1 增益房）</div>
-                <div class="deed-banner-sub">不可蓋房升級・租期結束後自動歸還可抽選</div>
-              </div>
-            </div>
-            <div class="deed-body">
-              <p class="deed-quote" style="font-style:normal;font-size:14px;">${drawnTile.desc}</p>
-              <div style="font-size:12px;color:var(--text-sub);margin-top:6px;">目前現金：<strong>${fmt(p.cash)}</strong></div>
-            </div>
-          </div>`,
-          btns,
-          25,
-          endTurn
-        );
-      };
-
-      const tryEnterPrime = (useCharm = false) => {
-        if (p.cash < fee) { Board3D.showBanner(`⚠️ 現金不足 ${fmt(fee)}！`); endTurn(); return; }
-        p.cash -= fee;
-        addToVault(fee, true);
-        Board3D.spawnFloatingCash(p.id, -fee);
-        if (useCharm) consumeGambleCharm(p);
-        const gDPrime = getPlayerDeity(p.id);
-        const primeRate = (gDPrime && gDPrime.type === 'gambler') ? 0.95 : 0.65;
-        const ok = useCharm || (Math.random() < primeRate);
-        if (!ok) {
-          SFX.alert();
-          pushBroadcast('😅', `${p.name} 蛋黃區 VIP 抽籤落空！`, '門票 $300 已匯入聚富第，下回再試手氣！', 'loss', -fee);
-          addLog(`😅 ${p.name} 支付 $300 申請蛋黃區 VIP 但未抽中！`);
-          endTurn();
-          return;
-        }
-        const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || state.boardState[t.id].owner == null));
+      const drawPermanentPrime = (useCharm = false) => {
+        const realFee = useCharm ? 1500 : 2000;
+        if (p.cash < realFee) { Board3D.showBanner(`⚠️ 現金不足 ${fmt(realFee)}！`); endTurn(); return; }
         if (availPrimes.length === 0) {
           p.cash += 600;
+          Board3D.spawnFloatingCash(p.id, 600);
           SFX.coin();
-          pushBroadcast('👑', '蛋黃區 10 棟增益房已全數出租！', `${p.name} 獲得 $600 VIP 候補補償金！`, 'gain', 600);
+          pushBroadcast('👑', '蛋黃區 10 棟增益房已全數歸屬或毀損！', `${p.name} 獲得 $600 VIP 候補補償金！`, 'gain', 600);
           endTurn();
           return;
         }
+        if (useCharm) consumeGambleCharm(p);
+        p.cash -= realFee;
+        addToVault(realFee, true);
         const drawn = availPrimes[Math.floor(Math.random() * availPrimes.length)];
+        state.boardState[drawn.id] = { owner: p.id, level: 1, leaseStep: 0, justLeased: true, mortgaged: false, destroyed: false };
+        Board3D.updateHouse(drawn.id, 1, p.color);
+        Board3D.refreshTile(drawn.id, p.color, null, `${p.name}(永久)`, 1);
+        Board3D.spawnFloatingCash(p.id, -realFee);
         SFX.fanfare();
-        openPrimeLeaseOffer(drawn);
+        pushBroadcast('👑', `${p.name} 永久獲得蛋黃房【${drawn.name}】！`, `系統隨機抽出！${drawn.desc}`, 'gain', -realFee);
+        addLog(`👑 ${p.name} 支付 ${fmt(realFee)}，系統隨機抽出蛋黃房【${drawn.name}】永久歸屬！`);
+        renderHUD(); syncCloud();
+        endTurn();
       };
 
+      if (availPrimes.length === 0) {
+        p.cash += 600;
+        Board3D.spawnFloatingCash(p.id, 600);
+        SFX.coin();
+        pushBroadcast('👑', '蛋黃區已無可抽取的增益房！', `${p.name} 獲得 $600 VIP 補償金！`, 'gain', 600);
+        endTurn();
+        return;
+      }
+
       if (p.isAI || devBotEnabled) {
-        if (p.cash >= 2600 && Math.random() < 0.65) { tryEnterPrime(hasCharm); return; }
+        if (p.cash >= fee + 1500 && Math.random() < 0.65) { drawPermanentPrime(hasCharm); return; }
       } else if (p.cash >= fee) {
         const btns = [
-          { text: `👑 付 ${fmt(fee)} 試手氣抽蛋黃增益房 (65%)`, cls: 'btn-gold', onClick: () => tryEnterPrime(false) }
+          { text: `👑 支付 ${fmt(2000)} 隨機抽取 1 棟蛋黃房（永久持有）`, cls: 'btn-gold', onClick: () => drawPermanentPrime(false) }
         ];
-        if (hasCharm) btns.unshift({ text: `🍀 付 ${fmt(fee)}＋賭神護符必中 (100%)`, cls: 'btn-primary', onClick: () => tryEnterPrime(true) });
+        if (hasCharm) {
+          btns.unshift({ text: `🍀 賭神護符優惠 ${fmt(1500)} 隨機抽取蛋黃房（永久）`, cls: 'btn-primary', onClick: () => drawPermanentPrime(true) });
+        }
         btns.push({ text: '放棄（原地結算）', cls: 'btn-outline', onClick: () => { p._justPortaled = true; resolveLanding(p); p._justPortaled = false; } });
         openTimedModal(
           '👑 抵達【黃金蛋黃區】VIP 閘口',
-          `<p style="font-size:14px;">支付 <strong>${fmt(fee)}</strong>（進聚富第），有 <strong>65% 機率</strong> 隨機抽取 1 棟未出租的蛋黃增益房，自由選擇租用 3 或 5 回合獲得專屬強力增益！</p>`,
+          `<p style="font-size:14px;">支付 <strong>${fmt(2000)}</strong>（進聚富第），由系統立即從剩餘 <strong>${availPrimes.length} 棟</strong> 蛋黃增益房中隨機抽取 1 棟<strong>永久歸你所有</strong>（直到破產出局；可抵押變現 $1,000，但若遭破壞將本局永久失效）！</p>`,
           btns,
           25,
           () => { p._justPortaled = true; resolveLanding(p); p._justPortaled = false; }
@@ -3579,6 +3568,7 @@ window.Game = (function () {
         return;
       }
     }
+
     if (tile.type === 'go') {
       const bonus = (state.worldline === 'inflation' || state.isFrenzy) ? 2600 : 1300;
       p.cash += bonus;
@@ -3637,7 +3627,7 @@ window.Game = (function () {
     }
 
     if (tile.type === 'rich_decree') {
-      const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || state.boardState[t.id].owner == null));
+      const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
       const chooseShield = () => {
         p.holyReflectShield = (p.holyReflectShield || 0) + 1;
         SFX.fanfare();
@@ -3650,7 +3640,7 @@ window.Game = (function () {
         const drawn = availPrimes[Math.floor(Math.random() * availPrimes.length)];
         p.cash -= 1500;
         addToVault(1500, false);
-        state.boardState[drawn.id] = { owner: p.id, level: 1, mortgaged: false, leaseTurns: 3, justLeased: true };
+        state.boardState[drawn.id] = { owner: p.id, level: 1, leaseStep: 0, mortgaged: false, destroyed: false, justLeased: true };
         Board3D.refreshTile(drawn.id, p.color, customTileImages[drawn.id] || null, p.name, 1);
         Board3D.updateHouse(drawn.id, 1, p.color);
         Board3D.spawnFloatingCash(p.id, -1500);
@@ -3666,7 +3656,7 @@ window.Game = (function () {
       }
       const btns = [{ text: '🛡️ 穩健聖光：免費領【聖光反饋盾】', cls: 'btn-gold', onClick: chooseShield }];
       if (p.cash >= 1500 && availPrimes.length > 0) {
-        btns.push({ text: '👑 天界直通：付 $1,500 直拿隨機蛋黃增益房 (3回)', cls: 'btn-primary', onClick: choosePrime });
+        btns.push({ text: '👑 天界直通：付 $1,500 永久直拿隨機蛋黃房', cls: 'btn-primary', onClick: choosePrime });
       }
       openTimedModal(
         '⚖️ 天使的聖諭抉擇',
@@ -3805,6 +3795,10 @@ window.Game = (function () {
         Board3D.spawnFloatingCash(p.id, -1200);
         addLog(`🌋 煉獄等價交換！${p.name} 無房改繳 $1,200，換取【☄️ 復仇火球】！`);
       }
+      const oppPrimeTargets = Object.entries(state.boardState)
+        .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && !bs.destroyed && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prime_buff')
+        .map(([tid, bs]) => ({ tid: parseInt(tid, 10), owner: state.players[bs.owner], tile: state.tiles[tid] }))
+        .filter(x => x.owner && !x.owner.bankrupt);
       const oppTargets = state.players.filter(op => op.id !== p.id && !op.bankrupt && Object.entries(state.boardState).some(([tid, bs]) => bs && bs.owner === op.id && (bs.level || 0) > 0 && state.tiles[tid] && state.tiles[tid].type === 'prop' && (bs.holyShieldTurns || 0) <= 0));
       const blastOpp = (op) => {
         if (op) {
@@ -3821,14 +3815,26 @@ window.Game = (function () {
         }
         checkBankruptcy(p, endTurn);
       };
-      if (oppTargets.length === 0) { checkBankruptcy(p, endTurn); return; }
-      if (p.isAI || devBotEnabled) { blastOpp(oppTargets[0]); return; }
+      const blastPrime = (pt) => {
+        destroyPrimeTile(pt.tid, p.name, '☄️', '煉獄復仇火球');
+        checkBankruptcy(p, endTurn);
+      };
+      if (oppTargets.length === 0 && oppPrimeTargets.length === 0) { checkBankruptcy(p, endTurn); return; }
+      if (p.isAI || devBotEnabled) {
+        if (oppPrimeTargets.length > 0) blastPrime(oppPrimeTargets[0]);
+        else blastOpp(oppTargets[0]);
+        return;
+      }
+      const fireBtns = [
+        ...oppPrimeTargets.map(pt => ({ text: `💥 永久炸毀 ${pt.owner.name} 的蛋黃房【${pt.tile.name}】`, cls: 'btn-danger', onClick: () => blastPrime(pt) })),
+        ...oppTargets.map(op => ({ text: `☄️ 炸毀 ${op.name} 的最高級主圈建築`, cls: 'btn-gold', onClick: () => blastOpp(op) }))
+      ];
       openTimedModal(
         '☄️ 煉獄等價交換：指定復仇火球目標',
-        '<p style="font-size:14px;">選擇 1 位對手，炸毀對方最高等級主圈建築 1 級！</p>',
-        oppTargets.map(op => ({ text: `☄️ 炸毀 ${op.name} 的最高級建築`, cls: 'btn-danger', onClick: () => blastOpp(op) })),
+        '<p style="font-size:14px;">選擇炸毀對手的<strong>最高級主圈建築 1 級</strong>，或直接瞄準對手的<strong>👑 蛋黃房使其本局永久失效</strong>！</p>',
+        fireBtns,
         20,
-        () => blastOpp(oppTargets[0])
+        () => (oppPrimeTargets.length > 0 ? blastPrime(oppPrimeTargets[0]) : blastOpp(oppTargets[0]))
       );
       return;
     }
@@ -4063,10 +4069,11 @@ window.Game = (function () {
           endTurn(); return;
         }
         const curDeity = getPlayerDeity(p.id);
+        const hasEmperorDisc = Boolean(curDeity && curDeity.type === 'golden_emperor');
         const hasWealthDisc = Boolean(curDeity && curDeity.type === 'wealth');
         const hasUnluckyTax = Boolean(curDeity && curDeity.type === 'unlucky');
         const hasLubanFree = Boolean(curDeity && curDeity.type === 'luban');
-        const buyPrice = hasWealthDisc ? Math.round(tile.price * 0.8) : (hasUnluckyTax ? Math.round(tile.price * 1.15) : tile.price);
+        const buyPrice = hasEmperorDisc ? Math.round(tile.price * 0.5) : (hasWealthDisc ? Math.round(tile.price * 0.8) : (hasUnluckyTax ? Math.round(tile.price * 1.15) : tile.price));
         if (p.isAI) {
           if (p.cash >= buyPrice + 800) {
             buyTile(p, tile.id, buyPrice);
@@ -4093,7 +4100,7 @@ window.Game = (function () {
           buildDeedCardHtml(tile, buyExtra),
           [
             {
-              text: p.cash >= buyPrice ? `💰 買下來 (${fmt(buyPrice)}${hasWealthDisc ? '・財神8折' : ''})` : '現金不足',
+              text: p.cash >= buyPrice ? `💰 買下來 (${fmt(buyPrice)}${hasEmperorDisc ? '・天帝5折' : (hasWealthDisc ? '・財神8折' : '')})` : '現金不足',
               cls: 'btn-gold',
               onClick: () => {
                 if (p.cash >= buyPrice) {
@@ -4282,6 +4289,12 @@ window.Game = (function () {
           Board3D.shakeCamera(0.6, 0.25);
           pushBroadcast('⚡', `戰神雷公落雷！${tile.name} 被劈降 1 級！`, `${p.name} 過路費減半並震毀對方 1 級建築！`, 'event');
           addLog(`⚡ 戰神雷公發威！${p.name} 過路費減半，並落雷劈掉 ${owner.name} 的 ${tile.name} 1 級建築！`);
+        } else if (Math.random() < 0.30) {
+          const oppPrimes = Object.entries(state.boardState).filter(([tid, b]) => b && b.owner === owner.id && !b.destroyed && !(b.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prime_buff');
+          if (oppPrimes.length > 0) {
+            const [pTid] = oppPrimes[Math.floor(Math.random() * oppPrimes.length)];
+            destroyPrimeTile(parseInt(pTid, 10), p.name, '⚡', '戰神雷公天雷連鎖');
+          }
         }
       }
 
@@ -4718,15 +4731,16 @@ window.Game = (function () {
     if (p.isAI) {
       Object.entries(state.boardState).forEach(([tid, bs]) => {
         if (p.cash >= 0) return;
-        if (state.tiles[tid] && state.tiles[tid].type === 'prime_buff') return;
-        if (bs.owner === p.id && bs.level > 0) {
-          p.cash += Math.round(state.tiles[tid].price * 0.25 * bs.level);
+        const tObj = state.tiles[tid];
+        if (!tObj || bs.destroyed) return;
+        if (tObj.type !== 'prime_buff' && bs.owner === p.id && bs.level > 0) {
+          p.cash += Math.round((tObj.price || 0) * 0.25 * bs.level);
           bs.level = 0;
           Board3D.updateHouse(tid, 0, p.color, true);
         }
         if (p.cash < 0 && bs.owner === p.id && !bs.mortgaged) {
           bs.mortgaged = true;
-          p.cash += Math.round(state.tiles[tid].price * 0.5);
+          p.cash += Math.round((tObj.price || 2000) * 0.5);
         }
       });
       if (p.cash < 0) declareBankrupt(p);
@@ -4742,7 +4756,7 @@ window.Game = (function () {
         return;
       }
       const myProps = Object.entries(state.boardState)
-        .filter(([tid, bs]) => bs.owner === p.id && (!bs.mortgaged || bs.level > 0) && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff');
+        .filter(([tid, bs]) => bs.owner === p.id && !bs.destroyed && state.tiles[tid] && ((state.tiles[tid].type === 'prime_buff' && !bs.mortgaged) || (state.tiles[tid].type !== 'prime_buff' && (!bs.mortgaged || bs.level > 0))));
 
       let html = `<p style="color:#d94646;font-weight:800;">你目前負債 ${fmt(p.cash)}！請拆房或抵押地產湊足現金，否則將宣告破產。</p>`;
       if (myProps.length === 0) {
@@ -4755,7 +4769,7 @@ window.Game = (function () {
           return `<div class="list-card list-card-row">
             <span>${t.name} (Lv.${bs.level})</span>
             <div class="inline-row">
-              ${bs.level > 0 ? `<button class="btn btn-xs btn-outline" data-act="demolish" data-tid="${tid}">拆1級 +${fmt(sellH)}</button>` : ''}
+              ${(t.type !== 'prime_buff' && bs.level > 0) ? `<button class="btn btn-xs btn-outline" data-act="demolish" data-tid="${tid}">拆1級 +${fmt(sellH)}</button>` : ''}
               ${!bs.mortgaged ? `<button class="btn btn-xs btn-danger" data-act="mortgage" data-tid="${tid}">抵押 +${fmt(mort)}</button>` : ''}
             </div>
           </div>`;
@@ -4881,7 +4895,7 @@ window.Game = (function () {
       hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
       openTimedModal, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
       renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
-      setLastPlayedActionId: (id) => { lastPlayedActionId = id; }
+      setLastPlayedActionId: (id) => { lastPlayedActionId = id; }, destroyPrimeTile
     }, ev, p, done);
   }
 
@@ -4891,7 +4905,7 @@ window.Game = (function () {
     window.ITEM_ENGINE.useItemFlow({
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile
     }, p, slotIdx);
   }
 
@@ -5054,8 +5068,7 @@ window.Game = (function () {
       const tid = parseInt(tidStr, 10);
       const t = state.tiles[tid];
       if ((bs.holyShieldTurns || 0) > 0) bs.holyShieldTurns--;
-      if (t && t.type === 'prime_buff' && (bs.leaseTurns || 0) > 0) {
-        // 剛租用的當回合結束不扣租期，確保享有完整 3/5 回合！
+      if (t && t.type === 'prime_buff' && !bs.mortgaged && !bs.destroyed) {
         if (bs.justLeased) {
           bs.justLeased = false;
           return;
@@ -5075,16 +5088,6 @@ window.Game = (function () {
             const genIt = giveRandomItem(p);
             addLog(`🎁 ${p.name} 的【${t.name}】研發出道具【${genIt ? genIt.name : '神秘道具'}】！`);
           }
-        }
-        bs.leaseTurns--;
-        if (bs.leaseTurns <= 0) {
-          delete state.boardState[tid];
-          Board3D.updateHouse(tid, 0, null);
-          Board3D.refreshTile(tid, null, null, '', 0);
-          pushBroadcast('📢', `${p.name} 的【${t.name}】租約到期！`, '增益結束，該棟蛋黃房已重新開放抽選！', 'info');
-          addLog(`📢 ${p.name} 租用的蛋黃區【${t.name}】到期，已歸還抽選池！`);
-        } else {
-          Board3D.refreshTile(tid, p.color, null, `${p.name}(租${bs.leaseTurns}回)`, 1);
         }
       }
     });
@@ -5216,6 +5219,36 @@ window.Game = (function () {
             addLog(`🎁 第 ${state.round} 回合全服公共事件【物資大放送】：全體獲得 1 道具（滿包折現 $600）！`);
           }
         }
+      }
+      // 🏯👑 v9.5.1 第 5 大回合專屬【聚富第神・全員隨機分發 1 棟蛋黃區房產（確實記名永久歸屬）】
+      if (state.round === 5 && !state.r5PrimeDistributed) {
+        state.r5PrimeDistributed = true;
+        const aliveR5 = state.players.filter(x => !x.bankrupt);
+        const availPool = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
+        // Fisher-Yates 洗牌確保完全隨機不重複
+        for (let i = availPool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [availPool[i], availPool[j]] = [availPool[j], availPool[i]];
+        }
+        const summaryParts = [];
+        aliveR5.forEach(pl => {
+          const chosen = availPool.pop();
+          if (chosen) {
+            state.boardState[chosen.id] = { owner: pl.id, level: 1, leaseStep: 0, justLeased: true, mortgaged: false, destroyed: false };
+            Board3D.updateHouse(chosen.id, 1, pl.color);
+            Board3D.refreshTile(chosen.id, pl.color, null, `${pl.name}(永久)`, 1);
+            summaryParts.push(`${pl.name}→${chosen.icon}${chosen.name}`);
+            addLog(`🏯 聚富第神賜福！${pl.name} 獲贈並記名蛋黃房【${chosen.name}】（永久持有）！`);
+          } else {
+            pl.cash += 2000;
+            Board3D.spawnFloatingCash(pl.id, 2000);
+            summaryParts.push(`${pl.name}→+$2,000`);
+            addLog(`🏯 聚富第神賜福！蛋黃房已全數分配，${pl.name} 改領 +$2,000 黃金紅利！`);
+          }
+        });
+        SFX.fanfare();
+        pushBroadcast('🏯', '第 5 回合【聚富第神】降臨賜福！', `全場每人隨機獲贈 1 棟記名蛋黃房：${summaryParts.join('｜')}`, 'gain');
+        syncCloud();
       }
       // 🏛️ v9.1.0 每 5 大回合【富人分配】：首富超額盈餘稅（10%，上限 $3,000）→ 50% 進聚富第、50% 分給最窮 2 人！
       if (state.round > 0 && state.round % 5 === 0) {
@@ -5653,7 +5686,7 @@ window.Game = (function () {
           if (isMine && canBankAct) {
             if (bs.mortgaged) {
               bankBtn = `<button class="btn btn-xs btn-gold" data-redeem-tid="${tid}">💎 贖回 (${fmt(redeemCost)})</button>`;
-            } else if (curLv === 0) {
+            } else if (curLv === 0 || t.type === 'prime_buff') {
               bankBtn = `<button class="btn btn-xs btn-outline" data-mort-tid="${tid}">🏦 抵押 (+${fmt(mortVal)})</button>`;
             }
           }
@@ -5730,13 +5763,14 @@ window.Game = (function () {
           const tid = parseInt(btn.dataset.mortTid, 10);
           const bs = state.boardState[tid];
           const t = state.tiles[tid];
-          if (!bs || bs.owner !== me.id || bs.mortgaged || (bs.level || 0) > 0) return;
+          if (!bs || bs.owner !== me.id || bs.mortgaged || bs.destroyed || (t.type !== 'prime_buff' && (bs.level || 0) > 0)) return;
           const val = Math.round((t.price || 0) * 0.5);
           bs.mortgaged = true;
           me.cash += val;
           SFX.coin();
           Board3D.spawnFloatingCash(me.id, val);
           pushBroadcast('🏦', `${me.name} 向銀行抵押【${t.name}】`, '換取 50% 救命現金（抵押期間不可收租）', 'gain', val);
+          if (t.type === 'prime_buff') Board3D.refreshTile(tid, me.color, null, `${me.name}(已抵押)`, 1);
           addLog(`🏦 ${me.name} 抵押 ${t.name} 獲得 ${fmt(val)}！`);
           renderHUD(); renderDrawer(); syncCloud();
         };
@@ -6114,7 +6148,7 @@ window.Game = (function () {
                 <span class="enc-card-badge">蛋黃增益房 #${idx + 1}</span><span class="enc-prob-badge">滿池抽中 10.0%</span>
               </div>
             </div>
-            <div class="enc-card-body">${pt.desc}<br><small style="color:var(--gold-1);font-weight:800;">租期方案：3回合 ${fmt(c3)} ／ 5回合(9折) ${fmt(c5)}（Lv.1上限・到期歸還）</small></div>
+            <div class="enc-card-body">${pt.desc}<br><small style="color:var(--gold-1);font-weight:800;">永久持有（估值 $2,000・可抵押 +$1,000／贖回 $1,200・遭破壞則本局永久失效）</small></div>
           </div>`;
       }).join('');
 
@@ -6147,7 +6181,8 @@ window.Game = (function () {
 
       const sysHtml = `
         <div class="enc-summary-bar" style="grid-column:1/-1;flex-direction:column;gap:5px;">
-          <div>👑 <strong>黃金蛋黃區 VIP 閘口</strong>：主圈 4 處閘口落點付 $300，<strong>65%</strong> 抽中 1 棟未出租增益房（🍀賭神護符 <strong>100%</strong> 必中）；棋子停在原位不進內圈！</div>
+          <div>🏯 <strong>第 5 回合【聚富第神】賜福</strong>：進入第 5 大回合時，聚富第神為全場每位存活玩家隨機分發 <strong>1 棟記名蛋黃房</strong>（永久持有；若無空房改發 $2,000）！</div>
+          <div>👑 <strong>黃金蛋黃區 VIP 閘口（永久持有＋可抵押）</strong>：主圈 4 處閘口付 <strong>$2,000</strong>（🍀賭神護符 <strong>$1,500</strong>），系統直接隨機抽出 1 棟蛋黃房<strong>永久歸屬直到出局</strong>（可抵押 +$1,000、贖回 $1,200，抵押期間增益暫停；若遭破壞則本局永久失效）！</div>
           <div>🎡 <strong>聚富第黃金轉盤機率</strong>：👑60% (<strong>10%</strong>) ｜ 💎50% (<strong>15%</strong>) ｜ 💰40% (<strong>25%</strong>) ｜ 🪙30% (<strong>30%</strong>) ｜ 🧧20% (<strong>20%</strong>)（領完低於 $1,000 自動補底；🍀賭神護符鎖定 60%）</div>
           <div>🎲 <strong>高點數／豹子・行動後鴻運轉盤</strong>：雙骰≥10點／三骰≥14點／豹子於行動結束觸發：🎁雙道具 (<strong>10%</strong>) ｜ 🎒1道具 (<strong>40%</strong>) ｜ 💰$800 (<strong>25%</strong>) ｜ 🏯金庫雙贏+$400 (<strong>15%</strong>) ｜ 🍃$200 (<strong>10%</strong>)</div>
           <div>👼😈 <strong>天堂／地獄必進門（各 5 格・均等 20.0%）</strong>：落點 <strong>100%</strong> 必進隨機觸發外島 1 格並獲得<strong>永久領域稱號被動</strong>——👼聖光眷顧者（扣稅 8 折）／😈煉獄不死鳥（交保半價 $250）／⚖️神魔雙域行者（發薪日 +$500）！</div>

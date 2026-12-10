@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile
     } = ctx;
 
     const itemId = p.items[slotIdx];
@@ -151,8 +151,12 @@ window.ITEM_ENGINE = (function () {
                   addLog(`📱 ${p.name} 用 iPhone6 從 ${t.name} 搶走 $1,000！`);
                 }
               } else if (it.id === 'haircut') {
+                const ownedPrimes = Object.entries(state.boardState).filter(([tid, bs]) => bs && bs.owner === t.id && !bs.destroyed && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prime_buff');
                 const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
-                if (owned.length > 0) {
+                if (ownedPrimes.length > 0 && (owned.length === 0 || Math.random() < 0.35)) {
+                  const [pTid] = ownedPrimes[Math.floor(Math.random() * ownedPrimes.length)];
+                  if (destroyPrimeTile) destroyPrimeTile(parseInt(pTid, 10), p.name, '✂️', '國王理髮卷');
+                } else if (owned.length > 0) {
                   const [tid, bs] = owned[0];
                   bs.level--;
                   Board3D.updateHouse(tid, bs.level, t.color, true);
@@ -178,8 +182,14 @@ window.ITEM_ENGINE = (function () {
                 if (t.chaliShieldTurns > 0) {
                   pushBroadcast('🛡️', `${t.name} 的茶哩王盾牌擋下了喆威鐵拳！`, '', 'gain');
                 } else {
+                  const ownedPrimes = Object.entries(state.boardState).filter(([tid, bs]) => bs && bs.owner === t.id && !bs.destroyed && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prime_buff');
                   const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
-                  if (owned.length > 0) {
+                  if (ownedPrimes.length > 0 && (owned.length === 0 || Math.random() < 0.35)) {
+                    const [pTid] = ownedPrimes[Math.floor(Math.random() * ownedPrimes.length)];
+                    t.cash -= 1200; addToVault(1200, true);
+                    Board3D.spawnFloatingCash(t.id, -1200);
+                    if (destroyPrimeTile) destroyPrimeTile(parseInt(pTid, 10), p.name, '👊', '喆威鐵拳（另罰 $1,200）');
+                  } else if (owned.length > 0) {
                     const [tid, bs] = owned[0];
                     bs.level--;
                     t.cash -= 1200; addToVault(1200, true);

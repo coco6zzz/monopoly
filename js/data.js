@@ -484,8 +484,37 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 16, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v9.4.1';
+  const APP_VERSION = 'v9.5.1';
   const CHANGELOG = [
+    {
+      version: 'v9.5.1',
+      date: '2026-12-10',
+      title: 'v9.5.1 第 5 回合【聚富第神・全員蛋黃房分發】＋ 修復蛋黃房抵押與多人 3D 同步重繪 Bug',
+      items: [
+        '🏯👑 新增第 5 大回合專屬事件【聚富第神降臨・全員蛋黃房分發】：遊戲進入第 5 回合時，聚富第神將為全場每位存活玩家隨機分發 1 棟未持有且未破壞的蛋黃區房產，確實記名永久歸屬並同步更新 3D 建築與雲端狀態（若蛋黃房不足則補發 $2,000 紅利）！',
+        '🏦 修復地產面板【蛋黃房抵押】點擊失效 Bug：移除蛋黃房在銀行抵押按鈕上的舊版 Lv.0 限制，現在平時也能在地產面板直接抵押（+$1,000）與贖回（$1,200），並即時刷新 3D 記名貼圖為「(已抵押)／(永久)」！',
+        '🔄 修復多人連線同步／重繪棋盤（rebuildAll3DState）蛋黃房狀態跑掉問題：完整保留 💀 已永久破壞 灰暗貼圖與 (永久)／(已抵押) 記名標籤，並確認全部 25 項 Firebase 連線介面 0 缺漏！'
+      ]
+    },
+    {
+      version: 'v9.5.0',
+      date: '2026-12-10',
+      title: 'v9.5 蛋黃區永久持有制 ＋ 可抵押變現 ＋ 蛋黃房可遭破壞並本局永久失效！',
+      items: [
+        '👑 蛋黃區全面改制為【永久持有直到出局】：抵達主圈 4 處 VIP 閘口時，支付 $2,000（持有🍀賭神護符特價 $1,500）直接由系統隨機抽取 1 棟未持有且未破壞的蛋黃增益房【永久歸屬】，不再有 3/5 回合租期倒數！',
+        '🏦 蛋黃房正式納入【可抵押資產】（估值 $2,000）：資金周轉危機或地產面板皆可直接抵押變現 +$1,000（贖回 $1,200）；抵押期間該蛋黃增益暫停生效，破產出局時未破壞之蛋黃房將歸還可抽選池！',
+        '💥 新增【蛋黃房永久破壞機制】：破壞建築類道具／神明／事件（✂️國王理髮卷、👊喆威鐵拳、⚡戰神雷公落雷、🌋煉獄等價交換復仇火球、☢️神話小男孩）現在有機率或可直接指定破壞對手的記名蛋黃房——一旦遭破壞，該蛋黃房於本局遊戲中【永久失效】，不可再抽選或重建！'
+      ]
+    },
+    {
+      version: 'v9.4.2',
+      date: '2026-12-10',
+      title: 'v9.4.2 緊急修復踩空地買地報錯（hasEmperorDisc 未宣告）並補齊黃金天帝 5 折買地實裝',
+      items: [
+        '🚨 靠戰報除錯紀錄一秒抓出元兇並徹底修復：補回空地收購流程中遺漏的 hasEmperorDisc 宣告，徹底解決真人玩家踩到空地時觸發 Can\'t find variable: hasEmperorDisc 的例外問題！',
+        '☀️ 同步補齊【黃金天帝】買空地實際 5 折計價與按鈕提示（・天帝5折），與圖鑑及優惠橫幅 100% 一致！'
+      ]
+    },
     {
       version: 'v9.4.1',
       date: '2026-12-10',
@@ -1558,16 +1587,16 @@ window.GAME_DATA = (function () {
     const primeStartId = N + 10;
     const innerR = Math.max(8.8, Math.min(12.2, Number((radius * 0.43).toFixed(2))));
     const primeDefs = [
-      { type: 'prime_buff', buffType: 'rent_up',    rentPerTurn: 400, name: '💎 信義帝寶旗艦棟', price: 0, icon: '💎', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，你所有地產的過路費收入 +25%！' },
-      { type: 'prime_buff', buffType: 'dividend',   rentPerTurn: 350, name: '👑 萬界黃金交易所', price: 0, icon: '👑', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每回合結束固定領取 +$650 穩定股息！' },
-      { type: 'prime_buff', buffType: 'build_disc', rentPerTurn: 350, name: '🏯 蛋黃區・紫禁別院', price: 0, icon: '🏯', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，你蓋房升級費用直接打 75 折！' },
-      { type: 'prime_buff', buffType: 'gamble_luck',rentPerTurn: 350, name: '🎰 皇家水晶凱旋門', price: 0, icon: '🎰', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每回合領 +$300 且賭博事件獲勝額外 +$500！' },
-      { type: 'prime_buff', buffType: 'extra_step', rentPerTurn: 350, name: '🚀 星際總部雙子塔', price: 0, icon: '🚀', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每次擲骰移動額外推進 +2 步！' },
-      { type: 'prime_buff', buffType: 'rent_down',  rentPerTurn: 400, name: '🥂 雲端米其林三星塔', price: 0, icon: '🥂', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，踩到對手地產時過路費減免 25%！' },
-      { type: 'prime_buff', buffType: 'salary_up',  rentPerTurn: 400, name: '🏦 中央黃金儲備庫', price: 0, icon: '🏦', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，經過或踩到發薪日額外加領 +$1,500！' },
-      { type: 'prime_buff', buffType: 'all_boost',  rentPerTurn: 450, name: '🌟 萬界帝國核心王座', price: 0, icon: '🌟', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，收租 +15% 且付租 -15% 雙向加持！' },
-      { type: 'prime_buff', buffType: 'item_gen',   rentPerTurn: 400, name: '🎁 皇家道具研發中心', price: 0, icon: '🎁', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，每 2 回合自動獲贈 1 個隨機策略道具！' },
-      { type: 'prime_buff', buffType: 'tax_free',   rentPerTurn: 350, name: '🛡️ 聖光財富保險庫', price: 0, icon: '🛡️', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】租用期間，免繳所有稅金格且每回合領 +$350 利息！' }
+      { type: 'prime_buff', buffType: 'rent_up',    rentPerTurn: 400, name: '💎 信義帝寶旗艦棟', price: 2000, icon: '💎', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），你所有地產的過路費收入 +25%！' },
+      { type: 'prime_buff', buffType: 'dividend',   rentPerTurn: 350, name: '👑 萬界黃金交易所', price: 2000, icon: '👑', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），每回合結束固定領取 +$650 穩定股息！' },
+      { type: 'prime_buff', buffType: 'build_disc', rentPerTurn: 350, name: '🏯 蛋黃區・紫禁別院', price: 2000, icon: '🏯', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），你蓋房升級費用直接打 75 折！' },
+      { type: 'prime_buff', buffType: 'gamble_luck',rentPerTurn: 350, name: '🎰 皇家水晶凱旋門', price: 2000, icon: '🎰', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），每回合領 +$300 且賭博事件獲勝額外 +$500！' },
+      { type: 'prime_buff', buffType: 'extra_step', rentPerTurn: 350, name: '🚀 星際總部雙子塔', price: 2000, icon: '🚀', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），每次擲骰移動額外推進 +2 步！' },
+      { type: 'prime_buff', buffType: 'rent_down',  rentPerTurn: 400, name: '🥂 雲端米其林三星塔', price: 2000, icon: '🥂', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），踩到對手地產時過路費減免 25%！' },
+      { type: 'prime_buff', buffType: 'salary_up',  rentPerTurn: 400, name: '🏦 中央黃金儲備庫', price: 2000, icon: '🏦', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），經過或踩到發薪日額外加領 +$1,500！' },
+      { type: 'prime_buff', buffType: 'all_boost',  rentPerTurn: 450, name: '🌟 萬界帝國核心王座', price: 2000, icon: '🌟', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），收租 +15% 且付租 -15% 雙向加持！' },
+      { type: 'prime_buff', buffType: 'item_gen',   rentPerTurn: 400, name: '🎁 皇家道具研發中心', price: 2000, icon: '🎁', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），每 2 回合自動獲贈 1 個隨機策略道具！' },
+      { type: 'prime_buff', buffType: 'tax_free',   rentPerTurn: 350, name: '🛡️ 聖光財富保險庫', price: 2000, icon: '🛡️', tier: 'prime', desc: '【👑蛋黃增益房・Lv.1】永久持有期間（抵押暫停・遭破壞則本局永久失效），免繳所有稅金格且每回合領 +$350 利息！' }
     ];
 
     // 4 處主圈「👑 黃金蛋黃區」紅金快線閘口（四方位均勻分布，避開起點與天使/惡魔門）
