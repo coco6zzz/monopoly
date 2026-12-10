@@ -5,7 +5,7 @@
 window.DEITY_ENGINE = (function () {
   function getPlayerDeity(state, playerId) {
     if (!state || !Array.isArray(state.deities)) return null;
-    return state.deities.find(d => d.ownerId === playerId && d.turns > 0) || null;
+    return state.deities.find(d => d.ownerId === playerId && (d.permanent || d.turns > 0)) || null;
   }
 
   function isBadDeity(type) {
@@ -19,7 +19,7 @@ window.DEITY_ENGINE = (function () {
   }
 
   function pickSafeDeityTile(state, tilesList, existingDeities = [], playersList = []) {
-    const mainTiles = tilesList.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino');
+    const mainTiles = tilesList.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple');
     const mainN = mainTiles.length || 32;
     const occupiedDeityIds = existingDeities.filter(d => d && d.ownerId == null && d.tileId != null).map(d => d.tileId);
     const playerPosSet = new Set((playersList || []).filter(pl => !pl.bankrupt).map(pl => pl.pos));
@@ -28,7 +28,7 @@ window.DEITY_ENGINE = (function () {
     const isSafe = (t, minDist) => {
       if (!t || t.id === 0) return false;
       if (forbiddenTypes.has(t.type)) return false;
-      if (t.realmPortal || t.primePortal || t.casinoPortal) return false;
+      if (t.realmPortal || t.primePortal || t.casinoPortal || t.templePortal) return false;
       if (playerPosSet.has(t.id)) return false;
       if (state && ((state.landmines && state.landmines[t.id]) || (state.roadblocks && state.roadblocks[t.id]))) return false;
       for (const oid of occupiedDeityIds) {

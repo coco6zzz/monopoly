@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth
     } = ctx;
 
     const itemId = p.items[slotIdx];
@@ -56,11 +56,11 @@ window.ITEM_ENGINE = (function () {
               openModal('📜 國王議程：請立法 3 回合', '<p>選擇一項全場強制生效的法案：</p>', [
                 { text: '🏗️ 全場蓋房半價', cls: 'btn-gold', onClick: () => { consume(); state.kingLaw = 'half_build'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場蓋房半價！`, '持續 3 回合', 'event'); addLog('📜 國王立法：全場蓋房半價 3 回合！'); } },
                 { text: '💸 全場過路費翻倍', cls: 'btn-danger', onClick: () => { consume(); state.kingLaw = 'double_rent'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場過路費翻倍！`, '持續 3 回合', 'event'); addLog('📜 國王立法：全場過路費翻倍 3 回合！'); } },
-                { text: '💰 全場發薪日翻倍', cls: 'btn-primary', onClick: () => { consume(); state.kingLaw = 'double_salary'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場發薪日翻倍！`, '持續 3 回合，過起點最高領 $12,000！', 'gain'); addLog('📜 國王立法：全場發薪日翻倍 3 回合！'); } }
+                { text: '💰 全場發薪日翻倍', cls: 'btn-primary', onClick: () => { consume(); state.kingLaw = 'double_salary'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場發薪日翻倍！`, '持續 3 回合，過起點最高領 12,000 翊幣！', 'gain'); addLog('📜 國王立法：全場發薪日翻倍 3 回合！'); } }
               ], true);
             }
             else if (it.id === 'roadblock' || it.id === 'landmine') {
-              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'casino' && t.realm !== 'temple').length || (state.opts.boardSize || 32);
               const dir = state.worldline === 'reverse' ? -1 : 1;
               const validIds = [];
               for (let s = 1; s <= 8; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -87,7 +87,7 @@ window.ITEM_ENGINE = (function () {
               });
             }
             else if (it.id === 'scooter') {
-              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'casino' && t.realm !== 'temple').length || (state.opts.boardSize || 32);
               const dir = state.worldline === 'reverse' ? -1 : 1;
               const validIds = [];
               for (let s = 1; s <= 12; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -107,9 +107,9 @@ window.ITEM_ENGINE = (function () {
             else if (it.id === 'pigeon') {
               openModal('🕊️ 蛋黃鴿：選擇使用方式', '<p>選自己原地躺平，或「隨機」放一位其他玩家鴿子（不可指定針對）！</p>', [
                 {
-                  text: '🛏️ 對自己（領 +$1,000 躺平結束回合）',
+                  text: '🛏️ 對自己（領 +1,000 翊幣 躺平結束回合）',
                   cls: 'btn-primary',
-                  onClick: () => { consume(null); p.cash += 1000; Board3D.spawnFloatingCash(p.id, 1000); pushBroadcast('🕊️', `${p.name} 原地躺平領津貼！`, '安穩領取 +$1,000 結束本回合！', 'gain', 1000); addLog(`🕊️ ${p.name} 原地躺平領取 $1,000 結束本回合。`); endTurn(); }
+                  onClick: () => { consume(null); p.cash += 1000; Board3D.spawnFloatingCash(p.id, 1000); pushBroadcast('🕊️', `${p.name} 原地躺平領津貼！`, '安穩領取 +1,000 翊幣 結束本回合！', 'gain', 1000); addLog(`🕊️ ${p.name} 原地躺平領取 1,000 翊幣 結束本回合。`); endTurn(); }
                 },
                 {
                   text: '🎲 隨機放 1 位對手鴿子！',
@@ -155,8 +155,8 @@ window.ITEM_ENGINE = (function () {
                   t.cash -= 1000; p.cash += 1000;
                   Board3D.spawnFloatingCash(t.id, -1000); Board3D.spawnFloatingCash(p.id, 1000);
                   SFX.coin();
-                  pushBroadcast('📱', `${p.name} 的 iPhone6 命中 ${t.name}！`, '對方沒道具可偷，直接搶走 $1,000 現金！', 'gain', 1000);
-                  addLog(`📱 ${p.name} 用 iPhone6 從 ${t.name} 搶走 $1,000！`);
+                  pushBroadcast('📱', `${p.name} 的 iPhone6 命中 ${t.name}！`, '對方沒道具可偷，直接搶走 1,000 翊幣 翊幣！', 'gain', 1000);
+                  addLog(`📱 ${p.name} 用 iPhone6 從 ${t.name} 搶走 1,000 翊幣！`);
                 }
               } else if (it.id === 'haircut') {
                 const ownedPrimes = Object.entries(state.boardState).filter(([tid, bs]) => bs && bs.owner === t.id && !bs.destroyed && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prime_buff');
@@ -174,8 +174,8 @@ window.ITEM_ENGINE = (function () {
                 } else {
                   const cut = Math.round(Math.max(0, t.cash) * 0.15);
                   t.cash -= cut; addToVault(cut, true);
-                  pushBroadcast('✂️', `國王理髮卷隨機命中 ${t.name}！`, `沒房子可剪，剪掉 15% 現金！`, 'loss', -cut);
-                  addLog(`✂️ ${t.name} 沒房子，被剪掉 15% 現金 (${fmt(cut)}) 進聚富第！`);
+                  pushBroadcast('✂️', `國王理髮卷隨機命中 ${t.name}！`, `沒房子可剪，剪掉 15% 翊幣！`, 'loss', -cut);
+                  addLog(`✂️ ${t.name} 沒房子，被剪掉 15% 翊幣 (${fmt(cut)}) 進聚富第！`);
                 }
               } else if (it.id === 'exam') {
                 t.pendingExam = true;
@@ -183,7 +183,7 @@ window.ITEM_ENGINE = (function () {
                 addLog(`📝 ${p.name} 隨機丟給 ${t.name} 一張爆氣英文考卷！`);
               } else if (it.id === 'bread') {
                 t.oneDieTurns = 1; t.banItemTurns = 1; p.cash += 500; Board3D.spawnFloatingCash(p.id, 500);
-                Board3D.showBanner(`🍞 ${t.name} 被硬塞扁麵包！${p.name} 順手拿 $500 賠償！`);
+                Board3D.showBanner(`🍞 ${t.name} 被硬塞扁麵包！${p.name} 順手拿 500 翊幣 賠償！`);
                 pushBroadcast('🍞', `被捶爆的麵包隨機塞進 ${t.name} 嘴裡！`, '對方下回合限單骰＋禁道具！', 'event');
                 addLog(`🍞 ${p.name} 隨機把扁麵包硬塞進 ${t.name} 嘴裡！`);
               } else if (it.id === 'zhewei_fist') {
@@ -196,30 +196,33 @@ window.ITEM_ENGINE = (function () {
                     const [pTid] = ownedPrimes[Math.floor(Math.random() * ownedPrimes.length)];
                     t.cash -= 1200; addToVault(1200, true);
                     Board3D.spawnFloatingCash(t.id, -1200);
-                    if (destroyPrimeTile) destroyPrimeTile(parseInt(pTid, 10), p.name, '👊', '喆威鐵拳（另罰 $1,200）');
+                    if (destroyPrimeTile) destroyPrimeTile(parseInt(pTid, 10), p.name, '👊', '喆威鐵拳（另罰 1,200 翊幣）');
                   } else if (owned.length > 0) {
                     const [tid, bs] = owned[0];
                     bs.level--;
                     t.cash -= 1200; addToVault(1200, true);
                     Board3D.updateHouse(tid, bs.level, t.color, true);
                     Board3D.refreshTile(tid, t.color, customTileImages[tid] || null, t.name, bs.level);
-                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, `${state.tiles[tid].name} 震掉 1 級並罰 $1,200！`, 'loss', -1200);
-                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機震掉 ${t.name} 的 ${state.tiles[tid].name} 1 級並罰 $1,200！`);
+                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, `${state.tiles[tid].name} 震掉 1 級並罰 1,200 翊幣！`, 'loss', -1200);
+                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機震掉 ${t.name} 的 ${state.tiles[tid].name} 1 級並罰 1,200 翊幣！`);
                   } else {
                     t.cash -= 1500; addToVault(1500, true);
-                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, '無房可拆改重罰 $1,500 進聚富第！', 'loss', -1500);
-                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機重創 ${t.name} 罰款 $1,500！`);
+                    pushBroadcast('👊', `喆威鐵拳隨機暴擊 ${t.name}！`, '無房可拆改重罰 1,500 翊幣 進聚富第！', 'loss', -1500);
+                    addLog(`👊 ${p.name} 的【喆威鐵拳】隨機重創 ${t.name} 罰款 1,500 翊幣！`);
                   }
                 }
               } else if (it.id === 'curry_bat') {
                 if (t.chaliShieldTurns > 0) {
                   pushBroadcast('🛡️', `${t.name} 的茶哩王盾牌擋下了咖哩大棒！`, '', 'gain');
                 } else {
-                  const mainN = state.opts.boardSize || 32;
+                  const mainN = state.tiles.filter(x => !x.isBranch).length || (state.opts.boardSize || 32);
                   const dirSign = Math.random() < 0.5 ? 1 : -1;
-                  t.pos = ((t.pos < mainN ? t.pos : 0) + dirSign * 5 + mainN) % mainN;
+                  const curMainT = t.pos < mainN ? t.pos : 0;
+                  if (dirSign === -1 && curMainT < 5) t.reverseStartDebt = (t.reverseStartDebt || 0) + 1;
+                  const destT = (curMainT + dirSign * 5 + mainN) % mainN;
                   t.oneDieTurns = 1; t.cash -= 1000; p.cash += 1000; Board3D.spawnFloatingCash(t.id, -1000); Board3D.spawnFloatingCash(p.id, 1000);
-                  Board3D.syncPlayers(state.players);
+                  if (teleportPlayerSmooth) teleportPlayerSmooth(t, destT, { colorHex: 0xf59e0b, isSandbox: ctx.isSandbox });
+                  else { t.pos = destT; Board3D.syncPlayers(state.players); }
                   pushBroadcast('🏏', `咖哩大棒隨機揮中 ${t.name}！`, `一棒打飛 ${dirSign > 0 ? '前進' : '倒退'} 5 格並限單骰！`, 'event');
                   addLog(`🏏 ${p.name} 用【咖哩大棒】隨機把 ${t.name} 打飛 5 格並限單骰！`);
                 }
@@ -229,7 +232,7 @@ window.ITEM_ENGINE = (function () {
                   doRollDice(Math.floor(Math.random() * 6) + 1);
                   return;
                 }
-                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
+                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'casino' && t.realm !== 'temple').length || (state.opts.boardSize || 32);
                 const dir = state.worldline === 'reverse' ? -1 : 1;
                 const validIds = [];
                 for (let s = 1; s <= 6; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -258,9 +261,10 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('🛡️', `${t.name} 護盾擋下了強力磁鐵！`, '', 'gain');
                   addLog(`🛡️ ${t.name} 的護盾擋下了強力磁鐵！`);
                 } else {
-                  t.pos = p.pos;
-                  Board3D.syncPlayers(state.players);
-                  Board3D.shakeCamera(0.55, 0.25);
+                  const pullAnim = teleportPlayerSmooth
+                    ? teleportPlayerSmooth(t, p.pos, { colorHex: 0x38bdf8, isSandbox: ctx.isSandbox })
+                    : (() => { t.pos = p.pos; Board3D.syncPlayers(state.players); return Promise.resolve(); })();
+                  pullAnim.then(() => {
                   const curTile = state.tiles[p.pos];
                   const tName = curTile ? curTile.name : `#${p.pos}`;
                   const bs = state.boardState[p.pos];
@@ -281,9 +285,10 @@ window.ITEM_ENGINE = (function () {
                     SFX.coin();
                     Board3D.spawnFloatingCash(t.id, -fee);
                     Board3D.spawnFloatingCash(p.id, fee);
-                    pushBroadcast('🧲', `${p.name} 啟動強力磁鐵！`, `把 ${t.name} 吸到【${tName}】並順手吸走 $600！`, 'gain', fee);
-                    addLog(`🧲 ${p.name} 用強力磁鐵把 ${t.name} 吸到 ${tName} 並吸走 $600！`);
+                    pushBroadcast('🧲', `${p.name} 啟動強力磁鐵！`, `把 ${t.name} 吸到【${tName}】並順手吸走 600 翊幣！`, 'gain', fee);
+                    addLog(`🧲 ${p.name} 用強力磁鐵把 ${t.name} 吸到 ${tName} 並吸走 600 翊幣！`);
                   }
+                  });
                 }
               } else if (it.id === 'swap_pos') {
                 const t = pickRandomOtherPlayer(p);
@@ -294,10 +299,9 @@ window.ITEM_ENGINE = (function () {
                   addLog(`🛡️ ${t.name} 的護盾擋下了乾坤大挪移！`);
                 } else {
                   const oldMyPos = p.pos;
-                  p.pos = t.pos;
-                  t.pos = oldMyPos;
-                  Board3D.syncPlayers(state.players);
-                  Board3D.shakeCamera(0.6, 0.3);
+                  const oldTargetPos = t.pos;
+                  if (swapPlayersSmooth) swapPlayersSmooth(p, t, { colorHex: 0xa855f7, isSandbox: ctx.isSandbox });
+                  else { p.pos = oldTargetPos; t.pos = oldMyPos; Board3D.syncPlayers(state.players); }
 
                   const steal = Math.max(800, Math.round(Math.max(0, t.cash) * 0.10));
                   let totalGain = steal;
@@ -340,7 +344,7 @@ window.ITEM_ENGINE = (function () {
                   SFX.coin();
                   Board3D.spawnFloatingCash(rich.id, -steal);
                   Board3D.spawnFloatingCash(p.id, steal);
-                  pushBroadcast('💳', `${p.name} 盜刷首富 ${rich.name} 的信用卡！`, '成功轉走現金！', 'gain', steal);
+                  pushBroadcast('💳', `${p.name} 盜刷首富 ${rich.name} 的信用卡！`, '成功轉走翊幣！', 'gain', steal);
                   addLog(`💳 ${p.name} 盜刷 ${rich.name} 獲得 ${fmt(steal)}！`);
                 }
               } else if (it.id === 'rent_double') {
@@ -389,7 +393,7 @@ window.ITEM_ENGINE = (function () {
                 const tid = parseInt(tidStr, 10);
                 const tile = state.tiles[tid];
                 const cost = Math.round(tile.price * 1.1);
-                if (p.cash < cost) { Board3D.showBanner(`現金不足！徵收【${tile.name}】需要 ${fmt(cost)}！`); return; }
+                if (p.cash < cost) { Board3D.showBanner(`翊幣不足！徵收【${tile.name}】需要 ${fmt(cost)}！`); return; }
                 const oldOwner = state.players[bs.owner];
                 consume(oldOwner);
                 p.cash -= cost;
@@ -428,8 +432,8 @@ window.ITEM_ENGINE = (function () {
                   Board3D.spawnFloatingCash(target.id, -1000);
                   sendToJail(target).then(() => { if (target.inJail > 0) target.inJail = 1; });
                   SFX.alert();
-                  pushBroadcast('💧', `${p.name} 檢舉【查水表通報】！`, `首富 ${target.name} 遭補稅 $1,000 進聚富第並進小黑屋 1 回合！`, 'loss', -1000);
-                  addLog(`💧 ${p.name} 發動查水表通報，首富 ${target.name} 遭扣 $1,000 並進小黑屋 1 回合！`);
+                  pushBroadcast('💧', `${p.name} 檢舉【查水表通報】！`, `首富 ${target.name} 遭補稅 1,000 翊幣 進聚富第並進小黑屋 1 回合！`, 'loss', -1000);
+                  addLog(`💧 ${p.name} 發動查水表通報，首富 ${target.name} 遭扣 1,000 翊幣 並進小黑屋 1 回合！`);
                 }
               } else if (it.id === 'fate_shuffle') {
                 consume();
@@ -459,8 +463,8 @@ window.ITEM_ENGINE = (function () {
                 p.cash += 800;
                 Board3D.spawnFloatingCash(p.id, 800);
                 SFX.fanfare();
-                pushBroadcast('🌪️', `${p.name} 發動傳說【命運大洗牌】！`, '全場道具加碼重分配，發動者優先拿取並領 +$800 混亂紅利！', 'gain', 800);
-                addLog(`🌪️ ${p.name} 發動命運大洗牌，全場道具重新洗牌並獲得 $800 紅利！`);
+                pushBroadcast('🌪️', `${p.name} 發動傳說【命運大洗牌】！`, '全場道具加碼重分配，發動者優先拿取並領 +800 翊幣 混亂紅利！', 'gain', 800);
+                addLog(`🌪️ ${p.name} 發動命運大洗牌，全場道具重新洗牌並獲得 800 翊幣 紅利！`);
               } else if (it.id === 'triple_dice') {
                 consume();
                 p.tripleDiceTurns = (p.tripleDiceTurns || 0) + 3;
@@ -493,7 +497,7 @@ window.ITEM_ENGINE = (function () {
                 Board3D.spawnFloatingCash(p.id, bonus);
                 const extraIt = giveRandomItem ? giveRandomItem(p) : null;
                 const extraTxt = extraIt ? `並開出道具【${extraIt.name}】！` : '';
-                pushBroadcast('🎁', `${p.name} 開啟【暴富盲盒】！`, `抽中現金大獎 ${extraTxt}`, 'gain', bonus);
+                pushBroadcast('🎁', `${p.name} 開啟【暴富盲盒】！`, `抽中翊幣大獎 ${extraTxt}`, 'gain', bonus);
                 addLog(`🎁 ${p.name} 開啟暴富盲盒獲得 ${fmt(bonus)} ${extraTxt}`);
               } else if (it.id === 'vault_siphon') {
                 consume();
@@ -503,10 +507,10 @@ window.ITEM_ENGINE = (function () {
                 Board3D.updateVaultCounter(state.vault);
                 SFX.fanfare();
                 Board3D.spawnFloatingCash(p.id, take);
-                pushBroadcast('🧲', `${p.name} 啟動【聚富第抽水機】！`, `直接從金庫抽走 30% 現金（金庫保底 $1,000）！`, 'gain', take);
+                pushBroadcast('🧲', `${p.name} 啟動【聚富第抽水機】！`, `直接從金庫抽走 30% 翊幣（金庫保底 1,000 翊幣）！`, 'gain', take);
                 addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
               } else if (it.id === 'any_door') {
-                const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino');
+                const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'casino' && t.realm !== 'temple');
                 const validIds = mainTiles.map(t => t.id);
                 openTilePicker({
                   title: '🚪 【🔴神話】任意門：點擊主圈任意發光格傳送',
@@ -515,12 +519,11 @@ window.ITEM_ENGINE = (function () {
                   colorHex: 0xec4899,
                   btnCls: 'btn-danger',
                   renderLabel: (tid) => `#${tid} ${state.tiles[tid].icon || ''} ${state.tiles[tid].name}`,
-                  onPick: (destId) => {
+                  onPick: async (destId) => {
                     consume();
-                    p.pos = destId;
-                    Board3D.syncPlayers(state.players);
-                    Board3D.focusOnTile(destId);
                     SFX.fanfare();
+                    if (teleportPlayerSmooth) await teleportPlayerSmooth(p, destId, { colorHex: 0xec4899, isSandbox: ctx.isSandbox });
+                    else { p.pos = destId; Board3D.syncPlayers(state.players); }
                     if (destId === 0) {
                       if ((p.reverseStartDebt || 0) > 0) {
                         p.reverseStartDebt--;

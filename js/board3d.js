@@ -419,7 +419,7 @@ window.Board3D = (function () {
     ctx.font = '900 48px "Noto Sans TC", sans-serif';
     const tierPrefix = tierObj ? `[${tierObj.short}] ` : '';
     const label = tile.price > 0
-      ? `${tierPrefix}$${tile.price.toLocaleString()}`
+      ? `${tierPrefix}${tile.price.toLocaleString()} 翊幣`
       : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : (tile.type === 'jail' ? '⛓️ 小黑屋' : '⚡ 特殊格')));
     ctx.fillText(label, 256, 448);
 
@@ -549,6 +549,8 @@ window.Board3D = (function () {
         addPortalTileBeacon(t, 0xfbbf24, 0x34d399, '👑 蛋黃VIP閘口', '#be123c');
       } else if (t.casinoPortal) {
         addPortalTileBeacon(t, 0xa855f7, 0xfacc15, '🎰 皇家賭場', '#6b21a8');
+      } else if (t.templePortal) {
+        addPortalTileBeacon(t, 0x00f0ff, 0x3b82f6, '🏛️ 遠古神廟', '#0369a1');
       }
     });
   }
@@ -957,6 +959,60 @@ window.Board3D = (function () {
 
     boardGroup.add(casinoRealm);
 
+    // ========== 東北側：🏛️ v11.0.0 遠古神廟浮空神殿島（與賭場同規模 6 格・霓虹藍符文光環＋中央遠古神柱！） ==========
+    const templeRealm = new THREE.Group();
+    const temX = outerR * 0.78;
+    const temZ = -outerR * 0.78;
+    templeRealm.position.set(temX, 0, temZ);
+
+    const temDeckMat = new THREE.MeshStandardMaterial({ color: 0x0b2239, roughness: 0.45, metalness: 0.35 });
+    const temNeonBlue = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const temGlowBlue = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const temStoneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.15 });
+
+    const temBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.3, 40), temDeckMat);
+    temBase.position.y = -0.66;
+    temBase.receiveShadow = true;
+    templeRealm.add(temBase);
+
+    const temOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.34, 12, 48), temNeonBlue);
+    temOuterRing.rotation.x = Math.PI / 2;
+    temOuterRing.position.y = 0.04;
+    templeRealm.add(temOuterRing);
+
+    const temInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.18, 10, 40), temGlowBlue);
+    temInnerRing.rotation.x = Math.PI / 2;
+    temInnerRing.position.y = 0.05;
+    templeRealm.add(temInnerRing);
+
+    const templeSpire = new THREE.Group();
+    const altarStep = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.1, 0.85, 8), temStoneMat);
+    altarStep.position.y = 0.42;
+    templeSpire.add(altarStep);
+    [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([px, pz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 4.4, 10), temStoneMat);
+      col.position.set(px, 2.6, pz);
+      templeSpire.add(col);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.95), temNeonBlue);
+      cap.position.set(px, 4.9, pz);
+      templeSpire.add(cap);
+    });
+    const epochCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+    epochCrystal.position.y = 3.4;
+    templeSpire.add(epochCrystal);
+    const crystalHalo = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.12, 10, 32), temGlowBlue);
+    crystalHalo.rotation.x = Math.PI / 3;
+    crystalHalo.position.y = 3.4;
+    templeSpire.add(crystalHalo);
+    templeRealm.add(templeSpire);
+
+    const templeSign = makeTextSprite('🏛️ 遠古神廟・紀元聖殿', '#e0f2fe', '#0369a1');
+    templeSign.position.set(0, 8.6, 0);
+    templeSign.scale.set(9.4, 1.7, 1);
+    templeRealm.add(templeSign);
+
+    boardGroup.add(templeRealm);
+
     // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
     syncPortalBeacons(tiles);
 
@@ -1303,7 +1359,7 @@ window.Board3D = (function () {
     boardGroup.add(miniTrain);
 
     // 6. 中庭 3D 即時 LED 動態看板（顯示聚富第獎金與目前首富）
-    billboardSprite = makeTextSprite('✨ 聚富第 $1,000｜🏆 首富爭奪中', '#ffe58f', '#141e38');
+    billboardSprite = makeTextSprite('✨ 聚富第 1,000 翊幣｜🏆 首富爭奪中', '#ffe58f', '#141e38');
     billboardSprite.position.set(0, 6.2, 0);
     billboardSprite.scale.set(8.2, 1.5, 1);
     boardGroup.add(billboardSprite);
@@ -1840,7 +1896,7 @@ window.Board3D = (function () {
     sprite.scale.set(6.4, 1.35, 1);
     mansionGroup.add(sprite);
 
-    vaultCounterSprite = makeTextSprite('💰 當前獎池：$1,000', '#ffffff', '#dc2626');
+    vaultCounterSprite = makeTextSprite('💰 當前獎池：1,000 翊幣', '#ffffff', '#dc2626');
     vaultCounterSprite.position.set(0, 9.75, 0);
     vaultCounterSprite.scale.set(6.2, 1.32, 1);
     mansionGroup.add(vaultCounterSprite);
@@ -2665,6 +2721,68 @@ window.Board3D = (function () {
   }
 
   // 🎰 v9.7.0 皇家不夜城賭場 6 座專屬 3D 賭台模型（拉霸機／21點牌桌／紅黑輪盤／皇冠骰寶／龍虎鬥／VIP大獎台）
+  // 🏛️ v11.0.0 遠古神廟 6 座專屬 3D 神殿祭壇模型
+  function createTempleTileModel(tile) {
+    const g = new THREE.Group();
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 });
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+    const neonMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.2 });
+    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), stoneMat);
+    plinth.position.y = 0.16; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.06, 8, 24), neonMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
+
+    if (tile.type === 'temple_epoch') {
+      const shrine = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.5, 8), marbleMat);
+      shrine.position.y = 1.05; g.add(shrine);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), neonMat);
+      gem.position.y = 2.35; g.add(gem);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 8, 24), goldMat);
+      halo.position.y = 2.35; g.add(halo);
+    } else if (tile.type === 'temple_wish') {
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.72, 0.55, 18), marbleMat);
+      basin.position.y = 0.58; g.add(basin);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.12, 18), neonMat);
+      water.position.y = 0.85; g.add(water);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), goldMat);
+      orb.position.y = 1.65; g.add(orb);
+    } else if (tile.type === 'temple_resonance') {
+      const obelisk = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.3, 4), marbleMat);
+      obelisk.position.y = 1.45; g.add(obelisk);
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.06, 8, 20), neonMat);
+      ring1.rotation.x = Math.PI / 2; ring1.position.y = 1.4; g.add(ring1);
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.06, 8, 20), goldMat);
+      ring2.rotation.x = Math.PI / 2; ring2.position.y = 2.0; g.add(ring2);
+    } else if (tile.type === 'temple_swap') {
+      const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.85, 10), neonMat);
+      p1.position.set(-0.55, 1.25, 0); g.add(p1);
+      const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.85, 10), crimsonMat);
+      p2.position.set(0.55, 1.25, 0); g.add(p2);
+      const portal = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.09, 8, 24), neonMat);
+      portal.position.y = 1.5; g.add(portal);
+    } else if (tile.type === 'temple_shuffle') {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 10), goldMat);
+      pillar.position.y = 1.2; g.add(pillar);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 0.2), goldMat);
+      beam.position.y = 2.05; g.add(beam);
+      const panL = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.2, 0.15, 12), neonMat);
+      panL.position.set(-0.85, 1.65, 0); g.add(panL);
+      const panR = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.2, 0.15, 12), crimsonMat);
+      panR.position.set(0.85, 1.65, 0); g.add(panR);
+    } else {
+      const tomb = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.85, 0.85), stoneMat);
+      tomb.position.y = 0.75; g.add(tomb);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.92), crimsonMat);
+      lid.position.y = 1.28; g.add(lid);
+      const seal = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), neonMat);
+      seal.position.y = 1.85; g.add(seal);
+    }
+    return g;
+  }
+
   function createCasinoTileModel(tile) {
     const g = new THREE.Group();
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.4, metalness: 0.45 });
@@ -2750,7 +2868,7 @@ window.Board3D = (function () {
     const perSide = sideCount - 1;
     const offset = 3.45;
     tiles.forEach((tile, idx) => {
-      if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino') {
+      if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino' || tile.realm === 'temple') {
         const pos = getTileCoords(idx);
         const realmTiles = tiles.filter(t => t.realm === tile.realm);
         let cx = 0, cz = 0;
@@ -2759,12 +2877,12 @@ window.Board3D = (function () {
         const dx = pos.x - cx;
         const dz = pos.z - cz;
         const dLen = Math.hypot(dx, dz) || 1;
-        const distOut = tile.realm === 'casino' ? 3.1 : 2.75;
+        const distOut = (tile.realm === 'casino' || tile.realm === 'temple') ? 3.1 : 2.75;
         const lx = pos.x + (dx / dLen) * distOut;
         const lz = pos.z + (dz / dLen) * distOut;
-        const model = tile.realm === 'casino' ? createCasinoTileModel(tile) : createRealmTileModel(tile);
+        const model = tile.realm === 'casino' ? createCasinoTileModel(tile) : (tile.realm === 'temple' ? createTempleTileModel(tile) : createRealmTileModel(tile));
         model.position.set(lx, 0, lz);
-        model.scale.setScalar(tile.realm === 'casino' ? 0.96 : 0.92);
+        model.scale.setScalar((tile.realm === 'casino' || tile.realm === 'temple') ? 0.96 : 0.92);
         model.lookAt(cx, 0, cz);
         model.userData.basePos = new THREE.Vector3(lx, 0, lz);
         model.userData.baseRotY = model.rotation.y;
@@ -3388,7 +3506,7 @@ window.Board3D = (function () {
 
   function updateVaultCounter(vaultVal) {
     if (!vaultCounterSprite) return;
-    const vaultStr = typeof vaultVal === 'number' ? ('$' + Math.round(vaultVal).toLocaleString()) : String(vaultVal || '$1,000');
+    const vaultStr = typeof vaultVal === 'number' ? (Math.round(vaultVal).toLocaleString() + ' 翊幣') : String(vaultVal || '1,000 翊幣');
     const vTxt = `💰 當前獎池：${vaultStr}`;
     if (vTxt !== lastVaultText) {
       lastVaultText = vTxt;
@@ -3483,6 +3601,49 @@ window.Board3D = (function () {
 
   // 真 3D 立體神明模型工廠（財神／窮神／衰神＋超顯眼發光光環）
   function createDeity3DModel(type, extraTag = '') {
+    // 💠 v11.0.0 紀元雙神專屬 3D 模型（霓虹藍雙環流光！）
+    if (type === 'yibi_duck_god') {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, roughness: 0.25, metalness: 0.35, emissive: 0x0284c7, emissiveIntensity: 0.35 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+      const neonRingMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 14), bodyMat);
+      body.scale.set(1.05, 0.85, 1.25); body.position.y = 0.72; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.40, 14, 14), bodyMat);
+      head.position.set(0, 1.38, 0.22); g.add(head);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 8), beakMat);
+      beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.32, 0.68); g.add(beak);
+      const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      crown.position.set(0, 1.98, 0.22); g.add(crown);
+      const halo1 = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.08, 8, 24), neonRingMat);
+      halo1.rotation.x = Math.PI / 2; halo1.position.y = 0.14; g.add(halo1);
+      const halo2 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.05, 8, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      halo2.rotation.x = Math.PI / 3; halo2.position.y = 1.25; g.add(halo2);
+      const sp = makeTextSprite('💠 🦆 鴨鴨之神' + (extraTag ? ` ${extraTag}` : ''), '#e0f2fe', '#0284c7');
+      sp.position.y = 2.95; sp.scale.set(2.85, 0.7, 1); g.add(sp);
+      return g;
+    }
+    if (type === 'asura_god') {
+      const g = new THREE.Group();
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.7 });
+      const neonMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      const crimsonMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 1.3, 8), armorMat);
+      torso.position.y = 0.75; g.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 14, 14), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 }));
+      head.position.y = 1.65; g.add(head);
+      [-0.22, 0.22].forEach(hx => {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.45, 6), neonMat);
+        horn.position.set(hx, 2.08, 0); horn.rotation.z = hx < 0 ? 0.35 : -0.35; g.add(horn);
+      });
+      const backHalo = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.08, 8, 24), neonMat);
+      backHalo.position.set(0, 1.35, -0.35); g.add(backHalo);
+      const baseRing = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.08, 8, 24), crimsonMat);
+      baseRing.rotation.x = Math.PI / 2; baseRing.position.y = 0.14; g.add(baseRing);
+      const sp = makeTextSprite('💠 👹 修羅神' + (extraTag ? ` ${extraTag}` : ''), '#e0f2fe', '#1d4ed8');
+      sp.position.y = 2.95; sp.scale.set(2.75, 0.7, 1); g.add(sp);
+      return g;
+    }
     if (['fortune', 'gambler', 'luban', 'thunder', 'golden_emperor', 'chrono_goddess', 'underworld_judge', 'nine_tail_fox'].includes(type)) {
       const cfg = {
         fortune: { robe: 0x10b981, ring: 0x34d399, label: '🍀 福神',     bg: '#047857' },
@@ -4013,7 +4174,144 @@ window.Board3D = (function () {
   }
 
 
-  // 真正飛進 3D 小黑屋鐵欄杆裡的動畫
+  // ✨ v11.1.0 調整 3D 棋子（含頭像精靈圖與標籤）整體透明度，並完整保留原始材質設定
+  function setPawnOpacity(obj, alpha) {
+    if (!obj) return;
+    const clamped = Math.max(0, Math.min(1, alpha));
+    obj.traverse((child) => {
+      if (!child.material) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      mats.forEach((m) => {
+        if (m.userData._origTransparent === undefined) {
+          m.userData._origTransparent = Boolean(m.transparent);
+          m.userData._origOpacity = (typeof m.opacity === 'number') ? m.opacity : 1;
+        }
+        if (clamped >= 0.999) {
+          m.opacity = m.userData._origOpacity;
+          m.transparent = m.userData._origTransparent;
+        } else {
+          m.transparent = true;
+          m.opacity = m.userData._origOpacity * clamped;
+        }
+      });
+    });
+  }
+
+  function spawnTeleportRing(x, y, z, colorHex = 0x38bdf8, rising = true) {
+    if (!fxGroup) return;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.28, 0.56, 24),
+      new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, Math.max(0.22, y + 0.06), z);
+    fxGroup.add(ring);
+    runningAnimations.push({
+      t: 0, dur: 0.55 * animSpeedMul,
+      update(k) {
+        const s = rising ? (1 + k * 2.2) : (2.6 - k * 1.8);
+        ring.scale.set(s, s, 1);
+        ring.position.y = Math.max(0.22, y + 0.06) + (rising ? k * 1.4 : (1 - k) * 1.2);
+        ring.material.opacity = 0.85 * (1 - k);
+      },
+      done() {
+        fxGroup.remove(ring);
+        ring.geometry.dispose();
+        ring.material.dispose();
+      }
+    });
+  }
+
+  // 🌀 v11.1.0 中速度三階段 3D 傳送動畫：原地螺旋升空淡化 → 高空平滑運鏡 → 目標格降下顯形（告別硬切瞬移與閃屏！）
+  function animatePlayerTeleport(playerId, fromTileId, toTileId, opts = {}) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      const fromC = fromTileId != null ? getTileCoords(fromTileId) : null;
+      const start = fromC
+        ? new THREE.Vector3(fromC.x, (mapTiles[fromTileId] && mapTiles[fromTileId].isBranch) ? 0.42 : 0.16, fromC.z)
+        : obj.position.clone();
+      const endC = getTileCoords(toTileId);
+      if (!endC) { resolve(); return; }
+      const endY = (mapTiles[toTileId] && mapTiles[toTileId].isBranch) ? 0.42 : 0.16;
+      const end = new THREE.Vector3(endC.x, endY, endC.z);
+      const colorHex = opts.colorHex || 0x38bdf8;
+      const dur = (opts.fast ? 0.24 : 1.35) * animSpeedMul;
+
+      obj.userData.isAnimating = true;
+      obj.position.copy(start);
+      setPawnOpacity(obj, 1);
+      spawnTeleportRing(start.x, start.y, start.z, colorHex, true);
+      if (!powerSave) spawnParticles(new THREE.Vector3(start.x, start.y + 0.4, start.z), colorHex, 10);
+
+      const prevFollow = followingPlayerId;
+      const tempFollow = shouldAutoFollow() || Boolean(opts.followCamera);
+      if (tempFollow) {
+        followingPlayerId = playerId;
+        userCameraHoldUntil = Date.now() + Math.round(dur * 1000) + 1200;
+      }
+
+      let arrivalFxPlayed = false;
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.40) {
+            // 第一階段：原地螺旋升空並平滑淡出（1.0 -> 0.0）
+            const p = k / 0.40;
+            const ease = p * p * (3 - 2 * p);
+            obj.position.set(start.x, start.y + ease * 4.6, start.z);
+            obj.rotation.y = ease * Math.PI * 2;
+            obj.scale.set(1 - ease * 0.14, 1 + ease * 0.22, 1 - ease * 0.14);
+            setPawnOpacity(obj, 1 - ease);
+          } else if (k < 0.62) {
+            // 第二階段：高空隱形狀態平滑平移至目標格上方（帶動鏡頭柔和滑過棋盤，絕不瞬間跳格）
+            const p = (k - 0.40) / 0.22;
+            const ease = p * p * (3 - 2 * p);
+            obj.position.set(
+              start.x + (end.x - start.x) * ease,
+              Math.max(start.y, end.y) + 4.6,
+              start.z + (end.z - start.z) * ease
+            );
+            setPawnOpacity(obj, 0);
+            if (!arrivalFxPlayed && p >= 0.45) {
+              arrivalFxPlayed = true;
+              highlightTile(toTileId);
+              spawnTeleportRing(end.x, end.y, end.z, colorHex, false);
+            }
+          } else {
+            // 第三階段：於目標格上方螺旋降落並漸顯（0.0 -> 1.0）
+            const p = (k - 0.62) / 0.38;
+            const ease = 1 - Math.pow(1 - p, 2.2);
+            obj.position.set(end.x, end.y + (1 - ease) * 4.6, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            obj.scale.set(0.86 + ease * 0.14, 1.22 - ease * 0.22, 0.86 + ease * 0.14);
+            setPawnOpacity(obj, ease);
+          }
+        },
+        done() {
+          obj.position.copy(end);
+          obj.rotation.y = 0;
+          obj.scale.set(1, 1, 1);
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          if (tempFollow) followingPlayerId = prevFollow;
+          spawnLandingDust(end.x, end.y, end.z);
+          if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 0.3, end.z), colorHex, 10);
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 🔄 v11.1.0 雙人位置互換同步傳送動畫（兩人同時升空淡化 → 高空交錯 → 降下顯形）
+  function animatePlayerSwap(p1Id, from1, to1, p2Id, from2, to2, opts = {}) {
+    return Promise.all([
+      animatePlayerTeleport(p1Id, from1, to1, { colorHex: opts.colorHex || 0xa855f7, fast: opts.fast, followCamera: true }),
+      animatePlayerTeleport(p2Id, from2, to2, { colorHex: opts.colorHex || 0xa855f7, fast: opts.fast, followCamera: false })
+    ]);
+  }
+
+  // 真正飛進 3D 小黑屋鐵欄杆裡的柔和升空淡化→降落顯形動畫（移除全螢幕刺眼閃屏）
   function animateEnterJail(playerId) {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
@@ -4021,18 +4319,33 @@ window.Board3D = (function () {
       obj.userData.isAnimating = true;
       const start = obj.position.clone();
       const end = getJailCellPos();
+      const dur = 1.15 * animSpeedMul;
+      spawnTeleportRing(start.x, start.y, start.z, 0xe74c3c, true);
       if (shouldAutoFollow()) targetGoal.set(end.x * 0.45, 0, end.z * 0.45);
-      spawn2DFlash('rgba(231,76,60,0.55)');
       runningAnimations.push({
-        t: 0, dur: 0.78,
+        t: 0, dur,
         update(k) {
-          obj.position.lerpVectors(start, end, k);
-          obj.position.y = 0.32 + Math.sin(k * Math.PI) * 5.2;
-          obj.rotation.y = k * Math.PI * 4;
+          if (k < 0.38) {
+            const p = k / 0.38;
+            obj.position.set(start.x, start.y + p * 4.4, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.62) {
+            const p = (k - 0.38) / 0.24;
+            obj.position.set(start.x + (end.x - start.x) * p, 4.7, start.z + (end.z - start.z) * p);
+            setPawnOpacity(obj, 0);
+          } else {
+            const p = (k - 0.62) / 0.38;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.position.set(end.x, 0.32 + (1 - ease) * 4.4, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
         },
         done() {
           obj.position.copy(end);
           obj.rotation.y = 0;
+          setPawnOpacity(obj, 1);
           obj.userData.isAnimating = false;
           const jIdx = mapTiles.findIndex(t => t.type === 'jail');
           playShockwave(jIdx >= 0 ? jIdx : 8, 0xe74c3c);
@@ -4080,18 +4393,33 @@ window.Board3D = (function () {
       const start = obj.position.clone();
       const end = getOfficePos();
       end.z += 1.8;
+      const dur = 1.2 * animSpeedMul;
+      spawnTeleportRing(start.x, start.y, start.z, 0xf97316, true);
       if (shouldAutoFollow()) targetGoal.set(end.x * 0.5, 0.5, end.z * 0.5);
-      spawn2DFlash('rgba(231,76,60,0.5)');
       runningAnimations.push({
-        t: 0, dur: 1.1 * animSpeedMul,
+        t: 0, dur,
         update(k) {
-          obj.position.lerpVectors(start, end, k);
-          obj.position.y = 0.35 + Math.sin(k * Math.PI) * 5.6;
-          obj.rotation.y = k * Math.PI * 4;
+          if (k < 0.38) {
+            const p = k / 0.38;
+            obj.position.set(start.x, start.y + p * 4.5, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.62) {
+            const p = (k - 0.38) / 0.24;
+            obj.position.set(start.x + (end.x - start.x) * p, 4.8, start.z + (end.z - start.z) * p);
+            setPawnOpacity(obj, 0);
+          } else {
+            const p = (k - 0.62) / 0.38;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.position.set(end.x, 0.35 + (1 - ease) * 4.5, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
         },
         done() {
           obj.position.copy(end);
           obj.rotation.y = 0;
+          setPawnOpacity(obj, 1);
           obj.userData.isAnimating = false;
           resolve();
         }
@@ -4206,7 +4534,7 @@ window.Board3D = (function () {
       });
 
       // 冠軍光柱與頂部祝賀橫幅
-      const bannerSp = makeTextSprite('🏆 頒獎典禮・踩到就翻臉 3D 🏆', '#241302', '#ffe58f');
+      const bannerSp = makeTextSprite('🏆 頒獎典禮・社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版 🏆', '#241302', '#ffe58f');
       bannerSp.position.set(0, 5.2, -0.4);
       bannerSp.scale.set(5.6, 1.25, 1);
       podiumGroup.add(bannerSp);
@@ -4697,7 +5025,6 @@ window.Board3D = (function () {
       spawn2DCenterEmblem('🚨', label || '強制加班！送進小黑屋！', 'linear-gradient(135deg,#ff5e5e,#c0392b)');
       spawn2DBurst('⛓️', 8);
     } else if (fxType === 'portal') {
-      spawn2DFlash('rgba(155,89,182,0.5)');
       playBeam(fromTile, 0x9b59b6);
       playBeam(toTile, 0x9b59b6);
       spawn2DBurst('🌀', 10);
@@ -4723,13 +5050,11 @@ window.Board3D = (function () {
 
     if (isAngel) {
       SFX.angelEnter();
-      spawn2DFlash('rgba(255, 243, 176, 0.65)');
       spawn2DCenterEmblem('👼', label || '聖光降臨！【天使・富豪聖域】！', 'linear-gradient(135deg,#fff8dc,#f7c957)');
       spawn2DRain('🪶', 16);
       spawn2DRain('✨', 14);
     } else {
       SFX.demonEnter();
-      spawn2DFlash('rgba(192, 24, 34, 0.65)');
       spawn2DCenterEmblem('😈', label || '業火召喚！【惡魔・地獄熔岩域】！', 'linear-gradient(135deg,#c0392b,#1d1324)');
       spawn2DBurst('🔥', 14);
       spawn2DRain('💀', 10);
@@ -4847,13 +5172,13 @@ window.Board3D = (function () {
     camShakeTime = Math.max(camShakeTime, duration);
   }
 
-  // 2. 3D 飄浮金錢數字 (+$1,000 / -$1,500) 直接從角色頭頂彈出！
+  // 2. 3D 飄浮金錢數字 (+1,000 翊幣 / -1,500 翊幣) 直接從角色頭頂彈出！
   function spawnFloatingCash(playerId, amount) {
     if (!amount || amount === 0) return;
     const obj = playerMeshes[playerId];
     if (!obj || !obj.visible) return;
     const isPos = amount > 0;
-    const txt = `${isPos ? '+' : '-'}$${Math.abs(Math.round(amount)).toLocaleString()}`;
+    const txt = `${isPos ? '+' : '-'}${Math.abs(Math.round(amount)).toLocaleString()} 翊幣`;
     const sp = makeTextSprite(txt, '#ffffff', isPos ? '#10b981' : '#ef4444', true);
     const startX = obj.position.x + (Math.random() - 0.5) * 0.6;
     const startZ = obj.position.z + (Math.random() - 0.5) * 0.6;
@@ -5245,7 +5570,7 @@ window.Board3D = (function () {
       camTarget.set(0, 18, 0);
       targetGoal.set(0, 18, 0);
 
-      spawn2DCenterEmblem('👑', '踩到就翻臉 3D・降臨星環！', 'linear-gradient(135deg,#fbbf24,#2563eb)');
+      spawn2DCenterEmblem('👑', '社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版・降臨星環！', 'linear-gradient(135deg,#fbbf24,#2563eb)');
       spawnParticles(new THREE.Vector3(0, 4, 0), 0xffd700, 22);
 
       runningAnimations.push({
@@ -5589,7 +5914,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
-    animatePlayerMove, animatePlayerPath, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
+    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateTrashRun, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };
