@@ -3966,7 +3966,7 @@ window.Board3D = (function () {
         playerMeshes[pl.id] = obj;
       }
 
-      obj.visible = !pl.bankrupt;
+      if (!obj.userData.isAnimating) obj.visible = !pl.bankrupt;
       if (obj.userData.meArrow) {
         obj.userData.meArrow.visible = (pl.id === viewerPlayerId && !pl.bankrupt);
       }
@@ -5895,8 +5895,8 @@ window.Board3D = (function () {
     // 即時動態追蹤：鏡頭鎖定角色時，每幀平滑跟隨移動中的棋子！
     if (followingPlayerId != null && !userControllingCam) {
       const fObj = playerMeshes[followingPlayerId];
-      if (fObj && fObj.visible) {
-        targetGoal.set(fObj.position.x, Math.max(0.5, fObj.position.y * 0.35 + 0.5), fObj.position.z);
+      if (fObj && (fObj.visible || fObj.userData.isAnimating)) {
+        targetGoal.set(fObj.position.x, Math.max(0.5, fObj.position.y * 0.25 + 0.5), fObj.position.z);
       }
     }
     if (activeTurnRing && activeTurnPlayerId != null) {

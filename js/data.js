@@ -477,20 +477,20 @@ window.GAME_DATA = (function () {
   const DEITIES = [
     { id: 'yibi_duck_god',    rarity: 'epoch',     weight: 1,  turns: 999, permanent: true, isBad: false, name: '翊幣翊幣鴨鴨之神', icon: '🦆', color: '#00f0ff', desc: '【💠紀元・霓虹藍・永久∞】獲得宇宙精力永不主動脫離（附身當下依單雙回合立刻觸發）！單數回合：送 1 張【🎲狂飆三骰卡】；雙數回合：擲骰點數 -2 後移動（保底 1 步），移動結束獲 5% 當前翊幣（無上限）！欺善怕惡：遇好神將其驅除回主圈；遇惡神或修羅神立即嚇跑脫離並捲走 8% 當前翊幣！' },
     { id: 'asura_god',        rarity: 'epoch',     weight: 1,  turns: 6,   permanent: false, isBad: false, isEpochFierce: true, name: '修羅神', icon: '👹', color: '#00f0ff', desc: '【💠紀元・霓虹藍・6回合】具紀元煞氣（附身當下依單雙回合立刻觸發，不可被吉神彈開且會嚇跑鴨鴨之神）！單數回合（負面・修羅反噬）：血祭扣 10% 當前翊幣（最低 800 翊幣・無上限）、付過路費 +50%、禁打工與禁買空地；雙數回合（正面・修羅霸體）：向全場每位對手各掠奪 600 翊幣、免付過路費、收租 ×1.5 且踩敵地 100% 拆 1 級房（無房 40% 永久炸 1 棟蛋黃房）！' },
-    { id: 'golden_emperor',   rarity: 'mythic',    weight: 3,  turns: 2, isBad: false, name: '黃金天帝',     icon: '☀️', color: '#facc15', desc: '【🔴神話】附身 2 回合：買空地 5 折、免疫過路費與扣稅、每回合結束領自有主圈地產原價 8% 黃金紅利（最低 500 翊幣・無上限）！' },
-    { id: 'chrono_goddess',   rarity: 'mythic',    weight: 3,  turns: 2, isBad: false, name: '時空命運女神', icon: '⏳', color: '#e879f9', desc: '【🔴神話】附身 2 回合：擲骰後可直接點擊棋盤自由微調最終步數 ±2 格，且完全免疫小黑屋、教務處、地雷與香蕉皮！' },
-    { id: 'underworld_judge', rarity: 'legendary', weight: 6,  turns: 3, isBad: false, name: '審判冥王',     icon: '⚖️', color: '#818cf8', desc: '【👑傳奇】附身 3 回合：踩到總資產高於你的對手地產免單並反彈 50% 過路費給地主；每回合結束向翊幣首富徵收 600 翊幣（自己為首富改領聚富第 400 翊幣）！' },
-    { id: 'nine_tail_fox',    rarity: 'legendary', weight: 6,  turns: 3, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 3 回合：經過或停在對手地產 50% 偷 500 翊幣（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
-    { id: 'wealth',  rarity: 'legendary', weight: 8, turns: 3, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 3 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
-    { id: 'fortune', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 3 回合：每回合結束自動獲贈 1 個隨機道具（背包滿 4 格改領 +800 翊幣）！' },
-    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：每回合可免費傳送直通【🎰 皇家賭場】（勝率 +20%、輸錢退半、贏再領 +1,000 翊幣）；四大賭博事件勝率 +15% 且勝出 +1,000 翊幣（可與凱旋門 +500 翊幣 疊加）、聚富第轉盤保底 40% 起！' },
-    { id: 'luban',   rarity: 'rare',      weight: 14, turns: 3, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 3 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
-    { id: 'thunder', rarity: 'rare',      weight: 10, turns: 2, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 2 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（未劈主圈房時 30% 連鎖永久破壞對方 1 棟蛋黃房；每回合繳 200 翊幣 香油錢）！' },
-    { id: 'unlucky', rarity: 'rare',      weight: 13, turns: 3, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 3 回合：每回合結束遭雷劈扣 500 翊幣 進聚富第，且買地／蓋房費用 +15%！' },
-    { id: 'poor',    rarity: 'common',    weight: 13, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 400 翊幣 進聚富第（豹子連發不重複扣錢）！' }
+    { id: 'golden_emperor',   rarity: 'mythic',    weight: 3,  turns: 4, isBad: false, name: '黃金天帝',     icon: '☀️', color: '#facc15', desc: '【🔴神話】附身 4 回合：買空地 5 折、免疫過路費與扣稅、每回合結束領自有主圈地產原價 8% 黃金紅利（最低 500 翊幣・無上限）！' },
+    { id: 'chrono_goddess',   rarity: 'mythic',    weight: 3,  turns: 4, isBad: false, name: '時空命運女神', icon: '⏳', color: '#e879f9', desc: '【🔴神話】附身 4 回合：擲骰後可直接點擊棋盤自由微調最終步數 ±2 格，且完全免疫小黑屋、教務處、地雷與香蕉皮！' },
+    { id: 'underworld_judge', rarity: 'legendary', weight: 6,  turns: 5, isBad: false, name: '審判冥王',     icon: '⚖️', color: '#818cf8', desc: '【👑傳奇】附身 5 回合：踩到總資產高於你的對手地產免單並反彈 50% 過路費給地主；每回合結束向翊幣首富徵收 600 翊幣（自己為首富改領聚富第 400 翊幣）！' },
+    { id: 'nine_tail_fox',    rarity: 'legendary', weight: 6,  turns: 5, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 5 回合：經過或停在對手地產 50% 偷 500 翊幣（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
+    { id: 'wealth',  rarity: 'legendary', weight: 8,  turns: 5, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 5 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
+    { id: 'fortune', rarity: 'epic',      weight: 11, turns: 5, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 5 回合：每回合結束自動獲贈 1 個隨機道具（背包滿 4 格改領 +800 翊幣）！' },
+    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 5, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 5 回合：每回合可免費傳送直通【🎰 皇家賭場】（勝率 +20%、輸錢退半、贏再領 +1,000 翊幣）；四大賭博事件勝率 +15% 且勝出 +1,000 翊幣（可與凱旋門 +500 翊幣 疊加）、聚富第轉盤保底 40% 起！' },
+    { id: 'luban',   rarity: 'rare',      weight: 14, turns: 5, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 5 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
+    { id: 'thunder', rarity: 'rare',      weight: 10, turns: 4, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 4 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（未劈主圈房時 30% 連鎖永久破壞對方 1 棟蛋黃房；每回合繳 200 翊幣 香油錢）！' },
+    { id: 'unlucky', rarity: 'rare',      weight: 13, turns: 4, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 4 回合（不扣錢・純厄運）：所有正向事件、賭場、賭博／幣圈合約、神廟石棺、路過補給站與打工撿道具的觸發或中獎機率全面 -10%，且買地／蓋房費用 +15%！' },
+    { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v11.1.2';
+  const APP_VERSION = 'v11.3.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -507,6 +507,29 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v11.3.0',
+      date: '2026-12-10',
+      title: 'v11.3 衰神重製（不扣錢改降正向機率 -10%）＋ 全神明附身延長至 4–6 回 ＋ 遊戲回合數支援自由自訂義！',
+      items: [
+        '🌧️ 重製【衰神】與【窮神】徹底區隔：衰神不再扣錢（保留買地／蓋房 +15%），改為「所有正向事件、賭場、賭博／幣圈合約、神廟試煉／石棺、路過補給站與打工撿道具的觸發或中獎機率全面 -10%」；窮神則專職每回合結束流失 10% 當前翊幣（最低 400・無上限）！',
+        '⏳ 全體神明附身回合數全面延長：神話神明（黃金天帝／時空女神）與戰神雷公／窮神／衰神延長至 4 回合；傳奇／史詩／魯班神延長至 5 回合；紀元【👹 修羅神】維持 6 回合、【🦆 鴨鴨之神】維持永久 ∞！',
+        '🎯 新增【自訂回合數】功能：大廳「🏆 勝利條件」新增「自訂回合總資產制（5–200 回合自由輸入）」，支援單機與線上房主同步；同步修復舊版 isFinalLap() 判斷 winMode === "rounds" 導致終局判定失效的隱藏 Bug！',
+        '📐 全面複檢全系統連動並更新圖鑑【📐 公式/優先級】7 大完整專章，將衰神 -10% 機率公式、新神明回合數與優先級完整對齊！'
+      ]
+    },
+    {
+      version: 'v11.2.0',
+      date: '2026-12-10',
+      title: 'v11.2 狀態面板大升級 ＋ 惡神改扣 10% ＋ 打工當回合骰子 -1 ＋ 根治傳送閃爍與免死金牌／通行證 Bug！',
+      items: [
+        '📊 【財富榜】升級為【📊 狀態面板】：維持顯示總資產與現有翊幣排名，並即時展開每位玩家身上的「神明狀態（含紀元單雙態）」、「持有蛋黃房」與「所有增減益／護盾／禁閉狀態」標籤！',
+        '💀 扣錢惡神改為百分比重擊：【窮神】與【衰神】每回合結束改為扣除 10% 當前翊幣（最低保底 400／500 翊幣・無上限），解決中後期扣錢不痛不癢的問題！',
+        '💼 打工策略與經濟平衡調整：主動打工收益微調為 1,200–1,600 翊幣（停地產 +400），但使用後「當回合骰子數 -1」（一般 2 骰變 1 骰；有三骰卡則 3 骰變 2 骰，保底 1 骰），讓打工成為缺錢救急與控步的雙重策略！',
+        '🌀 徹底根治傳送動畫閃爍：修復 syncPlayers() 在動畫中途強制覆寫 obj.visible = true 造成棋子閃現的 Bug，並讓鏡頭追蹤於高空隱形滑行期間持續平滑跟隨流光靈球，不再跳格閃爍！',
+        '🛡️ 修復【免死金牌／免費通行證】3 項 Bug：① 踩到實體地雷補齊免死金牌自選抵擋；② 過路費選擇「保留防禦卡」不再重跑整段 resolveLanding()；③ 英文補考答錯選擇保留免死金牌後，進小黑屋不再重複彈第二次詢問！'
+      ]
+    },
     {
       version: 'v11.1.2',
       date: '2026-12-10',

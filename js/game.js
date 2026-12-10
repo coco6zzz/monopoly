@@ -1797,7 +1797,7 @@ window.Game = (function () {
   }
 
   function isFinalLap() {
-    if (!state || !state.opts || state.opts.winMode !== 'rounds' || !state.opts.maxRounds) return false;
+    if (!state || !state.opts || !state.opts.maxRounds || state.opts.maxRounds <= 0) return false;
     return state.round >= Math.max(1, state.opts.maxRounds - 2);
   }
 
@@ -2195,7 +2195,11 @@ window.Game = (function () {
     const boardSize = parseInt($('opt-board-size').value, 10) || 60;
     const startCash = parseInt($('opt-start-cash').value, 10) || 6000;
     const winMode = $('opt-win-mode').value;
-    const maxRounds = winMode.startsWith('rounds-') ? parseInt(winMode.split('-')[1], 10) : 0;
+    const customRoundsInput = $('opt-custom-rounds') ? parseInt($('opt-custom-rounds').value, 10) : 25;
+    const clampedCustom = Math.max(5, Math.min(200, Number.isFinite(customRoundsInput) ? customRoundsInput : 25));
+    const maxRounds = winMode === 'rounds-custom'
+      ? clampedCustom
+      : (winMode.startsWith('rounds-') ? parseInt(winMode.split('-')[1], 10) : 0);
     const turnTimer = parseInt($('opt-turn-timer').value, 10) || 0;
 
     const opts = {
@@ -2562,8 +2566,52 @@ window.Game = (function () {
         ? '<strong>💀 破產</strong>'
         : (visible
             ? `<div style="text-align:right;line-height:1.25;"><strong>總 ${fmt(getNetWorth(p))}</strong><div style="font-size:10.5px;color:var(--text-sub);font-weight:700;">現 ${fmt(p.cash)}</div></div>`
-            : '<strong>🔒 $???</strong>');
-      return `<div class="wealth-row"><span>${i + 1}. <span style="color:${p.color}">●</span> ${p.name}</span>${valHtml}</div>`;
+            : '<strong>🔒 ??? 翊幣</strong>');
+      const stTags = [];
+      if (!p.bankrupt) {
+        const pd = getPlayerDeity(p.id);
+        if (pd) {
+          const dDef = GAME_DATA.DEITIES.find(x => x.id === pd.type);
+          if (dDef) {
+            const isOddR = ((state.round || 1) % 2 !== 0);
+            const durS = pd.permanent ? '∞' : `${pd.turns}回`;
+            const epS = pd.type === 'asura_god' ? (isOddR ? '單負' : '雙霸') : (pd.type === 'yibi_duck_god' ? (isOddR ? '單三骰' : '雙-2/+5%') : '');
+            const cls = dDef.rarity === 'epoch' ? 'epoch' : (dDef.isBad ? 'debuff' : 'deity');
+            stTags.push(`<span class="w-tag ${cls}">${dDef.icon}${dDef.name}(${durS}${epS ? '·' + epS : ''})</span>`);
+          }
+        }
+        Object.entries(state.boardState || {}).forEach(([tid, bs]) => {
+          if (bs && bs.owner === p.id && !bs.destroyed && state.tiles[tid] && state.tiles[tid].type === 'prime_buff') {
+            const pt = state.tiles[tid];
+            const shortNm = pt.name.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').slice(0, 4);
+            stTags.push(`<span class="w-tag prime">${pt.icon}${shortNm}${bs.mortgaged ? '(押)' : ''}</span>`);
+          }
+        });
+        if ((p.officeTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🏫教務處(${p.officeTurns})</span>`);
+        if ((p.inJail || 0) > 0) stTags.push(`<span class="w-tag debuff">⛓️小黑屋(${p.inJail})</span>`);
+        if ((p.frozenTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🧊凍結(${p.frozenTurns})</span>`);
+        if ((p.demonMarkTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🩸惡魔印(${p.demonMarkTurns})</span>`);
+        if ((p.hellfireAuraTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🔥業火(${p.hellfireAuraTurns})</span>`);
+        if ((p.oneDieTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🎲單骰(${p.oneDieTurns})</span>`);
+        if ((p._workDicePenalty || 0) > 0) stTags.push(`<span class="w-tag debuff">💼打工骰-1</span>`);
+        if ((p.skipTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">⏭️暫停(${p.skipTurns})</span>`);
+        if ((p.hugTreeTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🌳抱樹(${p.hugTreeTurns})</span>`);
+        if ((p.orangeTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🍊舉橘(${p.orangeTurns})</span>`);
+        if ((p.noPantsTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🩲無褲(${p.noPantsTurns})</span>`);
+        if ((p.tripleDiceTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🎲三骰(${p.tripleDiceTurns})</span>`);
+        if ((p.angelWingsTurns || 0) > 0) stTags.push(`<span class="w-tag buff">👼天使翼(${p.angelWingsTurns})</span>`);
+        if ((p.holyAuraTurns || 0) > 0) stTags.push(`<span class="w-tag buff">👑聖光+35%(${p.holyAuraTurns})</span>`);
+        if ((p.chaliShieldTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🛡️茶哩盾(${p.chaliShieldTurns})</span>`);
+        if ((p.trashShieldTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🗑️垃圾桶(${p.trashShieldTurns})</span>`);
+        if ((p.halfRentTurns || 0) > 0) stTags.push(`<span class="w-tag buff">👓半租(${p.halfRentTurns})</span>`);
+        if ((p.holyReflectShield || 0) > 0) stTags.push(`<span class="w-tag buff">🛡️反饋盾×${p.holyReflectShield}</span>`);
+        if ((p.freePassShield || 0) > 0) stTags.push(`<span class="w-tag buff">🎫通行盾×${p.freePassShield}</span>`);
+        if ((p.deathShield || 0) > 0) stTags.push(`<span class="w-tag buff">🛡️免死盾×${p.deathShield}</span>`);
+        if ((p.doubleSalaryBuff || 0) > 0) stTags.push(`<span class="w-tag buff">💵雙薪×${p.doubleSalaryBuff}</span>`);
+        if (p.fatherId != null && (p.fatherTurns || 0) > 0) stTags.push(`<span class="w-tag buff">👨‍👦乾爹(${p.fatherTurns})</span>`);
+      }
+      const tagsRow = stTags.length > 0 ? `<div class="wealth-status-tags">${stTags.join('')}</div>` : '';
+      return `<div class="wealth-row"><div class="wealth-row-top"><span>${i + 1}. <span style="color:${p.color}">●</span> ${p.name}</span>${valHtml}</div>${tagsRow}</div>`;
     }).join('');
 
     // 底部個人獨立視角主控卡（永遠只顯示 viewerId）
@@ -2979,13 +3027,14 @@ window.Game = (function () {
       const bonus = (curT && curT.type === 'prop') ? 400 : 0;
       const aiFoxD = getPlayerDeity(p.id);
       const aiIsFox = Boolean(aiFoxD && aiFoxD.type === 'nine_tail_fox');
-      const pay = (1000 + Math.floor(Math.random() * 5) * 100 + bonus) * (aiIsFox ? 2 : 1);
+      const pay = (1200 + Math.floor(Math.random() * 5) * 100 + bonus) * (aiIsFox ? 2 : 1);
       p.cash += pay;
       p.workCooldown = aiIsFox ? 1 : 2;
       p._workedThisTurn = true;
+      p._workDicePenalty = 1;
       Board3D.spawnFloatingCash(p.id, pay);
       let aiItemNote = '';
-      if ((p.holyAuraTurns || 0) > 0 || Math.random() < 0.30) {
+      if ((p.holyAuraTurns || 0) > 0 || Math.random() < (getPlayerDeity(p.id)?.type === 'unlucky' ? 0.20 : 0.30)) {
         const aiIt = giveRandomItem(p);
         if (aiIt) aiItemNote = `＋獲得【${aiIt.name}】`;
       }
@@ -3733,14 +3782,22 @@ window.Game = (function () {
     const p = state.players[state.turnIndex];
     if (!p || p.bankrupt) { isBusy = false; endTurn(); return; }
     const isReverseWorld = (state.worldline === 'reverse');
-    const isSingle = (p.oneDieTurns > 0) || isReverseWorld;
+    const baseSingle = (p.oneDieTurns > 0) || isReverseWorld;
     if (p.oneDieTurns > 0) p.oneDieTurns--;
-    const useTriple = (!isSingle && (p.tripleDiceTurns || 0) > 0 && fixedSteps == null);
-    if (useTriple) p.tripleDiceTurns--;
+    const hasTriple = (!baseSingle && (p.tripleDiceTurns || 0) > 0 && fixedSteps == null);
+    if (hasTriple) p.tripleDiceTurns--;
+    const workPen = (fixedSteps == null && (p._workDicePenalty || 0) > 0) ? 1 : 0;
+    if (workPen) p._workDicePenalty = 0;
+
+    // 🎲 精準骰子數量公式：基礎(1或2) + 三骰(+1) - 打工(-1)，保底 1 顆！
+    const diceCount = Math.max(1, (baseSingle ? 1 : 2) + (hasTriple ? 1 : 0) - workPen);
+    const isSingle = (diceCount === 1);
+    const useTriple = (diceCount === 3);
+    if (workPen) addLog(`💼 ${p.name} 本回合曾主動打工，擲骰數 -1 → 本次投擲 ${diceCount} 顆骰子！`);
 
     let d1 = Math.floor(Math.random() * 6) + 1;
-    let d2 = isSingle ? 0 : (Math.floor(Math.random() * 6) + 1);
-    let d3 = useTriple ? (Math.floor(Math.random() * 6) + 1) : 0;
+    let d2 = diceCount >= 2 ? (Math.floor(Math.random() * 6) + 1) : 0;
+    let d3 = diceCount >= 3 ? (Math.floor(Math.random() * 6) + 1) : 0;
     let total = fixedSteps != null ? fixedSteps : (d1 + d2 + d3);
 
     const mySession = gameSessionId;
@@ -3968,7 +4025,8 @@ window.Game = (function () {
         }
       }
       // 🎁 v9.3.0 路過道具補給站 35% 順手摸走 1 個隨機道具（每回合最多觸發 1 次）
-      if (s < total && !p._passSupplyUsed && state.tiles[curTileId] && state.tiles[curTileId].type === 'supply' && Math.random() < 0.35) {
+      const passSupProb = (getPlayerDeity(p.id)?.type === 'unlucky') ? 0.25 : 0.35;
+      if (s < total && !p._passSupplyUsed && state.tiles[curTileId] && state.tiles[curTileId].type === 'supply' && Math.random() < passSupProb) {
         p._passSupplyUsed = true;
         const passIt = giveRandomItem(p);
         SFX.coin();
@@ -4132,6 +4190,19 @@ window.Game = (function () {
 
     renderHUD();
     if (hitLandmine) {
+      const blockedMine = await askUseDefenseAsync(p, {
+        title: '🛡️ 踩到實體地雷！',
+        desc: '即將被炸飛進小黑屋並重罰 <strong>1,200 翊幣</strong>，是否消耗【🛡️ 免死金牌】完全抵擋？',
+        allowFreePass: false,
+        allowDeathShield: true
+      });
+      if (blockedMine) {
+        SFX.fanfare();
+        pushBroadcast('🛡️', `${p.name} 亮出【${blockedMine}】！`, '成功拆除實體地雷，免罰款且免進小黑屋！', 'gain');
+        addLog(`🛡️ ${p.name} 消耗【${blockedMine}】擋下實體地雷！`);
+        resolveLanding(p);
+        return;
+      }
       SFX.alert();
       p.cash -= 1200;
       addToVault(1200, true);
@@ -4139,7 +4210,7 @@ window.Game = (function () {
       Board3D.spawnFloatingCash(p.id, -1200);
       emitFx({ kind: 'special', fxType: 'jail', label: `💥 轟隆！${p.name} 踩到地雷炸飛進小黑屋並重罰 1,200 翊幣！`, fromTile: p.pos });
       addLog(`💣 ${p.name} 踩到實體地雷，重罰 1,200 翊幣 進聚富第並被炸進小黑屋！`);
-      await sendToJail(p);
+      await sendToJail(p, true);
       checkBankruptcy(p, endTurn);
       return;
     }
@@ -4387,7 +4458,10 @@ window.Game = (function () {
     const mySession = gameSessionId;
     const curD = getPlayerDeity(p.id);
     const hasGambler = Boolean(curD && curD.type === 'gambler');
-    const gPill = hasGambler ? '<div class="casino-gambler-pill">🎰 賭神附身：勝率 +20%・輸錢退半・贏錢再領 +1,000 翊幣</div>' : '';
+    const hasUnlucky = Boolean(curD && curD.type === 'unlucky');
+    const gPill = hasGambler
+      ? '<div class="casino-gambler-pill">🎰 賭神附身：勝率 +20%・輸錢退半・贏錢再領 +1,000 翊幣</div>'
+      : (hasUnlucky ? '<div class="casino-gambler-pill" style="background:rgba(108,92,231,0.32);border-color:#a78bfa;color:#e9d5ff;">🌧️ 衰神附身：賭場全賭台中獎／勝率 -10%！</div>' : '');
 
     const returnFromCasino = async () => {
       inCasinoFlow = false;
@@ -4671,7 +4745,7 @@ window.Game = (function () {
         const playDT = (bet, pick) => {
           const r = Math.random();
           let isTie = r < 0.12;
-          let win = !isTie && r < (hasGambler ? 0.80 : 0.60);
+          let win = !isTie && r < (hasGambler ? 0.80 : (hasUnlucky ? 0.50 : 0.60));
           let dIdx = 6, tIdx = 6;
           if (isTie) { dIdx = tIdx = Math.floor(Math.random() * ranks.length); }
           else if ((pick === 'dragon' && win) || (pick === 'tiger' && !win)) { tIdx = Math.floor(Math.random() * 8); dIdx = tIdx + 1 + Math.floor(Math.random() * (ranks.length - tIdx - 1)); }
@@ -4725,7 +4799,7 @@ window.Game = (function () {
         const fee = 1500;
         if (p.cash < fee) { returnFromCasino(); return; }
         const r = Math.random();
-        const failCut = hasGambler ? 0.85 : 0.65;
+        const failCut = hasGambler ? 0.85 : (hasUnlucky ? 0.55 : 0.65);
         let prize = 'fail', landDeg = 315;
         if (r < 0.25) { prize = 'cash'; landDeg = 45; }
         else if (r < 0.50) { prize = 'items'; landDeg = 135; }
@@ -4885,7 +4959,8 @@ window.Game = (function () {
           p.cash -= fee;
           addToVault(fee, true);
           Board3D.spawnFloatingCash(p.id, -fee);
-          if (Math.random() < 0.50) {
+          const epChance = (getPlayerDeity(p.id)?.type === 'unlucky') ? 0.40 : 0.50;
+          if (Math.random() < epChance) {
             const pickEpoch = Math.random() < 0.50 ? 'yibi_duck_god' : 'asura_god';
             attachDeityWithRules(p, pickEpoch, { source: '紀元神龕', stealIfOwned: true, forceOverride: true, isSummoned: true });
           } else {
@@ -5078,7 +5153,8 @@ window.Game = (function () {
 
       if (tt.type === 'temple_seal') {
       const openTomb = () => {
-        if (Math.random() < 0.60) {
+        const tombChance = (getPlayerDeity(p.id)?.type === 'unlucky') ? 0.50 : 0.60;
+        if (Math.random() < tombChance) {
           p.cash += 3500;
           const highPool = GAME_DATA.ITEMS.filter(x => x.rarity === 'legendary' || x.rarity === 'mythic');
           const rewardIt = highPool[Math.floor(Math.random() * highPool.length)] || giveRandomItem(p);
@@ -6208,6 +6284,15 @@ window.Game = (function () {
       p._mythicRentAsked = false;
 
       // 3. 🛡️ 消耗型防禦道具自選（免費通行證／免死金牌）
+      const continueAfterDefense = () => {
+        p._defenseRentAsked = false;
+        if (p.begMercyShield && rent > 0) {
+          p.begMercyShield = false;
+          rent = Math.round(rent * 0.3);
+          pushBroadcast('🙇', `${p.name} 滑跪大喊：不要打我大哥！`, `過路費直接打 3 折變 ${fmt(rent)}！`, 'gain');
+        }
+        finalizeRentPayment(rent);
+      };
       if (rent > 0 && !p._defenseRentAsked && (hasFreePass(p) || hasDeathShield(p))) {
         p._defenseRentAsked = true;
         askUseDefense(
@@ -6225,10 +6310,7 @@ window.Game = (function () {
             addLog(`🛡️ ${p.name} 選擇消耗【${usedName}】，免付 ${owner.name} 過路費 ${fmt(rent)}！`);
             endTurn();
           },
-          () => {
-            resolveLanding(p);
-            p._defenseRentAsked = false;
-          }
+          continueAfterDefense
         );
         return;
       }
@@ -6392,7 +6474,7 @@ window.Game = (function () {
     syncCloud();
   }
 
-  async function sendToJail(p) {
+  async function sendToJail(p, skipDefenseAsk = false) {
     const curDJail = getPlayerDeity(p.id);
     if (curDJail && curDJail.type === 'chrono_goddess') {
       SFX.fanfare();
@@ -6400,7 +6482,7 @@ window.Game = (function () {
       addLog(`⏳ ${p.name} 的時空命運女神免疫了進小黑屋懲罰！`);
       return;
     }
-    const blockedJail = await askUseDefenseAsync(p, {
+    const blockedJail = skipDefenseAsk ? null : await askUseDefenseAsync(p, {
       title: '🛡️ 即將被送進小黑屋！',
       desc: '是否消耗【🛡️ 免死金牌】免除本次進小黑屋懲罰？',
       allowFreePass: false,
@@ -6792,7 +6874,7 @@ window.Game = (function () {
               Board3D.spawnFloatingCash(p.id, -800);
               Board3D.showBanner('❌ 答錯了！罰款 800 翊幣 並進小黑屋！');
               addLog(`📝 ${p.name} 英文補考答錯，罰款 800 翊幣 並進小黑屋！`);
-              sendToJail(p).then(() => endTurn());
+              sendToJail(p, true).then(() => endTurn());
             }
           );
         }
@@ -7015,15 +7097,14 @@ window.Game = (function () {
         const d = state.deities[i];
         if (d.ownerId === p.id && d.turns > 0) {
           if (d.type === 'poor') {
-            p.cash -= 400; addToVault(400, true);
-            Board3D.spawnFloatingCash(p.id, -400);
-            pushBroadcast('💀', `窮神發威！${p.name} 掉錢了`, '每回合流失 400 翊幣 進聚富第', 'loss', -400);
-            addLog(`💀 窮神發威！${p.name} 掉了 400 翊幣 進聚富第！`);
+            const poorLoss = Math.max(400, Math.round(Math.max(0, p.cash) * 0.10));
+            p.cash -= poorLoss; addToVault(poorLoss, true);
+            Board3D.spawnFloatingCash(p.id, -poorLoss);
+            pushBroadcast('💀', `窮神發威！${p.name} 流失 10% 翊幣！`, `損失 ${fmt(poorLoss)} 進聚富第`, 'loss', -poorLoss);
+            addLog(`💀 窮神發威！${p.name} 流失 10% 翊幣 (${fmt(poorLoss)}) 進聚富第！`);
           } else if (d.type === 'unlucky') {
-            p.cash -= 500; addToVault(500, true);
-            Board3D.spawnFloatingCash(p.id, -500);
-            pushBroadcast('🌧️', `衰神打雷！${p.name} 遭雷劈`, '損失 500 翊幣 進聚富第', 'loss', -500);
-            addLog(`🌧️ 衰神打雷！${p.name} 損失 500 翊幣！`);
+            // 🌧️ v11.3.0 衰神改為不扣錢，專職「正向機率 -10% ＋ 買地蓋房 +15%」
+            addLog(`🌧️ ${p.name} 仍受【衰神】厄運籠罩（正向觸發／中獎機率 -10%、買地蓋房 +15%）。`);
           } else if (d.type === 'golden_emperor') {
           let totalBase = 0;
           Object.entries(state.boardState).forEach(([tid, bs]) => {
@@ -7092,7 +7173,7 @@ window.Game = (function () {
     // 3. 進入新一大回合
     if (state.turnIndex <= prevIdx) {
       state.round++;
-      if (state.opts.winMode === 'rounds' && state.round === Math.max(1, state.opts.maxRounds - 2)) {
+      if (state.opts.maxRounds > 0 && state.round === Math.max(1, state.opts.maxRounds - 2)) {
         Board3D.setWeather('gold');
         Board3D.shakeCamera(0.6, 0.3);
         SFX.fanfare();
@@ -8266,7 +8347,7 @@ window.Game = (function () {
             </div>`;
         }).join('');
 
-        return `<div class="enc-summary-bar" style="grid-column:1/-1;">🧧 共 13 位神明（權重 100%）：嚴格「最終落點」附身（一般神 2–3 回、👹修羅神 6 回、🦆鴨鴨之神永久∞；壞神離開後 2 回合免疫）｜💠 紀元雙神附身當下即依大回合單／雙數觸發｜🌀 世界線每 3 回合採「不重複洗牌袋」輪轉 5 大特殊世界線！</div>` + deityCards + wlCards;
+        return `<div class="enc-summary-bar" style="grid-column:1/-1;">🧧 共 13 位神明（權重 100%）：嚴格「最終落點」附身（神話／雷公／惡神 4 回、傳奇／史詩／魯班 5 回、👹修羅神 6 回、🦆鴨鴨之神永久∞；壞神離開後 2 回合免疫）｜💠 紀元雙神附身當下即依大回合單／雙數觸發｜🌀 世界線每 3 回合採「不重複洗牌袋」輪轉 5 大特殊世界線！</div>` + deityCards + wlCards;
       }
 
       // tab === 'mechanics' (蛋黃增益房 + 聚富第黃金轉盤 + 天堂地獄 + 經濟規則機率總覽)
@@ -8445,7 +8526,7 @@ window.Game = (function () {
               • <strong>發薪日公式</strong>：<code>(經過 4,000 翊幣 ／ 踩點或🚪任意門 6,000 翊幣) × (通膨或終局 ? 1.5 : 1) × (國王雙薪 ? 2 : 1) × (雙倍發薪券 ? 2 : 1) + 🏦中央儲備庫(1,500 翊幣) + ⚖️雙域稱號(500 翊幣) + 落後首富逾40%(1,500 翊幣)</code>。<br>
               • <strong>扣稅格優先級</strong>：① 🎉免稅世界線 → ② ☀️黃金天帝 → ③ 🛡️聖光保險庫（全免）→ ④ 👼天使稱號（打 <strong>8 折</strong>）→ ⑤ 🛡️免死金牌 → ⑥ <code>max(格價, 翊幣×10%/12%)</code> 全額無上限扣款（70% 入聚富第）。<br>
               • <strong>聚富第金庫</strong>：一般罰款／買蛋黃房 <strong>70%</strong> 入池、賭場輸金 <strong>50%</strong> 入池；抽水／轉盤後餘額恆保底 <strong>1,000 翊幣</strong>。<br>
-              • <strong>經濟追趕與打工</strong>：📉逆風救濟（第 2 回起總資產低於平均 65% 自動領 900 翊幣–1,500 翊幣）｜💼主動打工（1,000–1,400 翊幣，停地產 +400 翊幣，🦊九尾翻倍且冷卻 2→1 回；30% 撿道具，👑聖光光環 100% 必送；小黑屋／教務處／🧊凍結／🩸惡魔印記／👹修羅單數反噬期間禁工）。<br>
+              • <strong>經濟追趕與打工</strong>：📉逆風救濟（第 2 回起總資產低於平均 65% 自動領 900 翊幣–1,500 翊幣）｜💼主動打工（1,200–1,600 翊幣，停地產 +400 翊幣，使用後<strong>當回合骰子數 -1</strong>［保底 1 顆，有三骰卡則變 2 顆］；🦊九尾翻倍且冷卻 2→1 回；30% 撿道具，👑聖光光環 100% 必送；禁閉／凍結／惡魔印記／修羅單數反噬禁工）。<br>
               • <strong>大回合排程</strong>：每 <strong>3 回</strong>全服事件＆世界線突變｜每 <strong>4 回</strong>動態傳送門移位｜每 <strong>5 回</strong>富人分配（首富繳完整 10% 無上限，半進金庫、半分最窮 2 人）｜<strong>第 5 回</strong>聚富第神免費分發每人 1 棟永久蛋黃房！
             </div>
           </div>
@@ -8456,7 +8537,7 @@ window.Game = (function () {
               <div><div class="enc-card-title">5. 賭場、四大賭博 ＆ 四大幣圈合約完整公式</div><span class="enc-card-badge">全場互動・雙重疊加</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、賭博事件勝率 <strong>+15%</strong>、賭場輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+1,000 翊幣</strong>）＋ 👑凱旋門（贏 <strong>+500 翊幣</strong>）＝ 雙疊 <strong>+1,500 翊幣</strong>。<br>
+              • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、賭博事件勝率 <strong>+15%</strong>、賭場輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+1,000 翊幣</strong>）＋ 👑凱旋門（贏 <strong>+500 翊幣</strong>）＝ 雙疊 <strong>+1,500 翊幣</strong>；🌧️衰神附身則所有正向事件／賭場／合約／神廟石棺／補給站／打工撿道具機率全面 <strong>-10%</strong>（不扣錢）。<br>
               • <strong>📈 #36 幣圈高倍合約（👑傳說・4-4-2 權重）</strong>：<br>
                 &nbsp;&nbsp;├ <strong>勝率</strong> ＝ <code>槓桿分(5x:32% / 6x:26% / 7x:20% / 8x:14% / 9x:8% / 10x:4%) + 投票分(同向票比例×40%) + 市場隨機(+10%) + 🎰賭神(+15%)</code>（5%–95%；🍀護符 100%）。<br>
                 &nbsp;&nbsp;└ <strong>損益</strong> ＝ <code>倉位(翊幣 10%–100%) × 15% × 槓桿(5–10x)</code>（7x 以上看錯穿倉）。<br>
@@ -8709,7 +8790,7 @@ window.Game = (function () {
 
   // ========== 主頁房主專屬設定權限與即時同步 ==========
   const SETTING_IDS = [
-    'opt-board-size', 'opt-map-theme', 'opt-start-cash', 'opt-win-mode', 'opt-turn-timer',
+    'opt-board-size', 'opt-map-theme', 'opt-start-cash', 'opt-win-mode', 'opt-custom-rounds', 'opt-turn-timer',
     'opt-independent-view',
     'opt-worldline', 'opt-dev-mode'
   ];
@@ -9186,6 +9267,13 @@ window.Game = (function () {
 
     // 大廳按鈕
     $('btn-theme-lobby').onclick = toggleTheme;
+    const syncCustomRoundsVis = () => {
+      const w = $('custom-rounds-wrap');
+      const sel = $('opt-win-mode');
+      if (w && sel) w.style.display = (sel.value === 'rounds-custom') ? 'flex' : 'none';
+    };
+    if ($('opt-win-mode')) $('opt-win-mode').addEventListener('change', syncCustomRoundsVis);
+    syncCustomRoundsVis();
     if ($('btn-fullscreen-lobby')) $('btn-fullscreen-lobby').onclick = toggleFullscreen;
     if ($('btn-fullscreen-game')) if ($('btn-fullscreen-game')) $('btn-fullscreen-game').onclick = toggleFullscreen;
     if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
@@ -9328,7 +9416,7 @@ window.Game = (function () {
         if (mode === 'speed') {
           setVal('opt-board-size', '32');
           setVal('opt-start-cash', '9000');
-          setVal('opt-win-mode', 'rounds_10');
+          setVal('opt-win-mode', 'rounds-15');
           setVal('opt-turn-timer', '30');
           setChk('opt-fast-start', true);
           setChk('opt-buyout', true);
@@ -9337,7 +9425,7 @@ window.Game = (function () {
         } else if (mode === 'chaos') {
           setVal('opt-board-size', '40');
           setVal('opt-start-cash', '6000');
-          setVal('opt-win-mode', 'rounds_20');
+          setVal('opt-win-mode', 'rounds-20');
           setVal('opt-turn-timer', '45');
           setChk('opt-fast-start', true);
           setChk('opt-buyout', true);
@@ -9347,7 +9435,7 @@ window.Game = (function () {
         } else if (mode === 'tycoon') {
           setVal('opt-board-size', '60');
           setVal('opt-start-cash', '4500');
-          setVal('opt-win-mode', 'lastman');
+          setVal('opt-win-mode', 'elimination');
           setVal('opt-turn-timer', '45');
           setChk('opt-fast-start', false);
           setChk('opt-auction', true);
@@ -9610,7 +9698,7 @@ window.Game = (function () {
         }
         const curT = state.tiles[me.pos];
         const isBiz = Boolean(curT && curT.type === 'prop');
-        const basePay = 1000 + Math.floor(Math.random() * 5) * 100;
+        const basePay = 1200 + Math.floor(Math.random() * 5) * 100;
         const bonus = isBiz ? 400 : 0;
         const foxD = getPlayerDeity(me.id);
         const isFox = Boolean(foxD && foxD.type === 'nine_tail_fox');
@@ -9618,10 +9706,11 @@ window.Game = (function () {
         me.cash += totalPay;
         me.workCooldown = isFox ? 1 : 2;
         me._workedThisTurn = true;
+        me._workDicePenalty = 1;
         SFX.coin();
         Board3D.spawnFloatingCash(me.id, totalPay);
         let hustleItemTxt = '';
-        if ((me.holyAuraTurns || 0) > 0 || Math.random() < 0.30) {
+        if ((me.holyAuraTurns || 0) > 0 || Math.random() < (getPlayerDeity(me.id)?.type === 'unlucky' ? 0.20 : 0.30)) {
           const hIt = giveRandomItem(me);
           hustleItemTxt = (me.holyAuraTurns || 0) > 0 ? `＋👑聖光光環必送【${hIt.name}】` : `＋打工奇遇撿到【${hIt.name}】`;
         }

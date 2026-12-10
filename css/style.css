@@ -3696,3 +3696,40 @@ body.device-mobile-portrait .item-slots .item-slot {
   box-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
   color: #ffffff;
 }
+
+/* =========================================================
+   v11.2.0 📊 狀態面板（顯示總資產、翊幣 ＋ 神明／蛋黃房／增減益標籤）
+   ========================================================= */
+.wealth-row {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+}
+.wealth-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.wealth-status-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 3px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.22);
+}
+.w-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+.w-tag.deity { border-color: #facc15; color: #fef08a; background: rgba(180, 83, 9, 0.32); }
+.w-tag.epoch { border-color: #00f0ff; color: #a5f3fc; background: rgba(2, 132, 199, 0.32); }
+.w-tag.prime { border-color: #f59e0b; color: #fde68a; background: rgba(146, 64, 14, 0.28); }
+.w-tag.buff  { border-color: #34d399; color: #a7f3d0; background: rgba(6, 95, 70, 0.32); }
+.w-tag.debuff{ border-color: #f87171; color: #fecaca; background: rgba(153, 27, 27, 0.35); }

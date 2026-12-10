@@ -24,6 +24,7 @@ window.EVENT_ENGINE = (function () {
     try {
     const N = state.tiles.length;
     const vaultIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'vault'));
+    const isUnluckyEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
 
     switch (ev.id) {
       case 1: // 直達聚富第（中速度升空淡化→降落顯形傳送）
@@ -107,7 +108,7 @@ window.EVENT_ENGINE = (function () {
       case 12: { // bingo答對了
         const resolveGuess = (wantOdd) => {
           const roll = Math.floor(Math.random() * 11) + 2;
-          const ok = (roll % 2 === 1) === wantOdd;
+          const ok = isUnluckyEv ? (Math.random() < 0.40) : ((roll % 2 === 1) === wantOdd);
           if (ok) { p.cash += 2000; Board3D.spawnFloatingCash(p.id, 2000); giveRandomItem(p); SFX.fanfare(); Board3D.showBanner(`🎯 擲出 ${roll} 猜中！爽領 2,000 翊幣＋道具！`); }
           else { p.cash -= 600; addToVault(600, true); Board3D.spawnFloatingCash(p.id, -600); Board3D.showBanner(`😅 擲出 ${roll} 猜錯！罰款 600 翊幣 進聚富第！`); }
           checkBankruptcy(p, done);
@@ -389,7 +390,7 @@ window.EVENT_ENGINE = (function () {
           if (bet <= 0 || p.cash < bet) { addLog(`🎰 ${p.name} 選擇放棄德州撲克。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const win = useCharm || (Math.random() < (isGamblerEv ? 0.70 : 0.55));
+          const win = useCharm || (Math.random() < (isGamblerEv ? 0.70 : (isUnluckyEv ? 0.45 : 0.55)));
           if (win) {
             const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
@@ -488,7 +489,7 @@ window.EVENT_ENGINE = (function () {
           const voteScore = totalVotes > 0 ? Math.round((sameDirVotes / totalVotes) * 40) : 20;
           const marketBase = 10; // 20% 權重進行 50/50 隨機之基準分
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const gamblerProb = isGamblerEv ? 15 : 0;
+          const gamblerProb = isGamblerEv ? 15 : (isUnluckyEv ? -10 : 0);
           const finalWinProb = useCharm ? 100 : Math.max(5, Math.min(95, levScore + voteScore + marketBase + gamblerProb));
 
           const rollPct = Number((Math.random() * 100).toFixed(1));
@@ -721,14 +722,14 @@ window.EVENT_ENGINE = (function () {
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           const r = useCharm ? 0.1 : Math.random();
-          if (r < (isGamblerEv ? 0.55 : 0.40)) {
+          if (r < (isGamblerEv ? 0.55 : (isUnluckyEv ? 0.30 : 0.40))) {
             const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += 3000 + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, 3000 + gBonus);
             pushBroadcast('🎡', `${p.name} 幸運輪盤中大獎 5,000 翊幣！`, `扣除門票淨賺 ${fmt(3000 + gBonus)}${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', 3000 + gBonus);
             addLog(`🎡 ${p.name} 轉中皇家幸運輪盤大獎，淨賺 3,000 翊幣！`);
-          } else if (r < (isGamblerEv ? 0.85 : 0.70)) {
+          } else if (r < (isGamblerEv ? 0.85 : (isUnluckyEv ? 0.60 : 0.70))) {
             p.cash += 500;
             SFX.coin();
             Board3D.spawnFloatingCash(p.id, 500);
@@ -906,8 +907,8 @@ window.EVENT_ENGINE = (function () {
           const sameDirVotes = (dir === 'long') ? upVotes : downVotes;
           const voteScore = totalVotes > 0 ? Math.round((sameDirVotes / totalVotes) * 40) : 20;
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const gamblerProb = isGamblerEv ? 15 : 0;
-          const finalWinProb = useCharm ? 100 : Math.max(10, Math.min(95, levScore + voteScore + 10 + gamblerProb));
+          const gamblerProb = isGamblerEv ? 15 : (isUnluckyEv ? -10 : 0);
+          const finalWinProb = useCharm ? 100 : Math.max(5, Math.min(95, levScore + voteScore + 10 + gamblerProb));
 
           const rollPct = Number((Math.random() * 100).toFixed(1));
           const isWin = useCharm ? true : (rollPct < finalWinProb);
@@ -1094,6 +1095,8 @@ window.EVENT_ENGINE = (function () {
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           if (isGamblerEv) {
             moonProb = dir === 'long' ? Math.min(90, moonProb + 15) : Math.max(10, moonProb - 15);
+          } else if (isUnluckyEv) {
+            moonProb = dir === 'long' ? Math.max(10, moonProb - 10) : Math.min(90, moonProb + 10);
           }
 
           const roll = Number((Math.random() * 100).toFixed(1));
