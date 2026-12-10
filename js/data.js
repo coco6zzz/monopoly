@@ -422,7 +422,7 @@ window.GAME_DATA = (function () {
     { id: 28, rarity: 'epic', icon: '🏫', name: '上課打手槍被抓到', desc: '當場被教官抓包！立刻送去【教務處】關禁閉 2 個回合，且結束後的第一回合手軟只能投 1 顆骰子！' },
     { id: 29, rarity: 'rare', icon: '🙇', name: '不要打我大哥', desc: '滑跪求饒成功！免費獲得 1 層 3 折過路費護盾，大哥還反賞你 +$400 紅包！' },
     { id: 30, rarity: 'common', icon: '🎮', name: '上課打遊戲被抓到', desc: '手機沒收！立刻送去【教務處】關禁閉 1 個回合反省！' },
-    { id: 31, rarity: 'epic', icon: '👑', name: '蛋黃區 VIP 直通抽獎', desc: '獲得 VIP 禮遇！免付 $300 必中抽選 1 棟未出租的蛋黃增益房（停留在原位不進內圈）！' },
+    { id: 31, rarity: 'epic', icon: '👑', name: '蛋黃區 VIP 直通抽獎', desc: '獲得 VIP 禮遇！半價特惠 $1,000（原價 $2,000）隨機抽出 1 棟未持有且未破壞的蛋黃增益房永久歸屬！' },
     { id: 32, rarity: 'legendary', icon: '🏗️', name: '全城都更狂潮', desc: '主圈地產大都更！抽卡者免費升級名下 1 棟未滿級地產（+1 級）＋每塊自有地產領 $400 補助（無可升地產則領 $2,500＋1 道具）！' },
     { id: 33, rarity: 'rare', icon: '💎', name: '豪宅稅與居住正義', desc: '豪宅稅開徵！主圈每棟 Lv.2 以上建築繳 $500 進聚富第（上限 $1,500）；無 Lv.2 建築者反領 $1,000 居住正義補助！' },
     { id: 34, rarity: 'epic', icon: '🎰', name: '地下德州撲克', desc: '賭桌開局！可自由下注 $1,000 / $2,500 / $4,000（或放棄）：55% 機率直接 ×2 倍帶走，45% 籌碼全進聚富第！' },
@@ -477,15 +477,72 @@ window.GAME_DATA = (function () {
     { id: 'nine_tail_fox',    rarity: 'legendary', weight: 6,  turns: 3, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 3 回合：經過或停在對手地產 50% 偷 $500（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
     { id: 'wealth',  rarity: 'legendary', weight: 8, turns: 3, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 3 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
     { id: 'fortune', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 3 回合：每回合結束自動獲贈 1 個隨機道具（背包滿 4 格改領 +$800）！' },
-    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：賭博事件獲勝額外 +$1,000、蛋黃 VIP 入場率 95%、聚富第轉盤保底 40% 起！' },
+    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：每回合可免費傳送直通【🎰 皇家賭場】（勝率 +20%、輸錢退半、贏再領 +$1,000）；所有賭博事件勝出 +$1,000、聚富第轉盤保底 40% 起！' },
     { id: 'luban',   rarity: 'rare',      weight: 14, turns: 3, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 3 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
     { id: 'thunder', rarity: 'rare',      weight: 10, turns: 2, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 2 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（每回合繳 $200 香油錢）！' },
     { id: 'unlucky', rarity: 'rare',      weight: 14, turns: 3, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 3 回合：每回合結束遭雷劈扣 $500 進聚富第，且買地／蓋房費用 +15%！' },
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v9.8.0';
+  const APP_VERSION = 'v10.1.0';
+  // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
+  const GAME_RULES = {
+    SALARY_PASS: 4000,
+    SALARY_EXACT: 6000,
+    PRIME_PRICE: 2000,
+    VAULT_MIN_FLOOR: 1000,
+    BAIL_FEE: 500,
+    BAIL_FEE_HELL: 250,
+    MAX_LEVEL: 3,
+    MAX_ITEMS: 4,
+    PORTAL_REFRESH_ROUNDS: 4,
+    GHOST_COOLDOWN: 2,
+    RENT_SOFT_CAP: 18000
+  };
+
   const CHANGELOG = [
+    {
+      version: 'v10.1.0',
+      date: '2026-12-10',
+      title: 'v10.1 開發者控制台 2.0 全面重製（真實沙盒實跑除錯引擎 ＋ 即時錯誤終端）＋ 修復事件／道具防卡死安全網！',
+      items: [
+        '🛠️ 開發者模式全面翻新為【四大分類分頁】（🎮 玩家與傳送／🎴 實體與環境／🧪 真實執行測試／🚨 除錯紀錄），新增一鍵直達賭場／天堂／地獄、立刻刷新動態傳送門、直接測試破產幽靈與永久破壞蛋黃房，操作更直覺清爽！',
+        '🧪 徹底汰換舊版「寫死通過訊息」假巡檢，改為【真實沙盒執行引擎】：點下測試會備份戰局並在隔離沙盒中真正呼叫 EVENT_ENGINE（41 事件）、ITEM_ENGINE（39 道具）、買地升級軟上限、蛋黃房破壞與幽靈系統，動態攔截真實 JS 例外、漏呼叫 done() 卡死、NaN 金額與座標越界並逐條報錯！',
+        '🚨 新增全局即時除錯收集器（window.error ＋ unhandledrejection ＋ 事件／道具 try-catch 防卡死保護）：遊玩中一旦發生任何未預期錯誤，懸浮開發者按鈕會立刻亮紅燈提示，點進「🚨 除錯紀錄」可檢視完整堆疊並一鍵複製回報！',
+        '🤖 修復 2x 除錯機器人在觸發隨機事件、英文補考、選人視窗或破產自救時偶爾停下等待點擊的問題！'
+      ]
+    },
+    {
+      version: 'v10.0.0',
+      date: '2026-12-10',
+      title: 'v10.0 里程碑大改版：👻 破產幽靈復仇模式 ＋ 🧱 統一動作管線與軟上限 ＋ ✨ 3D 跳躍微塵與三地圖專屬 BGM！',
+      items: [
+        '👻 新增【淘汰制・破產幽靈模式】：破產出局後不再只能乾等！每隔 2 大回合可點擊底部「👻 幽靈復仇」選擇場上任一位存活玩家施放【👻 拖後腿（下次擲骰 -1 步）】、【✨ 神助攻（下次擲骰 +1 步）】或【💨 吹冷風（吸走 $300 進聚富第）】；AI 破產後亦會自動進行幽靈干擾！',
+        '🧱 核心架構升級【單一資料來源 (GAME_RULES) ＋ 統一動作管線 (GameActions)】：集中管理全遊戲核心經濟常數，實裝【單次過路費軟上限 $18,000】杜絕極端倍率瞬間蒸發，並統一聚富第 $1,000 底池保護與 3D 招牌同步！',
+        '✨ 3D 視覺與聽覺精品化：補齊棋子跳躍蓄力擠壓拉伸與【每步落地 3D 微塵氣浪特效】；全面修復【🏮 南工街不夜城（霓虹合成器）】與【🏝️ 熱帶海島（馬林巴南洋風）】專屬 BGM 映射；過路費與扣稅正式啟用【依金額分級收租音效】！'
+      ]
+    },
+    {
+      version: 'v9.9.0',
+      date: '2026-12-10',
+      title: 'v9.9 主頁完整【📜 遊戲規則與系統指南】上線 ＋ 全面清除舊版蛋黃房租期殘留與 HUD 標籤修復！',
+      items: [
+        '📜 主頁（大廳）正式內建完整【五大分頁遊戲規則指南】（基本與經濟／動態傳送門與四大異界／皇家不夜城賭場／神明 2.0 與奇遇／防禦優先權與操作），頂部同步新增「📜 規則」一鍵跳轉鈕，開局前即可清楚掌握全系統規則！',
+        '👑 修復 3 處舊版蛋黃房「租期」殘留 Bug：① 事件 #31【蛋黃區 VIP 直通抽獎】改制為特價 $1,000 隨機抽出 1 棟未持有且未破壞的蛋黃房【永久歸屬】（不再誤抽已永久破壞的蛋黃房）；② 修復底部 HUD 玩家狀態列漏顯示永久蛋黃房圖示標籤（👑💎／抵押顯示 👑💎(押)）；③ 更新開發者面板蛋黃房按鈕為永久持有！',
+        '🎰 同步更新【🎰 賭神】圖鑑說明，完整呈現直通皇家賭場、全賭台勝率 +20%、輸錢退半與贏錢 +$1,000 紅利！'
+      ]
+    },
+    {
+      version: 'v9.8.1',
+      date: '2026-12-10',
+      title: 'v9.8.1 修復賭場破產幽靈續行、結算／回大廳播報殘留、地塊詳情與沙盒體檢 4 項漏洞',
+      items: [
+        '🎰 修復賭場輸光破產後的「幽靈續行」Bug：於 proceedActiveTurn() 與 resolveLanding() 開頭加入破產守衛，無論透過賭神直通或賭場門口進場輸到破產，離開後會立即安全結束回合，絕不再繼續彈出買地或收租視窗！',
+        '🏁 補齊 finishGame() 與 returnToLobby() 的完整狀態清理：強制重置 inCasinoFlow 鎖並清空播報佇列與回合結算紀錄，杜絕結算畫面或返回大廳後殘留舊播報卡！',
+        '📍 補齊 3D 地塊詳情視窗（openTileDeed）顯示資訊：同步納入【🍌 滑溜香蕉皮】、掛載於該格的【🌀 動態區域傳送門（天使／地獄／賭場／蛋黃VIP）】以及蛋黃房【💀 已永久破壞】狀態標示！',
+        '🧪 更新開發者沙盒體檢與數學驗證：移除舊版蛋黃房 leaseTurns 殘留並將【🎰 皇家不夜城賭場（6座賭台）】正式納入沙盒連動體檢！'
+      ]
+    },
     {
       version: 'v9.8.0',
       date: '2026-12-10',
@@ -1765,7 +1822,7 @@ window.GAME_DATA = (function () {
   }
 
   return {
-    APP_VERSION, RARITIES, PROPERTY_TIERS, buildBranchingMap, CHANGELOG,
+    APP_VERSION, GAME_RULES, RARITIES, PROPERTY_TIERS, buildBranchingMap, CHANGELOG,
     PLAYER_COLORS, GROUP_COLORS, DEFAULT_AVATARS,
     MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
     ENGLISH_QUIZ, BARRAGE_PRESETS, DEITIES

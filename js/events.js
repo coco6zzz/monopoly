@@ -254,43 +254,41 @@ window.EVENT_ENGINE = (function () {
         addLog(`🎮 ${p.name} 上課打遊戲被沒收手機，送教務處關禁閉 1 回合！`);
         await sendToOffice(p, 1, false);
         done(); return;
-      case 31: { // 👑 蛋黃區 VIP 直通券：免付 $300 必中抽選 1 棟蛋黃增益房（棋子停留在原觸發格，絕不走進內圈！）
-        const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || state.boardState[t.id].owner == null));
+      case 31: { // 👑 v9.9.0 蛋黃區 VIP 直通抽獎：特價 $1,000 隨機抽出 1 棟未持有且未破壞的蛋黃增益房【永久持有】！
+        const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
         if (availPrimes.length === 0) {
-          p.cash += 800;
-          Board3D.spawnFloatingCash(p.id, 800);
-          pushBroadcast('👑', '蛋黃區 10 棟增益房已全數出租！', `${p.name} 獲得 $800 VIP 補償金！`, 'gain', 800);
+          p.cash += 1000;
+          Board3D.spawnFloatingCash(p.id, 1000);
+          SFX.coin();
+          pushBroadcast('👑', '蛋黃區 10 棟增益房已全數歸屬或毀損！', `${p.name} 獲得 $1,000 VIP 補償金！`, 'gain', 1000);
           done(); return;
         }
-        const drawn = availPrimes[Math.floor(Math.random() * availPrimes.length)];
-        const perTurn = drawn.rentPerTurn || 350;
-        const cost3 = perTurn * 3;
-        const cost5 = Math.round(perTurn * 5 * 0.9);
-        const doLease = (turns, totalCost) => {
-          if (p.cash < totalCost) { Board3D.showBanner('⚠️ 現金不足！'); done(); return; }
-          p.cash -= totalCost;
-          addToVault(totalCost, true);
-          state.boardState[drawn.id] = { owner: p.id, level: 1, leaseTurns: turns, leaseStep: 0, justLeased: true, mortgaged: false };
+        const vipPrice = 1000;
+        const doClaimPermanent = () => {
+          if (p.cash < vipPrice) { Board3D.showBanner('⚠️ 現金不足 $1,000！'); done(); return; }
+          const drawn = availPrimes[Math.floor(Math.random() * availPrimes.length)];
+          p.cash -= vipPrice;
+          addToVault(vipPrice, true);
+          state.boardState[drawn.id] = { owner: p.id, level: 1, leaseStep: 0, justLeased: true, mortgaged: false, destroyed: false };
           Board3D.updateHouse(drawn.id, 1, p.color);
-          Board3D.refreshTile(drawn.id, p.color, null, `${p.name}(租${turns}回)`, 1);
-          Board3D.spawnFloatingCash(p.id, -totalCost);
+          Board3D.refreshTile(drawn.id, p.color, null, `${p.name}(永久)`, 1);
+          Board3D.spawnFloatingCash(p.id, -vipPrice);
           SFX.fanfare();
-          pushBroadcast('👑', `${p.name} 抽中並租用【${drawn.name}】！`, `租期 ${turns} 回合，立即啟用專屬增益！`, 'gain', -totalCost);
-          addLog(`👑 ${p.name} 透過 VIP 專車租用【${drawn.name}】${turns} 回合！`);
+          pushBroadcast('👑', `${p.name} VIP 直通永久獲得【${drawn.name}】！`, `半價 $1,000 入手！${drawn.desc}`, 'gain', -vipPrice);
+          addLog(`👑 ${p.name} 透過 VIP 直通抽獎花費 $1,000 永久獲得蛋黃房【${drawn.name}】！`);
           renderHUD(); syncCloud();
           done();
         };
         if (p.isAI || devBotEnabled) {
-          if (p.cash >= cost3 + 1500) doLease(3, cost3); else done();
+          if (p.cash >= vipPrice + 1000) doClaimPermanent(); else done();
           return;
         }
         const btns = [];
-        if (p.cash >= cost3) btns.push({ text: `👑 租用 3 回合 (${fmt(cost3)})`, cls: 'btn-primary', onClick: () => doLease(3, cost3) });
-        if (p.cash >= cost5) btns.push({ text: `💎 租用 5 回合・9折 (${fmt(cost5)})`, cls: 'btn-gold', onClick: () => doLease(5, cost5) });
-        btns.push({ text: '放棄租用', cls: 'btn-outline', onClick: done });
+        if (p.cash >= vipPrice) btns.push({ text: `👑 半價 ${fmt(vipPrice)} 隨機抽取蛋黃房（永久持有）`, cls: 'btn-gold', onClick: doClaimPermanent });
+        btns.push({ text: '放棄抽獎', cls: 'btn-outline', onClick: done });
         openTimedModal(
-          `👑 蛋黃區 VIP 專車抽中：${drawn.name}`,
-          `<p style="font-size:14px;">免 $300 門票必中抽選！<br><strong>${drawn.desc}</strong><br><span style="font-size:12px;color:var(--text-sub);">目前現金：${fmt(p.cash)}（棋子維持在原位不進內圈）</span></p>`,
+          '👑 蛋黃區 VIP 直通抽獎（半價特惠！）',
+          `<p style="font-size:14px;">享有 VIP 半價特權！只需 <strong>$1,000</strong>（原價 $2,000）即可從剩餘 <strong>${availPrimes.length} 棟</strong>蛋黃增益房中隨機抽出 1 棟<strong>永久歸屬</strong>（可抵押 +$1,000，若遭破壞將本局永久失效）！<br><span style="font-size:12px;color:var(--text-sub);">目前現金：${fmt(p.cash)}</span></p>`,
           btns,
           25,
           done

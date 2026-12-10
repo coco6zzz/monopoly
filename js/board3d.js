@@ -3924,6 +3924,31 @@ window.Board3D = (function () {
     });
   }
 
+  // ✨ v10.0.0 棋子落地微塵氣浪特效（輕量不吃效能！）
+  function spawnLandingDust(x, y, z) {
+    if (!fxGroup) return;
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.36, 16),
+      new THREE.MeshBasicMaterial({ color: 0xfffbeb, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, Math.max(0.20, y + 0.04), z);
+    fxGroup.add(ring);
+    runningAnimations.push({
+      t: 0, dur: 0.32 * animSpeedMul,
+      update(k) {
+        const s = 1 + k * 2.1;
+        ring.scale.set(s, s, 1);
+        ring.material.opacity = 0.72 * (1 - k);
+      },
+      done() {
+        fxGroup.remove(ring);
+        ring.geometry.dispose();
+        ring.material.dispose();
+      }
+    });
+  }
+
   // 逐格跳躍移動動畫
   function animatePlayerMove(playerId, fromPos, toPos, totalTiles, stepDir = 1) {
     return new Promise((resolve) => {
@@ -3955,13 +3980,28 @@ window.Board3D = (function () {
         SFX.step();
 
         runningAnimations.push({
-          t: 0, dur: 0.48 * animSpeedMul,
+          t: 0, dur: 0.46 * animSpeedMul,
           update(k) {
-            obj.position.lerpVectors(start, end, k);
-            obj.position.y = 0.16 + Math.sin(k * Math.PI) * 1.1;
+            const smooth = k * k * (3 - 2 * k);
+            obj.position.lerpVectors(start, end, smooth);
+            obj.position.y = 0.16 + Math.sin(smooth * Math.PI) * 1.16;
+            let sx = 1, sy = 1;
+            if (k < 0.18) {
+              const p = Math.sin((k / 0.18) * Math.PI);
+              sx = 1 + p * 0.22; sy = 1 - p * 0.22;
+            } else if (k < 0.82) {
+              const p = Math.sin(((k - 0.18) / 0.64) * Math.PI);
+              sx = 1 - p * 0.12; sy = 1 + p * 0.18;
+            } else {
+              const p = Math.sin(((k - 0.82) / 0.18) * Math.PI);
+              sx = 1 + p * 0.24; sy = 1 - p * 0.24;
+            }
+            obj.scale.set(sx, sy, sx);
           },
           done() {
             obj.position.copy(end);
+            obj.scale.set(1, 1, 1);
+            spawnLandingDust(end.x, end.y, end.z);
             i++;
             nextHop();
           }

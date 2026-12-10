@@ -103,6 +103,17 @@ window.SFX = (function () {
       const bFreq = CYBER_BASS[bgmStep % CYBER_BASS.length];
       if (mFreq > 0) playNote(mFreq, 0.16, 'square', 0.065 * bgmVol, 0);
       if (bFreq > 0) playNote(bFreq, 0.19, 'sawtooth', 0.08 * bgmVol, 0);
+    } else if (bgmTheme === 'tropical') {
+      // 🏝️ 熱帶海島渡假村：輕快馬林巴南洋節奏
+      const TROP_MEL = [523, 659, 784, 0, 880, 784, 659, 587, 523, 0, 659, 784, 1046, 880, 784, 659];
+      const TROP_BASS = [196, 0, 261, 0, 220, 0, 196, 0, 174, 0, 220, 0, 196, 0, 261, 0];
+      const mFreq = TROP_MEL[bgmStep % TROP_MEL.length];
+      const bFreq = TROP_BASS[bgmStep % TROP_BASS.length];
+      if (mFreq > 0) {
+        playNote(mFreq, 0.16, 'sine', 0.11 * bgmVol, 0);
+        playNote(mFreq * 1.5, 0.08, 'triangle', 0.03 * bgmVol, 0.02);
+      }
+      if (bFreq > 0) playNote(bFreq, 0.24, 'triangle', 0.11 * bgmVol, 0);
     } else if (bgmTheme === 'xianxia') {
       const mFreq = XIANXIA_MELODY[bgmStep % XIANXIA_MELODY.length];
       const bFreq = XIANXIA_BASS[bgmStep % XIANXIA_BASS.length];
@@ -204,18 +215,25 @@ window.SFX = (function () {
       }
     },
     setBgmTheme(themeId) {
-      const valid = ['classic', 'cyber', 'xianxia'];
-      bgmTheme = valid.includes(themeId) ? themeId : 'classic';
+      const mapAlias = { nangong: 'cyber', tropical: 'tropical', classic: 'classic', cyber: 'cyber', xianxia: 'xianxia' };
+      bgmTheme = mapAlias[themeId] || 'classic';
+    },
+    ghost() {
+      // 👻 破產幽靈干擾音效（詭譎下滑幽靈音）
+      tone(740, 0.14, 'sine', 0.12, 0);
+      tone(622, 0.16, 'sine', 0.11, 0.11);
+      tone(493, 0.22, 'triangle', 0.11, 0.24);
+      tone(587, 0.18, 'sine', 0.09, 0.40);
     },
     payTiered(amount) {
       const val = Math.abs(Number(amount) || 0);
-      if (val >= 1200) {
-        // 破千天價過路費：收銀機重擊＋警報雙音
+      if (val >= 3000) {
+        // 天價破三千過路費：收銀機重擊＋警報雙音
         tone(1174, 0.10, 'square', 0.14, 0);
         tone(1568, 0.14, 'square', 0.14, 0.08);
         tone(220, 0.28, 'sawtooth', 0.18, 0.16);
         tone(165, 0.36, 'sawtooth', 0.18, 0.34);
-      } else if (val >= 400) {
+      } else if (val >= 1000) {
         // 中額刷卡扣款聲
         tone(880, 0.08, 'triangle', 0.13, 0);
         tone(620, 0.14, 'triangle', 0.13, 0.08);
