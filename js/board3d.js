@@ -845,6 +845,58 @@ window.Board3D = (function () {
 
     boardGroup.add(demonRealm);
 
+    // ========== 西北側：🎰 巨型皇家不夜城賭場浮空島（暗紫霓虹大圓盤＋旋轉黃金籌碼塔＋6 座賭台！） ==========
+    const casinoRealm = new THREE.Group();
+    const casX = -outerR * 0.78;
+    const casZ = -outerR * 0.78;
+    casinoRealm.position.set(casX, 0, casZ);
+
+    const casDeckMat = new THREE.MeshStandardMaterial({ color: 0x1e1136, roughness: 0.42, metalness: 0.35 });
+    const casRimMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const casNeonPink = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+    const casNeonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const casBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.3, 40), casDeckMat);
+    casBase.position.y = -0.66;
+    casBase.receiveShadow = true;
+    casinoRealm.add(casBase);
+
+    const casOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.34, 12, 48), casRimMat);
+    casOuterRing.rotation.x = Math.PI / 2;
+    casOuterRing.position.y = 0.04;
+    casinoRealm.add(casOuterRing);
+
+    const casInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.16, 10, 40), casNeonPink);
+    casInnerRing.rotation.x = Math.PI / 2;
+    casInnerRing.position.y = 0.05;
+    casinoRealm.add(casInnerRing);
+
+    // 中央旋轉黃金籌碼塔
+    const chipTower = new THREE.Group();
+    const chipColors = [0xe11d48, 0xfacc15, 0x2563eb, 0x10b981, 0xf59e0b];
+    for (let ci = 0; ci < 5; ci++) {
+      const chip = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.3 - ci * 0.22, 2.3 - ci * 0.22, 0.55, 24),
+        new THREE.MeshStandardMaterial({ color: chipColors[ci], roughness: 0.28, metalness: 0.55 })
+      );
+      chip.position.y = 0.4 + ci * 0.62;
+      chipTower.add(chip);
+    }
+    const topDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    topDiamond.position.y = 4.55;
+    chipTower.add(topDiamond);
+    const neonArch = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.16, 10, 32, Math.PI), casNeonCyan);
+    neonArch.position.y = 1.6;
+    chipTower.add(neonArch);
+    casinoRealm.add(chipTower);
+
+    const casinoSign = makeTextSprite('🎰 皇家不夜城賭場', '#fef08a', '#7e22ce');
+    casinoSign.position.set(0, 8.6, 0);
+    casinoSign.scale.set(9.4, 1.7, 1);
+    casinoRealm.add(casinoSign);
+
+    boardGroup.add(casinoRealm);
+
     // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
     const addPortalTileBeacon = (tileObj, primaryHex, accentHex, labelText, bgHex) => {
       if (!tileObj) return;
@@ -895,6 +947,8 @@ window.Board3D = (function () {
         addPortalTileBeacon(t, 0xff3b30, 0xff9f0a, '😈 地獄必進門', '#b91c1c');
       } else if (t.primePortal) {
         addPortalTileBeacon(t, 0xfbbf24, 0x34d399, '👑 蛋黃VIP閘口', '#be123c');
+      } else if (t.casinoPortal) {
+        addPortalTileBeacon(t, 0xa855f7, 0xfacc15, '🎰 皇家賭場', '#6b21a8');
       }
     });
 
@@ -2602,11 +2656,115 @@ window.Board3D = (function () {
     return g;
   }
 
+  // 🎰 v9.7.0 皇家不夜城賭場 6 座專屬 3D 賭台模型（拉霸機／21點牌桌／紅黑輪盤／皇冠骰寶／龍虎鬥／VIP大獎台）
+  function createCasinoTileModel(tile) {
+    const g = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.4, metalness: 0.45 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+    const feltGreen = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+    const feltRed = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    const neonPink = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+    const neonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
+    plinth.position.y = 0.16; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.06, 8, 24), goldMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
+
+    if (tile.type === 'casino_slot') {
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.75, 0.9), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.4 }));
+      body.position.y = 1.2; g.add(body);
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 0.08), whiteMat);
+      screen.position.set(0, 1.45, 0.45); g.add(screen);
+      [-0.28, 0, 0.28].forEach(rx => {
+        const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 10), goldMat);
+        reel.rotation.z = Math.PI / 2;
+        reel.position.set(rx, 1.45, 0.49); g.add(reel);
+      });
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), goldMat);
+      arm.position.set(0.72, 1.35, 0); arm.rotation.z = -0.35; g.add(arm);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), neonPink);
+      knob.position.set(0.86, 1.7, 0); g.add(knob);
+      const topLamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      topLamp.position.y = 2.2; g.add(topLamp);
+    } else if (tile.type === 'casino_bj') {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.85, 10), darkMat);
+      leg.position.y = 0.75; g.add(leg);
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.16, 16, 1, false, 0, Math.PI), feltGreen);
+      table.position.y = 1.22; table.rotation.y = Math.PI / 2; g.add(table);
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.07, 8, 20, Math.PI), goldMat);
+      trim.rotation.x = Math.PI / 2; trim.position.y = 1.26; g.add(trim);
+      [-0.3, 0.15].forEach((cx, i) => {
+        const card = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.44), whiteMat);
+        card.position.set(cx, 1.34, 0.25); card.rotation.y = i === 0 ? -0.2 : 0.25; g.add(card);
+      });
+    } else if (tile.type === 'casino_roulette') {
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 0.9, 12), darkMat);
+      ped.position.y = 0.76; g.add(ped);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 0.88, 0.26, 20), feltRed);
+      bowl.position.y = 1.3; g.add(bowl);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.12, 16), goldMat);
+      wheel.position.y = 1.46; g.add(wheel);
+      const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 8), goldMat);
+      spinner.position.y = 1.7; g.add(spinner);
+    } else if (tile.type === 'casino_sicbo') {
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.85, 1.15), darkMat);
+      desk.position.y = 0.74; g.add(desk);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.42 })
+      );
+      dome.position.y = 1.18; g.add(dome);
+      [[-0.18, 0.1], [0.18, 0.08], [0, -0.16]].forEach(([dx, dz]) => {
+        const die = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), whiteMat);
+        die.position.set(dx, 1.32, dz); die.rotation.set(0.4, 0.6, 0.2); g.add(die);
+      });
+    } else if (tile.type === 'casino_dragontiger') {
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 1.05), feltRed);
+      desk.position.y = 0.75; g.add(desk);
+      const cardL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.06), neonCyan);
+      cardL.position.set(-0.42, 1.48, 0); cardL.rotation.y = 0.22; g.add(cardL);
+      const cardR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.06), neonPink);
+      cardR.position.set(0.42, 1.48, 0); cardR.rotation.y = -0.22; g.add(cardR);
+    } else {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.52, 1.1, 12), goldMat);
+      pillar.position.y = 0.86; g.add(pillar);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      gem.position.y = 1.92; g.add(gem);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.07, 8, 22), goldMat);
+      ring.position.y = 1.92; ring.rotation.x = 0.6; g.add(ring);
+    }
+    return g;
+  }
+
   function buildAllTileLandmarks(tiles) {
     const perSide = sideCount - 1;
     const offset = 3.45;
     tiles.forEach((tile, idx) => {
-      if (tile.realm === 'rich' || tile.realm === 'hell') {
+      if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino') {
+        const pos = getTileCoords(idx);
+        const realmTiles = tiles.filter(t => t.realm === tile.realm);
+        let cx = 0, cz = 0;
+        realmTiles.forEach(rt => { cx += (rt.x || 0); cz += (rt.z || 0); });
+        if (realmTiles.length > 0) { cx /= realmTiles.length; cz /= realmTiles.length; }
+        const dx = pos.x - cx;
+        const dz = pos.z - cz;
+        const dLen = Math.hypot(dx, dz) || 1;
+        const distOut = tile.realm === 'casino' ? 3.1 : 2.75;
+        const lx = pos.x + (dx / dLen) * distOut;
+        const lz = pos.z + (dz / dLen) * distOut;
+        const model = tile.realm === 'casino' ? createCasinoTileModel(tile) : createRealmTileModel(tile);
+        model.position.set(lx, 0, lz);
+        model.scale.setScalar(tile.realm === 'casino' ? 0.96 : 0.92);
+        model.lookAt(cx, 0, cz);
+        model.userData.basePos = new THREE.Vector3(lx, 0, lz);
+        model.userData.baseRotY = model.rotation.y;
+        boardGroup.add(model);
+        landmarkMeshes[idx] = model;
+        return;
+      }
+      if (false) {
         const pos = getTileCoords(idx);
         const realmTiles = tiles.filter(t => t.realm === tile.realm);
         let cx = 0, cz = 0;

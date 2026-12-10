@@ -484,8 +484,18 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v9.6.1';
+  const APP_VERSION = 'v9.7.0';
   const CHANGELOG = [
+    {
+      version: 'v9.7.0',
+      date: '2026-12-10',
+      title: 'v9.7 全新西北浮空島【🎰 皇家不夜城賭場（6 座專屬 3D 賭台）】＋ 賭神直通特權與勝率加成！',
+      items: [
+        '🎰 西北外海新增巨型霓虹浮空島【皇家不夜城賭場】，內建 6 座獨立 3D 賭台模型（1點：霓虹拉霸機、2點：21點速戰牌桌、3點：歐式紅黑輪盤、4點：皇冠骰寶、5點：百家樂龍虎鬥、6點：VIP 黃金大獎台），主圈西北側設有高辨識度【🎰 賭場門口】！',
+        '🎲 踩中賭場門口可自選是否進場，進場後改為【擲 1 顆單骰 (1–6點)】精準降落對應賭台押注；結算完畢自動返回原主圈地塊並接續結算原地事件！',
+        '🃏【🎰 賭神附身專屬特權】：每回合行動前可直接選擇【免費傳送直通賭場】，打完賭局後返回原位繼續正常擲骰！且賭神附身進場享 3 重加成：全賭台勝率 +20%（777 大獎機率翻倍）、輸錢自動退還 50% 本金、贏錢額外領 +$1,000 賭神紅利！'
+      ]
+    },
     {
       version: 'v9.6.1',
       date: '2026-12-10',
@@ -1692,7 +1702,46 @@ window.GAME_DATA = (function () {
       }
     });
 
-    return [...base, ...richTiles, ...hellTiles, ...primeTiles];
+    // 5. 額外領域 D：🎰 西北外海「皇家不夜城賭場」浮空島（6 座專屬 3D 賭台！）
+    const jCasino = pickSafePortalMainId(Math.floor(N * 0.22));
+    const casinoCenter = { x: Number((-outerOffset * 0.78).toFixed(2)), z: Number((-outerOffset * 0.78).toFixed(2)) };
+    const casinoTileR = 11.4;
+    const casinoStartId = primeStartId + primeTiles.length;
+    const casinoDefs = [
+      { type: 'casino_slot',        casinoIdx: 1, name: '🎰 霓虹拉霸機',     icon: '🎰', desc: '【🎰皇家賭場・1點】押 $500/$1,000/$2,000：777大獎×4 (8%)｜水果連線×2 (37%)｜退半 (15%)｜賭神中獎率升至 65%！' },
+      { type: 'casino_bj',          casinoIdx: 2, name: '🃏 21點速戰牌桌',   icon: '🃏', desc: '【🎰皇家賭場・2點】押 $1,000/$2,000 與莊家比點（可要牌1次）：贏×2｜21點黑傑克×2.5｜平手退本金！' },
+      { type: 'casino_roulette',    casinoIdx: 3, name: '🎡 歐式紅黑輪盤',   icon: '🎡', desc: '【🎰皇家賭場・3點】押 $1,000/$2,000：押紅/黑贏×2 (48%，賭神68%)｜押幸運0贏×5 (12%，賭神24%)！' },
+      { type: 'casino_sicbo',       casinoIdx: 4, name: '🎲 皇冠骰寶台',     icon: '🎲', desc: '【🎰皇家賭場・4點】押 $500/$1,500/$3,000：猜大小贏×2 (48%，賭神68%)｜押豹子命中贏×4！' },
+      { type: 'casino_dragontiger', casinoIdx: 5, name: '🎴 百家樂・龍虎鬥', icon: '🎴', desc: '【🎰皇家賭場・5點】押 $1,000/$2,500 單張比大小：押中贏×2（賭神68%）；開和局全額退本再送 1 隨機道具！' },
+      { type: 'casino_vip',         casinoIdx: 6, name: '💎 VIP 黃金大獎台', icon: '💎', desc: '【🎰皇家賭場・6點】付 $1,500 轉 VIP 輪：暴賺+$4,500 (20%)｜2隨機道具 (25%)｜分聚富第25% (20%)｜賭神槓龜率降至 15%！' }
+    ];
+    const casinoTiles = casinoDefs.map((def, i) => {
+      const ang = -Math.PI * 0.5 + (i / casinoDefs.length) * Math.PI * 2;
+      const tid = casinoStartId + i;
+      const nextTid = casinoStartId + ((i + 1) % casinoDefs.length);
+      const prevTid = casinoStartId + ((i - 1 + casinoDefs.length) % casinoDefs.length);
+      return {
+        ...def,
+        id: tid,
+        group: 'casino',
+        price: 0,
+        realm: 'casino',
+        isBranch: true,
+        x: Number((casinoCenter.x + Math.cos(ang) * casinoTileR).toFixed(2)),
+        z: Number((casinoCenter.z + Math.sin(ang) * casinoTileR).toFixed(2)),
+        rotY: 0,
+        next: [nextTid],
+        prev: [prevTid]
+      };
+    });
+    base[jCasino].casinoPortal = {
+      realm: 'casino',
+      name: '🎰 皇家不夜城賭場',
+      desc: '自選進入西北浮空賭城！進場後改擲 1 顆單骰（1–6點）降落 6 座專屬賭台押注；賭神附身可直接傳送進場並享勝率 +20% 與輸錢退半！',
+      tileIds: casinoTiles.map(t => t.id)
+    };
+
+    return [...base, ...richTiles, ...hellTiles, ...primeTiles, ...casinoTiles];
   }
 
   return {

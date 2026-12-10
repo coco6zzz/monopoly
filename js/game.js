@@ -2336,6 +2336,32 @@ window.Game = (function () {
       }
     }
 
+    // 🎰 v9.7.0 賭神附身特權：每回合行動前可直接選擇傳送進入皇家賭場（打完回原位繼續正常擲骰！）
+    const activeDStart = p ? getPlayerDeity(p.id) : null;
+    if (p && !p.bankrupt && activeDStart && activeDStart.type === 'gambler' && p._gamblerCasinoRound !== state.round && !(p.inJail > 0) && !(p.officeTurns > 0) && !(p.skipTurns > 0)) {
+      p._gamblerCasinoRound = state.round;
+      const origPos = p.pos;
+      if (p.isAI || devBotEnabled) {
+        if (p.cash >= 1500 && Math.random() < 0.70) {
+          addLog(`🎰 ${p.name}（AI）發動【賭神特權】，直接傳送進入皇家賭場！`);
+          enterCasinoFlow(p, origPos, () => proceedActiveTurn());
+          return;
+        }
+      } else if (!Network.isOnline() || p.id === viewerId) {
+        openTimedModal(
+          '🎰 賭神附身特權：直通皇家賭場',
+          '<p style="font-size:14px;">你目前正受<strong>【🎰 賭神】</strong>附身庇護！是否立刻免費傳送進入西北浮空賭場（享 <strong>勝率+20%・輸退半・贏+$1,000</strong>）？<br>賭局結束後會自動送回原位，不影響你本回合的正常擲骰！</p>',
+          [
+            { text: '🎰 立刻傳送進場海撈一筆！', cls: 'btn-gold', onClick: () => enterCasinoFlow(p, origPos, () => proceedActiveTurn()) },
+            { text: '🎲 先不進場，直接擲骰', cls: 'btn-outline', onClick: () => proceedActiveTurn() }
+          ],
+          18,
+          () => proceedActiveTurn()
+        );
+        return;
+      }
+    }
+
     // 🤖 AI 主動打工（冷卻歸零且現金低於 $5,000 時自動兼職賺錢）
     if (p && p.isAI && !p.bankrupt && (p.workCooldown || 0) === 0 && p.cash < 5000 && !(p.inJail > 0) && !(p.officeTurns > 0) && !(p.frozenTurns > 0) && !(p.demonMarkTurns > 0)) {
       const curT = state.tiles[p.pos];
@@ -3005,7 +3031,7 @@ window.Game = (function () {
     addLog(diceMsg);
     showRollCallout(diceMsg);
 
-    const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell').length || (state.opts.boardSize || 32);
+    const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino').length || (state.opts.boardSize || 32);
     // ⏳ 【🔴神話神明】時空命運女神：擲骰後可自由微調最終步數 ±2 格（直接點擊棋盤落點！）
     const activeDeityRoll = getPlayerDeity(p.id);
     if (activeDeityRoll && activeDeityRoll.type === 'chrono_goddess' && fixedSteps == null && !p.isAI && !devBotEnabled) {
@@ -3514,6 +3540,261 @@ window.Game = (function () {
     openTimedModal('🏯 聚富第・黃金轉盤大抽獎', html, btns, 25, () => triggerSpin(false));
   }
 
+  // 🎰 v9.7.0 皇家不夜城賭場（單骰 1–6 點進 6 大專屬賭台 ＋ 賭神附身勝率+20%／輸退半／贏+$1,000！）
+  function enterCasinoFlow(p, originPos, onComplete) {
+    if (!state || state.finished || !p || p.bankrupt) { if (onComplete) onComplete(); return; }
+    const casinoTiles = state.tiles.filter(t => t.realm === 'casino').sort((a, b) => (a.casinoIdx || 0) - (b.casinoIdx || 0));
+    if (casinoTiles.length === 0) { if (onComplete) onComplete(); return; }
+
+    const curD = getPlayerDeity(p.id);
+    const hasGambler = Boolean(curD && curD.type === 'gambler');
+    const returnFromCasino = () => {
+      p.pos = originPos;
+      Board3D.syncPlayers(state.players);
+      Board3D.focusOnTile(originPos);
+      renderHUD();
+      syncCloud();
+      if (onComplete) onComplete();
+    };
+
+    const settleBet = (tableName, icon, bet, winMult, isWin, extraMsg = '', isRefundOnly = false) => {
+      if (isRefundOnly) {
+        SFX.coin();
+        pushBroadcast(icon, `${p.name} 在【${tableName}】平手退本！`, extraMsg || `退還本金 ${fmt(bet)}！`, 'info');
+        addLog(`${icon} ${p.name} 在賭場【${tableName}】平手退本（${extraMsg || fmt(bet)}）！`);
+        returnFromCasino();
+        return;
+      }
+      if (isWin) {
+        const profit = Math.round(bet * (winMult - 1));
+        const gamblerBonus = hasGambler ? 1000 : 0;
+        const totalGain = profit + gamblerBonus;
+        p.cash += totalGain;
+        Board3D.spawnFloatingCash(p.id, totalGain);
+        SFX.fanfare();
+        const gTxt = hasGambler ? '（含🎰賭神紅利 +$1,000）' : '';
+        pushBroadcast(icon, `${p.name} 在【${tableName}】大獲全勝！`, `${extraMsg} 淨賺 +${fmt(totalGain)}${gTxt}！`, 'gain', totalGain);
+        addLog(`${icon} ${p.name} 在賭場【${tableName}】獲勝，淨賺 +${fmt(totalGain)}${gTxt}！`);
+        returnFromCasino();
+      } else {
+        const loss = hasGambler ? Math.round(bet * 0.5) : bet;
+        p.cash -= loss;
+        addToVault(Math.round(loss * 0.5), false);
+        Board3D.spawnFloatingCash(p.id, -loss);
+        SFX.pay();
+        const gTxt = hasGambler ? '（🎰賭神護體自動退還 50% 本金！）' : '（50% 匯入聚富第）';
+        pushBroadcast(icon, `${p.name} 在【${tableName}】失利！`, `${extraMsg} 損失 -${fmt(loss)}${gTxt}`, 'loss', -loss);
+        addLog(`${icon} ${p.name} 在賭場【${tableName}】落敗，損失 -${fmt(loss)}${gTxt}！`);
+        checkBankruptcy(p, returnFromCasino);
+      }
+    };
+
+    const playCasinoTable = (ct) => {
+      const gNote = hasGambler ? '<div style="color:#facc15;font-weight:900;font-size:12px;margin-bottom:6px;">🎰 賭神附身生效：勝率 +20%・輸錢退半・贏錢再領 +$1,000！</div>' : '';
+
+      if (ct.type === 'casino_slot') {
+        const runSlot = (bet) => {
+          const r = Math.random();
+          const pJack = hasGambler ? 0.16 : 0.08;
+          const pWin = hasGambler ? 0.65 : 0.45;
+          const pHalf = hasGambler ? 0.80 : 0.60;
+          if (r < pJack) settleBet(ct.name, '🎰', bet, 4, true, '🎰 轉出【777 黃金大獎 ×4】！');
+          else if (r < pWin) settleBet(ct.name, '🎰', bet, 2, true, '🍒 轉出【水果連線 ×2】！');
+          else if (r < pHalf) {
+            const halfLoss = Math.round(bet * 0.5);
+            p.cash -= halfLoss; addToVault(Math.round(halfLoss * 0.5), false);
+            Board3D.spawnFloatingCash(p.id, -halfLoss);
+            SFX.coin();
+            pushBroadcast('🎰', `${p.name} 拉霸機安慰獎！`, `退還一半籌碼，僅小損 -${fmt(halfLoss)}！`, 'info', -halfLoss);
+            checkBankruptcy(p, returnFromCasino);
+          } else settleBet(ct.name, '🎰', bet, 0, false, '💨 拉霸機槓龜！');
+        };
+        if (p.isAI || devBotEnabled) { if (p.cash >= 1000) runSlot(500); else returnFromCasino(); return; }
+        const btns = [500, 1000, 2000].filter(b => p.cash >= b).map(b => ({ text: `🎰 押 ${fmt(b)} 拉霸`, cls: 'btn-gold', onClick: () => runSlot(b) }));
+        btns.push({ text: '🚶 不押注離開', cls: 'btn-outline', onClick: returnFromCasino });
+        openTimedModal('🎰 霓虹拉霸機（1點賭台）', `${gNote}<p style="font-size:13.5px;">777 大獎 <strong>×4</strong>｜水果連線 <strong>×2</strong>｜安慰獎退半。請選擇押注金額：</p>`, btns, 20, returnFromCasino);
+        return;
+      }
+
+      if (ct.type === 'casino_bj') {
+        const runBJ = (bet) => {
+          const draw = () => Math.min(11, Math.floor(Math.random() * 10) + 2);
+          let pSum = draw() + draw();
+          if (hasGambler && pSum < 15) pSum = Math.min(21, pSum + 4);
+          if (pSum > 21) pSum = 21;
+          const finishBJ = (finalP) => {
+            let dSum = draw() + draw();
+            if (dSum < 16) dSum += Math.floor(Math.random() * 7) + 1;
+            if (finalP > 21) settleBet(ct.name, '🃏', bet, 0, false, `你的點數 ${finalP} 爆牌了！`);
+            else if (dSum > 21 || finalP > dSum) settleBet(ct.name, '🃏', bet, finalP === 21 ? 2.5 : 2, true, `你 ${finalP} 點擊敗莊家 ${dSum > 21 ? dSum + '(爆牌)' : dSum} 點！`);
+            else if (finalP === dSum) settleBet(ct.name, '🃏', bet, 1, false, `雙方同為 ${finalP} 點平手！`, true);
+            else settleBet(ct.name, '🃏', bet, 0, false, `你 ${finalP} 點敗給莊家 ${dSum} 點！`);
+          };
+          if (p.isAI || devBotEnabled) { finishBJ(pSum < 16 ? pSum + Math.floor(Math.random() * 6) + 1 : pSum); return; }
+          openTimedModal(
+            `🃏 21 點牌桌（目前手牌 ${pSum} 點）`,
+            `${gNote}<p style="font-size:14px;">已押注 <strong>${fmt(bet)}</strong>，目前手牌合計 <strong>${pSum} 點</strong>。要再補 1 張牌，還是直接停牌開莊？</p>`,
+            [
+              { text: '🃏 要牌 1 張！', cls: 'btn-primary', onClick: () => finishBJ(pSum + Math.floor(Math.random() * 8) + 1) },
+              { text: `✋ 停牌開莊 (${pSum}點)`, cls: 'btn-gold', onClick: () => finishBJ(pSum) }
+            ], 18, () => finishBJ(pSum)
+          );
+        };
+        if (p.isAI || devBotEnabled) { if (p.cash >= 1500) runBJ(1000); else returnFromCasino(); return; }
+        const btns = [1000, 2000].filter(b => p.cash >= b).map(b => ({ text: `🃏 押 ${fmt(b)} 開局`, cls: 'btn-gold', onClick: () => runBJ(b) }));
+        btns.push({ text: '🚶 不押注離開', cls: 'btn-outline', onClick: returnFromCasino });
+        openTimedModal('🃏 21 點速戰牌桌（2點賭台）', `${gNote}<p style="font-size:13.5px;">贏莊家 <strong>×2</strong>｜21點黑傑克 <strong>×2.5</strong>｜平手退本。請選擇押注：</p>`, btns, 20, returnFromCasino);
+        return;
+      }
+
+      if (ct.type === 'casino_roulette') {
+        const runRoulette = (bet, pick) => {
+          const r = Math.random();
+          if (pick === 'zero') {
+            const win = r < (hasGambler ? 0.24 : 0.12);
+            settleBet(ct.name, '🎡', bet, 5, win, win ? '🟢 命中超級幸運 0（×5）！' : '🎡 輪盤未落入 0 格！');
+          } else {
+            const win = r < (hasGambler ? 0.68 : 0.48);
+            settleBet(ct.name, '🎡', bet, 2, win, win ? `🎯 命中${pick === 'red' ? '🔴紅格' : '⚫黑格'}（×2）！` : '🎡 輪盤顏色猜錯！');
+          }
+        };
+        if (p.isAI || devBotEnabled) { if (p.cash >= 1500) runRoulette(1000, 'red'); else returnFromCasino(); return; }
+        const betAmt = p.cash >= 2000 ? 1500 : (p.cash >= 1000 ? 1000 : 0);
+        const btns = betAmt > 0 ? [
+          { text: `🔴 押紅 ${fmt(betAmt)} (×2)`, cls: 'btn-danger', onClick: () => runRoulette(betAmt, 'red') },
+          { text: `⚫ 押黑 ${fmt(betAmt)} (×2)`, cls: 'btn-primary', onClick: () => runRoulette(betAmt, 'black') },
+          { text: `🟢 押幸運0 ${fmt(betAmt)} (×5)`, cls: 'btn-gold', onClick: () => runRoulette(betAmt, 'zero') }
+        ] : [];
+        btns.push({ text: '🚶 不押注離開', cls: 'btn-outline', onClick: returnFromCasino });
+        openTimedModal('🎡 歐式紅黑輪盤（3點賭台）', `${gNote}<p style="font-size:13.5px;">押紅/黑勝率 ${hasGambler ? '68%' : '48%'}（×2）；押幸運 0 勝率 ${hasGambler ? '24%' : '12%'}（×5）！</p>`, btns, 20, returnFromCasino);
+        return;
+      }
+
+      if (ct.type === 'casino_sicbo') {
+        const runSicbo = (bet, pick) => {
+          const r = Math.random();
+          if (pick === 'triple') {
+            const win = r < (hasGambler ? 0.28 : 0.14);
+            settleBet(ct.name, '🎲', bet, 4, win, win ? '🔥 骰出全圍豹子（×4）！' : '🎲 未開出豹子！');
+          } else {
+            const win = r < (hasGambler ? 0.68 : 0.48);
+            settleBet(ct.name, '🎲', bet, 2, win, win ? `🎲 猜中開【${pick === 'big' ? '大' : '小'}】（×2）！` : '🎲 大小猜錯了！');
+          }
+        };
+        if (p.isAI || devBotEnabled) { if (p.cash >= 1200) runSicbo(500, 'big'); else returnFromCasino(); return; }
+        const betAmt = p.cash >= 1500 ? 1500 : (p.cash >= 500 ? 500 : 0);
+        const btns = betAmt > 0 ? [
+          { text: `⬆️ 押大 ${fmt(betAmt)} (×2)`, cls: 'btn-gold', onClick: () => runSicbo(betAmt, 'big') },
+          { text: `⬇️ 押小 ${fmt(betAmt)} (×2)`, cls: 'btn-primary', onClick: () => runSicbo(betAmt, 'small') },
+          { text: `🔥 押豹子 ${fmt(betAmt)} (×4)`, cls: 'btn-danger', onClick: () => runSicbo(betAmt, 'triple') }
+        ] : [];
+        btns.push({ text: '🚶 不押注離開', cls: 'btn-outline', onClick: returnFromCasino });
+        openTimedModal('🎲 皇冠骰寶台（4點賭台）', `${gNote}<p style="font-size:13.5px;">猜大小勝率 ${hasGambler ? '68%' : '48%'}（×2）；押豹子直接 <strong>×4</strong>！</p>`, btns, 20, returnFromCasino);
+        return;
+      }
+
+      if (ct.type === 'casino_dragontiger') {
+        const runDT = (bet, pick) => {
+          const r = Math.random();
+          if (r < 0.12) {
+            const it = giveRandomItem(p);
+            settleBet(ct.name, '🎴', bet, 1, false, `開出和局！全額退本並額外獲贈【${it ? it.name : '神秘道具'}】！`, true);
+          } else {
+            const win = r < (hasGambler ? 0.72 : 0.54);
+            settleBet(ct.name, '🎴', bet, 2, win, win ? `🎴 押中【${pick === 'dragon' ? '🐉龍' : '🐯虎'}】獲勝（×2）！` : '🎴 龍虎鬥猜錯！');
+          }
+        };
+        if (p.isAI || devBotEnabled) { if (p.cash >= 1500) runDT(1000, 'dragon'); else returnFromCasino(); return; }
+        const betAmt = p.cash >= 2500 ? 2000 : (p.cash >= 1000 ? 1000 : 0);
+        const btns = betAmt > 0 ? [
+          { text: `🐉 押龍 ${fmt(betAmt)} (×2)`, cls: 'btn-primary', onClick: () => runDT(betAmt, 'dragon') },
+          { text: `🐯 押虎 ${fmt(betAmt)} (×2)`, cls: 'btn-danger', onClick: () => runDT(betAmt, 'tiger') }
+        ] : [];
+        btns.push({ text: '🚶 不押注離開', cls: 'btn-outline', onClick: returnFromCasino });
+        openTimedModal('🎴 百家樂・龍虎鬥（5點賭台）', `${gNote}<p style="font-size:13.5px;">單張牌秒決勝負（×2），開出和局全額退本再送 <strong>1 個隨機道具</strong>！</p>`, btns, 20, returnFromCasino);
+        return;
+      }
+
+      const runVIP = () => {
+        const fee = 1500;
+        if (p.cash < fee) { returnFromCasino(); return; }
+        p.cash -= fee;
+        addToVault(Math.round(fee * 0.5), false);
+        const r = Math.random();
+        const failCut = hasGambler ? 0.85 : 0.65;
+        if (r < 0.25) {
+          const gain = 4500 + (hasGambler ? 1000 : 0);
+          p.cash += gain;
+          Board3D.spawnFloatingCash(p.id, gain - fee);
+          SFX.fanfare();
+          pushBroadcast('💎', `${p.name} 命中 VIP 現金頭獎！`, `豪奪 +${fmt(gain)} 現金大獎！`, 'gain', gain);
+          addLog(`💎 ${p.name} 在 VIP 黃金大獎台奪得 +${fmt(gain)}！`);
+          returnFromCasino();
+        } else if (r < 0.50) {
+          const i1 = giveRandomItem(p);
+          const i2 = giveRandomItem(p);
+          SFX.fanfare();
+          pushBroadcast('🎁', `${p.name} 命中 VIP 雙倍道具禮包！`, `獲得【${i1 ? i1.name : '道具'}】＋【${i2 ? i2.name : '道具'}】！`, 'gain');
+          addLog(`💎 ${p.name} 在 VIP 黃金大獎台獲得 2 個隨機道具！`);
+          returnFromCasino();
+        } else if (r < failCut) {
+          const share = Math.max(800, Math.round(state.vault * 0.25));
+          state.vault = Math.max(0, state.vault - share);
+          Board3D.updateVaultCounter(state.vault);
+          p.cash += share;
+          Board3D.spawnFloatingCash(p.id, share);
+          SFX.fanfare();
+          pushBroadcast('🏯', `${p.name} 瓜分聚富第 25% 獎池！`, `從聚富第領走 +${fmt(share)}！`, 'gain', share);
+          addLog(`💎 ${p.name} 在 VIP 黃金大獎台瓜分聚富第 +${fmt(share)}！`);
+          returnFromCasino();
+        } else {
+          if (hasGambler) {
+            const refund = Math.round(fee * 0.5);
+            p.cash += refund;
+            Board3D.spawnFloatingCash(p.id, -refund);
+            SFX.pay();
+            pushBroadcast('💎', `${p.name} VIP 大獎台槓龜（賭神退半）！`, `賭神護體退還 ${fmt(refund)}！`, 'loss', -refund);
+          } else {
+            Board3D.spawnFloatingCash(p.id, -fee);
+            SFX.pay();
+            pushBroadcast('💎', `${p.name} VIP 大獎台籌碼歸零！`, `痛失入場費 -${fmt(fee)}！`, 'loss', -fee);
+          }
+          checkBankruptcy(p, returnFromCasino);
+        }
+      };
+      if (p.isAI || devBotEnabled) { if (p.cash >= 2500) runVIP(); else returnFromCasino(); return; }
+      const btns = p.cash >= 1500 ? [{ text: '💎 支付 $1,500 轉動 VIP 黃金輪！', cls: 'btn-gold', onClick: runVIP }] : [];
+      btns.push({ text: '🚶 離開賭場', cls: 'btn-outline', onClick: returnFromCasino });
+      openTimedModal('💎 VIP 黃金大獎台（6點賭台）', `${gNote}<p style="font-size:13.5px;">支付 <strong>$1,500</strong> 轉動 VIP 籌碼輪：有機會抱走 <strong>+$4,500 頭獎</strong>、<strong>隨機道具 ×2</strong> 或 <strong>瓜分聚富第 25%</strong>！</p>`, btns, 20, returnFromCasino);
+    };
+
+    const rollSingleForCasino = () => {
+      const d = Math.floor(Math.random() * 6) + 1;
+      const targetTile = casinoTiles[d - 1] || casinoTiles[0];
+      p.pos = targetTile.id;
+      Board3D.syncPlayers(state.players);
+      Board3D.focusOnTile(targetTile.id);
+      SFX.dice();
+      Board3D.showBanner(`🎰 ${p.name} 擲出 ${d} 點，進場【${targetTile.name}】！`);
+      addLog(`🎰 ${p.name} 進入皇家賭場擲出單骰 ${d} 點，降落【${targetTile.name}】！`);
+      syncCloud();
+      setTimeout(() => playCasinoTable(targetTile), Math.round(700 * Board3D.getAnimSpeed()));
+    };
+
+    Board3D.focusOnTile(casinoTiles[0].id);
+    if (p.isAI || devBotEnabled) {
+      rollSingleForCasino();
+    } else {
+      openTimedModal(
+        '🎰 歡迎光臨【皇家不夜城賭場】',
+        `<p style="font-size:14px;">你已抵達西北浮空賭城！按下按鈕擲出 <strong>1 顆單骰（1–6點）</strong>，依點數降落對應的專屬 3D 賭台押注！${hasGambler ? '<br><strong style="color:#facc15;">🎰 賭神附身中：勝率 +20%・輸錢退半・贏錢再領 +$1,000！</strong>' : ''}</p>`,
+        [{ text: '🎲 擲單骰決定賭台 (1–6點)！', cls: 'btn-gold', onClick: rollSingleForCasino }],
+        15,
+        rollSingleForCasino
+      );
+    }
+  }
+
   function resolveLanding(p) {
     if (!state || state.finished || !p) return;
     const tile = state.tiles[p.pos];
@@ -3619,6 +3900,39 @@ window.Game = (function () {
     }
 
     // 3. 👑 黃金蛋黃區 VIP 閘口：-$300 試手氣（65% 機率／賭神護符必中），隨機抽取 1 棟未出租的增益型蛋黃房產詢問是否租用！
+    // 2.5 🎰 v9.7.0 皇家不夜城賭場門口：自選是否進入賭場（擲單骰進 6 座賭台），結算後返回原格繼續結算原地事件！
+    if (tile && tile.casinoPortal && !p._justPortaled && !p._casinoVisitedThisLand) {
+      const originMainPos = p.pos;
+      const enterNow = () => {
+        enterCasinoFlow(p, originMainPos, () => {
+          p._casinoVisitedThisLand = true;
+          resolveLanding(p);
+          p._casinoVisitedThisLand = false;
+        });
+      };
+      const skipCasino = () => {
+        p._casinoVisitedThisLand = true;
+        resolveLanding(p);
+        p._casinoVisitedThisLand = false;
+      };
+      if (p.isAI || devBotEnabled) {
+        if (p.cash >= 1500 && Math.random() < 0.60) enterNow();
+        else skipCasino();
+        return;
+      }
+      openTimedModal(
+        '🎰 抵達【皇家不夜城賭場】門口',
+        '<p style="font-size:14px;">是否進入西北浮空賭場？進場後將擲 <strong>1 顆單骰（1–6點）</strong> 決定前往 6 座專屬賭台之一押注；賭局結束後自動返回本格並接續結算原地事件！</p>',
+        [
+          { text: '🎰 進入賭場試手氣！', cls: 'btn-gold', onClick: enterNow },
+          { text: '🚶 路過不進（原地結算）', cls: 'btn-outline', onClick: skipCasino }
+        ],
+        20,
+        skipCasino
+      );
+      return;
+    }
+
     // 3. 👑 v9.5.0 黃金蛋黃區 VIP 閘口：付費後由系統隨機抽取 1 棟未持有且未破壞的蛋黃增益房【永久獲得直到出局】！
     if (tile && tile.primePortal && !p._justPortaled) {
       const hasCharm = hasGambleCharm(p);
@@ -3793,7 +4107,7 @@ window.Game = (function () {
       p.cash += rew;
       Board3D.spawnFloatingCash(p.id, rew);
       SFX.fanfare();
-      const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell');
+      const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino');
       const flyTo = (destId) => {
         p._returnToMainTile = null;
         p.pos = destId;
@@ -6288,6 +6602,18 @@ window.Game = (function () {
       const mapRef = (state && state.tiles ? state.tiles : GAME_DATA.buildBranchingMap(60));
       const richTilesEnc = mapRef.filter(t => t.realm === 'rich');
       const hellTilesEnc = mapRef.filter(t => t.realm === 'hell');
+      const casinoTilesEnc = mapRef.filter(t => t.realm === 'casino');
+      const casinoCards = casinoTilesEnc.map((ct) => `
+        <div class="enc-card r-epic">
+          <div class="enc-card-head">
+            <div class="enc-card-icon">${ct.icon}</div>
+            <div>
+              <div class="enc-card-title">${ct.name}</div>
+              <span class="enc-card-badge">🎰 皇家賭場・單骰 ${ct.casinoIdx} 點</span><span class="enc-prob-badge">16.7%</span>
+            </div>
+          </div>
+          <div class="enc-card-body">${ct.desc}</div>
+        </div>`).join('');
       const richCards = richTilesEnc.map((rt, idx) => `
         <div class="enc-card r-epic">
           <div class="enc-card-head">
@@ -6324,7 +6650,7 @@ window.Game = (function () {
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(250,204,21,0.14);border-color:#facc15;">👼 <strong>天使・富豪聖域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + richCards + `
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(239,68,68,0.14);border-color:#ef4444;">😈 <strong>惡魔・地獄熔岩域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + hellCards + `
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(245,158,11,0.14);border-color:#f59e0b;">👑 <strong>黃金蛋黃區・10 棟增益租用房（滿池各 10.0% 機率）</strong></div>`;
-      return sysHtml + primeCards;
+      return sysHtml + primeCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(168,85,247,0.16);border-color:#a855f7;">🎰 <strong>皇家不夜城賭場（6 座 3D 賭台・進場擲單骰 1–6 點；賭神附身可直通並享勝率+20%／輸退半／贏+$1,000）</strong></div>` + casinoCards;
     };
 
     const render = () => {
