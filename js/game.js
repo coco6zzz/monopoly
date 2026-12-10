@@ -775,7 +775,7 @@ window.Game = (function () {
         const dUnique = new Set((state.deities || []).map(d => d.type)).size === dBoardCnt;
         const dW = GAME_DATA.DEITIES.reduce((s, d) => s + (d.weight || 0), 0);
         const wlCnt = GAME_DATA.WORLDLINES.length;
-        addChk(dPoolCnt === 7 && dBoardCnt === dMax && dUnique && dW === 100 && wlCnt === 6, `神明 2.0 (${dPoolCnt}種・場上${dBoardCnt}/${dMax}位) & 世界線 (${wlCnt}/6)`, `權重總和 ${dW}%、同種唯一 (${dUnique ? '通過' : '異常'})、4 回合自動雲遊刷新與安全白名單已啟用`);
+        addChk(dPoolCnt === 11 && dBoardCnt === dMax && dUnique && dW === 100 && wlCnt === 6, `神明 2.0 (${dPoolCnt}種・場上${dBoardCnt}/${dMax}位) & 世界線 (${wlCnt}/6)`, `權重總和 ${dW}%、同種唯一 (${dUnique ? '通過' : '異常'})、4 回合自動雲遊刷新與安全白名單已啟用`);
 
         // 5. 蛋黃增益房 10 棟 + 天堂／地獄必進入口 2 處
         const pCnt = state.tiles.filter(t => t.type === 'prime_buff').length;
@@ -2366,7 +2366,7 @@ window.Game = (function () {
     }
     // 🤖 AI 主動使用經濟／增益道具（不再囤滿 4 格當提款機！）
     if (p && p.isAI && !p.bankrupt && !(p.inJail > 0) && !(p.officeTurns > 0) && (p.banItemTurns || 0) === 0 && Array.isArray(p.items) && p.items.length > 0 && Math.random() < 0.45) {
-      const useful = ['wealth_box', 'free_build', 'glasses', 'vault_siphon', 'double_salary'];
+      const useful = ['wealth_box', 'free_build', 'glasses', 'vault_siphon', 'double_salary', 'chali_shield', 'trash_shield', 'rent_double', 'shop_seal'];
       const slot = p.items.findIndex(id => useful.includes(id));
       if (slot !== -1) {
         const itId = p.items.splice(slot, 1)[0];
@@ -2394,6 +2394,24 @@ window.Game = (function () {
             Board3D.updateHouse(uTid, uBs.level, p.color);
             Board3D.refreshTile(uTid, p.color, customTileImages[uTid] || null, p.name, uBs.level);
             addLog(`🤖 ${p.name} 使用【免費違建包】將 ${state.tiles[uTid].name} 升至 Lv.${uBs.level}！`);
+          }
+        } else if (itId === 'chali_shield') {
+          p.chaliShieldTurns = Math.max(p.chaliShieldTurns || 0, 2);
+          addLog(`🤖 ${p.name} 啟用了【茶哩王盾牌】（2 回合護體）！`);
+        } else if (itId === 'trash_shield') {
+          p.trashShieldTurns = Math.max(p.trashShieldTurns || 0, 2);
+          addLog(`🤖 ${p.name} 套上了【垃圾桶護體】（2 回合免疫）！`);
+        } else if (itId === 'rent_double') {
+          const best = Object.entries(state.boardState).find(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop');
+          if (best) {
+            best[1].rentDoubleTurns = Math.max(best[1].rentDoubleTurns || 0, 3);
+            addLog(`🤖 ${p.name} 對【${state.tiles[best[0]].name}】使用了【租金翻倍券】！`);
+          }
+        } else if (itId === 'shop_seal') {
+          const oppP = Object.entries(state.boardState).find(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && !bs.mortgaged && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop');
+          if (oppP) {
+            oppP[1].sealedTurns = Math.max(oppP[1].sealedTurns || 0, 2);
+            addLog(`🤖 ${p.name} 貼條查封了【${state.tiles[oppP[0]].name}】（2 回合）！`);
           }
         }
         renderHUD();
@@ -2910,8 +2928,22 @@ window.Game = (function () {
       if (!state || state.finished || mySession !== gameSessionId) return;
     }
 
-    // 小黑屋判定（完整結算並即時同步 HUD 與雲端！擲出豹子越獄不重複送額外回合）
+    // 小黑屋判定（完整結算並即時同步 HUD 與雲端！AI 資金充裕時可主動交保出獄；擲豹子越獄不重複送額外回合）
     let escapedJailThisRoll = false;
+    if (p.inJail > 0 && fixedSteps == null && p.isAI) {
+      const aiBail = (p.stats && (p.stats.demonVisits || 0) > 0) ? 250 : 500;
+      if (p.cash >= aiBail + 1500) {
+        p.cash -= aiBail;
+        addToVault(aiBail, true);
+        p.inJail = 0;
+        SFX.coin();
+        Board3D.spawnFloatingCash(p.id, -aiBail);
+        pushBroadcast('🔓', `${p.name}（AI）繳 ${fmt(aiBail)} 交保出獄！`, '立刻離開小黑屋並正常前進！', 'info', -aiBail);
+        addLog(`🔓 ${p.name}（AI）繳交 ${fmt(aiBail)} 交保金離開小黑屋！`);
+        Board3D.syncPlayers(state.players);
+        renderHUD(); syncCloud();
+      }
+    }
     if (p.inJail > 0 && fixedSteps == null) {
       if (!isSingle && d1 === d2) {
         p.inJail = 0;
