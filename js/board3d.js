@@ -2452,10 +2452,181 @@ window.Board3D = (function () {
   }
 
   // 在每個外圈地塊的正後方沿放射方向放置專屬 3D 主題地標模型
+  // 👼😈 v9.5.3 天使聖域＆惡魔地獄全 10 格專屬 3D 立體地標模型
+  function createRealmTileModel(tile) {
+    const g = new THREE.Group();
+    const isRich = tile.realm === 'rich';
+    const baseMat = new THREE.MeshStandardMaterial({
+      color: isRich ? 0xfff8e7 : 0x26121a,
+      roughness: 0.45,
+      metalness: isRich ? 0.2 : 0.35
+    });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    const obsMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.5, metalness: 0.4 });
+    const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5722 });
+    const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+    // 底座
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.32, 0.34, 16), baseMat);
+    plinth.position.y = 0.17;
+    g.add(plinth);
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(1.16, 0.06, 8, 24),
+      isRich ? goldMat : lavaMat
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.34;
+    g.add(rim);
+
+    if (tile.type === 'rich_wings') {
+      // 👼 聖光之翼祭壇：雙翼＋浮空金光環
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.25, 12), whiteMat);
+      core.position.y = 0.96; g.add(core);
+      [-1, 1].forEach(side => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.62, 0.14), whiteMat);
+        wing.position.set(side * 0.72, 1.35, 0);
+        wing.rotation.z = side * 0.38;
+        g.add(wing);
+        const feather = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.35, 0.12), goldMat);
+        feather.position.set(side * 0.92, 1.05, 0.03);
+        feather.rotation.z = side * 0.22;
+        g.add(feather);
+      });
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.07, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 2.08; g.add(halo);
+    } else if (tile.type === 'rich_miracle') {
+      // 🏛️ 天界奇蹟神殿：四柱神殿＋中央藍金護盾水晶
+      [[-0.58, -0.58], [0.58, -0.58], [-0.58, 0.58], [0.58, 0.58]].forEach(([px, pz]) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 10), whiteMat);
+        col.position.set(px, 1.0, pz); g.add(col);
+      });
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.55, 4), goldMat);
+      roof.rotation.y = Math.PI / 4;
+      roof.position.y = 1.95; g.add(roof);
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      crystal.position.y = 1.08; g.add(crystal);
+    } else if (tile.type === 'rich_decree') {
+      // ⚖️ 天使的聖諭抉擇：黃金正義天平
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.85, 10), goldMat);
+      pole.position.y = 1.25; g.add(pole);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.1, 0.1), goldMat);
+      beam.position.y = 1.98; g.add(beam);
+      [-0.72, 0.72].forEach(sx => {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.58, 6), whiteMat);
+        cord.position.set(sx, 1.66, 0); g.add(cord);
+        const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.18, 0.14, 12), goldMat);
+        pan.position.set(sx, 1.34, 0); g.add(pan);
+      });
+    } else if (tile.type === 'rich_aura') {
+      // 👑 聖域地主光環：紅絲絨座＋寶石金王冠
+      const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.85, 0.35, 14), new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.6 }));
+      cushion.position.y = 0.52; g.add(cushion);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.54, 0.52, 12, 1, true), goldMat);
+      band.position.y = 0.98; g.add(band);
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 6), goldMat);
+        spike.position.set(Math.cos(ang) * 0.55, 1.38, Math.sin(ang) * 0.55);
+        g.add(spike);
+      }
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      gem.position.y = 1.15; g.add(gem);
+    } else if (tile.type === 'rich_rainbow') {
+      // 🌈 彩虹任意傳送門：三層彩虹立體拱門＋傳送光渦
+      const rCols = [0xef4444, 0xfacc15, 0x38bdf8];
+      rCols.forEach((col, i) => {
+        const arc = new THREE.Mesh(
+          new THREE.TorusGeometry(0.95 - i * 0.15, 0.08, 8, 22, Math.PI),
+          new THREE.MeshBasicMaterial({ color: col })
+        );
+        arc.position.y = 0.45;
+        g.add(arc);
+      });
+      const portal = new THREE.Mesh(
+        new THREE.CircleGeometry(0.55, 20),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+      );
+      portal.position.y = 0.95; g.add(portal);
+    } else if (tile.type === 'hell_contract') {
+      // 📜 撒旦的血之契約：黑曜石祭壇＋發光血紅捲軸
+      const altar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.95, 0.65), obsMat);
+      altar.position.y = 0.82; g.add(altar);
+      const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 0.62), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 }));
+      scroll.position.set(0, 1.38, 0); scroll.rotation.x = 0.25; g.add(scroll);
+      const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 12), redGlowMat);
+      seal.position.set(0, 1.46, 0.05); g.add(seal);
+      const rune = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.05, 8, 22), redGlowMat);
+      rune.rotation.x = Math.PI / 2; rune.position.y = 1.82; g.add(rune);
+    } else if (tile.type === 'hell_fury') {
+      // 🔥 業火狂暴光環：火山火盆＋三層烈焰
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.52, 0.62, 12), obsMat);
+      bowl.position.y = 0.65; g.add(bowl);
+      const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.25, 8), lavaMat);
+      f1.position.y = 1.42; g.add(f1);
+      const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.95, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      f2.position.y = 1.55; g.add(f2);
+    } else if (tile.type === 'hell_chain') {
+      // ⛓️ 深淵連坐審判：玄鐵鎖鏈柱＋交叉火鏈
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 1.65, 8), obsMat);
+      pillar.position.y = 1.15; g.add(pillar);
+      for (let i = 0; i < 3; i++) {
+        const ch = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 8, 18), lavaMat);
+        ch.position.y = 0.8 + i * 0.42;
+        ch.rotation.x = Math.PI / 2 + (i % 2 === 0 ? 0.35 : -0.35);
+        g.add(ch);
+      }
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.24), goldMat);
+      lock.position.set(0, 1.22, 0.52); g.add(lock);
+    } else if (tile.type === 'hell_exchange') {
+      // 🌋 煉獄等價交換：噴發火山＋懸浮復仇火球
+      const vol = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.35, 12), obsMat);
+      vol.position.y = 1.0; g.add(vol);
+      const crater = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.22, 0.22, 10), lavaMat);
+      crater.position.y = 1.62; g.add(crater);
+      const fireball = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      fireball.position.y = 2.25; g.add(fireball);
+    } else {
+      // 🎲 惡魔混沌輪盤：傾斜暗紅金輪盤
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 0.95, 10), obsMat);
+      stand.position.y = 0.82; g.add(stand);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.16, 16), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.35, metalness: 0.4 }));
+      wheel.position.y = 1.48; wheel.rotation.x = 0.55; g.add(wheel);
+      const wRim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 8, 22), goldMat);
+      wRim.position.y = 1.48; wRim.rotation.x = Math.PI / 2 + 0.55; g.add(wRim);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), lavaMat);
+      hub.position.y = 1.56; g.add(hub);
+    }
+
+    return g;
+  }
+
   function buildAllTileLandmarks(tiles) {
     const perSide = sideCount - 1;
     const offset = 3.45;
     tiles.forEach((tile, idx) => {
+      if (tile.realm === 'rich' || tile.realm === 'hell') {
+        const pos = getTileCoords(idx);
+        const realmTiles = tiles.filter(t => t.realm === tile.realm);
+        let cx = 0, cz = 0;
+        realmTiles.forEach(rt => { cx += (rt.x || 0); cz += (rt.z || 0); });
+        if (realmTiles.length > 0) { cx /= realmTiles.length; cz /= realmTiles.length; }
+        const dx = pos.x - cx;
+        const dz = pos.z - cz;
+        const dLen = Math.hypot(dx, dz) || 1;
+        const lx = pos.x + (dx / dLen) * 2.75;
+        const lz = pos.z + (dz / dLen) * 2.75;
+        const model = createRealmTileModel(tile);
+        model.position.set(lx, 0, lz);
+        model.scale.setScalar(0.92);
+        model.lookAt(cx, 0, cz);
+        model.userData.basePos = new THREE.Vector3(lx, 0, lz);
+        model.userData.baseRotY = model.rotation.y;
+        boardGroup.add(model);
+        landmarkMeshes[idx] = model;
+        return;
+      }
       if (tile.isBranch && tile.realm !== 'prime') return;
       if (tile.realm === 'prime') {
         if (tile.type !== 'prop' && tile.type !== 'prime_buff') return;

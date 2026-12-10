@@ -473,19 +473,36 @@ window.GAME_DATA = (function () {
   const DEITIES = [
     { id: 'golden_emperor',   rarity: 'mythic',    weight: 3,  turns: 2, isBad: false, name: '黃金天帝',     icon: '☀️', color: '#facc15', desc: '【🔴神話】附身 2 回合：買空地 5 折、免疫過路費與扣稅、每回合結束領自有主圈地產原價 8% 黃金紅利（上限 $3,000）！' },
     { id: 'chrono_goddess',   rarity: 'mythic',    weight: 3,  turns: 2, isBad: false, name: '時空命運女神', icon: '⏳', color: '#e879f9', desc: '【🔴神話】附身 2 回合：擲骰後可直接點擊棋盤自由微調最終步數 ±2 格，且完全免疫小黑屋、教務處、地雷與香蕉皮！' },
-    { id: 'underworld_judge', rarity: 'legendary', weight: 7,  turns: 3, isBad: false, name: '審判冥王',     icon: '⚖️', color: '#818cf8', desc: '【👑傳奇】附身 3 回合：踩到總資產高於你的對手地產免單並反彈 50% 過路費給地主；每回合結束向現金首富徵收 $600（自己為首富改領聚富第 $400）！' },
-    { id: 'nine_tail_fox',    rarity: 'legendary', weight: 7,  turns: 3, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 3 回合：經過或停在對手地產 50% 偷 $500（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
-    { id: 'wealth',  rarity: 'legendary', weight: 10, turns: 3, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 3 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
-    { id: 'fortune', rarity: 'epic',      weight: 14, turns: 3, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 3 回合：每回合結束自動獲贈 1 個隨機道具（背包滿 4 格改領 +$800）！' },
-    { id: 'gambler', rarity: 'epic',      weight: 14, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：賭博事件獲勝額外 +$1,000、蛋黃 VIP 入場率 95%、聚富第轉盤保底 40% 起！' },
-    { id: 'luban',   rarity: 'rare',      weight: 18, turns: 3, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 3 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
-    { id: 'thunder', rarity: 'rare',      weight: 12, turns: 2, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 2 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（每回合繳 $200 香油錢）！' },
-    { id: 'unlucky', rarity: 'rare',      weight: 16, turns: 3, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 3 回合：每回合結束遭雷劈扣 $500 進聚富第，且買地／蓋房費用 +15%！' },
-    { id: 'poor',    rarity: 'common',    weight: 16, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
+    { id: 'underworld_judge', rarity: 'legendary', weight: 6,  turns: 3, isBad: false, name: '審判冥王',     icon: '⚖️', color: '#818cf8', desc: '【👑傳奇】附身 3 回合：踩到總資產高於你的對手地產免單並反彈 50% 過路費給地主；每回合結束向現金首富徵收 $600（自己為首富改領聚富第 $400）！' },
+    { id: 'nine_tail_fox',    rarity: 'legendary', weight: 6,  turns: 3, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 3 回合：經過或停在對手地產 50% 偷 $500（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
+    { id: 'wealth',  rarity: 'legendary', weight: 8, turns: 3, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 3 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
+    { id: 'fortune', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 3 回合：每回合結束自動獲贈 1 個隨機道具（背包滿 4 格改領 +$800）！' },
+    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 3, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 3 回合：賭博事件獲勝額外 +$1,000、蛋黃 VIP 入場率 95%、聚富第轉盤保底 40% 起！' },
+    { id: 'luban',   rarity: 'rare',      weight: 14, turns: 3, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 3 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
+    { id: 'thunder', rarity: 'rare',      weight: 10, turns: 2, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 2 回合：踩對手地產過路費減半且 50% 落雷拆該地 1 級房（每回合繳 $200 香油錢）！' },
+    { id: 'unlucky', rarity: 'rare',      weight: 14, turns: 3, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 3 回合：每回合結束遭雷劈扣 $500 進聚富第，且買地／蓋房費用 +15%！' },
+    { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v9.5.1';
+  const APP_VERSION = 'v9.5.3';
   const CHANGELOG = [
+    {
+      version: 'v9.5.3',
+      date: '2026-12-10',
+      title: 'v9.5.3 天使聖域＆惡魔地獄全 10 格專屬 3D 立體地標模型實裝！',
+      items: [
+        '👼【天使・富豪聖域】5 格全面新增專屬 3D 立體模型：👼聖光之翼祭壇（白金羽翼＋光環）、🏛️天界奇蹟神殿（大理石神柱＋聖光護盾水晶）、⚖️天使聖諭抉擇（黃金正義天平）、👑聖域地主光環（絲絨基座＋寶石王冠）、🌈彩虹任意傳送門（七彩立體彩虹拱門＋光渦）！',
+        '😈【惡魔・地獄熔岩域】5 格全面新增專屬 3D 立體模型：📜撒旦血之契約（黑曜石祭壇＋發光血紅捲軸）、🔥業火狂暴光環（火山火盆＋多層烈焰）、⛓️深淵連坐審判（玄鐵鎖鏈柱＋暗金枷鎖）、🌋煉獄等價交換（噴發熔岩火山＋懸浮復仇火球）、🎲惡魔混沌輪盤（暗紅金刺混沌輪盤）！'
+      ]
+    },
+    {
+      version: 'v9.5.2',
+      date: '2026-12-10',
+      title: 'v9.5.2 修復神明 2.0 全部 11 位神明權重總和精準對齊 100%',
+      items: [
+        '🧧 修復開發者體檢顯示「神明權重總和 120%」問題：將 11 位神明權重重新正規化為精準 100%（🔴神話 3%+3%=6%、👑傳奇 6%+6%+8%=20%、💜史詩 11%+11%=22%、💎稀有 14%+10%+14%=38%、⚪普通 14%），全系統沙盒體檢 100% 綠燈通過！'
+      ]
+    },
     {
       version: 'v9.5.1',
       date: '2026-12-10',
