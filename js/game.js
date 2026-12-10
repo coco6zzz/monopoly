@@ -339,48 +339,127 @@ window.Game = (function () {
     };
   }
   // ========== 醒目全場事件與收支播報牆（支援多人全場同步顯示） ==========
-  function renderBroadcastCard(icon, title, detail = '', tone = 'info', amount = null) {
+  // 📋 v9.6.0 零重疊循序播報佇列 ＋ 本回合事件彙整紀錄（確保彈窗依序出現、絕不一次重疊！）
+  let broadcastQueue = [];
+  let broadcastActiveTimer = null;
+  let turnActionRecap = [];
+
+  function resetTurnActionRecap() {
+    turnActionRecap = [];
+  }
+
+  function pumpBroadcastQueue() {
     const box = $('broadcast-feed');
-    if (!box) return;
-    while (box.children.length >= 2) {
-      box.removeChild(box.firstChild);
-    }
+    if (!box || broadcastActiveTimer || broadcastQueue.length === 0) return;
+    const item = broadcastQueue.shift();
+    box.innerHTML = '';
     const card = document.createElement('div');
-    card.className = `bc-card tone-${tone}`;
+    card.className = `bc-card tone-${item.tone}`;
     let amtHtml = '';
-    if (amount != null && amount !== 0) {
-      const isPos = amount > 0;
-      amtHtml = `<div class="bc-amount ${isPos ? 'pos' : 'neg'}">${isPos ? '+' : '-'}${fmt(Math.abs(amount))}</div>`;
+    if (item.amount != null && item.amount !== 0) {
+      const isPos = item.amount > 0;
+      amtHtml = `<div class="bc-amount ${isPos ? 'pos' : 'neg'}">${isPos ? '+' : '-'}${fmt(Math.abs(item.amount))}</div>`;
     }
     card.innerHTML = `
-      <div class="bc-icon">${icon}</div>
+      <div class="bc-icon">${item.icon}</div>
       <div class="bc-text">
-        <div class="bc-title">${title}</div>
-        ${detail ? `<div class="bc-detail">${detail}</div>` : ''}
+        <div class="bc-title">${item.title}</div>
+        ${item.detail ? `<div class="bc-detail">${item.detail}</div>` : ''}
       </div>
       ${amtHtml}
     `;
     box.appendChild(card);
     lastBroadcastAt = Date.now();
-    const stayMs = Math.round(3200 * Board3D.getAnimSpeed());
-    setTimeout(() => {
+    const curActor = state && state.players ? state.players[state.turnIndex] : null;
+    const baseStay = (curActor && curActor.isAI) ? 3000 : 2800;
+    const stayMs = Math.round(baseStay * Board3D.getAnimSpeed());
+    broadcastActiveTimer = setTimeout(() => {
       card.classList.add('fade-out');
-      setTimeout(() => card.remove(), 450);
+      setTimeout(() => {
+        card.remove();
+        broadcastActiveTimer = null;
+        pumpBroadcastQueue();
+      }, 320);
     }, stayMs);
   }
 
+  function renderBroadcastCard(icon, title, detail = '', tone = 'info', amount = null) {
+    // 若同一時間有多條訊息，進入循序佇列逐條顯示，最多保留最新 4 條避免堆積過久
+    if (broadcastQueue.length >= 4) broadcastQueue.shift();
+    broadcastQueue.push({ icon, title, detail, tone, amount });
+    lastBroadcastAt = Date.now();
+    pumpBroadcastQueue();
+  }
+
   function clearBroadcastFeed() {
+    broadcastQueue = [];
+    if (broadcastActiveTimer) {
+      clearTimeout(broadcastActiveTimer);
+      broadcastActiveTimer = null;
+    }
     const box = $('broadcast-feed');
     if (box) box.innerHTML = '';
   }
 
   function pushBroadcast(icon, title, detail = '', tone = 'info', amount = null, localOnly = false) {
     renderBroadcastCard(icon, title, detail, tone, amount);
+    // 同步記錄至本回合循序結算清單（供真人回合結束前點擊「✅ 確認」完整閱讀）
+    if (state && !state.finished) {
+      const last = turnActionRecap[turnActionRecap.length - 1];
+      if (!last || last.title !== title || last.detail !== detail) {
+        turnActionRecap.push({ icon, title, detail, tone, amount });
+      }
+    }
     if (!localOnly && state) {
       const bid = Date.now() + Math.floor(Math.random() * 1000);
       lastBroadcastId = bid;
       state.lastBroadcast = { id: bid, icon, title, detail, tone, amount };
     }
+  }
+
+  // ✅ v9.6.0 真人玩家「本回合事件與行動確認」彈窗（僅當下執行玩家可點確認，避免還沒讀完就結束！）
+  function waitForTurnActionConfirm(p) {
+    return new Promise((resolve) => {
+      if (!state || state.finished || !p || p.isAI || devBotEnabled || turnActionRecap.length === 0) {
+        resolve();
+        return;
+      }
+      const canClickConfirm = !Network.isOnline() || p.id === viewerId;
+      const itemsHtml = turnActionRecap.map((rec, idx) => {
+        let amtTag = '';
+        if (rec.amount != null && rec.amount !== 0) {
+          const isPos = rec.amount > 0;
+          amtTag = `<span style="margin-left:auto;font-weight:900;color:${isPos ? '#10b981' : '#f87171'};white-space:nowrap;">${isPos ? '+' : '-'}${fmt(Math.abs(rec.amount))}</span>`;
+        }
+        return `<div class="list-card" style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin-bottom:6px;border-left:3px solid ${rec.tone === 'gain' ? '#10b981' : (rec.tone === 'loss' ? '#ef4444' : '#f59e0b')};">
+          <span style="font-size:18px;line-height:1.2;">${rec.icon || '📌'}</span>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:900;color:var(--text-main);">${idx + 1}. ${rec.title}</div>
+            ${rec.detail ? `<div style="font-size:12px;color:var(--text-sub);margin-top:2px;line-height:1.35;">${rec.detail}</div>` : ''}
+          </div>
+          ${amtTag}
+        </div>`;
+      }).join('');
+
+      const bodyHtml = `<div style="max-height:46vh;overflow-y:auto;padding-right:2px;">${itemsHtml}</div>`;
+      if (canClickConfirm) {
+        openModal(
+          `📋 ${p.name}・本回合行動結算`,
+          bodyHtml,
+          [{ text: '✅ 確認，繼續下一步', cls: 'btn-gold', onClick: () => { resetTurnActionRecap(); resolve(); } }],
+          false
+        );
+      } else {
+        openModal(
+          `📋 ${p.name}・本回合行動結算`,
+          bodyHtml + `<div style="text-align:center;font-size:12px;color:var(--gold-1);font-weight:800;margin-top:6px;">⏳ 等待 ${p.name} 點擊確認中...</div>`,
+          [],
+          false
+        );
+        // 線上觀戰端不卡死，最多 4 秒或收到雲端同步時自動關閉
+        setTimeout(() => { closeModal(); resolve(); }, 4000);
+      }
+    });
   }
 
   function updateDevFloatBtn() {
@@ -2163,6 +2242,7 @@ window.Game = (function () {
 
   // ========== 回合流轉 ==========
   function startTurn() {
+    resetTurnActionRecap();
     if (!state || state.finished) return;
     clearAllGameTimers();
     isBusy = false;
@@ -2403,7 +2483,7 @@ window.Game = (function () {
         aiTurnTimerId = null;
         if (!state || state.finished || sId !== gameSessionId) return;
         doRollDice();
-      }, Math.round(1800 * Board3D.getAnimSpeed()));
+      }, Math.round(2200 * Board3D.getAnimSpeed()));
     }
   }
 
@@ -4953,19 +5033,31 @@ window.Game = (function () {
       return;
     }
 
-    // 2. 若剛剛有播報卡出現，確保玩家至少有 1.6 秒完整閱讀時間，再優雅清空！
-    const elapsedSinceBc = Date.now() - lastBroadcastAt;
-    const minReadMs = Math.round(1600 * Board3D.getAnimSpeed());
-    if (lastBroadcastAt > 0 && elapsedSinceBc < minReadMs) {
-      await new Promise(r => setTimeout(r, minReadMs - elapsedSinceBc));
-    }
-    if (!state || state.finished || mySession !== gameSessionId) {
-      turnEnding = false;
-      return;
-    }
-    clearBroadcastFeed();
-
     const p = state.players[state.turnIndex];
+
+    // 2. v9.6.0 閱讀節奏控制：
+    //    - 真人回合：彈出依序彙整的「本回合行動結算」確認視窗（僅當下執行玩家可點確認），避免還沒讀完就結束！
+    //    - AI 回合：延長至完整 3 秒（3,000ms）清晰閱讀時間，確保玩家看清楚 AI 做了什麼！
+    if (p && !p.isAI && !devBotEnabled && turnActionRecap.length > 0) {
+      clearBroadcastFeed();
+      await waitForTurnActionConfirm(p);
+      if (!state || state.finished || mySession !== gameSessionId) {
+        turnEnding = false;
+        return;
+      }
+    } else {
+      const elapsedSinceBc = Date.now() - lastBroadcastAt;
+      const minReadMs = Math.round((p && p.isAI ? 3000 : 1800) * Board3D.getAnimSpeed());
+      if (lastBroadcastAt > 0 && elapsedSinceBc < minReadMs) {
+        await new Promise(r => setTimeout(r, minReadMs - elapsedSinceBc));
+      }
+      if (!state || state.finished || mySession !== gameSessionId) {
+        turnEnding = false;
+        return;
+      }
+      clearBroadcastFeed();
+    }
+    resetTurnActionRecap();
 
     // 👼😈 天堂／地獄單格觸發完畢後，一律優先送回原主圈入口格（若被送進小黑屋則 _returnToMainTile 已清空，絕不衝突！）
     if (p._returnToMainTile != null) {
@@ -4984,6 +5076,15 @@ window.Game = (function () {
       if (!state || state.finished || mySession !== gameSessionId) {
         turnEnding = false;
         return;
+      }
+      if (!p.isAI && !devBotEnabled && turnActionRecap.length > 0) {
+        clearBroadcastFeed();
+        await waitForTurnActionConfirm(p);
+        resetTurnActionRecap();
+        if (!state || state.finished || mySession !== gameSessionId) {
+          turnEnding = false;
+          return;
+        }
       }
     } else {
       p._luckyWheelPending = false;
