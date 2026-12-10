@@ -218,6 +218,11 @@ window.Network = (function () {
     isHost = false;
   }
 
+  async function submitCryptoVote(voteId, playerId, choice) {
+    if (!fb || !isOnline || !roomCode || !voteId) return;
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/cryptoVotes/${voteId}/${playerId}`), choice);
+  }
+
   async function sendBarrage(sender, text) {
     if (!fb || !isOnline || !roomCode) return;
     const bid = `${clientId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -389,7 +394,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyPawnStyle, updateMyReadyState,
-    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage,
+    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage, submitCryptoVote,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

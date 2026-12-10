@@ -3497,3 +3497,116 @@ body.device-mobile-portrait .item-slots .item-slot {
     font-size: 13.5px;
   }
 }
+
+/* =========================================================
+   v10.6.0 幣圈高倍合約 2.0（多空開倉拖拉條 ＋ 全場投票揭曉面板）
+   ========================================================= */
+.crypto-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.94), rgba(30, 27, 75, 0.88));
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+}
+.crypto-secret-badge {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px dashed rgba(250, 204, 21, 0.55);
+  border-radius: 8px;
+  padding: 5px 8px;
+  text-align: center;
+}
+.crypto-dir-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.crypto-dir-btn {
+  padding: 10px 8px;
+  border-radius: 10px;
+  border: 2px solid var(--glass-border);
+  background: rgba(15, 23, 42, 0.6);
+  color: var(--text-sub);
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.crypto-dir-btn.active-long {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #022c22;
+  border-color: #6ee7b7;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+}
+.crypto-dir-btn.active-short {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  color: #ffffff;
+  border-color: #fca5a5;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.45);
+}
+.crypto-slider-box {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.crypto-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+.crypto-range {
+  width: 100%;
+  accent-color: #facc15;
+  cursor: pointer;
+  height: 24px;
+}
+.crypto-preview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.crypto-preview-item {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  text-align: center;
+}
+.crypto-preview-item.win { border-color: rgba(16, 185, 129, 0.55); color: #34d399; }
+.crypto-preview-item.lose { border-color: rgba(239, 68, 68, 0.55); color: #f87171; }
+.crypto-vote-bar {
+  display: flex;
+  height: 22px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  font-weight: 900;
+}
+.crypto-vote-up {
+  background: linear-gradient(90deg, #059669, #10b981);
+  color: #022c22;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18%;
+}
+.crypto-vote-down {
+  background: linear-gradient(90deg, #dc2626, #ef4444);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18%;
+}

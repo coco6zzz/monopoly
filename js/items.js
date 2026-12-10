@@ -117,10 +117,18 @@ window.ITEM_ENGINE = (function () {
                   onClick: () => {
                     const t = pickRandomOtherPlayer(p);
                     consume(t);
-                    if (t && t.trashShieldTurns <= 0) {
+                    if (t && (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0)) {
+                      pushBroadcast('🛡️', `${t.name} 的護盾擋下了蛋黃鴿！`, '', 'gain');
+                      addLog(`🛡️ ${t.name} 的護盾擋下了 ${p.name} 的蛋黃鴿！`);
+                    } else if (t) {
                       t.skipTurns++;
-                      pushBroadcast('🕊️', `${p.name} 隨機放了 ${t.name} 鴿子！`, `${t.name} 下回合暫停行動！`, 'event');
-                      addLog(`🕊️ ${p.name} 隨機放了 ${t.name} 鴿子！`);
+                      const fine = Math.min(500, Math.max(0, t.cash));
+                      if (fine > 0) {
+                        t.cash -= fine; p.cash += fine;
+                        Board3D.spawnFloatingCash(t.id, -fine); Board3D.spawnFloatingCash(p.id, fine);
+                      }
+                      pushBroadcast('🕊️', `${p.name} 隨機放了 ${t.name} 鴿子！`, `${t.name} 下回合暫停行動，並被順搶 ${fmt(fine)} 違約金！`, 'event', fine);
+                      addLog(`🕊️ ${p.name} 隨機放了 ${t.name} 鴿子並搶走 ${fmt(fine)} 違約金！`);
                     }
                   }
                 }
@@ -131,7 +139,7 @@ window.ITEM_ENGINE = (function () {
               const t = pickRandomOtherPlayer(p);
               if (!t) { Board3D.showBanner('場上沒有其他存活目標！'); return; }
               consume(t);
-              if (t.trashShieldTurns > 0) { Board3D.showBanner(`🗑️ ${t.name} 垃圾桶護體擋下了道具！`); return; }
+              if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) { pushBroadcast('🛡️', `${t.name} 護盾擋下了【${it.name}】！`, '免疫本次隨機道具攻擊！', 'gain'); addLog(`🛡️ ${t.name} 的護盾擋下了 ${p.name} 的【${it.name}】！`); return; }
               if (it.id === 'iphone6') {
                 const isMythicId = (id) => { const d = GAME_DATA.ITEMS.find(x => x.id === id); return d && d.rarity === 'mythic'; };
                 let stealIdx = t.items.findIndex(id => id !== 'stinky_poop' && !isMythicId(id));

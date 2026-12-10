@@ -890,6 +890,8 @@ window.Game = (function () {
         isGroupMonopoly: () => false,
         openModal: sbOpenModal,
         openTimedModal: sbOpenTimed,
+        closeModal: noop,
+        collectOnlineCryptoVotes: (_p, _hv, aiV, cb) => { if (cb) cb(aiV || {}); },
         pickOtherPlayer: sbPickOther,
         pickRandomOtherPlayer: (pl) => sbState.players.find(x => x.id !== pl.id && !x.bankrupt) || null,
         pickSafeDeityTile: (tl, ds, pls) => DEITY_ENGINE.pickSafeDeityTile(sbState, tl, ds, pls),
@@ -2322,6 +2324,7 @@ window.Game = (function () {
     isBusy = false;
     turnEnding = false;
     inCasinoFlow = false;
+    activeCryptoVoteCb = null;
     clearBroadcastFeed();
     resetTurnActionRecap();
     closeModal();
@@ -5545,6 +5548,7 @@ window.Game = (function () {
           if (SFX.payTiered) SFX.payTiered(finalRent); else SFX.pay();
           if (state.worldline === 'commune') {
             addToVault(finalRent, false);
+            Board3D.spawnFloatingCash(p.id, -finalRent);
             addLog(`🚩 共產世界線！${p.name} 支付的 ${fmt(finalRent)} 過路費全數充公進聚富第！`);
           } else {
             if (owner.fatherId != null && owner.fatherTurns > 0) {
@@ -5553,6 +5557,9 @@ window.Game = (function () {
               if (dad && !dad.bankrupt) {
                 dad.cash += tribute;
                 owner.cash += (finalRent - tribute);
+                Board3D.spawnFloatingCash(p.id, -finalRent);
+                Board3D.spawnFloatingCash(owner.id, finalRent - tribute);
+                Board3D.spawnFloatingCash(dad.id, tribute);
                 addLog(`💸 ${p.name} 付給 ${owner.name} ${fmt(finalRent)}（其中 ${fmt(tribute)} 上貢給乾爹 ${dad.name}）！`);
               } else {
                 owner.cash += finalRent;
@@ -5927,9 +5934,8 @@ window.Game = (function () {
       });
       Board3D.syncDeities(state.deities, state.players);
     }
-    if (state.fatherSon && (state.fatherSon.fatherId === p.id || state.fatherSon.sonId === p.id)) {
-      state.fatherSon = null;
-    }
+    p.fatherId = null; p.fatherTurns = 0;
+    state.players.forEach(o => { if (o.fatherId === p.id) { o.fatherId = null; o.fatherTurns = 0; } });
     SFX.alert();
     Board3D.showBanner(`💀 ${p.name} 宣告破產出局！`);
     addLog(`💀 ${p.name} 宣告破產，所有地產歸還市場！`);
@@ -6004,7 +6010,7 @@ window.Game = (function () {
         addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy,
         consumeGambleCharm, fmt, getNetWorth, getPlayerDeity, giveRandomItem,
         hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
-        openTimedModal, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
+        openModal, openTimedModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
         renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
         setLastPlayedActionId: (id) => { lastPlayedActionId = id; }, destroyPrimeTile
       }, ev, p, done);
@@ -6512,6 +6518,7 @@ window.Game = (function () {
     isBusy = true;
     clearAllGameTimers();
     inCasinoFlow = false;
+    activeCryptoVoteCb = null;
     clearBroadcastFeed();
     resetTurnActionRecap();
     closeModal();
@@ -7185,6 +7192,106 @@ window.Game = (function () {
     }
   }
 
+  // 🗳️ v10.6.0 線上多人「幣圈高倍合約」即時秘密投票協調器
+  let activeCryptoVoteCb = null;
+  let lastShownCryptoVoteId = 0;
+
+  function collectOnlineCryptoVotes(p, humanVoters, aiVotes, onComplete) {
+    const voteId = 'cv_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const voterIds = humanVoters.map(v => v.id);
+    const votes = { ...aiVotes };
+    let finished = false;
+    let waitTimer = null;
+    let secLeft = 18;
+
+    state.cryptoVote = {
+      id: voteId,
+      triggerId: p.id,
+      triggerName: p.name,
+      status: 'voting',
+      voters: voterIds
+    };
+    syncCloud();
+
+    const finishVote = () => {
+      if (finished) return;
+      finished = true;
+      activeCryptoVoteCb = null;
+      if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
+      if (state) state.cryptoVote = null;
+      voterIds.forEach(vid => {
+        if (!votes[vid]) votes[vid] = Math.random() < 0.5 ? 'up' : 'down';
+      });
+      closeModal();
+      syncCloud();
+      if (onComplete) onComplete(votes);
+    };
+
+    const updateWaitUI = () => {
+      const votedCnt = voterIds.filter(vid => Boolean(votes[vid])).length;
+      const el = document.getElementById('cv-wait-cnt');
+      const tm = document.getElementById('cv-wait-sec');
+      if (el) el.textContent = `${votedCnt} / ${voterIds.length} 位線上玩家已完成投票`;
+      if (tm) tm.textContent = `${secLeft}s`;
+      if (votedCnt >= voterIds.length) finishVote();
+    };
+
+    activeCryptoVoteCb = (allCryptoVotes) => {
+      if (finished || !allCryptoVotes || !allCryptoVotes[voteId]) return;
+      const remoteMap = allCryptoVotes[voteId];
+      voterIds.forEach(vid => {
+        if (remoteMap[vid] === 'up' || remoteMap[vid] === 'down') votes[vid] = remoteMap[vid];
+      });
+      updateWaitUI();
+    };
+
+    openModal(
+      '🗳️ 全場幣圈多空投票進行中...',
+      `<div class="crypto-panel" style="text-align:center;">
+        <div class="crypto-secret-badge">🔒 你的開倉方向與槓桿嚴格保密中，等待其他玩家投票...</div>
+        <div id="cv-wait-cnt" style="font-size:15px;font-weight:900;color:#38bdf8;">0 / ${voterIds.length} 位線上玩家已完成投票</div>
+        <div style="font-size:12px;color:var(--text-sub);">倒數 <strong id="cv-wait-sec" style="color:#facc15;">18s</strong>（超時未投將自動隨機表決）</div>
+      </div>`,
+      [],
+      false
+    );
+
+    waitTimer = setInterval(() => {
+      secLeft--;
+      if (secLeft <= 0) finishVote();
+      else updateWaitUI();
+    }, 1000);
+  }
+
+  function checkCryptoVoteForMe(allCryptoVotes) {
+    if (!state || state.finished || !state.cryptoVote) return;
+    const cv = state.cryptoVote;
+    if (cv.status !== 'voting' || cv.id === lastShownCryptoVoteId) return;
+    if (!Array.isArray(cv.voters) || !cv.voters.includes(viewerId)) return;
+    if (allCryptoVotes && allCryptoVotes[cv.id] && allCryptoVotes[cv.id][viewerId]) {
+      lastShownCryptoVoteId = cv.id;
+      return;
+    }
+    lastShownCryptoVoteId = cv.id;
+    const castOnline = (choice) => {
+      Network.submitCryptoVote(cv.id, viewerId, choice).catch(() => {});
+      Board3D.showBanner(`🗳️ 已投【${choice === 'up' ? '📈 看漲' : '📉 看跌'}】，等待開盤揭曉！`);
+    };
+    openTimedModal(
+      '🗳️ 幣圈高倍合約・全場多空投票！',
+      `<div class="crypto-panel">
+        <div class="crypto-secret-badge">🔒 【${cv.triggerName}】已秘密建立高倍合約（方向與倉位保密中）</div>
+        <p style="font-size:13.5px;margin:4px 0;">請投票決定這波幣價是暴漲還是暴跌！多數決決定方向，平票則隨機開盤：</p>
+      </div>`,
+      [
+        { text: '📈 投「漲」(暴漲 +15%)', cls: 'btn-success', onClick: () => castOnline('up') },
+        { text: '📉 投「跌」(暴跌 -15%)', cls: 'btn-danger', onClick: () => castOnline('down') }
+      ],
+      16,
+      () => castOnline(Math.random() < 0.5 ? 'up' : 'down')
+    );
+  }
+
   let lastShownTradeId = 0;
   function checkPendingTradeForMe() {
     if (!state || state.finished || !state.pendingTrade) return;
@@ -7446,18 +7553,65 @@ window.Game = (function () {
           <div class="enc-card-body">${ht.desc}</div>
         </div>`).join('');
 
+      const specialTileGuide = [
+        {
+          icon: '💰', title: '發薪日（起點・#0）', badge: '經過／停下皆觸發', rarity: 'legendary',
+          body: '• <strong>經過觸發</strong>：領取 <strong>+$4,000</strong>。<br>• <strong>精準停下／🚪任意門直飛</strong>：領取 <strong>+$6,000</strong>。<br>• <strong>加成與防刷</strong>：乘算通膨/終局 ×1.5、國王雙薪 ×2、雙倍發薪券 ×2，再加 🏦中央儲備庫 +$1,500、⚖️雙域稱號 +$500、落後首富逾 40% 補助 +$1,500。逆向倒退跨越起點會記「起點負債」，下次正向經過時抵銷不重複領薪。'
+        },
+        {
+          icon: '🎁', title: '道具補給站／黑市／雜貨鋪', badge: '經過 35%｜停下 100%', rarity: 'epic',
+          body: '• <strong>經過觸發（路過順手摸寶）</strong>：移動經過時有 <strong>35%</strong> 機率順手摸走 1 個隨機道具（每回合最多觸發 1 次）。<br>• <strong>停下觸發</strong>：精準停在此格 <strong>100% 必抽 1 個隨機道具</strong>（含 1% 🔴神話道具池）。<br>• <strong>滿包機制</strong>：背包上限 4 格；若已滿，自動替換最後 1 格非詛咒道具（💩臭烘烘的翔不會被頂掉）。'
+        },
+        {
+          icon: '🎴', title: '命運／機會／賭桌／奇遇格', badge: '停下 100% 觸發', rarity: 'rare',
+          body: '• <strong>停下觸發</strong>：<strong>100%</strong> 抽取 1 張隨機事件卡（全 41 張事件，含 1% 🔴神話事件池與四大高回報賭博事件）。<br>• <strong>經過</strong>：無效果。'
+        },
+        {
+          icon: '🏯', title: '✨ 聚富第（超級金庫獎池）', badge: '停下 100% 觸發', rarity: 'legendary',
+          body: '• <strong>停下觸發</strong>：啟動黃金轉盤帶走 <strong>20%–60%</strong> 累積金庫（👑60% 10%｜💎50% 15%｜💰40% 25%｜🪙30% 30%｜🧧20% 20%）＋ <strong>必送 1 個隨機道具</strong>。<br>• <strong>特權與保底</strong>：🎰賭神保底 40%–60% 起、🍀賭神護符直接鎖定 60%；領完後金庫餘額自動補底 <strong>$1,000</strong>。'
+        },
+        {
+          icon: '💸', title: '扣稅格（智商稅 10%／奢侈稅 12%）', badge: '停下觸發・無上限', rarity: 'common',
+          body: '• <strong>停下觸發</strong>：智商稅繳 <code>max($800, 現金10%)</code>、奢侈稅繳 <code>max($600, 現金12%)</code>（<strong>全額無上限</strong>，70% 匯入聚富第）。<br>• <strong>免疫與折扣優先級</strong>：🎉免稅世界線 → ☀️黃金天帝 → 🛡️聖光保險庫（全免）→ 👼天使稱號（8 折）→ 🛡️免死金牌（可選抵擋）。'
+        },
+        {
+          icon: '⛓️', title: '小黑屋 ／ 🚨 強制加班 ／ 🏫 教務處', badge: '禁閉與探監規則', rarity: 'common',
+          body: '• <strong>小黑屋（#8）</strong>：路過或停下純屬探監平安無事；被關入後鎖定道具／打工／交易，須擲出豹子越獄或繳 <strong>$500 交保</strong>（😈地獄稱號半價 $250）。<br>• <strong>強制加班（#24）</strong>：停下不經起點直接送進小黑屋關 2 回合（⏳時空女神／🛡️免死金牌可擋）。<br>• <strong>教務處</strong>：由上課被抓事件觸發，禁閉期間無法交保且鎖定擲骰／道具／打工（⏳時空女神免疫）。'
+        },
+        {
+          icon: '🌀', title: '4 座交通傳送門（公車／卡車／任意門／高鐵）', badge: '可買收租＋雙門瞬移', rarity: 'rare',
+          body: '• <strong>停下空地</strong>：可以 <strong>$2,000</strong> 購買（適用天帝 5 折／財神 8 折／衰神 +15%）。<br>• <strong>對手踩中收租</strong>：依地主持有門數收取 <strong>$250 / $500 / $1,000 / $2,000</strong>（可疊加所有收租倍率）。<br>• <strong>自家雙門瞬移</strong>：停在自家傳送門且持有 ≥ 2 座時，可免費瞬移至另一座自家傳送門！'
+        },
+        {
+          icon: '✨', title: '動態區域傳送門（每 4 大回合移位）', badge: '停下觸發・開局隨機', rarity: 'mythic',
+          body: '• <strong>掛載規則</strong>：開局隨機分佈於主圈並<strong>每 4 大回合空間移位刷新</strong>（可於「📋 面板 → 📡 場上」一鍵定位）。<br>• <strong>觸發順序（嚴格最終落點）</strong>：<strong>① 👼😈天堂／地獄必進門</strong>（100% 必進外島觸發 1 格後返原格）→ <strong>② 🎰皇家賭場門口</strong>（自選進場擲單骰進 6 賭台，單回合防重複鎖）→ <strong>③ 👑4 處蛋黃 VIP 閘口</strong>（自選付 $2,000／護符 $1,500 永久抽 1 棟蛋黃房）。'
+        }
+      ];
+      const specialTileCards = specialTileGuide.map(st => `
+        <div class="enc-card r-${st.rarity}">
+          <div class="enc-card-head">
+            <div class="enc-card-icon">${st.icon}</div>
+            <div>
+              <div class="enc-card-title">${st.title}</div>
+              <span class="enc-card-badge">${st.badge}</span>
+            </div>
+          </div>
+          <div class="enc-card-body" style="line-height:1.55;">${st.body}</div>
+        </div>`).join('');
+
       const sysHtml = `
+        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(56,189,248,0.16);border-color:#38bdf8;">🗺️ <strong>主圈特殊地塊 ＆ 動態區域傳送門（完整觸發條件一覽）</strong></div>` + specialTileCards + ``
         <div class="enc-summary-bar" style="grid-column:1/-1;flex-direction:column;gap:5px;">
           <div>🏯 <strong>第 5 回合【聚富第神】賜福</strong>：進入第 5 大回合時，聚富第神為全場每位存活玩家隨機分發 <strong>1 棟記名蛋黃房</strong>（永久持有；若無空房改發 $2,000）！</div>
           <div>👑 <strong>黃金蛋黃區 VIP 閘口（永久持有＋可抵押）</strong>：主圈 4 處閘口付 <strong>$2,000</strong>（🍀賭神護符 <strong>$1,500</strong>），系統直接隨機抽出 1 棟蛋黃房<strong>永久歸屬直到出局</strong>（可抵押 +$1,000、贖回 $1,200，抵押期間增益暫停；若遭破壞則本局永久失效）！</div>
           <div>🎡 <strong>聚富第黃金轉盤機率</strong>：👑60% (<strong>10%</strong>) ｜ 💎50% (<strong>15%</strong>) ｜ 💰40% (<strong>25%</strong>) ｜ 🪙30% (<strong>30%</strong>) ｜ 🧧20% (<strong>20%</strong>)（領完低於 $1,000 自動補底；🍀賭神護符鎖定 60%）</div>
           <div>🎲 <strong>高點數／豹子・行動後鴻運轉盤</strong>：雙骰≥10點／三骰≥14點／豹子於行動結束觸發：🎁雙道具 (<strong>10%</strong>) ｜ 🎒1道具 (<strong>40%</strong>) ｜ 💰$800 (<strong>25%</strong>) ｜ 🏯金庫雙贏+$400 (<strong>15%</strong>) ｜ 🍃$200 (<strong>10%</strong>)</div>
           <div>👼😈 <strong>天堂／地獄必進門（各 5 格・均等 20.0%）</strong>：落點 <strong>100%</strong> 必進隨機觸發外島 1 格並獲得<strong>永久領域稱號被動</strong>——👼聖光眷顧者（扣稅 8 折）／😈煉獄不死鳥（交保半價 $250）／⚖️神魔雙域行者（發薪日 +$500）！</div>
-          <div>💰 <strong>經濟追趕 & 互動補給</strong>：📉逆風救濟（總資產低於平均 65% 自動領 $900–$1,500）｜💼主動打工（冷卻 2 回領 $1,000–$1,800，30% 撿道具）｜🏛️每 5 回合富人分配（首富 10% 上限 $3,000 半數進金庫、半數分給最窮 2 人）｜路過補給站 <strong>35%</strong> 摸道具｜每 3 回合全服公共事件！</div>
+          <div>💰 <strong>經濟追趕 & 互動補給</strong>：📉逆風救濟（總資產低於平均 65% 自動領 $900–$1,500）｜💼主動打工（冷卻 2 回領 $1,000–$1,800，30% 撿道具）｜🏛️每 5 回合富人分配（首富完整 10% 無上限，半數進金庫、半數分給最窮 2 人）｜路過補給站 <strong>35%</strong> 摸道具｜每 3 回合全服公共事件！</div>
         </div>
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(250,204,21,0.14);border-color:#facc15;">👼 <strong>天使・富豪聖域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + richCards + `
         <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(239,68,68,0.14);border-color:#ef4444;">😈 <strong>惡魔・地獄熔岩域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + hellCards + `
-        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(245,158,11,0.14);border-color:#f59e0b;">👑 <strong>黃金蛋黃區・10 棟增益租用房（滿池各 10.0% 機率）</strong></div>`;
+        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(245,158,11,0.14);border-color:#f59e0b;">👑 <strong>黃金蛋黃區・10 棟永久增益房（滿池各 10.0% 機率・可抵押・遭破壞本局失效）</strong></div>`;
       if (tab === 'formulas') {
         const cardStyle = 'grid-column:1/-1;';
         return `
@@ -7516,6 +7670,9 @@ window.Game = (function () {
               • <strong>發薪日</strong>：<code>(經過 $4,000 ／ 踩點或任意門 $6,000) × (通膨或終局 ? 1.5 : 1) × (國王雙薪 ? 2 : 1) × (雙倍發薪券 ? 2 : 1) + 🏦中央儲備庫($1,500) + ⚖️雙域稱號($500) + 落後首富逾40%($1,500)</code>。<br>
               • <strong>扣稅格優先級</strong>：① 🎉免稅世界線（免繳）→ ② ☀️黃金天帝（免繳）→ ③ 🛡️聖光保險庫（免繳）→ ④ 👼天使稱號（打 <strong>8 折</strong>）→ ⑤ 🛡️免死金牌 → ⑥ 全額扣稅（無上限）。<br>
               • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、四大賭博事件勝率 <strong>+15%</strong>、輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+$1,000</strong>）＋ 👑凱旋門（贏 <strong>+$500</strong>）＝ 雙疊 <strong>+$1,500</strong>。<br>
+              • <strong>📈 幣圈高倍合約【4-4-2 動態權重公式】</strong>：<br>
+                &nbsp;&nbsp;├ <strong>最終勝率</strong> ＝ <code>槓桿分(5x:32% / 6x:26% / 7x:20% / 8x:14% / 9x:8% / 10x:4%) + 投票分(同向票比例×40%) + 市場隨機(+10%基準) + 🎰賭神(+15%)</code>（上限 95%；🍀賭神護符 100% 必勝）。<br>
+                &nbsp;&nbsp;└ <strong>損益金額</strong> ＝ <code>開倉保證金(現金 10%–100%) × 15% × 槓桿(5–10x)</code>（7x 以上看錯將穿倉超過本金；猜對再疊賭神+$1,000／凱旋門+$500）。<br>
               • <strong>聚富第金庫</strong>：一般罰款／買蛋黃房 <strong>70%</strong> 入池、賭場輸金 <strong>50%</strong> 入池；抽水／轉盤後餘額恆保底 <strong>$1,000</strong>。
             </div>
           </div>
@@ -7533,6 +7690,7 @@ window.Game = (function () {
               &nbsp;&nbsp;<strong>③ 區域入口優先序</strong>：👼😈天堂／地獄必進門 → 🎰皇家賭場門口（單回合防重複鎖）→ 👑蛋黃 VIP 閘口。<br>
               &nbsp;&nbsp;<strong>④ 原地結算</strong>：事件／補給／扣稅／聚富第／買地／收租。<br>
               &nbsp;&nbsp;<strong>⑤ 回合末結算</strong>：返主圈（若在外島）→ 🎡鴻運道具轉盤 → 神明回合效果 → 蛋黃房股息／研發 → ✅真人確認鍵 → 換人／新大回合（每3回全服事件與世界線突變、每4回傳送門移位、每5回富人分配與第5回聚富第神分發蛋黃房）。<br>
+              • <strong>🛡️ 攻擊道具與拆房免疫優先級</strong>：🛡️茶哩王盾牌／🗑️垃圾桶護體（完全免疫所有隨機攻擊道具）＞ 🌟天堂聖光保護罩（免疫強制徵收、貼條查封、理髮卷、鐵拳、雷公與小男孩拆房）＞ ⏳時空女神／👼天使之翼（免疫地雷與香蕉皮）。<br>
               • <strong>🌦️ 天氣與世界線連動</strong>：3D 天氣為氛圍視覺演出（☀️晴朗／🪙金幣雨：通膨、免稅、終局衝刺／⛈️暴風雨：共產、地獄域、雅玲威壓），所有數值增減益皆以對應世界線與事件規則為準。
             </div>
           </div>`;
@@ -7557,7 +7715,7 @@ window.Game = (function () {
             <button class="enc-tab ${tab === 'items' ? 'active' : ''}" id="enc-it">🎒 道具 (${GAME_DATA.ITEMS.length})</button>
             <button class="enc-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 事件 (${GAME_DATA.EVENTS.length})</button>
             <button class="enc-tab ${tab === 'deities' ? 'active' : ''}" id="enc-de">🧧 神明/世界線</button>
-            <button class="enc-tab ${tab === 'mechanics' ? 'active' : ''}" id="enc-me">👑 蛋黃/賭場</button>
+            <button class="enc-tab ${tab === 'mechanics' ? 'active' : ''}" id="enc-me">🗺️ 地塊/異界</button>
             <button class="enc-tab ${tab === 'formulas' ? 'active' : ''}" id="enc-fm">📐 公式/優先級</button>
           </div>
           ${showFilters ? `
@@ -8028,6 +8186,7 @@ window.Game = (function () {
       updateHostLobbyPermissions();
       renderOnlineRoomUI(roomData);
 
+      if (activeCryptoVoteCb && roomData.cryptoVotes) activeCryptoVoteCb(roomData.cryptoVotes);
       if ((roomData.meta.status === 'playing' || roomData.meta.status === 'finished') && roomData.gameState) {
         const remoteState = normalizeState(roomData.gameState);
         const remoteSeq = remoteState.turnSeq || 0;
@@ -8061,6 +8220,7 @@ window.Game = (function () {
         const myIdx = state.players.findIndex(p => p.uid === Network.getUid());
         if (myIdx >= 0) viewerId = myIdx;
         checkPendingTradeForMe();
+        checkCryptoVoteForMe(roomData.cryptoVotes);
 
         if (state.finished && !wasFinished) {
           if (firstEnter) enterGameScreen();

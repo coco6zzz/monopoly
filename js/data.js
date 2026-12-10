@@ -41,50 +41,50 @@ window.GAME_DATA = (function () {
 
   // 32 格標準地圖（9×9）
   const MAP_32 = [
-    { id: 0, type: 'go', name: '發薪日（起點）', group: 'special', price: 0, icon: '💰', desc: '經過領 $1,000；剛好停在此格多領 $300 加班費。' },
+    { id: 0, type: 'go', name: '發薪日（起點）', group: 'special', price: 0, icon: '💰', desc: '【經過】領 $4,000；【精準停下／任意門直飛】領 $6,000（套用通膨/終局×1.5、雙倍薪×2、中央儲備庫+$1,500、雙域+$500、落後首富逾40%補助+$1,500；逆行跨過記起點負債防刷薪）。' },
     { id: 1, type: 'prop', name: '阿嬤的廚房', group: 'brown', price: 600, icon: '🍲', desc: '永遠覺得你沒吃飽，過路費便宜但溫馨。' },
     { id: 2, type: 'event', name: '命運（網路風向）', group: 'special', price: 0, icon: '❓', desc: '抽取一張命運事件卡。' },
     { id: 3, type: 'prop', name: '巷口早餐店', group: 'brown', price: 600, icon: '🥪', desc: '帥哥美女早安，附贈一杯必拉大冰奶。' },
     { id: 4, type: 'portal', name: '11號公車', group: 'portal', price: 2000, icon: '🌀', desc: '最原始的雙腳移動方式。擁有 2 座以上傳送門可瞬移！' },
     { id: 5, type: 'prop', name: '月底吃土公園', group: 'cyan', price: 1000, icon: '🌿', desc: '附設免費飲水機，月底聚會首選。' },
     { id: 6, type: 'prop', name: '老闆畫大餅廠', group: 'cyan', price: 1000, icon: '🫓', desc: '明年一定加薪，產值無限大。' },
-    { id: 7, type: 'supply', name: '街角道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' },
-    { id: 8, type: 'jail', name: '小黑屋', group: 'special', price: 0, icon: '⛓️', desc: '路過探監沒事；被關進去須擲豹子或繳 $500 交保。' },
+    { id: 7, type: 'supply', name: '街角道具補給站', group: 'special', price: 0, icon: '🎁', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' },
+    { id: 8, type: 'jail', name: '小黑屋', group: 'special', price: 0, icon: '⛓️', desc: '【路過／停下】探監平安無事；【被關入】鎖定道具／打工／交易，須擲豹子越獄或繳 $500 交保（😈地獄稱號半價 $250），⏳時空女神免疫。' },
     { id: 9, type: 'prop', name: '南工街・宵夜攤', group: 'nangong', price: 1400, icon: '🍢', desc: '深夜邪惡的起點，九層塔加爆。集齊南工街成為扛壩子！' },
     { id: 10, type: 'prop', name: '南工街・秘密基地', group: 'nangong', price: 1400, icon: '🏮', desc: '只有內行人才知道的神秘據點。' },
     { id: 11, type: 'prop', name: '南工街・霸主總部', group: 'nangong', price: 1600, icon: '👑', desc: '稱霸南工街的終極門票。' },
     { id: 12, type: 'portal', name: '轉生大卡車', group: 'portal', price: 2000, icon: '🚚', desc: '異世界唯一指定特快車。' },
-    { id: 13, type: 'supply', name: '百慕達道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' },
+    { id: 13, type: 'supply', name: '百慕達道具補給站', group: 'special', price: 0, icon: '🎁', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' },
     { id: 14, type: 'event', name: '機會（迷因爆發）', group: 'special', price: 0, icon: '❗', desc: '抽取一張機會事件卡。' },
     { id: 15, type: 'prop', name: '流量密碼交易所', group: 'orange', price: 2000, icon: '📈', desc: '只要夠荒謬，就能變現。' },
-    { id: 16, type: 'vault', name: '✨ 聚富第', group: 'special', price: 0, icon: '🏯', desc: '超級獎勵區：啟動黃金轉盤帶走 20%–60% 累積金庫（餘額自動補底 $1,000）＋隨機道具 1 個！' },
+    { id: 16, type: 'vault', name: '✨ 聚富第', group: 'special', price: 0, icon: '🏯', desc: '【停下觸發】啟動黃金轉盤帶走 20%–60% 金庫（🎰賭神保底 40% 起、🍀賭神護符鎖定 60%、餘額保底 $1,000）＋必送 1 個隨機道具！' },
     { id: 17, type: 'prop', name: '史萊姆牧場', group: 'red', price: 2200, icon: '💧', desc: '合法壓榨最低階魔物的血汗工廠。' },
     { id: 18, type: 'prop', name: '魔王城收租處', group: 'red', price: 2200, icon: '🏰', desc: '勇者打完魔王後，發現房貸還是要繳。' },
     { id: 19, type: 'event', name: '酒館命運賭桌', group: 'special', price: 0, icon: '🎴', desc: '100% 觸發命運或高回報賭博事件卡！' },
     { id: 20, type: 'portal', name: '故障的任意門', group: 'portal', price: 2000, icon: '🚪', desc: '90% 準確，偶爾會把你送到浴室。' },
     { id: 21, type: 'prop', name: '賽博算命攤', group: 'yellow', price: 2600, icon: '🔮', desc: '用 AI 算紫微斗數，不準退幣。' },
-    { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 800, pct: 0.10, icon: '💸', desc: '繳交 $800 或現金 10%（上限 $1,200，70% 進聚富第）。' },
+    { id: 22, type: 'tax', name: '智商稅徵收處', group: 'special', price: 800, pct: 0.10, icon: '💸', desc: '【停下觸發】繳交 $800 或現金 10%（取較高值・無上限，70% 進聚富第；免稅世界線／黃金天帝／聖光保險庫全免，天使稱號 8 折，免死金牌可擋）。' },
     { id: 23, type: 'event', name: '奇遇命運轉盤', group: 'special', price: 0, icon: '🎴', desc: '抽取一張命運或高回報賭博事件卡！' },
-    { id: 24, type: 'gotojail', name: '強制加班', group: 'special', price: 0, icon: '🚨', desc: '不經過起點、不領薪水，直接送進小黑屋！' },
+    { id: 24, type: 'gotojail', name: '強制加班', group: 'special', price: 0, icon: '🚨', desc: '【停下觸發】不經起點不領薪，直接送進小黑屋關 2 回合（⏳時空女神或🛡️免死金牌可抵擋）。' },
     { id: 25, type: 'prop', name: '韭菜收割農場', group: 'green', price: 3000, icon: '🌱', desc: '春風吹又生，自動化收割中。' },
-    { id: 26, type: 'supply', name: '元宇宙道具空投站', group: 'special', price: 0, icon: '🛍️', desc: '免費隨機獲得 1 個策略道具！' },
+    { id: 26, type: 'supply', name: '元宇宙道具空投站', group: 'special', price: 0, icon: '🛍️', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' },
     { id: 27, type: 'event', name: '機會（全服事件）', group: 'special', price: 0, icon: '🎲', desc: '抽取一張影響全場的瘋狂事件卡。' },
     { id: 28, type: 'portal', name: '星際高鐵', group: 'portal', price: 2000, icon: '🚀', desc: '跨星系通勤，絕不誤點。' },
     { id: 29, type: 'prop', name: '外星人停機坪', group: 'blue', price: 3500, icon: '🛸', desc: '幽浮違停拖吊費極高。' },
-    { id: 30, type: 'tax', name: '財富自由奢侈稅', group: 'special', price: 600, pct: 0.12, icon: '💎', desc: '繳交目前現金 12%（上限 $1,500，70% 進聚富第）。' },
+    { id: 30, type: 'tax', name: '財富自由奢侈稅', group: 'special', price: 600, pct: 0.12, icon: '💎', desc: '【停下觸發】繳交 $600 或現金 12%（取較高值・無上限，70% 進聚富第；免稅世界線／黃金天帝／聖光保險庫全免，天使稱號 8 折，免死金牌可擋）。' },
     { id: 31, type: 'prop', name: '宇宙中心自由塔', group: 'blue', price: 4000, icon: '🗼', desc: '全場最貴地王，蓋滿豪宅踩一次直接破產。' }
   ];
 
   // 40 格豪華大局地圖（11×11，專為 6–10 人打造）
   const MAP_40 = [
     ...MAP_32.slice(0, 8),
-    { id: 8, type: 'supply', name: '道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個專屬道具！' },
+    { id: 8, type: 'supply', name: '道具補給站', group: 'special', price: 0, icon: '🎁', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' },
     { id: 9, type: 'prop', name: '加班膠囊旅館', group: 'cyan', price: 1200, icon: '🛏️', desc: '躺下 5 分鐘天就亮了。' },
     // 角位 10: 小黑屋
     { ...MAP_32[8], id: 10 },
     ...MAP_32.slice(9, 16).map((t, i) => ({ ...t, id: 11 + i })),
     { id: 18, type: 'prop', name: '廢片剪輯工作室', group: 'orange', price: 2000, icon: '🎬', desc: '三秒鐘一個反轉，流量保證。' },
-    { id: 19, type: 'supply', name: '南工街黑市', group: 'special', price: 0, icon: '🛍️', desc: '免費隨機獲得 1 個專屬道具！' },
+    { id: 19, type: 'supply', name: '南工街黑市', group: 'special', price: 0, icon: '🛍️', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' },
     // 角位 20: 聚富第
     { ...MAP_32[16], id: 20 },
     ...MAP_32.slice(17, 24).map((t, i) => ({ ...t, id: 21 + i })),
@@ -165,11 +165,11 @@ window.GAME_DATA = (function () {
       { type: 'event', name: '命運轉折點', group: 'special', price: 0, icon: '🎴', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
       ...base.slice(4, 8),
       ...EXTRA_26_PROPS.slice(0, 5),
-      { type: 'supply', name: '早市道具雜貨鋪', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' }
+      { type: 'supply', name: '早市道具雜貨鋪', group: 'special', price: 0, icon: '🎁', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' }
     ];
     const seg1 = [
       ...base.slice(8, 12),
-      { type: 'supply', name: '南工街道具屋', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' },
+      { type: 'supply', name: '南工街道具屋', group: 'special', price: 0, icon: '🎁', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' },
       ...base.slice(12, 16),
       ...EXTRA_26_PROPS.slice(7, 12),
       { type: 'event', name: '街頭奇遇命運站', group: 'special', price: 0, icon: '🎴', desc: '100% 觸發命運或賭博事件卡！' }
@@ -179,14 +179,14 @@ window.GAME_DATA = (function () {
       { type: 'event', name: '奇遇命運祭壇', group: 'special', price: 0, icon: '🎴', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
       ...base.slice(20, 24),
       ...EXTRA_26_PROPS.slice(14, 19),
-      { type: 'supply', name: '星環道具補給站', group: 'special', price: 0, icon: '🎁', desc: '免費隨機獲得 1 個策略道具！' }
+      { type: 'supply', name: '星環道具補給站', group: 'special', price: 0, icon: '🎁', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' }
     ];
     const seg3 = [
       ...base.slice(24, 28),
       { type: 'event', name: '星際賭場命運站', group: 'special', price: 0, icon: '🎰', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
       ...base.slice(28, 32),
       ...EXTRA_26_PROPS.slice(20, 25),
-      { type: 'supply', name: '傳奇黑市補給站', group: 'special', price: 0, icon: '🛍️', desc: '免費隨機獲得 1 個策略道具！' }
+      { type: 'supply', name: '傳奇黑市補給站', group: 'special', price: 0, icon: '🛍️', desc: '【經過】35% 順手摸 1 隨機道具（每回限 1 次）；【停下】100% 必抽 1 隨機道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）！' }
     ];
     return [...seg0, ...seg1, ...seg2, ...seg3].map((t, idx) => ({ ...t, id: idx }));
   }
@@ -427,7 +427,7 @@ window.GAME_DATA = (function () {
     { id: 33, rarity: 'rare', icon: '💎', name: '豪宅稅與居住正義', desc: '豪宅稅開徵！主圈每棟 Lv.2 以上建築皆繳 $500 進聚富第（無上限）；無 Lv.2 建築者反領 $1,000 居住正義補助！' },
     { id: 34, rarity: 'epic', icon: '🎰', name: '地下德州撲克', desc: '賭桌開局！可自由下注 $1,000 / $2,500 / $4,000（或放棄）：55% 機率直接 ×2 倍帶走，45% 籌碼全進聚富第！' },
     { id: 35, rarity: 'rare', icon: '🎲', name: '莊家比大小', desc: '可下注 $1,500 或 $3,000 現場擲單骰：4–5 點贏 ×2 倍、6 點暴擊 ×3 倍＋送 1 道具、1–3 點籌碼沒收！' },
-    { id: 36, rarity: 'legendary', icon: '📈', name: '幣圈高倍合約', desc: '可投入 $2,000 或 $4,000 開槓桿：35% 暴漲 ×3 倍、25% 小賺 ×1.5 倍、40% 爆倉歸零進聚富第！' },
+    { id: 36, rarity: 'legendary', icon: '📈', name: '幣圈高倍合約', desc: '秘密開單（僅自己可見）：選不開單／做多／做空、5x–10x 槓桿與 10%–100% 現金倉位！採【4-4-2 動態權重】（40% 槓桿遞減＋40% 全場投票＋20% 市場隨機）決定開盤走勢，全場揭曉合約與損益（±15%×槓桿）！' },
     { id: 37, rarity: 'rare', icon: '🎡', name: '皇家幸運輪盤', desc: '可花 $2,000 轉一次輪盤：40% 抱走 $5,000、30% 保底拿回 $2,500、30% 血本無歸！' },
     { id: 38, rarity: 'mythic', icon: '☢️', name: '小男孩', desc: '【🔴神話】指定地圖上任一條已有建築的同色系街道（最多鎖定等級最高的 3 塊主圈地產），將該街道所有建築瞬間夷為 Lv.0 空地（無建築則領 $3,000）！' },
     { id: 39, rarity: 'mythic', icon: '⏱️', name: '時間暫停懷錶', desc: '【🔴神話】本回合結算完畢後，抽卡者立刻獲得 1 個完整的額外回合（重置單回合豹子上限，且兩段行動間不重複扣神明與護盾）！' },
@@ -484,7 +484,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 14, turns: 3, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 3 回合：每回合結束掉 $400 進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v10.5.0';
+  const APP_VERSION = 'v10.6.2';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -501,6 +501,37 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v10.6.2',
+      date: '2026-12-10',
+      title: 'v10.6.2 全面完善所有特殊地塊圖鑑說明與觸發條件（經過／停下／免疫一次寫清）！',
+      items: [
+        '🗺️ 圖鑑【🗺️ 地塊/異界】分頁新增完整【主圈特殊地塊 ＆ 動態區域入口觸發條件一覽】：逐一標註「發薪日、道具補給站、命運／機會事件格、聚富第、扣稅格、小黑屋、強制加班、教務處、交通傳送門、動態區域傳送門」的【經過觸發】、【停下觸發】與【免疫／特權條件】！',
+        '🎁 道具補給站規則全面補齊：明確寫出「路過 35% 機率順手摸 1 道具（每回合限 1 次）｜精準停下 100% 必抽 1 道具（含 1% 神話池，背包滿 4 格自動替換最後 1 格非詛咒道具）」！',
+        '📝 同步修正 3D 地塊詳情視窗與賭台數值文案：更新起點發薪（$4,000/$6,000）、扣稅格（無上限）、以及輪盤／骰寶／龍虎鬥／VIP 大獎台實際押注額與機率，並清除圖鑑中殘留的舊版租用與上限字眼！'
+      ]
+    },
+    {
+      version: 'v10.6.1',
+      date: '2026-12-10',
+      title: 'v10.6.1 幣圈合約實裝【4-4-2 動態權重模型】＋ 全系統連動修復（茶哩盾／蛋黃鴿／破產／乾爹／浮動收支）＋ 圖鑑完整公式！',
+      items: [
+        '📈 事件 #36【幣圈高倍合約】實裝玩家共創【4-4-2 動態權重模型】：最終猜中勝率＝40% 槓桿權重（5x:+32% → 10x:+4%，槓桿越高越易爆倉）＋ 40% 非觸發玩家多空投票權重 ＋ 20% 市場隨機（+10% 基準），開倉介面與全場開盤面板皆會清楚拆解三項權重與最終勝率！',
+        '🛡️ 修復【茶哩王盾牌】免疫連動漏洞：現在能完整抵擋【消失的iPhone6】、【國王理髮卷】、【爆氣英文考卷】與【蛋黃鴿】等所有道具隨機攻擊，與圖鑑描述 100% 一致！',
+        '🕊️ 修復【蛋黃鴿】對敵使用漏搶 $500 違約金 Bug；修復事件 #12【bingo答對了】與 #21【嚕一發？】罰款後漏檢破產 Bug；補齊共產世界線／乾爹上貢的 3D 浮動金額顯示與破產時乾爹關係清理！',
+        '📐 圖鑑【📐 公式/優先級】專頁正式補入「幣圈合約 4-4-2 動態勝率與損益公式」以及完整的道具免疫／乾爹／世界線優先級說明！'
+      ]
+    },
+    {
+      version: 'v10.6.0',
+      date: '2026-12-10',
+      title: 'v10.6 事件 #36【📈 幣圈高倍合約 2.0】全面重製：秘密多空開倉 × 5–10x 槓桿拖拉條 × 全場即時多空投票！',
+      items: [
+        '📈 秘密開倉控制台（僅觸發玩家可見 🔒）：可自由選擇【不開單】、【📈 做多（看漲）】或【📉 做空（看跌）】，並配備【5x–10x 槓桿拖拉條】與【10%–100% 當前現金倉位拖拉條】，即時試算預估盈利與爆倉穿倉風險（市場波動 15% × 槓桿倍率）！',
+        '🗳️ 全場玩家＆電腦多空大投票：開倉完成後，場上除了觸發者以外的所有存活玩家與 AI 將投票決定該幣是【📈 暴漲】還是【📉 暴跌】（支援單機、同機輪流與 Firebase 線上多人即時投票）；若票數平手由系統隨機決定走勢！',
+        '📢 開盤全場公布損益：投票結束後全場揭曉觸發者的秘密合約方向、槓桿、倉位比例、多空得票數與最終盈虧（猜對再疊加🎰賭神 +$1,000 與👑凱旋門 +$500；猜錯則依槓桿扣款進聚富第，7x 以上可能穿倉觸發破產自救）！'
+      ]
+    },
     {
       version: 'v10.5.0',
       date: '2026-12-10',
@@ -1850,10 +1881,10 @@ window.GAME_DATA = (function () {
     const casinoDefs = [
       { type: 'casino_slot',        casinoIdx: 1, name: '🎰 霓虹拉霸機',     icon: '🎰', desc: '【🎰皇家賭場・1點】押 $500/$1,000/$2,000：777大獎×4 (8%)｜水果連線×2 (37%)｜退半 (15%)｜賭神中獎率升至 65%！' },
       { type: 'casino_bj',          casinoIdx: 2, name: '🃏 21點速戰牌桌',   icon: '🃏', desc: '【🎰皇家賭場・2點】押 $1,000/$2,000 與莊家比點（可要牌1次）：贏×2｜21點黑傑克×2.5｜平手退本金！' },
-      { type: 'casino_roulette',    casinoIdx: 3, name: '🎡 歐式紅黑輪盤',   icon: '🎡', desc: '【🎰皇家賭場・3點】押 $1,000/$2,000：押紅/黑贏×2 (48%，賭神68%)｜押幸運0贏×5 (12%，賭神24%)！' },
-      { type: 'casino_sicbo',       casinoIdx: 4, name: '🎲 皇冠骰寶台',     icon: '🎲', desc: '【🎰皇家賭場・4點】押 $500/$1,500/$3,000：猜大小贏×2 (48%，賭神68%)｜押豹子命中贏×4！' },
-      { type: 'casino_dragontiger', casinoIdx: 5, name: '🎴 百家樂・龍虎鬥', icon: '🎴', desc: '【🎰皇家賭場・5點】押 $1,000/$2,500 單張比大小：押中贏×2（賭神68%）；開和局全額退本再送 1 隨機道具！' },
-      { type: 'casino_vip',         casinoIdx: 6, name: '💎 VIP 黃金大獎台', icon: '💎', desc: '【🎰皇家賭場・6點】付 $1,500 轉 VIP 輪：暴賺+$4,500 (20%)｜2隨機道具 (25%)｜分聚富第25% (20%)｜賭神槓龜率降至 15%！' }
+      { type: 'casino_roulette',    casinoIdx: 3, name: '🎡 歐式紅黑輪盤',   icon: '🎡', desc: '【🎰皇家賭場・3點】押 $1,000/$1,500：押紅/黑贏×2 (48%，賭神68%)｜押幸運0贏×5 (12%，賭神24%)！' },
+      { type: 'casino_sicbo',       casinoIdx: 4, name: '🎲 皇冠骰寶台',     icon: '🎲', desc: '【🎰皇家賭場・4點】押 $500/$1,500：猜大小贏×2 (48%，賭神68%)｜押豹子贏×4 (14%，賭神28%)！' },
+      { type: 'casino_dragontiger', casinoIdx: 5, name: '🎴 百家樂・龍虎鬥', icon: '🎴', desc: '【🎰皇家賭場・5點】押 $1,000/$2,000 單張比大小：押中贏×2 (48%，賭神68%)；開和局 (12%) 全額退本再送 1 隨機道具！' },
+      { type: 'casino_vip',         casinoIdx: 6, name: '💎 VIP 黃金大獎台', icon: '💎', desc: '【🎰皇家賭場・6點】付 $1,500 轉 VIP 輪：頭獎+$4,500 (25%，可疊賭神+$1,000/凱旋門+$500)｜2隨機道具 (25%)｜分聚富第25% (15%，賭神35%)｜槓龜 35%（賭神 15% 且退半）！' }
     ];
     const casinoTiles = casinoDefs.map((def, i) => {
       const ang = -Math.PI * 0.5 + (i / casinoDefs.length) * Math.PI * 2;
