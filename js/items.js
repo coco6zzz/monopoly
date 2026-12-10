@@ -63,7 +63,7 @@ window.ITEM_ENGINE = (function () {
               ], true);
             }
             else if (it.id === 'roadblock' || it.id === 'landmine') {
-              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple').length || (state.opts.boardSize || 32);
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'bank' && t.realm !== 'arena').length || (state.opts.boardSize || 32);
               const dir = state.worldline === 'reverse' ? -1 : 1;
               const validIds = [];
               for (let s = 1; s <= 8; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -90,7 +90,7 @@ window.ITEM_ENGINE = (function () {
               });
             }
             else if (it.id === 'scooter') {
-              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple').length || (state.opts.boardSize || 32);
+              const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'bank' && t.realm !== 'arena').length || (state.opts.boardSize || 32);
               const dir = state.worldline === 'reverse' ? -1 : 1;
               const validIds = [];
               for (let s = 1; s <= 12; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -260,7 +260,7 @@ window.ITEM_ENGINE = (function () {
                   doRollDice(Math.floor(Math.random() * 6) + 1);
                   return;
                 }
-                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple').length || (state.opts.boardSize || 32);
+                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'bank' && t.realm !== 'arena').length || (state.opts.boardSize || 32);
                 const dir = state.worldline === 'reverse' ? -1 : 1;
                 const validIds = [];
                 for (let s = 1; s <= 6; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
@@ -555,7 +555,7 @@ window.ITEM_ENGINE = (function () {
                 pushBroadcast('🧲', `${p.name} 啟動【聚富第抽水機】！`, `直接從金庫抽走 45% 翊幣（保底 1,800 翊幣）！`, 'gain', take);
                 addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
               } else if (it.id === 'any_door') {
-                const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple');
+                const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'bank' && t.realm !== 'arena');
                 const validIds = mainTiles.map(t => t.id);
                 openTilePicker({
                   title: '🚪 【🔴神話】任意門：點擊主圈任意發光格傳送',

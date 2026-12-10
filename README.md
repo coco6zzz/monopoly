@@ -1,4 +1,4 @@
-# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版（v11.5.0）
+# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版（v12.1.0）
 
 支援 2–10 人免費線上連線（Firebase Realtime Database）與 GitHub Pages 零成本部署。
 
@@ -15,6 +15,6 @@
 
 ## 2 分鐘上線步驟
 1. 打開 `js/config.js`，將 Firebase Console 的 `firebaseConfig` 貼入對應欄位。
-2. 到 Firebase Console → **Realtime Database → 規則（Rules）**，貼上 `database.rules.json` 的內容並發布（僅允許已匿名登入且在房內的玩家讀寫房間狀態）。
+2. 到 Firebase Console → **Realtime Database → 規則（Rules）**，貼上 `database.rules.json` 的內容並發布（開放已匿名登入玩家共用 `avatarLibrary` 線上頭像庫，並限制房間狀態僅房內成員讀寫）。
 3. 將解壓縮後的**所有檔案與資料夾**（確保 `index.html` 在最外層，且 `css/`、`js/`、`icons/` 子資料夾完整保留）上傳到 GitHub Public Repository。
 4. 到 GitHub 專案的 **Settings → Pages**，將 Branch 選為 `main` 與 `/ (root)` 並按 Save，1–2 分鐘後即可取得正式遊戲網址！

@@ -2,6 +2,10 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "avatarLibrary": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
     "rooms": {
       "$roomCode": {
         ".read": "auth != null",

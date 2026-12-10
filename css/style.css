@@ -3929,3 +3929,109 @@ body.device-mobile-portrait .item-slots .item-slot {
   color: #fca5a5;
   cursor: not-allowed;
 }
+
+/* =========================================================
+   v12.0.0 🏦 皇家中央銀行 ＋ ⚔️ 羅馬決鬥競技場 單骰與互動視窗樣式
+   ========================================================= */
+.bank-stage {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 12px; border-radius: 14px;
+  background: linear-gradient(160deg, rgba(6, 40, 32, 0.95), rgba(16, 120, 88, 0.45));
+  border: 1.5px solid #10b981;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.30);
+}
+.bank-die-box {
+  width: 72px; height: 72px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; font-weight: 900; color: #052e16;
+  background: linear-gradient(135deg, #a7f3d0, #10b981, #facc15);
+  border: 2px solid #fef08a;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.65);
+}
+.bank-die-box.rolling { animation: templeDieSpin 0.22s linear infinite; }
+.bank-cell-item {
+  padding: 6px 8px; border-radius: 8px;
+  background: rgba(5, 32, 24, 0.72);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #d1fae5; font-weight: 800;
+}
+.bank-cell-item.hit {
+  border-color: #facc15; background: rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.55); color: #ffffff;
+}
+
+.arena-stage {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 12px; border-radius: 14px;
+  background: linear-gradient(160deg, rgba(40, 14, 8, 0.95), rgba(154, 52, 18, 0.45));
+  border: 1.5px solid #f97316;
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.32);
+}
+.arena-die-box {
+  width: 72px; height: 72px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; font-weight: 900; color: #2b0904;
+  background: linear-gradient(135deg, #fed7aa, #f97316, #ef4444);
+  border: 2px solid #fef08a;
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.7);
+}
+.arena-die-box.rolling { animation: templeDieSpin 0.22s linear infinite; }
+.arena-cell-item {
+  padding: 6px 8px; border-radius: 8px;
+  background: rgba(36, 12, 6, 0.72);
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  color: #ffedd5; font-weight: 800;
+}
+.arena-cell-item.hit {
+  border-color: #facc15; background: rgba(249, 115, 22, 0.36);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.6); color: #ffffff;
+}
+
+/* =========================================================
+   v12.1.0 📊 狀態面板長按詳解 ＋ 全場詳細播報確認樣式
+   ========================================================= */
+.wealth-row {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.wealth-row:active {
+  background: rgba(56, 189, 248, 0.18) !important;
+}
+.wealth-inspect-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 1px 6px; margin-left: 4px;
+  font-size: 11px; font-weight: 800;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 116, 144, 0.25);
+  color: #7dd3fc;
+  cursor: pointer;
+}
+.status-detail-sec {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+.status-detail-sec h4 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: #fde047;
+}
+.status-detail-item {
+  font-size: 12px;
+  line-height: 1.48;
+  color: #e2e8f0;
+  padding: 4px 0;
+  border-top: 1px dashed rgba(148, 163, 184, 0.18);
+}
+.status-detail-item:first-of-type { border-top: none; }
+.status-panel-hint {
+  font-size: 10.5px;
+  color: #94a3b8;
+  text-align: center;
+  padding: 2px 0 4px;
+}

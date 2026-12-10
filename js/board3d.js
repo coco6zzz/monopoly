@@ -182,7 +182,7 @@ window.Board3D = (function () {
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     // 橫向涵蓋外環左右巨型天堂與地獄聖殿，縱向涵蓋完整星環與聚富第！
     const halfSpanX = ringRadius + 36.5;
-    const halfSpanZ = ringRadius + 11.5;
+    const halfSpanZ = ringRadius + 24.5;
     const distH = (halfSpanX / Math.tan(hFov / 2)) * (aspect < 0.75 ? 1.08 : 1.04);
     const distV = (halfSpanZ / Math.tan(vFov / 2)) * (aspect < 0.75 ? 1.22 : 1.06);
     return Math.max(36, Math.min(185, Math.max(distH, distV)));
@@ -558,6 +558,10 @@ window.Board3D = (function () {
         addPortalTileBeacon(t, 0xa855f7, 0xfacc15, '🎰 皇家賭場', '#6b21a8');
       } else if (t.templePortal) {
         addPortalTileBeacon(t, 0x00f0ff, 0x3b82f6, '🏛️ 遠古神廟', '#0369a1');
+      } else if (t.bankPortal) {
+        addPortalTileBeacon(t, 0x10b981, 0xfacc15, '🏦 中央銀行', '#047857');
+      } else if (t.arenaPortal) {
+        addPortalTileBeacon(t, 0xf97316, 0xef4444, '⚔️ 決鬥競技場', '#b91c1c');
       }
     });
   }
@@ -1019,6 +1023,105 @@ window.Board3D = (function () {
     templeRealm.add(templeSign);
 
     boardGroup.add(templeRealm);
+
+    // ========== 西南側：🏦 v12.0.0 皇家中央銀行・金融特區浮空島（6 格・翡翠金大圓盤＋羅馬柱金庫大廳＋旋轉黃金幣塔！） ==========
+    const bankRealm = new THREE.Group();
+    const bnkX = -outerR * 0.78;
+    const bnkZ = outerR * 0.78;
+    bankRealm.position.set(bnkX, 0, bnkZ);
+
+    const bnkDeckMat = new THREE.MeshStandardMaterial({ color: 0x0a2e25, roughness: 0.42, metalness: 0.3 });
+    const bnkEmeraldMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+    const bnkGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22 });
+    const bnkMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 });
+
+    const bnkBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.3, 40), bnkDeckMat);
+    bnkBase.position.y = -0.66; bnkBase.receiveShadow = true;
+    bankRealm.add(bnkBase);
+
+    const bnkOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.34, 12, 48), bnkGoldMat);
+    bnkOuterRing.rotation.x = Math.PI / 2; bnkOuterRing.position.y = 0.04;
+    bankRealm.add(bnkOuterRing);
+
+    const bnkInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.18, 10, 40), bnkEmeraldMat);
+    bnkInnerRing.rotation.x = Math.PI / 2; bnkInnerRing.position.y = 0.05;
+    bankRealm.add(bnkInnerRing);
+
+    // 中央羅馬柱央行大廳 ＋ 旋轉巨大金幣塔
+    const bankHall = new THREE.Group();
+    const bnkStep = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 0.7, 12), bnkMarbleMat);
+    bnkStep.position.y = 0.35; bankHall.add(bnkStep);
+    const bnkCore = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, 3.8), bnkMarbleMat);
+    bnkCore.position.y = 2.05; bankHall.add(bnkCore);
+    for (let ci = 0; ci < 6; ci++) {
+      const a = (ci / 6) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 3.4, 10), bnkMarbleMat);
+      col.position.set(Math.cos(a) * 3.1, 2.3, Math.sin(a) * 3.1);
+      bankHall.add(col);
+    }
+    const bnkDome = new THREE.Mesh(new THREE.SphereGeometry(2.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), bnkGoldMat);
+    bnkDome.position.y = 3.55; bankHall.add(bnkDome);
+    const bnkCoin = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.28, 24), bnkGoldMat);
+    bnkCoin.rotation.x = Math.PI / 2; bnkCoin.position.y = 6.75;
+    bankHall.add(bnkCoin);
+    landmarkAnimItems.push({ mesh: bnkCoin, kind: 'spinY', speed: 1.8 });
+    bankRealm.add(bankHall);
+
+    const bankSign = makeTextSprite('🏦 皇家中央銀行・金融特區', '#fef08a', '#047857');
+    bankSign.position.set(0, 9.2, 0);
+    bankSign.scale.set(9.8, 1.7, 1);
+    bankRealm.add(bankSign);
+    boardGroup.add(bankRealm);
+
+    // ========== 東南側：⚔️ v12.0.0 羅馬決鬥競技場浮空島（6 格・曜石烈焰大圓盤＋圓形競技場拱廊＋雙劍聖火台！） ==========
+    const arenaRealm = new THREE.Group();
+    const arnX = outerR * 0.78;
+    const arnZ = outerR * 0.78;
+    arenaRealm.position.set(arnX, 0, arnZ);
+
+    const arnDeckMat = new THREE.MeshStandardMaterial({ color: 0x26120c, roughness: 0.5, metalness: 0.32 });
+    const arnFlameMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const arnRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const arnSandMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.7 });
+    const arnGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+
+    const arnBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.3, 40), arnDeckMat);
+    arnBase.position.y = -0.66; arnBase.receiveShadow = true;
+    arenaRealm.add(arnBase);
+
+    const arnOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.34, 12, 48), arnFlameMat);
+    arnOuterRing.rotation.x = Math.PI / 2; arnOuterRing.position.y = 0.04;
+    arenaRealm.add(arnOuterRing);
+
+    const arnInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.18, 10, 40), arnRedMat);
+    arnInnerRing.rotation.x = Math.PI / 2; arnInnerRing.position.y = 0.05;
+    arenaRealm.add(arnInnerRing);
+
+    // 中央羅馬競技場石環 ＋ 交叉巨劍 ＋ 燃燒聖火水晶
+    const arenaCol = new THREE.Group();
+    const sandPit = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.6, 0.5, 24), arnSandMat);
+    sandPit.position.y = 0.25; arenaCol.add(sandPit);
+    for (let ai = 0; ai < 8; ai++) {
+      const a = (ai / 8) * Math.PI * 2;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, 0.55), arnSandMat);
+      wall.position.set(Math.cos(a) * 4.1, 1.5, Math.sin(a) * 4.1);
+      wall.rotation.y = -a + Math.PI / 2;
+      arenaCol.add(wall);
+    }
+    const sw1 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.8, 0.14), arnGoldMat);
+    sw1.position.set(0, 3.2, 0); sw1.rotation.z = 0.42; arenaCol.add(sw1);
+    const sw2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.8, 0.14), arnGoldMat);
+    sw2.position.set(0, 3.2, 0); sw2.rotation.z = -0.42; arenaCol.add(sw2);
+    const fireOrb = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), arnFlameMat);
+    fireOrb.position.y = 5.4; arenaCol.add(fireOrb);
+    landmarkAnimItems.push({ mesh: fireOrb, kind: 'spinY', speed: 2.6 });
+    arenaRealm.add(arenaCol);
+
+    const arenaSign = makeTextSprite('⚔️ 羅馬決鬥競技場', '#fef08a', '#b91c1c');
+    arenaSign.position.set(0, 9.2, 0);
+    arenaSign.scale.set(9.4, 1.7, 1);
+    arenaRealm.add(arenaSign);
+    boardGroup.add(arenaRealm);
 
     // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
     syncPortalBeacons(tiles);
@@ -2731,6 +2834,107 @@ window.Board3D = (function () {
   }
 
   // 🎰 v9.7.0 皇家不夜城賭場 6 座專屬 3D 賭台模型（拉霸機／21點牌桌／紅黑輪盤／皇冠骰寶／龍虎鬥／VIP大獎台）
+  // 🏦 v12.0.0 皇家中央銀行 6 座專屬 3D 金融櫃台模型
+  function createBankTileModel(tile) {
+    const g = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.4, metalness: 0.35 });
+    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+    const emeraldMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
+    plinth.position.y = 0.16; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.06, 8, 24), goldMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
+
+    if (tile.type === 'bank_loan') {
+      const card = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 0.18), goldMat);
+      card.position.y = 1.25; card.rotation.y = 0.25; g.add(card);
+      const chip = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.22), emeraldMat);
+      chip.position.set(-0.35, 1.3, 0.04); g.add(chip);
+    } else if (tile.type === 'bank_deposit') {
+      for (let i = 0; i < 3; i++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.65 + i * 0.48, 0.32), emeraldMat);
+        bar.position.set(-0.48 + i * 0.48, 0.65 + i * 0.24, 0); g.add(bar);
+      }
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16), goldMat);
+      coin.rotation.x = Math.PI / 2; coin.position.set(0.48, 2.2, 0); g.add(coin);
+    } else if (tile.type === 'bank_insure') {
+      const shield = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), goldMat);
+      shield.scale.set(0.95, 1.25, 0.35); shield.position.y = 1.35; g.add(shield);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 8, 24), emeraldMat);
+      halo.position.y = 1.35; g.add(halo);
+    } else if (tile.type === 'bank_foreclose') {
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 1.5, 8), marbleMat);
+      handle.position.y = 1.1; handle.rotation.z = -0.5; g.add(handle);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.85, 12), goldMat);
+      head.position.set(0.32, 1.65, 0); head.rotation.z = 1.07; g.add(head);
+    } else if (tile.type === 'bank_bond') {
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), emeraldMat);
+      gem.position.y = 1.45; g.add(gem);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 24), goldMat);
+      ring.rotation.x = Math.PI / 3; ring.position.y = 1.45; g.add(ring);
+    } else {
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 0.9), marbleMat);
+      hall.position.y = 0.9; g.add(hall);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.7, 4), goldMat);
+      roof.position.y = 1.85; roof.rotation.y = Math.PI / 4; g.add(roof);
+    }
+    return g;
+  }
+
+  // ⚔️ v12.0.0 羅馬決鬥競技場 6 座專屬 3D 擂台模型
+  function createArenaTileModel(tile) {
+    const g = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x29130b, roughness: 0.45, metalness: 0.4 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.65 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.2 });
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
+    plinth.position.y = 0.16; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.06, 8, 24), flameMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
+
+    if (tile.type === 'arena_dice') {
+      const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.68), goldMat);
+      d1.position.set(-0.42, 0.95, 0); d1.rotation.set(0.4, 0.5, 0.2); g.add(d1);
+      const d2 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.68), redMat);
+      d2.position.set(0.42, 1.35, 0); d2.rotation.set(0.2, 0.8, 0.5); g.add(d2);
+    } else if (tile.type === 'arena_rps') {
+      const fist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 0), redMat);
+      fist.position.y = 1.25; g.add(fist);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.07, 8, 20), goldMat);
+      ring.position.y = 1.25; g.add(ring);
+    } else if (tile.type === 'arena_loot') {
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.85, 0.85), redMat);
+      chest.position.y = 0.78; g.add(chest);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.22, 0.9), goldMat);
+      band.position.y = 0.95; g.add(band);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), flameMat);
+      gem.position.y = 1.65; g.add(gem);
+    } else if (tile.type === 'arena_deed') {
+      const house = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.95, 0.95), stoneMat);
+      house.position.y = 0.82; g.add(house);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.65, 4), redMat);
+      roof.position.y = 1.62; roof.rotation.y = Math.PI / 4; g.add(roof);
+    } else if (tile.type === 'arena_bounty') {
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.55, 0.65, 8), goldMat);
+      crown.position.y = 1.15; g.add(crown);
+      const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), flameMat);
+      flame.position.y = 1.95; g.add(flame);
+    } else {
+      const ringWall = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.22, 8, 20), stoneMat);
+      ringWall.rotation.x = Math.PI / 2; ringWall.position.y = 0.65; g.add(ringWall);
+      const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.85, 0.08), goldMat);
+      s1.position.y = 1.4; s1.rotation.z = 0.45; g.add(s1);
+      const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.85, 0.08), goldMat);
+      s2.position.y = 1.4; s2.rotation.z = -0.45; g.add(s2);
+    }
+    return g;
+  }
+
   // 🏛️ v11.0.0 遠古神廟 6 座專屬 3D 神殿祭壇模型
   function createTempleTileModel(tile) {
     const g = new THREE.Group();
@@ -2878,7 +3082,7 @@ window.Board3D = (function () {
     const perSide = sideCount - 1;
     const offset = 3.45;
     tiles.forEach((tile, idx) => {
-      if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino' || tile.realm === 'temple') {
+      if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino' || tile.realm === 'temple' || tile.realm === 'bank' || tile.realm === 'arena') {
         const pos = getTileCoords(idx);
         const realmTiles = tiles.filter(t => t.realm === tile.realm);
         let cx = 0, cz = 0;
@@ -2887,12 +3091,19 @@ window.Board3D = (function () {
         const dx = pos.x - cx;
         const dz = pos.z - cz;
         const dLen = Math.hypot(dx, dz) || 1;
-        const distOut = (tile.realm === 'casino' || tile.realm === 'temple') ? 3.1 : 2.75;
+        const isSixIsland = (tile.realm === 'casino' || tile.realm === 'temple' || tile.realm === 'bank' || tile.realm === 'arena');
+        const distOut = isSixIsland ? 3.1 : 2.75;
         const lx = pos.x + (dx / dLen) * distOut;
         const lz = pos.z + (dz / dLen) * distOut;
-        const model = tile.realm === 'casino' ? createCasinoTileModel(tile) : (tile.realm === 'temple' ? createTempleTileModel(tile) : createRealmTileModel(tile));
+        const model = tile.realm === 'casino'
+          ? createCasinoTileModel(tile)
+          : (tile.realm === 'temple'
+              ? createTempleTileModel(tile)
+              : (tile.realm === 'bank'
+                  ? createBankTileModel(tile)
+                  : (tile.realm === 'arena' ? createArenaTileModel(tile) : createRealmTileModel(tile))));
         model.position.set(lx, 0, lz);
-        model.scale.setScalar((tile.realm === 'casino' || tile.realm === 'temple') ? 0.96 : 0.92);
+        model.scale.setScalar(isSixIsland ? 0.96 : 0.92);
         model.lookAt(cx, 0, cz);
         model.userData.basePos = new THREE.Vector3(lx, 0, lz);
         model.userData.baseRotY = model.rotation.y;
@@ -4929,8 +5140,6 @@ window.Board3D = (function () {
       const actorAv = (actorInfo && actorInfo.avatar) ? `<img class="ds-avatar" src="${actorAvSafe(actorInfo.avatar)}" />` : '';
 
       if (spot) {
-        const bf = document.getElementById('broadcast-feed');
-        if (bf) bf.innerHTML = '';
         spot.classList.remove('hidden', 'fade-out');
         spot.innerHTML = `
           <div class="ds-actor">${actorAv}<span>${isNeon ? `🏛️ ${actorName} 投擲遠古神骰...` : `${actorName} 正在擲骰...`}</span></div>

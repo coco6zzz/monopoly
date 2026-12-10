@@ -256,8 +256,17 @@ window.Network = (function () {
     });
   }
 
+  async function ensureFirebaseReady() {
+    if (fb) return true;
+    if (window.isFirebaseConfigured && window.isFirebaseConfigured()) {
+      const res = await init();
+      return Boolean(res && res.ok && fb);
+    }
+    return false;
+  }
+
   async function saveAvatarToLibrary(dataUrl, uploaderName) {
-    if (!dataUrl || typeof dataUrl !== 'string') return;
+    if (!dataUrl || typeof dataUrl !== 'string') return { ok: false, cloudSaved: false };
     // 1. 本機備份
     try {
       const localList = JSON.parse(localStorage.getItem('monopoly_avatar_lib') || '[]');
@@ -266,16 +275,19 @@ window.Network = (function () {
         localStorage.setItem('monopoly_avatar_lib', JSON.stringify(localList.slice(0, 30)));
       }
     } catch (e) {}
-    // 2. 雲端同步至 Firebase 共享頭像庫（全體玩家下次皆可直接選用！）
-    if (!fb) return;
+    // 2. 自動初始化並雲端同步至 Firebase 共享頭像庫（全體玩家皆可直接選用！）
+    const ready = await ensureFirebaseReady();
+    if (!ready || !fb) return { ok: true, cloudSaved: false, reason: 'Firebase 尚未連線' };
     try {
       await fb.push(fb.ref(fb.db, 'avatarLibrary'), {
         url: dataUrl,
         uploader: (uploaderName || '玩家').slice(0, 10),
         ts: Date.now()
       });
+      return { ok: true, cloudSaved: true };
     } catch (e) {
       console.warn('saveAvatarToLibrary failed:', e);
+      return { ok: true, cloudSaved: false, reason: e && e.message ? e.message : 'Firebase 權限不足（請發布最新 database.rules.json）' };
     }
   }
 
@@ -287,6 +299,7 @@ window.Network = (function () {
       localStorage.setItem('monopoly_avatar_lib', JSON.stringify(filtered));
     } catch (e) {}
     // 2. 移除 Firebase 雲端節點
+    await ensureFirebaseReady();
     if (!fb) return;
     try {
       if (key) {
@@ -315,6 +328,7 @@ window.Network = (function () {
       seen.add(item.url);
       merged.push(item);
     };
+    await ensureFirebaseReady();
     if (fb) {
       try {
         const snap = await fb.get(fb.ref(fb.db, 'avatarLibrary'));

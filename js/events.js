@@ -28,6 +28,7 @@ window.EVENT_ENGINE = (function () {
 
     switch (ev.id) {
       case 1: // 直達聚富第（中速度升空淡化→降落顯形傳送）
+        pushBroadcast('🏯', `${p.name} 觸發【直達聚富第】！`, '立即飛升前往聚富第轉動黃金大獎池！', 'gain');
         if (teleportPlayerSmooth && !ctx.isSandbox) {
           await teleportPlayerSmooth(p, vaultIdx, { colorHex: 0xfacc15 });
           resolveLanding(p);
@@ -43,7 +44,8 @@ window.EVENT_ENGINE = (function () {
         if (!state.droppedPoops) state.droppedPoops = {};
         state.droppedPoops[backTid] = true;
         Board3D.setDroppedPoop(backTid, true);
-        if (teleportPlayerSmooth) teleportPlayerSmooth(p, backTid, { colorHex: 0xa16207, isSandbox: ctx.isSandbox });
+        if (teleportPlayerSmooth && !ctx.isSandbox) await teleportPlayerSmooth(p, backTid, { colorHex: 0xa16207 });
+        else if (teleportPlayerSmooth) { p.pos = backTid; }
         else { p.pos = backTid; Board3D.syncPlayers(state.players); }
         SFX.alert();
         const tileName = state.tiles[p.pos] ? state.tiles[p.pos].name : `#${p.pos}`;
@@ -87,7 +89,7 @@ window.EVENT_ENGINE = (function () {
         pushBroadcast('🎁', `${p.name} 團購抽獎獲得道具！`, `獲得【${it4 ? it4.name : '道具'}】！`, 'gain');
         done(); return;
       }
-      case 5: p.cash += 1800; Board3D.spawnFloatingCash(p.id, 1800); p.skipTurns += 1; addLog(`🤖 AI 取代工作！${p.name} 領取資遣費 1,800 翊幣，下回合暫停行動 1 次。`); done(); return;
+      case 5: p.cash += 1800; Board3D.spawnFloatingCash(p.id, 1800); p.skipTurns += 1; pushBroadcast('🤖', `${p.name} 被 AI 取代工作！`, '領取資遣費 +1,800 翊幣，下回合暫停行動 1 次！', 'event', 1800); addLog(`🤖 AI 取代工作！${p.name} 領取資遣費 1,800 翊幣，下回合暫停行動 1 次。`); done(); return;
       case 6: { // 均富卡（先移鏡首富扣 20%，再逐位發給最窮者）
         const alive = state.players.filter(x => !x.bankrupt).sort((a, b) => b.cash - a.cash);
         if (alive.length >= 2) {
@@ -150,7 +152,7 @@ window.EVENT_ENGINE = (function () {
         addLog(`🏚️ 房市泡沫預警！全場主圈建築共繳交 ${fmt(totalBubble)} 維修稅（70% 匯入聚富第）！`);
         done(); return;
       }
-      case 8: p.cash += 2500; Board3D.spawnFloatingCash(p.id, 2500); SFX.fanfare(); addLog(`🫓 老闆大餅兌現！${p.name} 爽領獎金 2,500 翊幣！`); done(); return;
+      case 8: p.cash += 2500; Board3D.spawnFloatingCash(p.id, 2500); SFX.fanfare(); pushBroadcast('🫓', `${p.name} 老闆大餅兌現！`, '意外爽領年終大獎 +2,500 翊幣！', 'gain', 2500); addLog(`🫓 老闆大餅兌現！${p.name} 爽領獎金 2,500 翊幣！`); done(); return;
       case 9:
         askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: '即將損失 <strong>800 翊幣</strong> 進聚富第，是否使用【🛡️ 免死金牌】抵擋？' },
           (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋購物車清空罰款！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 800 翊幣 購物車清空罰款！`); done(); },
@@ -160,12 +162,13 @@ window.EVENT_ENGINE = (function () {
       case 10: // 交換位置
         pickOtherPlayer(p, '🚚 轉生卡車：與誰交換位置？', async (t) => {
           p.cash += 1000; Board3D.spawnFloatingCash(p.id, 1000); SFX.coin();
+          pushBroadcast('🚚', `${p.name} 召喚【轉生卡車】！`, `${t ? '與 ' + t.name + ' 互換棋盤位置並' : ''}領取轉生補助 +1,000 翊幣！`, 'event', 1000);
           if (t && swapPlayersSmooth) await swapPlayersSmooth(p, t, { colorHex: 0x9b59b6, isSandbox: ctx.isSandbox });
           else if (t) { const tmp = p.pos; p.pos = t.pos; t.pos = tmp; Board3D.syncPlayers(state.players); }
           done();
         });
         return;
-      case 11: state.truceTurns = 1; p.cash += 1500; Board3D.spawnFloatingCash(p.id, 1500); SFX.coin(); addLog(`❄️ 寒冬送暖！全場休戰免租 1 回合，${p.name} 領取 1,500 翊幣 暖冬津貼！`); done(); return;
+      case 11: state.truceTurns = 1; p.cash += 1500; Board3D.spawnFloatingCash(p.id, 1500); SFX.coin(); pushBroadcast('❄️', `${p.name} 觸發【寒冬送暖】！`, '全場休戰免過路費 1 回合，觸發者領暖冬津貼 +1,500 翊幣！', 'gain', 1500); addLog(`❄️ 寒冬送暖！全場休戰免租 1 回合，${p.name} 領取 1,500 翊幣 暖冬津貼！`); done(); return;
       case 12: { // bingo答對了
         const resolveGuess = (wantOdd) => {
           const roll = Math.floor(Math.random() * 11) + 2;
@@ -217,6 +220,7 @@ window.EVENT_ENGINE = (function () {
             if (teleportPlayerSmooth && !ctx.isSandbox) tasks.push(teleportPlayerSmooth(t, tDest, { colorHex: 0xfdcb6e }));
             else t.pos = tDest;
           }
+          pushBroadcast('🦆', `${p.name} 觸發【翊逼翊逼鴨鴨】！`, `${t ? '拉著 ' + t.name + ' 一起' : ''}倒退 3 格，雙方各獲 +600 翊幣與 2 回合過路費 5 折！`, 'event', 600);
           if (tasks.length > 0) await Promise.all(tasks);
           else Board3D.syncPlayers(state.players);
           done();
@@ -241,12 +245,13 @@ window.EVENT_ENGINE = (function () {
         p.banItemTurns = 1; if (markFreshBuff) markFreshBuff(p, 'banItemTurns'); done(); return;
       }
       case 16: // 抱樹吧你
-        p.hugTreeTurns = 1; p.cash += 1000; p.freePassShield = (p.freePassShield || 0) + 1; Board3D.spawnFloatingCash(p.id, 1000); Board3D.syncPlayers(state.players); addLog(`🌳 ${p.name} 去抱樹冷靜 1 回合，領取 1,000 翊幣 療癒金＋免租通行證 1 次！`); done(); return;
+        p.hugTreeTurns = 1; p.cash += 1000; p.freePassShield = (p.freePassShield || 0) + 1; Board3D.spawnFloatingCash(p.id, 1000); Board3D.syncPlayers(state.players); pushBroadcast('🌳', `${p.name} 去【抱樹冷靜】1 回合！`, '暫停行動與收租 1 回合，領療癒金 +1,000 翊幣＋免租通行證 1 層！', 'event', 1000); addLog(`🌳 ${p.name} 去抱樹冷靜 1 回合，領取 1,000 翊幣 療癒金＋免租通行證 1 次！`); done(); return;
       case 17: // 廁所是你的歸宿
+        pushBroadcast('🚽', `${p.name} 觸發【廁所是你的歸宿】！`, '進小黑屋蹲 1 回合，出獄後下次擲骰額外 +3 步！', 'loss');
         await sendToJail(p); if (p.inJail > 0) p.inJail = 1; p.bonusRoll = 3; done(); return;
       case 18: // 父與子
         pickOtherPlayer(p, '👨‍👦 選 1 位玩家當你的兒子（3回合上貢30%）', (t) => {
-          if (t) { t.fatherId = p.id; t.fatherTurns = 3; addLog(`👨‍👦 ${p.name} 與 ${t.name} 結為父子 3 回合！`); }
+          if (t) { t.fatherId = p.id; t.fatherTurns = 3; pushBroadcast('👨‍👦', `${p.name} 與 ${t.name} 結為【父與子】！`, `${t.name} 未來 3 回合收租須上貢 30% 給乾爹 ${p.name}，且 ${p.name} 踩其地免單！`, 'event'); addLog(`👨‍👦 ${p.name} 與 ${t.name} 結為父子 3 回合！`); }
           done();
         });
         return;
@@ -269,10 +274,19 @@ window.EVENT_ENGINE = (function () {
       }
       case 20: // 你啦你啦我生氣
         pickOtherPlayer(p, '💢 選 1 人當出氣筒', (t) => {
-          if (t && t.trashShieldTurns <= 0) {
-            if (t.items.length > 0) { addItemToPlayer(p, t.items.pop()); }
-            else { t.cash -= 1200; p.cash += 1200; }
+          if (t && t.trashShieldTurns <= 0 && t.chaliShieldTurns <= 0) {
+            if (t.items.length > 0) {
+              const sn = t.items.pop(); addItemToPlayer(p, sn);
+              const sDef = GAME_DATA.ITEMS.find(x => x.id === sn);
+              pushBroadcast('💢', `${p.name} 拿 ${t.name} 當出氣筒！`, `搶走【${sDef ? sDef.name : '道具'}】並使對方下回合限單骰！`, 'event');
+            } else {
+              t.cash -= 1200; p.cash += 1200;
+              Board3D.spawnFloatingCash(t.id, -1200); Board3D.spawnFloatingCash(p.id, 1200);
+              pushBroadcast('💢', `${p.name} 拿 ${t.name} 當出氣筒！`, `搶走 1,200 翊幣並使對方下回合限單骰！`, 'gain', 1200);
+            }
             t.oneDieTurns = 1;
+          } else if (t) {
+            pushBroadcast('🛡️', `${t.name} 護盾擋下了出氣筒攻擊！`, '', 'gain');
           }
           done();
         });
@@ -297,8 +311,8 @@ window.EVENT_ENGINE = (function () {
         done(); return;
       }
       case 22: // 宗聖回手掏
-        if (p.lastPaid > 0) { p.cash += p.lastPaid; addLog(`🥊 ${p.name} 討回上次付出的 ${fmt(p.lastPaid)}！`); p.lastPaid = 0; }
-        else { p.counterShield = true; addLog(`🥊 ${p.name} 獲得反殺地主護盾！`); }
+        if (p.lastPaid > 0) { const bk = p.lastPaid; p.cash += bk; Board3D.spawnFloatingCash(p.id, bk); pushBroadcast('🥊', `${p.name} 發動【宗聖回手掏】！`, `直接討回上次付出的 ${fmt(bk)}！`, 'gain', bk); addLog(`🥊 ${p.name} 討回上次付出的 ${fmt(bk)}！`); p.lastPaid = 0; }
+        else { p.counterShield = true; pushBroadcast('🥊', `${p.name} 獲得【宗聖反殺護盾】！`, '下次踩到對手地產免單並讓地主倒賠全額！', 'gain'); addLog(`🥊 ${p.name} 獲得反殺地主護盾！`); }
         done(); return;
       case 23: // 你手放在下面幹什麼
         askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: '即將繳交 <strong>600 翊幣</strong> 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？' },
@@ -336,6 +350,7 @@ window.EVENT_ENGINE = (function () {
               addLog(`🍊 首富 ${t.name} 被點名舉柑橘，額外繳 400 翊幣 柑橘採購費！`);
             }
           }
+          pushBroadcast('🍊', `${p.name} 揪 ${t ? t.name : '自己'} 去操場【舉大柑橘】！`, '下回合暫停行動並禁止收租（首富額外繳 400 翊幣）！', 'event');
           Board3D.syncPlayers(state.players); done();
         });
         return;
@@ -567,6 +582,7 @@ window.EVENT_ENGINE = (function () {
       }
       case 36: { // 📈 v10.6.0 幣圈高倍合約 2.0：秘密開單（不開單／做多／做空＋5-10x槓桿＋翊幣%倉位拖拉條）→ 全場其他玩家＆AI投票漲跌（平票隨機）→ 全場公布損益！
         if (p.cash < 100) {
+          pushBroadcast('📈', `${p.name} 翊幣不足 100 翊幣`, '無法開設幣圈高倍合約，錯過本次行情！', 'info');
           addLog(`📈 ${p.name} 翊幣不足，無法開設幣圈合約。`);
           done(); return;
         }
@@ -989,6 +1005,7 @@ window.EVENT_ENGINE = (function () {
       }
       case 42: { // 📊 v10.7.0 幣圈低倍長線合約（💎稀有：2x–4x 穩健 4-4-2 權重，波動 ±10%×槓桿，不穿倉！）
         if (p.cash < 100) {
+          pushBroadcast('📊', `${p.name} 翊幣不足 100 翊幣`, '無法開設幣圈低倍長線合約！', 'info');
           addLog(`📊 ${p.name} 翊幣不足，無法開設低倍長線合約。`);
           done(); return;
         }
@@ -1176,6 +1193,7 @@ window.EVENT_ENGINE = (function () {
 
       case 43: { // 🐶 v10.7.0 土狗幣合約（💜史詩：極端暴漲 +200%／歸零 -95% ＋ 全場喊單拉盤跟投 500 翊幣 vs 砸盤分紅 400 翊幣！）
         if (p.cash < 100) {
+          pushBroadcast('🐶', `${p.name} 翊幣不足 100 翊幣`, '無法參與本次土狗幣合約狂潮！', 'info');
           addLog(`🐶 ${p.name} 翊幣不足，錯過土狗幣狂潮。`);
           done(); return;
         }

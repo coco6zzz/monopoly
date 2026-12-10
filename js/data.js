@@ -490,7 +490,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v11.9.1';
+  const APP_VERSION = 'v12.1.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -507,6 +507,27 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v12.1.0',
+      date: '2026-12-10',
+      title: 'v12.1 特殊入口獨立不混買地 ＋ 雲端共享頭像庫權限修復 ＋ 命運卡零漏報 ＋ 狀態欄全簡寫長按詳解 ＋ 全場詳細播報與真人確認！',
+      items: [
+        '🌀 徹底分離【特殊區域入口】與普通土地買賣：動態入口優先生成於無主空地，且掛載期間該格專屬作為「特殊入口格」——踩中只觸發對應入口邏輯（含蛋黃 VIP 資金不足明確提示），結束或放棄後直接收尾絕不混觸買地／蓋房／收租！',
+        '☁️ 修復【線上共享頭像庫】無法共用問題：更新 database.rules.json 正式開放已登入玩家讀寫 avatarLibrary，並強化 js/network.js 自動連線初始化與雲端寫入狀態提示（請記得將新 database.rules.json 發布至 Firebase Console 規則）！',
+        '🎴 徹底修復命運事件卡被吃掉與漏播：補齊全部 44 張事件卡詳細結果播報、修復事件 #2 漏 await 與幣圈資金不足靜默跳過，並將雲端播報升級為佇列（broadcastFeed）＋全場共享回合結算確認視窗（附「✅ 確認閱讀」按鈕），每個人都能清楚看懂全場發生了什麼！',
+        '📊 升級【📊 狀態面板】全效果簡寫 ＋ 長按／點 🔍 獨立詳解彈窗：完整收錄神明（含單雙態）、所有蛋黃房、領域稱號、央行定存／貸款／債券與全 38 種增減益；長按任一玩家列（或點 🔍）開啟獨立詳解彈窗，絕不蓋掉進行中的遊戲決策視窗！'
+      ]
+    },
+    {
+      version: 'v12.0.0',
+      date: '2026-12-10',
+      title: 'v12.0 六島對稱星環大改版：西南【🏦 皇家中央銀行（6格）】＋ 東南【⚔️ 羅馬決鬥競技場（6格）】正式竣工！',
+      items: [
+        '🏦 新增西南浮空 3D 場域【皇家中央銀行・金融特區（6 格同賭場規模）】：內建羅馬柱金庫大廳、旋轉黃金幣塔與 6 座金融櫃台模型——1點信用融資貸款(+3,000/3回還3,600)、2點 135% 高利定存、3點皇家地產保險(4回聖光罩)、4點法拍 7 折撿漏、5點黃金債券(分潤全場過路費與稅金 10%)、6點央行降息(全場蓋房8折)／升息抽銀根！',
+        '⚔️ 新增東南浮空 3D 場域【羅馬決鬥競技場（6 格同賭場規模）】：內建圓形競技場拱廊、雙劍交叉聖火台與 6 座決鬥擂台模型——1點宿命雙骰比大小、2點極速猜拳掠奪 12%、3點道具奪寶戰、4點地契豪賭對決、5點討伐首富賞金賽(瓜分 15%＋送小黑屋)、6點全場生存大混戰！',
+        '🌀 六島動態入口智慧平衡：60 格大星環全開 6 座外島入口；32／40 格小圖每 4 大回合固定保留天堂／地獄並輪替開放 2 座六格特區島（新手模式維持隱藏），同步更新狀態面板、場上雷達、開發者一鍵傳送與圖鑑完整公式！'
+      ]
+    },
     {
       version: 'v11.9.1',
       date: '2026-12-10',
@@ -2153,7 +2174,74 @@ window.GAME_DATA = (function () {
       tileIds: templeTiles.map(t => t.id)
     };
 
-    return [...base, ...richTiles, ...hellTiles, ...primeTiles, ...casinoTiles, ...templeTiles];
+
+    // ========== 🏦 v12.0.0 西南側：皇家中央銀行・金融特區（與賭場同規模 6 格環狀金融島！） ==========
+    const bankCenter = { x: Number((-outerOffset * 0.78).toFixed(2)), z: Number((outerOffset * 0.78).toFixed(2)) };
+    const bankTileR = 11.4;
+    const bankStartId = templeStartId + templeTiles.length;
+    const bankDefs = [
+      { type: 'bank_loan',      bankIdx: 1, name: '💳 信用融資櫃台',   icon: '💳', desc: '【🏦中央銀行・1點】可選擇緊急貸款 +3,000 翊幣（立即入帳），3 回合後自動連本帶利扣還 3,600 翊幣（同時限背 1 筆貸款）！' },
+      { type: 'bank_deposit',   bankIdx: 2, name: '📈 翊幣高利定存',   icon: '📈', desc: '【🏦中央銀行・2點】存入 1,500 或 3,000 翊幣鎖定 3 回合，到期自動連本帶利返還 135%（淨賺 +525 或 +1,050 翊幣）！' },
+      { type: 'bank_insure',    bankIdx: 3, name: '🛡️ 皇家地產保險所', icon: '🛡️', desc: '【🏦中央銀行・3點】繳 800 翊幣保費，為名下最高價主圈地產或蛋黃房投保 4 回合「🌟 聖光保護罩」（免拆／免查封／免徵收）；無地產改領 +1,000 翊幣！' },
+      { type: 'bank_foreclose', bankIdx: 4, name: '🔨 法拍撿漏拍賣廳', icon: '🔨', desc: '【🏦中央銀行・4點】銀行以原價 7 折釋出 1 塊場上「已抵押」或「無主高價地產」供優先撿漏；無符合地塊改發 +1,500 翊幣紅利！' },
+      { type: 'bank_bond',      bankIdx: 5, name: '💎 黃金債券中心',   icon: '💎', desc: '【🏦中央銀行・5點】繳 1,000 翊幣認購 3 回合黃金債券：期間場上任何玩家繳過路費或扣稅，你自動分潤 10%（每大回上限 2,000 翊幣）！' },
+      { type: 'bank_rate',      bankIdx: 6, name: '🏛️ 央行利率決議廳', icon: '🏛️', desc: '【🏦中央銀行・6點】二選一：① 降息刺激（全場 2 回合蓋房費再打 8 折＋自己領 +1,000 翊幣）；② 升息抽銀根（現金 > 6,000 翊幣的對手各徵 8% 金融稅，半進金庫半進自己口袋）！' }
+    ];
+    const bankTiles = bankDefs.map((def, i) => {
+      const ang = -Math.PI * 0.5 + (i / bankDefs.length) * Math.PI * 2;
+      const tid = bankStartId + i;
+      const nextTid = bankStartId + ((i + 1) % bankDefs.length);
+      const prevTid = bankStartId + ((i - 1 + bankDefs.length) % bankDefs.length);
+      return {
+        ...def,
+        id: tid, group: 'bank', price: 0, realm: 'bank', isBranch: true,
+        x: Number((bankCenter.x + Math.cos(ang) * bankTileR).toFixed(2)),
+        z: Number((bankCenter.z + Math.sin(ang) * bankTileR).toFixed(2)),
+        rotY: 0, next: [nextTid], prev: [prevTid]
+      };
+    });
+    const jBank = Math.floor(N * 0.65) || 20;
+    base[jBank].bankPortal = {
+      realm: 'bank',
+      name: '🏦 皇家中央銀行',
+      desc: '自選進入西南浮空金融特區！擲單骰（1–6點）體驗信貸融資、135% 高利定存、地產保險、法拍撿漏、黃金債券與央行升／降息！',
+      tileIds: bankTiles.map(t => t.id)
+    };
+
+    // ========== ⚔️ v12.0.0 東南側：羅馬決鬥競技場（與賭場同規模 6 格環狀決鬥島！） ==========
+    const arenaCenter = { x: Number((outerOffset * 0.78).toFixed(2)), z: Number((outerOffset * 0.78).toFixed(2)) };
+    const arenaTileR = 11.4;
+    const arenaStartId = bankStartId + bankTiles.length;
+    const arenaDefs = [
+      { type: 'arena_dice',   arenaIdx: 1, name: '🎲 宿命雙骰比大小', icon: '🎲', desc: '【⚔️決鬥競技場・1點】指定 1 位對手各擲 2 顆骰子比總點，勝者贏走對手 1,500 翊幣（平手雙雙領 +300 觀眾賞金；受賭神／衰神影響）！' },
+      { type: 'arena_rps',    arenaIdx: 2, name: '✊ 極速猜拳生死擂', icon: '✊', desc: '【⚔️決鬥競技場・2點】與指定對手進行極速猜拳對決，贏家直接掠奪對方 12% 當前翊幣（最低 1,000 翊幣・無上限）！' },
+      { type: 'arena_loot',   arenaIdx: 3, name: '🎒 兵器道具奪寶戰', icon: '🎒', desc: '【⚔️決鬥競技場・3點】指定 1 位持有道具的對手單骰對決：勝者直接搶走對方 1 張非詛咒道具；敗者罰 800 翊幣進聚富第（無人有道具改領 +1,000 翊幣）！' },
+      { type: 'arena_deed',   arenaIdx: 4, name: '🏠 地契豪賭決鬥場', icon: '🏠', desc: '【⚔️決鬥競技場・4點】指定 1 位對手各押 1 塊 Lv.1 以下主圈地產擲單骰對賭（或改押 1,500 翊幣），勝者直接吞併對方地契！' },
+      { type: 'arena_bounty', arenaIdx: 5, name: '👑 討伐首富賞金賽', icon: '👑', desc: '【⚔️決鬥競技場・5點】強制向總資產第一名挑戰（首富則迎戰最窮者）：勝出瓜分首富 15% 當前翊幣並送進小黑屋 1 回；落敗繳 1,000 翊幣進聚富第！' },
+      { type: 'arena_royale', arenaIdx: 6, name: '🏟️ 全場生存大混戰', icon: '🏟️', desc: '【⚔️決鬥競技場・6點】全場存活玩家各繳 600 翊幣組成總獎池，所有人循序各擲 1 顆單骰，最高點數者獨吞全額獎池（同分平分）！' }
+    ];
+    const arenaTiles = arenaDefs.map((def, i) => {
+      const ang = -Math.PI * 0.5 + (i / arenaDefs.length) * Math.PI * 2;
+      const tid = arenaStartId + i;
+      const nextTid = arenaStartId + ((i + 1) % arenaDefs.length);
+      const prevTid = arenaStartId + ((i - 1 + arenaDefs.length) % arenaDefs.length);
+      return {
+        ...def,
+        id: tid, group: 'arena', price: 0, realm: 'arena', isBranch: true,
+        x: Number((arenaCenter.x + Math.cos(ang) * arenaTileR).toFixed(2)),
+        z: Number((arenaCenter.z + Math.sin(ang) * arenaTileR).toFixed(2)),
+        rotY: 0, next: [nextTid], prev: [prevTid]
+      };
+    });
+    const jArena = Math.floor(N * 0.85) || 27;
+    base[jArena].arenaPortal = {
+      realm: 'arena',
+      name: '⚔️ 羅馬決鬥競技場',
+      desc: '自選進入東南浮空羅馬競技場！擲單骰（1–6點）向對手發起雙骰對決、猜拳生死擂、奪寶戰、地契豪賭、討伐首富或全場混戰！',
+      tileIds: arenaTiles.map(t => t.id)
+    };
+
+    return [...base, ...richTiles, ...hellTiles, ...primeTiles, ...casinoTiles, ...templeTiles, ...bankTiles, ...arenaTiles];
   }
 
   return {
