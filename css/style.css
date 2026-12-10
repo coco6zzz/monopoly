@@ -4035,3 +4035,83 @@ body.device-mobile-portrait .item-slots .item-slot {
   text-align: center;
   padding: 2px 0 4px;
 }
+
+/* =========================================================
+   v12.2.0 🎰 賭場自由下注控制面板（滑桿＋數字輸入＋快捷籌碼 ALL-IN）
+   ========================================================= */
+.casino-bet-box {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.casino-bet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+.casino-bet-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.casino-bet-slider {
+  flex: 1;
+  accent-color: #facc15;
+  cursor: pointer;
+}
+.casino-bet-num {
+  width: 96px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1.5px solid #facc15;
+  background: rgba(2, 6, 23, 0.88);
+  color: #fde047;
+  font-size: 13.5px;
+  font-weight: 900;
+  text-align: right;
+}
+.casino-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: space-between;
+}
+.casino-chip-btn {
+  flex: 1;
+  min-width: 52px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  background: rgba(88, 28, 135, 0.42);
+  color: #f3e8ff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.casino-chip-btn:hover:not(:disabled) {
+  background: rgba(147, 51, 234, 0.65);
+  border-color: #facc15;
+}
+.casino-chip-btn.allin {
+  border-color: rgba(239, 68, 68, 0.75);
+  background: rgba(153, 27, 27, 0.55);
+  color: #fecaca;
+}
+.casino-chip-btn:disabled,
+.casino-bet-num:disabled,
+.casino-bet-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

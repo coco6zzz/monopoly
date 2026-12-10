@@ -502,8 +502,21 @@ window.Board3D = (function () {
   }
 
   // 🌀 v9.8.0 動態重建主圈所有區域傳送門 3D 光環與招牌（支援開局隨機與每 4 回合移位刷新！）
-  function syncPortalBeacons(tiles) {
+  let lastPortalBeaconSig = '';
+  function syncPortalBeacons(tiles, force = false) {
     if (!boardGroup || !Array.isArray(tiles)) return;
+    const sig = tiles.map(t => {
+      if (!t) return '';
+      if (t.realmPortal) return `${t.id}:r:${t.realmPortal.realm}`;
+      if (t.primePortal) return `${t.id}:p`;
+      if (t.casinoPortal) return `${t.id}:c`;
+      if (t.templePortal) return `${t.id}:t`;
+      if (t.bankPortal) return `${t.id}:b`;
+      if (t.arenaPortal) return `${t.id}:a`;
+      return '';
+    }).filter(Boolean).join('|');
+    if (!force && sig === lastPortalBeaconSig && realmPortalGates.length > 0) return;
+    lastPortalBeaconSig = sig;
     while (realmPortalGates.length > 0) {
       const oldG = realmPortalGates.pop();
       if (oldG && oldG.parent) oldG.parent.remove(oldG);
@@ -582,7 +595,7 @@ window.Board3D = (function () {
     runningAnimations = [];
     active2DFxCount = 0;
     angelSunHalo = null; hellEmbers = []; mansionGoldSparks = []; hellLavaLight = null;
-    realmPortalGates = []; bridgePulses = [];
+    realmPortalGates = []; bridgePulses = []; lastPortalBeaconSig = '';
     tileRefreshCache = {};
     houseStateCache = {};
     lastBillboardText = '';
@@ -2255,7 +2268,13 @@ window.Board3D = (function () {
     boardGroup.add(g);
   }
 
-  // 第 24 格（或 40 格第 30 格，強制加班）斜角更後方：血汗加班摩天大樓
+  function getCompanyPos() {
+    const idx = Math.max(0, mapTiles.findIndex(t => t.type === 'gotojail'));
+    const corner = getTileCoords(idx);
+    return new THREE.Vector3(corner.x + 2.65, 0.35, corner.z - 2.65);
+  }
+
+  // 第 24 格（或 40 格第 30 格，強制加班）斜角更後方：🏢 血汗加班公司摩天大樓
   function buildOvertimeTower() {
     const idx = Math.max(0, mapTiles.findIndex(t => t.type === 'gotojail'));
     const corner = getTileCoords(idx);
@@ -2287,7 +2306,7 @@ window.Board3D = (function () {
     beacon.position.y = 5.15; g.add(beacon);
     landmarkAnimItems.push({ mesh: beacon, kind: 'pulse', speed: 6.0 });
 
-    const sp = makeTextSprite('🚨 強制加班 🚨', '#ffffff', '#c0392b');
+    const sp = makeTextSprite('🏢 血汗公司・強制加班 🏢', '#fef08a', '#1e3a8a');
     sp.position.set(0, 6.0, 0); sp.scale.set(3.5, 0.98, 1); g.add(sp);
 
     boardGroup.add(g);
@@ -4248,6 +4267,7 @@ window.Board3D = (function () {
       const statusSprite = obj.userData.statusSprite;
       let statusText = '';
       if (pl.officeTurns > 0) statusText = '🏫 教務處關禁閉中';
+      else if (pl.companyTurns > 0) statusText = '🏢 公司加班休息中';
       else if (pl.inJail > 0) statusText = '⛓️ 小黑屋面壁中';
       else if (pl.hugTreeTurns > 0) statusText = '🌳 抱樹冷靜中';
       else if (pl.orangeTurns > 0) statusText = '🍊 舉柑橘罰站中';
@@ -4271,6 +4291,10 @@ window.Board3D = (function () {
         const op = getOfficePos();
         const offX = ((idx % 3) - 1) * 0.75;
         obj.position.set(op.x + offX, 0.35, op.z + 1.8);
+      } else if (!obj.userData.isAnimating && pl.companyTurns > 0) {
+        const cop = getCompanyPos();
+        const offX = ((idx % 3) - 1) * 0.65;
+        obj.position.set(cop.x + offX, 0.35, cop.z);
       } else if (!obj.userData.isAnimating && pl.inJail > 0) {
         const cp = getJailCellPos();
         const offX = ((idx % 3) - 1) * 0.55;
@@ -4283,7 +4307,7 @@ window.Board3D = (function () {
         const baseY = (mapTiles[pl.pos] && mapTiles[pl.pos].isBranch) ? 0.42 : 0.16;
         // 統計目前真正站在同一格的存活自由玩家，自動排成整齊 2x2 方陣或環形，絕不疊成一坨！
         const sameTile = players.filter(o =>
-          !o.bankrupt && !(o.officeTurns > 0) && !(o.inJail > 0) && !(o.hugTreeTurns > 0) && !(o.orangeTurns > 0) && o.pos === pl.pos
+          !o.bankrupt && !(o.officeTurns > 0) && !(o.companyTurns > 0) && !(o.inJail > 0) && !(o.hugTreeTurns > 0) && !(o.orangeTurns > 0) && o.pos === pl.pos
         );
         const slot = sameTile.findIndex(o => o.id === pl.id);
         const count = sameTile.length;
@@ -4763,6 +4787,55 @@ window.Board3D = (function () {
   }
 
   // 優化版「抱真實 3D 垃圾桶繞主圈狂奔一圈」動畫（鏡頭全程跟隨，清楚看見狂奔整圈！）
+  // 🏢 v12.3.0 飛進 3D 血汗公司大樓強制加班動畫（柔和升空淡化 → 降落顯形，不進小黑屋！）
+  function animateEnterCompany(playerId) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      obj.visible = true;
+      const start = obj.position.clone();
+      const end = getCompanyPos();
+      const dur = 1.2 * animSpeedMul;
+      spawnTeleportRing(start.x, start.y, start.z, 0x3b82f6, true);
+      if (shouldAutoFollow()) targetGoal.set(end.x * 0.5, 0.5, end.z * 0.5);
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.35) {
+            const p = k / 0.35;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 4.6, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.65) {
+            const p = (k - 0.35) / 0.30;
+            obj.position.set(start.x + (end.x - start.x) * p, 4.9, start.z + (end.z - start.z) * p);
+            setPawnOpacity(obj, 0);
+            obj.visible = false;
+          } else {
+            const p = (k - 0.65) / 0.35;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.visible = true;
+            obj.position.set(end.x, 0.35 + (1 - ease) * 4.6, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
+        },
+        done() {
+          obj.visible = true;
+          obj.position.copy(end);
+          obj.rotation.y = 0;
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          const otIdx = mapTiles.findIndex(t => t.type === 'gotojail');
+          if (otIdx >= 0) playShockwave(otIdx, 0x3b82f6);
+          resolve();
+        }
+      });
+    });
+  }
+
   function animateTrashRun(playerId, startPos, mainRingCount) {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
@@ -5478,6 +5551,9 @@ window.Board3D = (function () {
       spawn2DRain('💰', 24);
       spawn2DCenterEmblem('🏯', label || '✨ 聚富第大爆發！');
       playBeam(fromTile, 0xffd700);
+    } else if (fxType === 'company') {
+      spawn2DCenterEmblem('🏢', label || '強制加班！進公司休息 1 回合！', 'linear-gradient(135deg,#2563eb,#1e3a8a)');
+      shakeCamera(0.45, 0.25);
     } else if (fxType === 'jail') {
       spawn2DFlash('rgba(231,76,60,0.6)');
       spawn2DCenterEmblem('🚨', label || '強制加班！送進小黑屋！', 'linear-gradient(135deg,#ff5e5e,#c0392b)');
@@ -6409,7 +6485,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
-    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
+    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };

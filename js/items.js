@@ -18,10 +18,25 @@ window.ITEM_ENGINE = (function () {
       Board3D.showBanner(`💩 【臭烘烘的翔】無法使用也無法丟棄！還需行走 ${p.poopStepsLeft || 0} 格才會自動消失！`);
       return;
     }
+    if (it.id === 'blank_check' || it.id === 'black_card') {
+      SFX.click();
+      Board3D.showBanner(`🔴 【${it.name}】為被動神話卡：踩到對手地產需付過路費時會自動彈出詢問使用，無需手動發動！`);
+      return;
+    }
 
+    let hasConsumedThisItem = false;
     const consume = (targetPlayer = null) => {
-      p.items.splice(slotIdx, 1);
+      if (hasConsumedThisItem) return;
+      hasConsumedThisItem = true;
+      // 🔒 v12.2.1 精準比對道具 ID 再移除，杜絕雙重扣除或誤刪隔壁道具！
+      if (p.items[slotIdx] === itemId) {
+        p.items.splice(slotIdx, 1);
+      } else {
+        const realIdx = p.items.indexOf(itemId);
+        if (realIdx !== -1) p.items.splice(realIdx, 1);
+      }
       p.stats.itemsUsed++;
+      p._activeItemUsedCount = (p._activeItemUsedCount || 0) + 1;
       const targetTxt = targetPlayer ? `（目標：${targetPlayer.name}）` : '';
       pushBroadcast(
         '🎒',
@@ -51,7 +66,7 @@ window.ITEM_ENGINE = (function () {
           text: '⚡ 確認使用',
           cls: 'btn-gold',
           onClick: () => {
-            if (it.id === 'glasses') { consume(); p.halfRentTurns = 2; if (markFreshBuff) markFreshBuff(p, 'halfRentTurns'); Board3D.showBanner('👓 過路費對半砍 2 回合！'); renderHUD(); }
+            if (it.id === 'glasses') { consume(); p.halfRentTurns = 3; if (markFreshBuff) markFreshBuff(p, 'halfRentTurns'); Board3D.showBanner('👓 過路費對半砍 3 回合！'); renderHUD(); }
             else if (it.id === 'fingers') { consume(); p.middleFingerShield = true; Board3D.showBanner('🖕 兩根中指護盾啟動！'); renderHUD(); }
             else if (it.id === 'chali_shield') { consume(); p.chaliShieldTurns = 2; if (markFreshBuff) markFreshBuff(p, 'chaliShieldTurns'); pushBroadcast('🛡️', `${p.name} 啟動【茶哩王盾牌】！`, '2 回合免過路費＋免道具攻擊！', 'gain'); renderHUD(); }
             else if (it.id === 'hotpot') { consume(); p.doubleDiceNext = true; Board3D.showBanner('🍲 臭臭鍋發威！本回合雙倍衝刺！'); renderHUD(); }
@@ -81,7 +96,7 @@ window.ITEM_ENGINE = (function () {
                     Board3D.setRoadblock(tid, true);
                     addLog(`🚧 ${p.name} 在 #${tid} ${state.tiles[tid].name} 擺下了 3D 三角錐路障！`);
                   } else {
-                    state.landmines[tid] = true;
+                    state.landmines[tid] = { ownerId: p.id };
                     Board3D.setLandmine(tid, true);
                     addLog(`💣 ${p.name} 在 #${tid} ${state.tiles[tid].name} 埋下了 3D 實體地雷！`);
                   }
@@ -187,8 +202,17 @@ window.ITEM_ENGINE = (function () {
               if (pickOtherPlayer) pickOtherPlayer(p, '👊 傳說【喆威鐵拳】：指定 1 位對手重擊', runFistOn);
               else runFistOn(pickRandomOtherPlayer(p));
             }
-            else {
-              // 其餘攻擊型道具維持隨機挑選目標，避免惡意針對！
+            else if (it.id === 'time_hourglass') {
+              if (!p.turnSnapshot) {
+                SFX.alert();
+                Board3D.showBanner('⏳ 本回合尚無可讀檔的上回合快照！');
+                return;
+              }
+              consume();
+              if (restoreTurnSnapshot) restoreTurnSnapshot(p, '主動發動逆轉時光沙漏');
+            }
+            else if (it.id === 'iphone6' || it.id === 'haircut' || it.id === 'exam' || it.id === 'bread' || it.id === 'curry_bat') {
+              // 僅限純隨機攻擊型道具挑選隨機對手！
               const t = pickRandomOtherPlayer(p);
               if (!t) { Board3D.showBanner('場上沒有其他存活目標！'); return; }
               consume(t);
@@ -254,7 +278,9 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('🏏', `咖哩大棒隨機揮中 ${t.name}！`, `一棒打飛 ${dirSign > 0 ? '前進' : '倒退'} 5 格並限單骰！`, 'event');
                   addLog(`🏏 ${p.name} 用【咖哩大棒】隨機把 ${t.name} 打飛 5 格並限單骰！`);
                 }
-              } else if (it.id === 'remote_dice') {
+              }
+              renderHUD();
+            } else if (it.id === 'remote_dice') {
                 if (p.isAI) {
                   consume();
                   doRollDice(Math.floor(Math.random() * 6) + 1);
@@ -394,6 +420,12 @@ window.ITEM_ENGINE = (function () {
                 const [tid, bs] = oppProps[0];
                 const owner = state.players[bs.owner];
                 consume(owner);
+                if (owner && (owner.chaliShieldTurns > 0 || owner.trashShieldTurns > 0)) {
+                  pushBroadcast('🛡️', `${owner.name} 的護盾擋下了強制封店貼條！`, '', 'gain');
+                  addLog(`🛡️ ${owner.name} 的護盾擋下了 ${p.name} 的強制封店貼條！`);
+                  renderHUD(); syncCloud();
+                  return;
+                }
                 bs.sealedTurns = Math.max(bs.sealedTurns || 0, 3);
                 if (owner && !owner.bankrupt) {
                   owner.cash -= 600;
@@ -413,11 +445,10 @@ window.ITEM_ENGINE = (function () {
                     if (!tObj || tObj.type !== 'prop') return false;
                     const lv = bs.level || 0;
                     if (lv >= 3) return false;
-                    if (lv === 2 && isGroupMonopoly && !isGroupMonopoly(p.id, tObj.group)) return false;
                     return true;
                   })
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
-                if (myUp.length === 0) { Board3D.showBanner('你目前沒有符合升級條件的地產（升 Lv.3 需先集齊同色街區）！'); return; }
+                if (myUp.length === 0) { Board3D.showBanner('你目前沒有可免費升級的未滿級主圈地產！'); return; }
                 const [tidStr, bs] = myUp[0];
                 const tid = parseInt(tidStr, 10);
                 consume();
@@ -439,6 +470,12 @@ window.ITEM_ENGINE = (function () {
                 if (p.cash < cost) { Board3D.showBanner(`翊幣不足！徵收【${tile.name}】需要 ${fmt(cost)}！`); return; }
                 const oldOwner = state.players[bs.owner];
                 consume(oldOwner);
+                if (oldOwner && (oldOwner.chaliShieldTurns > 0 || oldOwner.trashShieldTurns > 0)) {
+                  pushBroadcast('🛡️', `${oldOwner.name} 的護盾擋下了強制徵收令！`, '', 'gain');
+                  addLog(`🛡️ ${oldOwner.name} 的護盾擋下了 ${p.name} 的強制徵收令！`);
+                  renderHUD(); syncCloud();
+                  return;
+                }
                 p.cash -= cost;
                 if (oldOwner) oldOwner.cash += cost;
                 bs.owner = p.id;
@@ -451,14 +488,29 @@ window.ITEM_ENGINE = (function () {
                 pushBroadcast('📜', `${p.name} 發動【強制徵收令】！`, `以 ${fmt(cost)} 強行收購 ${oldOwner ? oldOwner.name : '對手'} 的【${tile.name}】！`, 'event', -cost);
                 addLog(`📜 ${p.name} 以 ${fmt(cost)} 強制徵收了 ${tile.name}！`);
               } else if (it.id === 'banana_peel') {
-                consume();
-                if (!state.droppedBananas) state.droppedBananas = {};
-                state.droppedBananas[p.pos] = true;
-                Board3D.setBananaPeel(p.pos, true);
-                SFX.click();
-                const tName = state.tiles[p.pos] ? state.tiles[p.pos].name : `#${p.pos}`;
-                pushBroadcast('🍌', `${p.name} 偷偷丟下【滑溜香蕉皮】！`, `已在【${tName}】設下 3D 香蕉皮陷阱，下個路過者將滑倒衝刺！`, 'event');
-                addLog(`🍌 ${p.name} 在 ${tName} 放下了滑溜香蕉皮！`);
+                const mainN = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'bank' && t.realm !== 'arena').length || (state.opts.boardSize || 32);
+                const dir = state.worldline === 'reverse' ? -1 : 1;
+                const validIds = [];
+                for (let s = 1; s <= 8; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
+                openTilePicker({
+                  title: '🍌 點擊棋盤發光格擺放滑溜香蕉皮',
+                  subtitle: '可直接點擊前方 1–8 格發光地塊，或點「展開清單」選擇',
+                  validTileIds: validIds,
+                  colorHex: 0xfacc15,
+                  btnCls: 'btn-gold',
+                  renderLabel: (tid, idx) => `+${idx + 1}格 (#${tid} ${state.tiles[tid].name})`,
+                  onPick: (tid) => {
+                    consume();
+                    if (!state.droppedBananas) state.droppedBananas = {};
+                    state.droppedBananas[tid] = { ownerId: p.id };
+                    Board3D.setBananaPeel(tid, true);
+                    SFX.click();
+                    const tName = state.tiles[tid] ? state.tiles[tid].name : `#${tid}`;
+                    pushBroadcast('🍌', `${p.name} 偷偷丟下【滑溜香蕉皮】！`, `已在【${tName}】設下 3D 香蕉皮陷阱，下個路過對手將滑倒衝刺！`, 'event');
+                    addLog(`🍌 ${p.name} 在 ${tName} 放下了滑溜香蕉皮！`);
+                    syncCloud();
+                  }
+                });
               } else if (it.id === 'water_meter') {
                 const rankedOthers = state.players
                   .filter(o => o.id !== p.id && !o.bankrupt)
@@ -652,7 +704,6 @@ window.ITEM_ENGINE = (function () {
                 return;
               }
               renderHUD();
-            }
           }
         },
         { text: '取消', cls: 'btn-outline' }

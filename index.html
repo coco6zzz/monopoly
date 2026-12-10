@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.svg" />
   <title>社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版</title>
-  <link rel="stylesheet" href="css/style.css?v=v12.2.0" />
+  <link rel="stylesheet" href="css/style.css?v=v12.5.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="window.__threeCdn1Err=true;"></script>
   <script>
     if (!window.THREE) {
@@ -51,7 +51,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v12.2.0</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v12.5.0</span></div>
           <h1 class="lobby-title">社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -144,7 +144,7 @@
         <div id="lobby-player-list" class="player-setup-list"></div>
       </div>
 
-      <!-- 🎯 v12.2.0 智慧局數建議 ＆ 一鍵模式預設（降低新手門檻，大廳第一屏更清爽！） -->
+      <!-- 🎯 v12.5.0 智慧局數建議 ＆ 一鍵模式預設（降低新手門檻，大廳第一屏更清爽！） -->
       <div class="sub-panel">
         <div id="round-suggest-bar" class="status-pill info" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <span id="round-suggest-text">💡 目前 4 人局：建議設定 <strong>20 回合</strong>（節奏最剛好）</span>
@@ -221,7 +221,7 @@
         <div class="toggles-grid">
           <label class="toggle-chip" style="border-color:#10b981;"><input type="checkbox" id="opt-rookie-mode" /> 🌱 新手精簡模式（關異界/賭場/紀元神）</label>
           <label class="toggle-chip" style="border-color:#f59e0b;"><input type="checkbox" id="opt-auction" checked /> 🔨 8 秒土地拍賣（放棄買地時競標）</label>
-          <label class="toggle-chip" style="border-color:#38bdf8;"><input type="checkbox" id="opt-buyout" /> 🏢 1.5 倍強制收購（破壟斷）</label>
+          <label class="toggle-chip" style="border-color:#38bdf8;"><input type="checkbox" id="opt-buyout" /> 🏢 1.5 倍強制收購（搶核心地）</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-independent-view" checked /> 👁️ 獨立視角</label>
           <label class="toggle-chip"><input type="checkbox" id="opt-worldline" /> 🌀 每 3 回合世界線突變</label>
           <label class="toggle-chip" style="border-color:#e74c3c;"><input type="checkbox" id="opt-dev-mode" /> 🛠️ 開發者測試模式</label>
@@ -233,10 +233,10 @@
         <button id="btn-start-game" class="btn btn-gold btn-lg full-width">🚀 立即進入 3D 城鎮開局！</button>
       </div>
 
-      <!-- 📖 v12.2.0 主頁完整遊戲規則與系統指南（可展開五大分頁・預設收納不佔第一屏） -->
+      <!-- 📖 v12.5.0 主頁完整遊戲規則與系統指南（可展開五大分頁・預設收納不佔第一屏） -->
       <details id="lobby-rules-section" class="sub-panel rules-guide-panel">
         <summary class="panel-title-row" style="cursor:pointer;list-style:none;user-select:none;">
-          <span>📜 完整遊戲規則與系統指南（點此展開五大系統詳解・v12.2.0）</span>
+          <span>📜 完整遊戲規則與系統指南（點此展開五大系統詳解・v12.5.0）</span>
           <span class="room-hint-badge">▼ 展開規則</span>
         </summary>
         <div style="margin-top:8px;">
@@ -252,7 +252,7 @@
         <div class="rules-pane active" data-rp="core">
           <ul class="rules-list">
             <li><strong>🏆 勝利條件</strong>：支援<strong>回合總資產制（可自訂 5–200 回合，或快速選 15／20／30 回合）</strong>或<strong>經典淘汰制</strong>；總資產＝翊幣＋主圈地產與建築估值＋蛋黃房估值（2,000 翊幣）。倒數最後 3 回合開啟<strong>🔥 終局瘋狂</strong>，全場過路費 ×1.5 倍！</li>
-            <li><strong>💰 動態發薪日與同色壟斷地標</strong>：依地圖規模配薪——32 格經過 <strong>+2,500</strong>（踩點 <strong>+3,800</strong>）、40 格經過 <strong>+3,000</strong>（踩點 <strong>+4,500</strong>）、60 格經過 <strong>+3,800</strong>（踩點 <strong>+5,500 翊幣</strong>）；落後首富逾 40% 額外領 +1,500 翊幣。單塊地產最高升至 <strong>Lv.2</strong>，<strong>集齊同色街區後解鎖 Lv.3 傳奇奇觀（再享同色收租 ×1.5）</strong>，可透過交易談判、8 秒拍賣與強制收購爭奪關鍵地塊！</li>
+            <li><strong>💰 動態發薪日與地標升級</strong>：依地圖規模配薪——32 格經過 <strong>+2,500</strong>（踩點 <strong>+3,800</strong>）、40 格經過 <strong>+3,000</strong>（踩點 <strong>+4,500</strong>）、60 格經過 <strong>+3,800</strong>（踩點 <strong>+5,500 翊幣</strong>）；落後首富逾 40% 額外領 +1,500 翊幣。單塊主圈地產皆可一路升級至 <strong>Lv.3 傳奇奇觀</strong>（不限同色街區，每次踩回限升 1 級），並可透過交易、8 秒拍賣與強制收購爭奪高價地段！</li>
             <li><strong>🏦 銀行抵押與破產自救</strong>：主圈空地（Lv.0）與蛋黃房皆可於「📋 面板 → 🏠 地產」或負債危機時向銀行<strong>抵押換取 50% 翊幣</strong>（贖回需 60%），抵押期間停租／增益暫停；變現後仍為負數則破產出局。</li>
             <li><strong>📈 經濟追趕與公共事件</strong>：
               <br>• <strong>📉 逆風救濟</strong>：第 2 回合起，總資產低於全場平均 65% 自動發放 <strong>900 翊幣–1,500 翊幣</strong>。
@@ -269,12 +269,12 @@
             <li><strong>🌀 動態區域傳送門（每 4 大回合移位）</strong>：開局隨機安全分佈，且<strong>每 4 大回合自動空間移位刷新</strong>，可隨時於<strong>「📋 面板 → 📡 場上」</strong>查看所有傳送門、神明、地上陷阱位置並一鍵定位！</li>
             <li><strong>👑 黃金蛋黃區（10 棟・永久持有＋可抵押＋可破壞）</strong>：踩中主圈 4 處 VIP 閘口付 <strong>2,000 翊幣</strong>（🍀賭神護符 <strong>1,500 翊幣</strong>），由系統隨機抽出 1 棟未持有且未破壞的蛋黃增益房<strong>永久歸屬直到出局</strong>（可抵押 +1,000 翊幣、贖回 1,200 翊幣）。注意：若遭<strong>國王理髮卷、喆威鐵拳、戰神雷公、煉獄復仇火球或神話小男孩</strong>破壞，該蛋黃房於<strong>本局遊戲中永久失效</strong>！</li>
             <li><strong>👼 天使・富豪聖域（落點 100% 必進・5 格各 20%）</strong>：
-              ✨<strong>聖光之翼祭壇</strong>（2回+2步／免陷阱／過路費5折）、🏛️<strong>天界奇蹟神殿</strong>（免費升1級＋3回聖光保護罩免拆免查封）、⚖️<strong>天使聖諭抉擇</strong>（免費領聖光反饋盾 OR 付1,500 翊幣永久直拿隨機蛋黃房）、👑<strong>聖域地主光環</strong>（3回收租+35%＋打工必送道具）、🌈<strong>彩虹任意傳送門</strong>（+1,200 翊幣＋3D棋盤自選主圈任意格降落）。
+              ✨<strong>聖光之翼祭壇</strong>（2回+2步／免陷阱／過路費5折）、🏛️<strong>天界奇蹟神殿</strong>（免費升1級＋3回聖光保護罩免拆免查封）、⚖️<strong>天使聖諭抉擇</strong>（免費領聖光反饋盾 OR 付1,500 翊幣75 折永久直拿隨機蛋黃房）、👑<strong>聖域地主光環</strong>（3回收租+35%＋打工必送道具）、🌈<strong>彩虹任意傳送門</strong>（+1,200 翊幣＋3D棋盤自選主圈任意格降落）。
             </li>
             <li><strong>😈 惡魔・地獄熔岩域（落點 100% 必進・5 格各 20%）</strong>：
               📜<strong>撒旦血之契約</strong>（拿+4,500 翊幣＋2道具但背3回惡魔印記過路費+30%禁打工 OR 付1,000 翊幣脫身）、🔥<strong>業火狂暴光環</strong>（2回路過燒對手800 翊幣、回合末自損-500 翊幣）、⛓️<strong>深淵連坐審判</strong>（與翊幣首富雙雙進小黑屋1回）、🌋<strong>煉獄等價交換</strong>（自拆1級換復仇火球自選炸毀對手主圈房或永久炸毀蛋黃房）、🎲<strong>惡魔混沌輪盤</strong>（魔界狂熱全場×1.5租／惡魔劫富／混亂換位）。
             </li>
-            <li><strong>🏦 西南【皇家中央銀行（6 格）】＆ ⚔️ 東南【羅馬決鬥競技場（6 格）】</strong>：<br>• <strong>🏦 中央銀行</strong>：進場擲單骰（1–6 點）體驗緊急貸款 +3,000（3 回還 3,600）、135% 高利定存、4 回合聖光保險、法拍 7 折撿漏、黃金債券（分潤全場過路費與稅金 10%）與央行升／降息！<br>• <strong>⚔️ 決鬥競技場</strong>：進場擲單骰（1–6 點）發起雙骰對決、極速猜拳掠奪 12%、兵器奪寶戰、地契豪賭、討伐首富賞金賽與全場生存大混戰（60 格六島全開，32/40 格每 4 回輪替開放）！</li>
+            <li><strong>🏦 西南【皇家中央銀行（6 格）】＆ ⚔️ 東南【羅馬決鬥競技場（6 格）】</strong>：<br>• <strong>🏦 中央銀行</strong>：進場擲單骰（1–6 點）體驗緊急貸款 +3,000（3 回還 3,600）、135% 高利定存、4 回合聖光保險、法拍 7 折撿漏、黃金債券（分潤全場過路費與稅金 10%）與央行升／降息！<br>• <strong>⚔️ 決鬥競技場</strong>：進場擲單骰（1–6 點）發起雙骰對決、極速猜拳掠奪 12%、兵器奪寶戰、地契豪賭、討伐首富賞金賽與全場生存大混戰（全地圖六島全開，40/60 格更加碼多組傳送門，完成異界後皆返回原格繼續買地／收租！）！</li>
             <li><strong>🏅 永久領域稱號被動</strong>：進過天堂獲得<strong>👼 聖光眷顧者</strong>（扣稅格永久 8 折）；進過地獄獲得<strong>😈 煉獄不死鳥</strong>（小黑屋交保永久半價 250 翊幣）；兩界皆踏足獲得<strong>⚖️ 神魔雙域行者</strong>（經過發薪日額外 +500 翊幣）。</li>
           </ul>
         </div>
@@ -306,8 +306,8 @@
               <br>• <strong>💜 史詩／💎 稀有／⚪ 普通</strong>：🍀福神（每回送道具）、🎰賭神（直通賭場＋機率加成）、🏗️魯班神（蓋房半價＋買地送 Lv.1）、⚡戰神雷公（過路費減半＋落雷拆房／炸蛋黃房）、🌧️衰神、💀窮神。
             </li>
             <li><strong>🛍️ 道具商店與奇遇補給</strong>：
-              <br>• <strong>高點數／豹子鴻運轉盤</strong>：擲出雙骰 ≥10、三骰 ≥14 或豹子時，在該次移動與落點操作完全結算後自動進入轉盤，最高抱走<strong>雙倍道具禮包（10%）</strong>或<strong>隨機道具（40%）</strong>！
-              <br>• <strong>多元拿道具管道</strong>：停靠主圈<strong>【🛍️ 道具商店】</strong>可從 4 格精選貨架（含 75 折特惠／限量神話）限購 2 件，滿 4 格支援 30% 以舊換新（50% 消費進聚富第）；另可透過主圈升至 <strong>Lv.3 奇觀必送</strong>、主動打工 30% 撿道具、聚富第與鴻運轉盤取得（背包上限 4 格，完整 39 種道具與 44 種事件可點上方「📖 圖鑑」查看）。
+              <br>• <strong>高點數／豹子鴻運轉盤</strong>：擲出雙骰 ≥10、三骰 ≥14 或豹子時，在該次移動與落點操作完全結算後自動進入轉盤，可抽 <strong>隨機道具（20%）</strong>、<strong>+1,200 翊幣大紅包（20%）</strong>或現金分紅！
+              <br>• <strong>多元拿道具管道</strong>：停靠主圈<strong>【🛍️ 道具商店】</strong>可從 4 格精選貨架（含 75 折特惠／限量神話）限購 1 件，滿 4 格支援 30% 以舊換新（50% 消費進聚富第）；另可透過主圈升至 <strong>Lv.3 奇觀必送</strong>、主動打工 15% 撿道具與鴻運轉盤（20%）取得（每回合限主動使用 2 張道具，聚富第新增 3 回合個人冷卻防遙控連刷）（背包上限 4 格，完整 39 種道具與 44 種事件可點上方「📖 圖鑑」查看）。
             </li>
           </ul>
         </div>
@@ -320,8 +320,8 @@
               <br>② <strong>優先觸發零消耗被動免疫／反殺</strong>（修羅神雙數霸體 → 黃金天帝 → 審判冥王 → 財神 → 茶哩盾 → 垃圾桶護體 → 乾爹 → 聖光反饋盾 → 反殺盾 → 兩根中指）。
               <br>③ 確認仍須付費才詢問是否消耗<strong>🔴 神話道具（空白支票／黑卡）</strong> → <strong>🛡️ 主動防禦（免費通行證／免死金牌）</strong> → 求饒盾 3 折 → 扣款。
             </li>
-            <li><strong>👻 破產幽靈復仇模式（v12.2.0 新功能）</strong>：破產出局後不再只能乾等！每隔 <strong>2 大回合</strong>可點擊底部「<strong>👻 幽靈復仇</strong>」對場上任一存活玩家施放 <strong>拖後腿（下次擲骰 -1 步）</strong>、<strong>神助攻（下次擲骰 +1 步）</strong> 或 <strong>吹冷風（吸走 300 翊幣 進聚富第）</strong>，出局照樣能左右戰局！</li>
-            <li><strong>⛓️ 小黑屋與 🏫 教務處</strong>：進小黑屋可繳 <strong>500 翊幣 交保</strong>（地獄稱號半價 250 翊幣）立刻出獄，或擲出豹子越獄；禁閉期間鎖定道具、打工與交易。</li>
+            <li><strong>👻 破產幽靈復仇模式（v12.5.0 新功能）</strong>：破產出局後不再只能乾等！每隔 <strong>2 大回合</strong>可點擊底部「<strong>👻 幽靈復仇</strong>」對場上任一存活玩家施放 <strong>拖後腿（下次擲骰 -1 步）</strong>、<strong>神助攻（下次擲骰 +1 步）</strong> 或 <strong>吹冷風（吸走 300 翊幣 進聚富第）</strong>，出局照樣能左右戰局！</li>
+            <li><strong>⛓️ 小黑屋、🏢 公司強制加班與 🏫 教務處</strong>：踩中<strong>🚨 強制加班</strong>不進小黑屋，改進入<strong>🏢 血汗公司大樓</strong>加班休息 1 回合（下回合跳過行動）；進小黑屋可繳 <strong>500 翊幣 交保</strong>（地獄稱號半價 250 翊幣）立刻出獄，或擲出豹子越獄；禁閉期間鎖定道具、打工與交易。</li>
             <li><strong>✅ 閱讀節奏與 3D 棋盤操作</strong>：
               <br>• <strong>真人回合確認鍵</strong>：回合結算完畢會整理本回合所有事件與收支清單，須由<strong>當下執行玩家親手點擊「✅ 確認」</strong>才換下一位；AI 回合則自動保留 <strong>3 秒</strong>閱讀時間。
               <br>• <strong>3D 互動操作</strong>：單指／滑鼠拖曳旋轉視角、雙指／滾輪縮放；點擊 3D 土地可檢視地契與陷阱；施放路障、地雷、任意門、歐兜賣、時空女神或彩虹傳送時，可直接點擊棋盤發光格施放！
@@ -449,7 +449,7 @@
     </div>
   </div>
 
-  <!-- 🗺️ v12.2.0 可收回 3D 棋盤直接選格浮動條 -->
+  <!-- 🗺️ v12.5.0 可收回 3D 棋盤直接選格浮動條 -->
   <div id="tile-pick-bar" class="tile-pick-bar hidden">
     <div class="tpb-text">
       <strong id="tpb-title">🗺️ 請直接點擊棋盤上發光的目標格</strong>
@@ -491,7 +491,7 @@
     </div>
   </div>
 
-  <!-- ========== 🔍 v12.2.0 獨立玩家狀態詳解彈窗（長按狀態欄開啟，絕不干擾／吃掉進行中的遊戲決策彈窗！） ========== -->
+  <!-- ========== 🔍 v12.5.0 獨立玩家狀態詳解彈窗（長按狀態欄開啟，絕不干擾／吃掉進行中的遊戲決策彈窗！） ========== -->
   <div id="status-inspect-overlay" class="modal-backdrop hidden" style="z-index:1200;">
     <div class="modal-card glass-panel" style="max-width:460px;">
       <div class="modal-header">
@@ -519,14 +519,14 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v12.2.0"></script>
-  <script src="js/data.js?v=v12.2.0"></script>
-  <script src="js/audio.js?v=v12.2.0"></script>
-  <script src="js/board3d.js?v=v12.2.0"></script>
-  <script src="js/network.js?v=v12.2.0"></script>
-  <script src="js/deities.js?v=v12.2.0"></script>
-  <script src="js/items.js?v=v12.2.0"></script>
-  <script src="js/events.js?v=v12.2.0"></script>
-  <script src="js/game.js?v=v12.2.0"></script>
+  <script src="js/config.js?v=v12.5.0"></script>
+  <script src="js/data.js?v=v12.5.0"></script>
+  <script src="js/audio.js?v=v12.5.0"></script>
+  <script src="js/board3d.js?v=v12.5.0"></script>
+  <script src="js/network.js?v=v12.5.0"></script>
+  <script src="js/deities.js?v=v12.5.0"></script>
+  <script src="js/items.js?v=v12.5.0"></script>
+  <script src="js/events.js?v=v12.5.0"></script>
+  <script src="js/game.js?v=v12.5.0"></script>
 </body>
 </html>

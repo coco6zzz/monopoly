@@ -69,8 +69,19 @@ window.EVENT_ENGINE = (function () {
         })), { isSandbox: ctx.isSandbox });
         done(); return;
       }
-      case 4: { // 南工街大團購（逐位扣 500 翊幣＋抽卡者領道具）
-        const boss = state.players.find(x => !x.bankrupt && isGroupMonopoly(x.id, 'nangong'));
+      case 4: { // 南工街大團購（v12.4.0 移除同色全集齊限制：改由持有最多南工街地產者領半數、半數進聚富第，抽卡者領 +800 紅利！）
+        const nangongCounts = {};
+        Object.entries(state.boardState || {}).forEach(([tid, bs]) => {
+          if (bs && bs.owner != null && state.tiles[tid] && state.tiles[tid].group === 'nangong') {
+            nangongCounts[bs.owner] = (nangongCounts[bs.owner] || 0) + 1;
+          }
+        });
+        let topOwnerId = null, topCnt = 0;
+        Object.entries(nangongCounts).forEach(([pid, cnt]) => {
+          const pl = state.players[pid];
+          if (pl && !pl.bankrupt && cnt > topCnt) { topCnt = cnt; topOwnerId = pl.id; }
+        });
+        const boss = topOwnerId != null ? state.players[topOwnerId] : null;
         const targets4 = state.players.filter(o => !o.bankrupt);
         await runSequentialSteps(targets4.map(o => ({
           playerId: o.id,
@@ -79,14 +90,18 @@ window.EVENT_ENGINE = (function () {
           run: () => {
             o.cash -= 500;
             Board3D.spawnFloatingCash(o.id, -500);
-            if (boss) { boss.cash += 500; Board3D.spawnFloatingCash(boss.id, 500); }
-            else { addToVault(500, false); }
-            pushBroadcast('🍢', `南工街團購・${o.name} 付款 500 翊幣`, boss ? `匯入扛壩子 ${boss.name}` : '匯入聚富第', 'event', -500);
+            if (boss) {
+              boss.cash += 250; Board3D.spawnFloatingCash(boss.id, 250);
+              addToVault(250, false);
+            } else {
+              addToVault(500, false);
+            }
+            pushBroadcast('🍢', `南工街團購・${o.name} 付款 500 翊幣`, boss ? `半數分潤南工街大戶 ${boss.name}、半數進聚富第` : '全額匯入聚富第', 'event', -500);
           }
         })), { isSandbox: ctx.isSandbox });
-        if (boss) addLog(`🍢 南工街扛壩子 ${boss.name} 獨吞團購費！`);
-        const it4 = giveRandomItem(p);
-        pushBroadcast('🎁', `${p.name} 團購抽獎獲得道具！`, `獲得【${it4 ? it4.name : '道具'}】！`, 'gain');
+        if (boss) addLog(`🍢 南工街最大地主 ${boss.name}（持有 ${topCnt} 塊）分得團購費半數！`);
+        p.cash += 800; Board3D.spawnFloatingCash(p.id, 800);
+        pushBroadcast('🍢', `${p.name} 領取南工街團購主紅利！`, '獲得 +800 翊幣 團購回扣！', 'gain', 800);
         done(); return;
       }
       case 5: p.cash += 1800; Board3D.spawnFloatingCash(p.id, 1800); p.skipTurns += 1; pushBroadcast('🤖', `${p.name} 被 AI 取代工作！`, '領取資遣費 +1,800 翊幣，下回合暫停行動 1 次！', 'event', 1800); addLog(`🤖 AI 取代工作！${p.name} 領取資遣費 1,800 翊幣，下回合暫停行動 1 次。`); done(); return;
@@ -153,12 +168,14 @@ window.EVENT_ENGINE = (function () {
         done(); return;
       }
       case 8: p.cash += 2500; Board3D.spawnFloatingCash(p.id, 2500); SFX.fanfare(); pushBroadcast('🫓', `${p.name} 老闆大餅兌現！`, '意外爽領年終大獎 +2,500 翊幣！', 'gain', 2500); addLog(`🫓 老闆大餅兌現！${p.name} 爽領獎金 2,500 翊幣！`); done(); return;
-      case 9:
-        askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: '即將損失 <strong>800 翊幣</strong> 進聚富第，是否使用【🛡️ 免死金牌】抵擋？' },
-          (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋購物車清空罰款！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 800 翊幣 購物車清空罰款！`); done(); },
-          () => { p.cash -= 800; addToVault(800, true); Board3D.spawnFloatingCash(p.id, -800); addLog(`🛒 手滑清空購物車！${p.name} 損失 800 翊幣 進聚富第！`); checkBankruptcy(p, done); }
+      case 9: {
+        const fine9 = hasPrimeBuff(p.id, 'tax_free') ? 400 : 800;
+        askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: `即將損失 <strong>${fmt(fine9)}</strong>${fine9 < 800 ? '（🛡️聖光保險庫減半）' : ''} 進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
+          (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋購物車清空罰款！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 ${fmt(fine9)} 購物車清空罰款！`); done(); },
+          () => { p.cash -= fine9; addToVault(fine9, true); Board3D.spawnFloatingCash(p.id, -fine9); pushBroadcast('🛒', `${p.name} 手滑清空購物車！`, `損失 ${fmt(fine9)} 進聚富第`, 'loss', -fine9); addLog(`🛒 手滑清空購物車！${p.name} 損失 ${fmt(fine9)} 進聚富第！`); checkBankruptcy(p, done); }
         );
         return;
+      }
       case 10: // 交換位置
         pickOtherPlayer(p, '🚚 轉生卡車：與誰交換位置？', async (t) => {
           p.cash += 1000; Board3D.spawnFloatingCash(p.id, 1000); SFX.coin();
@@ -291,35 +308,114 @@ window.EVENT_ENGINE = (function () {
           done();
         });
         return;
-      case 21: { // 嚕一發？（支援 🎰賭神 +15% ／ 🌧️衰神 -10% 機率連動！）
+      case 21: { // 🎰 v12.2.1 嚕一發？（3 轉輪霓虹拉霸機動畫＋支援 🎰賭神 +15% ／ 🌧️衰神 -10% 機率連動！）
         const isGam21 = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
         const pBig = isGam21 ? 0.50 : (isUnluckyEv ? 0.30 : 0.40);
         const pMid = isGam21 ? 0.90 : (isUnluckyEv ? 0.65 : 0.75);
         const r = Math.random();
-        if (r < pBig) {
-          const bonus21 = (isGam21 ? 1000 : 0) + (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0);
-          const amt = 2800 + bonus21;
-          p.cash += amt; Board3D.spawnFloatingCash(p.id, amt); SFX.fanfare();
-          Board3D.showBanner(`🎰 大吉！爽領 ${fmt(amt)}！`);
-        } else if (r < pMid) {
-          giveRandomItem(p); giveRandomItem(p); p.cash += 600; Board3D.spawnFloatingCash(p.id, 600); SFX.coin();
-          Board3D.showBanner('🎰 中吉！獲得 2 個道具＋600 翊幣！');
-        } else {
-          p.cash -= 500; addToVault(500, true); Board3D.spawnFloatingCash(p.id, -500);
-          Board3D.showBanner('🎰 小凶！罰款 500 翊幣 進聚富第！');
+        const outcome = r < pBig ? 'big' : (r < pMid ? 'mid' : 'bad');
+        const finalSyms = outcome === 'big' ? ['7️⃣', '7️⃣', '7️⃣'] : (outcome === 'mid' ? ['🎁', '🎁', '🎁'] : ['💣', '💨', '💣']);
+
+        const settleLu = () => {
+          if (outcome === 'big') {
+            const bonus21 = (isGam21 ? 1000 : 0) + (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0);
+            const amt = 2800 + bonus21;
+            p.cash += amt; Board3D.spawnFloatingCash(p.id, amt); SFX.fanfare();
+            Board3D.showBanner(`🎰 大吉！爽領 ${fmt(amt)}！`);
+            pushBroadcast('🎰', `${p.name} 嚕一發拉出【777 大吉】！`, `爽領 +${fmt(amt)}${bonus21 ? '（含賭博加成 +' + fmt(bonus21) + '）' : ''}！`, 'gain', amt);
+            addLog(`🎰 ${p.name} 嚕一發轉出大吉，爽領 ${fmt(amt)}！`);
+            done();
+          } else if (outcome === 'mid') {
+            const i1 = giveRandomItem(p);
+            const i2 = giveRandomItem(p);
+            p.cash += 600; Board3D.spawnFloatingCash(p.id, 600); SFX.coin();
+            Board3D.showBanner('🎰 中吉！獲得 2 個道具＋600 翊幣！');
+            pushBroadcast('🎰', `${p.name} 嚕一發拉出【中吉禮包】！`, `獲得【${i1 ? i1.name : '道具'}】＋【${i2 ? i2.name : '道具'}】與 +600 翊幣！`, 'gain', 600);
+            addLog(`🎰 ${p.name} 嚕一發轉出中吉，獲得 2 個道具＋600 翊幣！`);
+            done();
+          } else {
+            p.cash -= 500; addToVault(500, true); Board3D.spawnFloatingCash(p.id, -500); SFX.pay();
+            Board3D.showBanner('🎰 小凶！罰款 500 翊幣 進聚富第！');
+            pushBroadcast('🎰', `${p.name} 嚕一發拉出【小凶槓龜】！`, '繳交 500 翊幣 進聚富第！', 'loss', -500);
+            addLog(`🎰 ${p.name} 嚕一發轉出小凶，罰款 500 翊幣 進聚富第！`);
+            checkBankruptcy(p, done);
+          }
+        };
+
+        if (ctx.isSandbox || p.isAI || devBotEnabled) {
+          settleLu();
+          return;
         }
-        done(); return;
+
+        const syms21 = ['7️⃣', '🎁', '💎', '🍒', '💣', '🔔'];
+        const luckPill = isGam21
+          ? '<div class="casino-gambler-pill">🎰 賭神加持：大吉 50%・中吉 40%・小凶僅 10%！</div>'
+          : (isUnluckyEv ? '<div class="casino-gambler-pill" style="background:rgba(108,92,231,0.32);border-color:#a78bfa;color:#e9d5ff;">🌧️ 衰神影響：大吉／中吉機率 -10%！</div>' : '');
+        const slotHtml = `<div class="casino-stage">${luckPill}
+          <div class="slot-machine-row">
+            <div id="ev21-r0" class="slot-reel">7️⃣</div>
+            <div id="ev21-r1" class="slot-reel">🎁</div>
+            <div id="ev21-r2" class="slot-reel">💎</div>
+          </div>
+          <div id="ev21-st" class="casino-status-msg">免費命運拉霸！7️⃣7️⃣7️⃣ 大吉 +2,800｜🎁🎁🎁 中吉 2 道具+600｜💣 小凶 -500</div>
+        </div>`;
+
+        let spun = false;
+        const startSpin21 = () => {
+          if (spun) return;
+          spun = true;
+          document.querySelectorAll('#modal-footer button').forEach(b => { b.disabled = true; });
+          SFX.dice();
+          const rEls = [document.getElementById('ev21-r0'), document.getElementById('ev21-r1'), document.getElementById('ev21-r2')];
+          const stEl = document.getElementById('ev21-st');
+          if (stEl) stEl.textContent = '🎰 命運拉霸轉輪高速旋轉中...';
+          rEls.forEach(el => { if (el) el.classList.add('spinning'); });
+          const ivs = rEls.map(el => setInterval(() => {
+            if (el) el.textContent = syms21[Math.floor(Math.random() * syms21.length)];
+          }, 70));
+          [600, 1050, 1500].forEach((ms, i) => {
+            setTimeout(() => {
+              clearInterval(ivs[i]);
+              if (rEls[i]) {
+                rEls[i].classList.remove('spinning');
+                rEls[i].classList.add('stopped');
+                rEls[i].textContent = finalSyms[i];
+                SFX.click();
+              }
+            }, ms);
+          });
+          setTimeout(() => {
+            if (stEl) {
+              stEl.textContent = outcome === 'big' ? '🔥 7️⃣7️⃣7️⃣ 大吉降臨！' : (outcome === 'mid' ? '🎁 🎁🎁🎁 中吉雙道具禮包！' : '💨 💣💨💣 小凶槓龜 -500 翊幣！');
+            }
+            setTimeout(() => {
+              if (closeModal) closeModal();
+              settleLu();
+            }, 820);
+          }, 1700);
+        };
+
+        openTimedModal(
+          '🎰 命運事件：嚕一發？（免費拉霸機）',
+          slotHtml,
+          [{ text: '🎰 免費拉下拉霸！', cls: 'btn-gold', close: false, onClick: startSpin21 }],
+          20,
+          startSpin21
+        );
+        return;
       }
       case 22: // 宗聖回手掏
         if (p.lastPaid > 0) { const bk = p.lastPaid; p.cash += bk; Board3D.spawnFloatingCash(p.id, bk); pushBroadcast('🥊', `${p.name} 發動【宗聖回手掏】！`, `直接討回上次付出的 ${fmt(bk)}！`, 'gain', bk); addLog(`🥊 ${p.name} 討回上次付出的 ${fmt(bk)}！`); p.lastPaid = 0; }
-        else { p.counterShield = true; pushBroadcast('🥊', `${p.name} 獲得【宗聖反殺護盾】！`, '下次踩到對手地產免單並讓地主倒賠全額！', 'gain'); addLog(`🥊 ${p.name} 獲得反殺地主護盾！`); }
+        else { p.counterShield = true; p.cash += 500; Board3D.spawnFloatingCash(p.id, 500); pushBroadcast('🥊', `${p.name} 獲得【宗聖反殺護盾】＋500 翊幣！`, '領取 +500 翊幣氣勢紅包，且下次踩敵地免單並令地主倒賠全額！', 'gain', 500); addLog(`🥊 ${p.name} 獲得反殺地主護盾與 +500 翊幣！`); }
         done(); return;
-      case 23: // 你手放在下面幹什麼
-        askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: '即將繳交 <strong>600 翊幣</strong> 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？' },
-          (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋 600 翊幣 封口費！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 600 翊幣 封口費！`); done(); },
-          () => { p.exposedTurns = 2; if (markFreshBuff) markFreshBuff(p, 'exposedTurns'); p.cash -= 600; addToVault(600, true); Board3D.spawnFloatingCash(p.id, -600); addLog(`👀 當場社死！${p.name} 繳交 600 翊幣 封口費進聚富第！`); checkBankruptcy(p, done); }
+      case 23: { // 你手放在下面幹什麼
+        const fine23 = hasPrimeBuff(p.id, 'tax_free') ? 300 : 600;
+        askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: `即將繳交 <strong>${fmt(fine23)}</strong>${fine23 < 600 ? '（🛡️聖光保險庫減半）' : ''} 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
+          (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋封口費！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 ${fmt(fine23)} 封口費！`); done(); },
+          () => { p.exposedTurns = 2; if (markFreshBuff) markFreshBuff(p, 'exposedTurns'); p.cash -= fine23; addToVault(fine23, true); Board3D.spawnFloatingCash(p.id, -fine23); pushBroadcast('👀', `${p.name} 當場社死！`, `繳交 ${fmt(fine23)} 封口費進聚富第`, 'loss', -fine23); addLog(`👀 當場社死！${p.name} 繳交 ${fmt(fine23)} 封口費進聚富第！`); checkBankruptcy(p, done); }
         );
         return;
+      }
       case 24: { // 捶爆你的麵包
         state.droppedBreads[p.pos] = true;
         Board3D.setDroppedBread(p.pos, true);
@@ -331,13 +427,13 @@ window.EVENT_ENGINE = (function () {
       }
       case 25: // 你不該有褲子
         if (p.isAI) {
-          if (p.cash >= 2200) { p.cash -= 700; addToVault(700, true); } else { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); }
+          if (p.cash >= 2200) { p.cash -= 700; addToVault(700, true); } else { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; }
           done(); return;
         }
-        openTimedModal('👖 你不該有褲子', '<p>你要急花 700 翊幣 買新褲，還是光腿省錢（2 回合無法收租）？</p>', [
+        openTimedModal('👖 你不該有褲子', '<p>你要急花 700 翊幣 買新褲，還是光腿省錢領 <strong>+300 翊幣</strong> 通風補貼（2 回合無法收租）？</p>', [
           { text: '👖 花 700 翊幣 買新褲', cls: 'btn-gold', onClick: () => { p.cash -= 700; addToVault(700, true); checkBankruptcy(p, done); } },
-          { text: '🩲 我不在乎（光腿省錢）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); Board3D.syncPlayers(state.players); done(); } }
-        ], 25, () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); Board3D.syncPlayers(state.players); done(); });
+          { text: '🩲 光腿省錢（領 +300 翊幣補貼）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; Board3D.spawnFloatingCash(p.id, 300); Board3D.syncPlayers(state.players); done(); } }
+        ], 25, () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; Board3D.syncPlayers(state.players); done(); });
         return;
       case 26: // 去操場舉柑橘
         pickOtherPlayer(p, '🍊 選 1 位玩家陪你去中央舉大柑橘！', (t) => {
@@ -380,7 +476,7 @@ window.EVENT_ENGINE = (function () {
           others.forEach(o => o.cash += each);
           addLog(`🗑️ ${p.name} 狂奔灑出 ${fmt(share)}（每人分得 ${fmt(each)}），獲得 1 回合垃圾桶護體！`);
         }
-        p.trashShieldTurns = 1; if (markFreshBuff) markFreshBuff(p, 'trashShieldTurns');
+        p.trashShieldTurns = 2; if (markFreshBuff) markFreshBuff(p, 'trashShieldTurns');
         Board3D.syncPlayers(state.players);
         done(); return;
       }
@@ -875,66 +971,70 @@ window.EVENT_ENGINE = (function () {
         openTimedModal('🎡 皇家幸運輪盤', '<p style="font-size:14px;">門票 <strong>2,000 翊幣</strong>：<strong>40%</strong> 抱走 5,000 翊幣、<strong>30%</strong> 保底領 2,500 翊幣、<strong>30%</strong> 槓龜！</p>', btns, 25, () => runRoulette(false));
         return;
       }
-      case 38: { // ☢️ 【🔴神話】小男孩：指定一條有建築的同色街道（最多 3 塊最高等級主圈地產），建築全數夷為 Lv.0！
-        const groupMap = {};
-        Object.entries(state.boardState).forEach(([tidStr, bs]) => {
-          const tid = parseInt(tidStr, 10);
-          const tObj = state.tiles[tid];
-          if (bs && bs.owner != null && !bs.destroyed && tObj) {
-            if (tObj.type === 'prime_buff') {
-              if (!groupMap['prime']) groupMap['prime'] = [];
-              groupMap['prime'].push({ tid, bs, tObj });
-            } else if ((bs.level || 0) > 0 && tObj.type === 'prop') {
-              const gKey = tObj.group || 'other';
-              if (!groupMap[gKey]) groupMap[gKey] = [];
-              groupMap[gKey].push({ tid, bs, tObj });
-            }
-          }
-        });
-        const activeGroups = Object.entries(groupMap);
-        if (activeGroups.length === 0) {
+      case 38: { // ☢️ 【🔴神話】小男孩：指定任 1 位對手，夷平其最多 3 塊最高等級主圈地產（或永久炸毀 2 棟蛋黃房）！
+        const targetOpps = state.players.filter(o => o.id !== p.id && !o.bankrupt).map(o => {
+          const houses = Object.entries(state.boardState)
+            .filter(([tid, bs]) => bs && bs.owner === o.id && (bs.level || 0) > 0 && state.tiles[tid] && state.tiles[tid].type === 'prop')
+            .map(([tid, bs]) => ({ tid: parseInt(tid, 10), bs, tObj: state.tiles[tid] }))
+            .sort((a, b) => (b.bs.level || 0) - (a.bs.level || 0));
+          const primes = Object.entries(state.boardState)
+            .filter(([tid, bs]) => bs && bs.owner === o.id && !bs.destroyed && state.tiles[tid] && state.tiles[tid].type === 'prime_buff')
+            .map(([tid, bs]) => ({ tid: parseInt(tid, 10), bs, tObj: state.tiles[tid] }));
+          return { opp: o, houses, primes };
+        }).filter(x => x.houses.length > 0 || x.primes.length > 0);
+
+        if (targetOpps.length === 0) {
           p.cash += 3000;
           Board3D.spawnFloatingCash(p.id, 3000);
           SFX.fanfare();
-          pushBroadcast('☢️', '神話【小男孩】無建築可炸！', `${p.name} 改領 3,000 翊幣 軍備補償金！`, 'gain', 3000);
+          pushBroadcast('☢️', '神話【小男孩】場上無建築可炸！', `${p.name} 改領 3,000 翊幣 軍備補償金！`, 'gain', 3000);
           done(); return;
         }
-        const nukeGroup = (gKey) => {
-          const targets = (groupMap[gKey] || []).sort((a, b) => (b.bs.level || 0) - (a.bs.level || 0)).slice(0, 3);
+
+        const nukeRival = (entry) => {
+          const { opp, houses, primes } = entry;
           const names = [];
-          const maxHits = gKey === 'prime' ? 2 : 3;
-          targets.slice(0, maxHits).forEach(({ tid, bs, tObj }) => {
-            if ((bs.holyShieldTurns || 0) > 0) {
-              addLog(`🌟 【${tObj.name}】受聖光保護罩庇護，免疫了小男孩核爆！`);
-              return;
-            }
-            if (tObj.type === 'prime_buff') {
+          if (houses.length > 0) {
+            houses.slice(0, 3).forEach(({ tid, bs, tObj }) => {
+              if ((bs.holyShieldTurns || 0) > 0) {
+                addLog(`🌟 【${tObj.name}】受聖光保護罩庇護，免疫了小男孩核爆！`);
+                return;
+              }
+              bs.level = 0;
+              Board3D.updateHouse(tid, 0, opp.color, true);
+              Board3D.refreshTile(tid, opp.color, customTileImages[tid] || null, opp.name, 0);
+              names.push(tObj.name);
+            });
+          } else {
+            primes.slice(0, 2).forEach(({ tid, bs, tObj }) => {
+              if ((bs.holyShieldTurns || 0) > 0) {
+                addLog(`🌟 【${tObj.name}】受聖光保護罩庇護，免疫了小男孩核爆！`);
+                return;
+              }
               if (destroyPrimeTile) destroyPrimeTile(tid, p.name, '☢️', '神話【小男孩】核爆');
               names.push(`${tObj.name}(永久破壞)`);
-              return;
-            }
-            const o = state.players[bs.owner];
-            bs.level = 0;
-            Board3D.updateHouse(tid, 0, o ? o.color : null, true);
-            Board3D.refreshTile(tid, o ? o.color : null, customTileImages[tid] || null, o ? o.name : '', 0);
-            names.push(tObj.name);
-          });
+            });
+          }
           SFX.alert();
           Board3D.shakeCamera(0.95, 0.5);
-          pushBroadcast('☢️', `${p.name} 投下神話【小男孩】！`, `【${names.join('、')}】建築全數夷為平地！`, 'loss');
-          addLog(`☢️ ${p.name} 引爆小男孩，將 ${names.join('、')} 全部夷為 Lv.0 空地！`);
+          pushBroadcast('☢️', `${p.name} 對 ${opp.name} 投下神話【小男孩】！`, names.length > 0 ? `【${names.join('、')}】建築全數夷為平地！` : '目標建築受聖光罩保護倖免！', 'loss');
+          addLog(`☢️ ${p.name} 引爆小男孩轟炸 ${opp.name}：${names.join('、') || '全數受聖光罩保護'}！`);
           syncCloud();
           done();
         };
-        if (p.isAI || devBotEnabled) { nukeGroup(activeGroups[0][0]); return; }
-        const btns = activeGroups.map(([gKey, arr]) => ({
-          text: `☢️ 夷平【${gKey}】街道（${arr.slice(0, 3).map(x => x.tObj.name).join('、')}）`,
+
+        if (p.isAI || devBotEnabled) { nukeRival(targetOpps[0]); return; }
+        const btns = targetOpps.map(entry => ({
+          text: entry.houses.length > 0
+            ? `☢️ 轟炸 ${entry.opp.name}（${entry.houses.slice(0, 3).map(x => `${x.tObj.name}Lv.${x.bs.level}`).join('、')}）`
+            : `☢️ 炸毀 ${entry.opp.name} 的蛋黃房（${entry.primes.slice(0, 2).map(x => x.tObj.name).join('、')}）`,
           cls: 'btn-danger',
-          onClick: () => nukeGroup(gKey)
+          onClick: () => nukeRival(entry)
         }));
-        openTimedModal('☢️ 【🔴神話】小男孩：選擇轟炸街道', '<p style="font-size:13.5px;">指定任一條已有建築的同色系街道（最多鎖定等級最高的 3 塊），建築瞬間全數夷為 Lv.0！</p>', btns, 25, () => nukeGroup(activeGroups[0][0]));
+        openTimedModal('☢️ 【🔴神話】小男孩：選擇戰術核爆目標', '<p style="font-size:13.5px;">指定任 1 位對手，將其名下最高等級的最多 3 塊主圈地產建築全數夷為 Lv.0（若無主圈房則永久摧毀最多 2 棟蛋黃房）：</p>', btns, 25, () => nukeRival(targetOpps[0]));
         return;
       }
+
       case 39: { // ⏱️ 【🔴神話】時間暫停懷錶：立刻獲得 1 個完整的額外回合！
         p.extraFullTurn = true;
         SFX.fanfare();
