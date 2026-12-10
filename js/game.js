@@ -913,18 +913,12 @@ window.Game = (function () {
         runSequentialSteps: async (steps) => { for (const s of (steps || [])) { if (s && typeof s.run === 'function') await s.run(); } },
         markFreshBuff: noop,
         getBaseStartSalary: (isEx) => isEx ? 4500 : 3000,
-        emitFx: noop,
-        calcRent: () => 500,
-        restoreTurnSnapshot: () => true,
-        openTilePicker: (opts) => { if (opts && Array.isArray(opts.validTileIds) && opts.validTileIds.length > 0 && opts.onPick) opts.onPick(opts.validTileIds[0]); },
-        endTurn: noop,
-        doRollDice: noop,
         calcRent: () => 500,
         doRollDice: noop,
         emitFx: async () => {},
         endTurn: noop,
-        restoreTurnSnapshot: noop,
-        openTilePicker: sbTilePicker
+        restoreTurnSnapshot: () => true,
+        openTilePicker: (opts) => { if (opts && Array.isArray(opts.validTileIds) && opts.validTileIds.length > 0 && opts.onPick) opts.onPick(opts.validTileIds[0]); }
       };
     };
 
@@ -4324,13 +4318,15 @@ window.Game = (function () {
     if (p.hotpotExplode) {
       p.hotpotExplode = false;
       state.players.forEach(o => {
-        if (o.id !== p.id && !o.bankrupt && o.trashShieldTurns <= 0) {
-          const dist = Math.min((o.pos - p.pos + N) % N, (p.pos - o.pos + N) % N);
+        if (o.id !== p.id && !o.bankrupt && o.trashShieldTurns <= 0 && o.pos < mainN && p.pos < mainN) {
+          const dist = Math.min((o.pos - p.pos + mainN) % mainN, (p.pos - o.pos + mainN) % mainN);
           if (dist <= 2) {
-            o.pos = (o.pos - 3 + N) % N;
+            if (o.pos < 3) o.reverseStartDebt = (o.reverseStartDebt || 0) + 1;
+            o.pos = (o.pos - 3 + mainN) % mainN;
             o.cash -= 800;
-            addToVault(800);
+            addToVault(800, true);
             Board3D.spawnFloatingCash(o.id, -800);
+            Board3D.syncPlayers(state.players);
             addLog(`🍲 ${o.name} 被三媽臭臭鍋辣到退後 3 格並付 800 翊幣 解辣！`);
           }
         }

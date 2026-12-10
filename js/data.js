@@ -490,7 +490,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v11.9.0';
+  const APP_VERSION = 'v11.9.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -507,6 +507,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v11.9.1',
+      date: '2026-12-10',
+      title: 'v11.9.1 緊急修復「走完第 1 步卡死不動」＋ 3D 物理骰子被清場消失 ＋ 臭臭鍋衝擊波變數錯誤！',
+      items: [
+        '🚨 緊急修復「走完第 1 步就卡死不動」：補齊 js/board3d.js 遺漏宣告的 fxGroup 獨立特效圖層（先前走完第 1 步呼叫 spawnLandingDust() 拋出 ReferenceError: fxGroup is not defined 導致後續步數中斷），並於主渲染佇列補上錯誤保護！',
+        '🎲 修復 3D 物理彈跳骰子在開局 buildBoard() 時被 clearBoardGroupSafely() 一併清掉的問題：將 3D 象牙金骰與遠古神廟霓虹藍神骰移至獨立 diceGroup 圖層，開局與重開局皆穩定現身彈跳！',
+        '🍲 修復三媽臭臭鍋停下衝擊波誤用未定義變數 N（改為 mainN）與沙盒設定重複鍵值問題！'
+      ]
+    },
     {
       version: 'v11.9.0',
       date: '2026-12-10',

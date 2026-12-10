@@ -7,7 +7,7 @@
  */
 window.Board3D = (function () {
   let scene, camera, renderer, raycaster;
-  let boardGroup, tileMeshes = [], houseMeshes = {}, landmarkMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, poopMeshes = {}, bananaMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
+  let boardGroup, fxGroup = null, diceGroup = null, tileMeshes = [], houseMeshes = {}, landmarkMeshes = {}, ownerFlagMeshes = {}, breadMeshes = {}, poopMeshes = {}, bananaMeshes = {}, roadblockMeshes = {}, landmineMeshes = {}, deityMeshes = {};
   let playerMeshes = {};
   let treeGroup, treeCoins = [], mansionGroup, vaultCounterSprite, jailhouseGroup, jailSirenRed, jailSirenBlue, officeGroup;
   let eventDeckGroup = null, itemDeckGroup = null;
@@ -121,6 +121,10 @@ window.Board3D = (function () {
 
     boardGroup = new THREE.Group();
     scene.add(boardGroup);
+    fxGroup = new THREE.Group();
+    scene.add(fxGroup);
+    diceGroup = new THREE.Group();
+    scene.add(diceGroup);
 
     buildDice();
     setupControls(canvasEl);
@@ -267,6 +271,9 @@ window.Board3D = (function () {
       }
     });
     while (boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
+    if (fxGroup) {
+      while (fxGroup.children.length) fxGroup.remove(fxGroup.children[0]);
+    }
   }
 
   // 計算格號的 3D 座標（優先使用非四方格星環岔路地圖的精準 x/z 座標）
@@ -4786,7 +4793,7 @@ window.Board3D = (function () {
     [dice1, dice2, dice3, neonDice].forEach(dm => {
       dm.castShadow = true;
       dm.visible = false;
-      boardGroup.add(dm);
+      (diceGroup || scene).add(dm);
     });
   }
 
@@ -5933,15 +5940,23 @@ window.Board3D = (function () {
     const dt = Math.min(0.08, (now - lastTime) / 1000);
     lastTime = now;
 
-    // 執行佇列動畫
+    // 執行佇列動畫（含防呆捕獲，確保任何特效例外絕不卡死角色移動！）
     for (let i = runningAnimations.length - 1; i >= 0; i--) {
       const a = runningAnimations[i];
       a.t += dt;
-      const k = Math.min(1, a.t / a.dur);
-      a.update(k);
+      const k = Math.min(1, a.t / Math.max(0.001, a.dur || 0.001));
+      try {
+        if (a.update) a.update(k);
+      } catch (animErr) {
+        console.warn('Board3D animation update error:', animErr);
+      }
       if (k >= 1) {
         runningAnimations.splice(i, 1);
-        if (a.done) a.done();
+        try {
+          if (a.done) a.done();
+        } catch (doneErr) {
+          console.warn('Board3D animation done error:', doneErr);
+        }
       }
     }
 
