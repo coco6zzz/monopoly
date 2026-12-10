@@ -567,7 +567,7 @@ window.Game = (function () {
       <!-- 分頁 2：事件、道具、神明、蛋黃房、回合 -->
       <div class="dev-pane ${activeDevTab === 'world' ? 'active' : ''}" data-dp="world">
         <div class="dev-section">
-          <h4>🎴 事件卡 (41) ／ 🎒 道具 (39)</h4>
+          <h4>🎴 事件卡 (44) ／ 🎒 道具 (39)</h4>
           <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-ev-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${evOpts}</select>
             <button class="btn btn-xs btn-gold" id="dev-run-ev">⚡ 觸發</button>
@@ -623,7 +623,7 @@ window.Game = (function () {
           <h4>🧪 真實邏輯實跑引擎（深拷貝隔離沙盒・真實呼叫與報錯）</h4>
           <div class="dev-desc-note">每項測試皆會在隔離沙盒中<strong>真正執行遊戲函式</strong>，即時攔截 JS 例外、漏呼叫回呼卡死、NaN 金額與座標越界，跑完自動 100% 還原戰局！</div>
           <div class="dev-grid" style="margin-bottom:6px;">
-            <button class="btn btn-xs btn-success" id="dev-real-events">🎴 真實實跑全 41 事件</button>
+            <button class="btn btn-xs btn-success" id="dev-real-events">🎴 真實實跑全 44 事件</button>
             <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 39 道具</button>
             <button class="btn btn-xs btn-gold" id="dev-real-systems">⚙️ 真實實測核心系統</button>
             <button class="btn btn-xs btn-danger" id="dev-real-sim20">⚡ 20 回合真實引擎壓力跑</button>
@@ -722,7 +722,7 @@ window.Game = (function () {
       closeModal(); SFX.fanfare();
       Board3D.playDrawCardAnim('event', ev.icon || '🎴', ev.name).then(() => {
         pushBroadcast(ev.icon || '🎴', `[開發者] ${t.name} 觸發：${ev.name}`, ev.desc, 'event');
-        executeEvent(ev, t, () => { renderHUD(); syncCloud(); });
+        executeEvent(ev, t, () => { renderHUD(); syncCloud(); if (t.bankrupt && !state.finished && t.id === state.turnIndex) endTurn(); });
       });
     };
     $('dev-give-it').onclick = () => {
@@ -914,7 +914,7 @@ window.Game = (function () {
 
     // 🧪 1. 真實實跑全部 41 張事件卡（真正呼叫 EVENT_ENGINE.executeEvent 並驗證 done()、例外、NaN 與座標！）
     $('dev-real-events').onclick = async () => {
-      setTestOut('⏳ 正在隔離沙盒中逐一真實執行全部 41 張事件卡...');
+      setTestOut('⏳ 正在隔離沙盒中逐一真實執行全部 44 張事件卡...');
       const failures = [];
       let passed = 0;
       const t0 = performance.now();
@@ -3384,6 +3384,7 @@ window.Game = (function () {
     try {
 
     const p = state.players[state.turnIndex];
+    if (!p || p.bankrupt) { isBusy = false; endTurn(); return; }
     const isReverseWorld = (state.worldline === 'reverse');
     const isSingle = (p.oneDieTurns > 0) || isReverseWorld;
     if (p.oneDieTurns > 0) p.oneDieTurns--;
@@ -5860,8 +5861,8 @@ window.Game = (function () {
           p.cash += Math.round((tObj.price || 2000) * 0.5);
         }
       });
-      if (p.cash < 0) declareBankrupt(p);
-      onDone();
+      if (p.cash < 0 && declareBankrupt(p)) return;
+      if (onDone) onDone();
       return;
     }
 
@@ -5893,7 +5894,7 @@ window.Game = (function () {
         }).join('');
       }
       openModal('🚨 資金周轉危機・變現自救', html, [
-        { text: '💀 放棄並宣告破產', cls: 'btn-danger', onClick: () => { declareBankrupt(p); onDone(); } }
+        { text: '💀 放棄並宣告破產', cls: 'btn-danger', onClick: () => { if (declareBankrupt(p)) return; if (onDone) onDone(); } }
       ], false);
 
       $('modal-body').querySelectorAll('button[data-act]').forEach(btn => {
@@ -5917,8 +5918,35 @@ window.Game = (function () {
     renderRescue();
   }
 
+  // 🛡️ v10.7.1 全場破產總防線：依序結算場上所有負債玩家（涵蓋群體事件、神明扣錢、攻擊道具、土狗幣與貔貅盤）
+  async function checkAllPlayersBankruptcy() {
+    if (!state || state.finished) return;
+    const mySession = gameSessionId;
+    for (const pl of state.players) {
+      if (!state || state.finished || mySession !== gameSessionId) return;
+      if (!pl.bankrupt && pl.cash < 0) {
+        await new Promise(resolve => checkBankruptcy(pl, resolve));
+        if (!state || state.finished || mySession !== gameSessionId) return;
+      }
+    }
+  }
+
   function declareBankrupt(p) {
+    if (!p || p.bankrupt) return Boolean(state && state.finished);
     p.bankrupt = true;
+    // 🚨 v10.7.0 徹底清空破產者的所有待觸發事件、額外回合與位移殘留，杜絕爆倉後繼續觸發事件或移動！
+    p._luckyWheelPending = false;
+    p._luckyWheelReason = '';
+    p.extraFullTurn = false;
+    p._doubleBonusPending = false;
+    p._returnToMainTile = null;
+    p.pendingExam = false;
+    p.inJail = 0;
+    p.officeTurns = 0;
+    p.skipTurns = 0;
+    p.hugTreeTurns = 0;
+    p.orangeTurns = 0;
+    p.ghostStepMod = 0;
     Object.entries(state.boardState).forEach(([tid, bs]) => {
       if (bs.owner === p.id) {
         delete state.boardState[tid];
@@ -5939,10 +5967,8 @@ window.Game = (function () {
     SFX.alert();
     Board3D.showBanner(`💀 ${p.name} 宣告破產出局！`);
     addLog(`💀 ${p.name} 宣告破產，所有地產歸還市場！`);
-    const aliveLeft = state.players.filter(x => !x.bankrupt);
-    if (aliveLeft.length === 1 && !state.finished) {
-      setTimeout(() => { if (state && !state.finished) finishGame(aliveLeft[0].id); }, 900);
-    }
+    renderHUD();
+    syncCloud();
 
     // 隱藏身分：專業破產王逆轉獨贏！
     if (state.opts.roles && p.roleId === 'bankrupt') {
@@ -5950,8 +5976,17 @@ window.Game = (function () {
       if (prevBankrupts === 0) {
         Board3D.showBanner(`👑 隱藏身分【專業破產王】發動！${p.name} 逆轉獨贏！`);
         finishGame(p.id);
+        return true;
       }
     }
+
+    // 🏆 存活人數 ≤ 1 人時立刻鎖定並結束遊戲，絕不再跑任何後續事件或允許移動！
+    const aliveLeft = state.players.filter(x => !x.bankrupt);
+    if (aliveLeft.length <= 1 && !state.finished) {
+      finishGame(aliveLeft[0] ? aliveLeft[0].id : null);
+      return true;
+    }
+    return false;
   }
 
   // ========== 27 張事件卡系統（含 3D 抽卡翻牌動畫＋收藏卡展示） ==========
@@ -6082,7 +6117,32 @@ window.Game = (function () {
       return;
     }
 
+    const aliveNow = state.players.filter(x => !x.bankrupt);
+    if (aliveNow.length <= 1) {
+      turnEnding = false;
+      finishGame(aliveNow[0] ? aliveNow[0].id : null);
+      return;
+    }
+
     const p = state.players[state.turnIndex];
+    if (!p || p.bankrupt) {
+      resetTurnActionRecap();
+      clearBroadcastFeed();
+      const prevIdxBk = state.turnIndex;
+      state.turnIndex = (state.turnIndex + 1) % state.players.length;
+      if (state.turnIndex <= prevIdxBk) state.round++;
+      renderHUD();
+      syncCloud();
+      const sIdBk = gameSessionId;
+      clearTimeout(endTurnTimerId);
+      endTurnTimerId = setTimeout(() => {
+        if (state && !state.finished && sIdBk === gameSessionId) {
+          turnEnding = false;
+          startTurn();
+        }
+      }, 420);
+      return;
+    }
 
     // 2. v9.6.0 閱讀節奏控制：
     //    - 真人回合：彈出依序彙整的「本回合行動結算」確認視窗（僅當下執行玩家可點確認），避免還沒讀完就結束！
@@ -6314,6 +6374,13 @@ window.Game = (function () {
         }
       }
       Board3D.syncDeities(state.deities, state.players);
+    }
+
+    // 🛡️ 回合末全場破產安全掃描（確保窮神／衰神／雷公／群體扣款／攻擊道具後無負債幽靈殘留！）
+    await checkAllPlayersBankruptcy();
+    if (!state || state.finished || mySession !== gameSessionId) {
+      turnEnding = false;
+      return;
     }
 
     const prevIdx = state.turnIndex;
@@ -7196,7 +7263,7 @@ window.Game = (function () {
   let activeCryptoVoteCb = null;
   let lastShownCryptoVoteId = 0;
 
-  function collectOnlineCryptoVotes(p, humanVoters, aiVotes, onComplete) {
+  function collectOnlineCryptoVotes(p, humanVoters, aiVotes, onComplete, uiCfg = null) {
     const voteId = 'cv_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
     const voterIds = humanVoters.map(v => v.id);
     const votes = { ...aiVotes };
@@ -7209,7 +7276,8 @@ window.Game = (function () {
       triggerId: p.id,
       triggerName: p.name,
       status: 'voting',
-      voters: voterIds
+      voters: voterIds,
+      ui: uiCfg || null
     };
     syncCloud();
 
@@ -7277,15 +7345,16 @@ window.Game = (function () {
       Network.submitCryptoVote(cv.id, viewerId, choice).catch(() => {});
       Board3D.showBanner(`🗳️ 已投【${choice === 'up' ? '📈 看漲' : '📉 看跌'}】，等待開盤揭曉！`);
     };
+    const ui = cv.ui || {};
     openTimedModal(
-      '🗳️ 幣圈高倍合約・全場多空投票！',
+      ui.title || '🗳️ 幣圈高倍合約・全場多空投票！',
       `<div class="crypto-panel">
-        <div class="crypto-secret-badge">🔒 【${cv.triggerName}】已秘密建立高倍合約（方向與倉位保密中）</div>
-        <p style="font-size:13.5px;margin:4px 0;">請投票決定這波幣價是暴漲還是暴跌！多數決決定方向，平票則隨機開盤：</p>
+        <div class="crypto-secret-badge">${ui.badge || `🔒 【${cv.triggerName}】已秘密建立高倍合約（方向與倉位保密中）`}</div>
+        <p style="font-size:13.5px;margin:4px 0;">${ui.prompt || '請投票決定這波幣價是暴漲還是暴跌（佔 40% 權重）：'}</p>
       </div>`,
       [
-        { text: '📈 投「漲」(暴漲 +15%)', cls: 'btn-success', onClick: () => castOnline('up') },
-        { text: '📉 投「跌」(暴跌 -15%)', cls: 'btn-danger', onClick: () => castOnline('down') }
+        { text: ui.upLabel || '📈 投「漲」(暴漲 +15%)', cls: 'btn-success', onClick: () => castOnline('up') },
+        { text: ui.downLabel || '📉 投「跌」(暴跌 -15%)', cls: 'btn-danger', onClick: () => castOnline('down') }
       ],
       16,
       () => castOnline(Math.random() < 0.5 ? 'up' : 'down')
@@ -7564,7 +7633,7 @@ window.Game = (function () {
         },
         {
           icon: '🎴', title: '命運／機會／賭桌／奇遇格', badge: '停下 100% 觸發', rarity: 'rare',
-          body: '• <strong>停下觸發</strong>：<strong>100%</strong> 抽取 1 張隨機事件卡（全 41 張事件，含 1% 🔴神話事件池與四大高回報賭博事件）。<br>• <strong>經過</strong>：無效果。'
+          body: '• <strong>停下觸發</strong>：<strong>100%</strong> 抽取 1 張隨機事件卡（全 44 張事件，含 1% 🔴神話事件池、幣圈四大合約與高回報賭博事件）。<br>• <strong>經過</strong>：無效果。'
         },
         {
           icon: '🏯', title: '✨ 聚富第（超級金庫獎池）', badge: '停下 100% 觸發', rarity: 'legendary',
@@ -7618,7 +7687,7 @@ window.Game = (function () {
           <div class="enc-card r-legendary" style="${cardStyle}">
             <div class="enc-card-head">
               <div class="enc-card-icon">🏠</div>
-              <div><div class="enc-card-title">1. 過路費計算公式（全額無上限乘法疊加）</div><span class="enc-card-badge">calcRent()</span></div>
+              <div><div class="enc-card-title">1. 過路費計算公式（全額無上限乘法連乘）</div><span class="enc-card-badge">calcRent()</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
               • <strong>停租歸零條件</strong>：地產已抵押／遭查封／地主破產／抱樹／無褲／資產凍結／全場休戰 → <strong>$0</strong>。<br>
@@ -7626,72 +7695,87 @@ window.Game = (function () {
               &nbsp;&nbsp;├ ⚪普通地段：Lv.0 <strong>25%</strong>｜Lv.1 <strong>65%</strong>｜Lv.2 <strong>120%</strong>｜Lv.3 <strong>200%</strong><br>
               &nbsp;&nbsp;├ 💎高級地段：Lv.0 <strong>30%</strong>｜Lv.1 <strong>75%</strong>｜Lv.2 <strong>140%</strong>｜Lv.3 <strong>230%</strong><br>
               &nbsp;&nbsp;└ 👑傳奇地王：Lv.0 <strong>35%</strong>｜Lv.1 <strong>85%</strong>｜Lv.2 <strong>160%</strong>｜Lv.3 <strong>260%</strong><br>
-              • <strong>傳送門基準</strong>：依地主持有門數 → 1門 <strong>$250</strong>｜2門 <strong>$500</strong>｜3門 <strong>$1,000</strong>｜4門 <strong>$2,000</strong>。<br>
-              • <strong>收租倍率依序連乘（無上限）</strong>：同色壟斷 <strong>×1.5</strong> → 雙倍通膨世界線 <strong>×2</strong> → 最後 3 回合終局衝刺 <strong>×1.5</strong> → 租金翻倍券 <strong>×2</strong> → 💎信義帝寶 <strong>×1.25</strong> → 🦊九尾幻狐 <strong>×1.30</strong> → 👑聖光光環 <strong>×1.35</strong> → 😈魔界狂熱 <strong>×1.50</strong> → 🌟帝國王座 <strong>×1.15</strong> → 👑國王議程 <strong>×2</strong>。
+              • <strong>交通傳送門基準</strong>：依地主持有門數 → 1門 <strong>$250</strong>｜2門 <strong>$500</strong>｜3門 <strong>$1,000</strong>｜4門 <strong>$2,000</strong>。<br>
+              • <strong>收租倍率 10 層依序連乘（無上限）</strong>：同色壟斷 <strong>×1.5</strong> → 雙倍通膨世界線 <strong>×2</strong> → 最後 3 回合終局衝刺 <strong>×1.5</strong> → 租金翻倍券 <strong>×2</strong> → 💎信義帝寶 <strong>×1.25</strong> → 🦊九尾幻狐 <strong>×1.30</strong> → 👑聖光光環 <strong>×1.35</strong> → 😈魔界狂熱 <strong>×1.50</strong> → 🌟帝國王座 <strong>×1.15</strong> → 👑國王議程 <strong>×2</strong>。
             </div>
           </div>
 
           <div class="enc-card r-mythic" style="${cardStyle}">
             <div class="enc-card-head">
               <div class="enc-card-icon">🛡️</div>
-              <div><div class="enc-card-title">2. 付租減免公式 ＆ 防禦觸發優先級（嚴格 1 → 6）</div><span class="enc-card-badge">絕不浪費消耗道具</span></div>
+              <div><div class="enc-card-title">2. 付租減免公式 ＆ 防禦觸發優先級（嚴格 1 → 6）</div><span class="enc-card-badge">零消耗優先・絕不浪費卡</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>第一步｜付租折減／增傷（依序連乘）</strong>：收租金額 × 🥂雲端米其林 <strong>×0.75</strong> × 🌟帝國王座 <strong>×0.85</strong> × 👓對半眼鏡 <strong>×0.5</strong> × 👼天使之翼 <strong>×0.5</strong> × 🩸惡魔印記 <strong>×1.30</strong>。<br>
-              • <strong>第二步｜防禦結算優先順序</strong>：<br>
-              &nbsp;&nbsp;<strong>① 零消耗被動免疫／反殺</strong>：☀️黃金天帝（免單）→ ⚖️審判冥王（資產低於地主時免單並反罰地主 50%）→ 🧧財神（免單）→ 🛡️茶哩王盾牌 → 🗑️垃圾桶護體 → 👨‍👦乾爹 → 🛡️聖光反饋盾（免單並反領 +$1,000）→ 🥊宗聖反殺盾（地主倒賠）→ 🖕兩根中指（免單並拆 1 級房）。<br>
-              &nbsp;&nbsp;<strong>② ⚡戰神雷公</strong>：過路費再 <strong>×0.5</strong>，且 50% 落雷拆 1 級房（未拆主圈房時 30% 連鎖永久破壞對方 1 棟蛋黃房）。<br>
-              &nbsp;&nbsp;<strong>③ 🔴神話道具即時觸發</strong>：空白支票（原價買斷）或 財富轉移黑卡（指定他人買單）。<br>
+              • <strong>第一步｜付租 5 層折減／增傷（依序連乘）</strong>：<code>收租 × 🥂雲端米其林(×0.75) × 🌟帝國王座(×0.85) × 👓對半眼鏡(×0.5) × 👼天使之翼(×0.5) × 🩸惡魔印記(×1.30)</code>。<br>
+              • <strong>第二步｜防禦結算嚴格優先順序</strong>：<br>
+              &nbsp;&nbsp;<strong>① 零消耗被動免疫／反殺</strong>：☀️黃金天帝（免單）→ ⚖️審判冥王（資產低於地主時免單並反罰地主 50% 進聚富第）→ 🧧財神（免單）→ 🛡️茶哩王盾牌 → 🗑️垃圾桶護體 → 👨‍👦乾爹 → 🛡️聖光反饋盾（免單反領 +$1,000）→ 🥊宗聖反殺盾（地主倒賠全額）→ 🖕兩根中指（免單並拆 1 級房）。<br>
+              &nbsp;&nbsp;<strong>② ⚡戰神雷公</strong>：過路費再 <strong>×0.5</strong>，且 50% 落雷拆 1 級主圈房（未拆主圈房時 30% 連鎖永久破壞對方 1 棟蛋黃房）。<br>
+              &nbsp;&nbsp;<strong>③ 🔴神話道具即時觸發</strong>：空白支票（原價買斷，受聖光罩阻擋）或 財富轉移黑卡（指定他人全額買單）。<br>
               &nbsp;&nbsp;<strong>④ 🛡️主動消耗防禦</strong>：免費通行證 或 免死金牌（當下自由選用）。<br>
               &nbsp;&nbsp;<strong>⑤ 🙇求饒盾</strong>：過路費打 <strong>3 折</strong>。<br>
-              &nbsp;&nbsp;<strong>⑥ 💸 實際扣款</strong>：共產主義世界線下全額充公進聚富第；否則歸地主（父子關係時兒子額外上貢 30%）。
+              &nbsp;&nbsp;<strong>⑥ 💸 實際扣款</strong>：共產主義世界線下全額充公進聚富第；否則歸地主（地主有乾爹時 30% 上貢給乾爹），若扣成負數立即觸發變現自救／破產。
             </div>
           </div>
 
           <div class="enc-card r-epic" style="${cardStyle}">
             <div class="enc-card-head">
               <div class="enc-card-icon">🏗️</div>
-              <div><div class="enc-card-title">3. 買空地 ＆ 蓋房升級公式（Lv.3 硬上限）</div><span class="enc-card-badge">buyPrice & getUpgradeCost</span></div>
+              <div><div class="enc-card-title">3. 買地、蓋房、抵押 ＆ 總資產估值公式</div><span class="enc-card-badge">Lv.3 硬上限</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>買空地優先級</strong>：☀️黃金天帝 <strong>5 折</strong> ＞ 🧧財神 <strong>8 折</strong> ＞ 🌧️衰神 <strong>+15%</strong>（不疊加，取最高優先）；🏗️魯班神買地免費直贈 Lv.1 建築。<br>
-              • <strong>蓋房升級基準</strong>：普通 40%/60%/85%｜高級 45%/65%/90%｜傳奇 50%/75%/100%。<br>
-              • <strong>蓋房折扣連乘</strong>：<code>基準 × 國王半價(×0.5) × 都更世界線(×0.7) × 🏯紫禁別院(×0.75) × (🏗️魯班神×0.5 或 🌧️衰神×1.15)</code>。<br>
-              • <strong>抵押與贖回</strong>：空地／蛋黃房（估值 $2,000）抵押得 <strong>50%</strong>、贖回付 <strong>60%</strong>；拆房回收 <strong>25%</strong>。
+              • <strong>買空地神明優先級（不疊加・取最高）</strong>：☀️黃金天帝 <strong>5 折</strong> ＞ 🧧財神 <strong>8 折</strong> ＞ 🌧️衰神 <strong>+15%</strong>；🏗️魯班神買主圈空地免費直贈 Lv.1 建築。<br>
+              • <strong>蓋房升級基準（限主圈・上限 Lv.3）</strong>：普通 40%/60%/85%｜高級 45%/65%/90%｜傳奇 50%/75%/100%。<br>
+              • <strong>蓋房 4 層折扣連乘</strong>：<code>基準 × 國王半價(×0.5) × 都更世界線(×0.7) × 🏯紫禁別院(×0.75) × (🏗️魯班神×0.5 或 🌧️衰神×1.15)</code>。<br>
+              • <strong>抵押／贖回／拆房</strong>：空地或蛋黃房（原值 $2,000）抵押得 <strong>50%</strong>、贖回付 <strong>60%</strong>（抵押期間停租／蛋黃增益暫停）；拆主圈房 1 級回收原價 <strong>25%</strong>。<br>
+              • <strong>總資產公式（getNetWorth）</strong>：<code>現金 + Σ未抵押主圈(原價 + 等級×原價×50%) + Σ已抵押主圈(原價×50%) + Σ未毀蛋黃房($2,000，抵押計 $1,000)</code>。
             </div>
           </div>
 
           <div class="enc-card r-rare" style="${cardStyle}">
             <div class="enc-card-head">
               <div class="enc-card-icon">💰</div>
-              <div><div class="enc-card-title">4. 發薪日、扣稅格、賭博疊加 ＆ 聚富第公式</div><span class="enc-card-badge">全系統無金額上限</span></div>
+              <div><div class="enc-card-title">4. 發薪日、扣稅格、聚富第 ＆ 經濟追趕排程</div><span class="enc-card-badge">全系統無金額上限</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>發薪日</strong>：<code>(經過 $4,000 ／ 踩點或任意門 $6,000) × (通膨或終局 ? 1.5 : 1) × (國王雙薪 ? 2 : 1) × (雙倍發薪券 ? 2 : 1) + 🏦中央儲備庫($1,500) + ⚖️雙域稱號($500) + 落後首富逾40%($1,500)</code>。<br>
-              • <strong>扣稅格優先級</strong>：① 🎉免稅世界線（免繳）→ ② ☀️黃金天帝（免繳）→ ③ 🛡️聖光保險庫（免繳）→ ④ 👼天使稱號（打 <strong>8 折</strong>）→ ⑤ 🛡️免死金牌 → ⑥ 全額扣稅（無上限）。<br>
-              • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、四大賭博事件勝率 <strong>+15%</strong>、輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+$1,000</strong>）＋ 👑凱旋門（贏 <strong>+$500</strong>）＝ 雙疊 <strong>+$1,500</strong>。<br>
-              • <strong>📈 幣圈高倍合約【4-4-2 動態權重公式】</strong>：<br>
-                &nbsp;&nbsp;├ <strong>最終勝率</strong> ＝ <code>槓桿分(5x:32% / 6x:26% / 7x:20% / 8x:14% / 9x:8% / 10x:4%) + 投票分(同向票比例×40%) + 市場隨機(+10%基準) + 🎰賭神(+15%)</code>（上限 95%；🍀賭神護符 100% 必勝）。<br>
-                &nbsp;&nbsp;└ <strong>損益金額</strong> ＝ <code>開倉保證金(現金 10%–100%) × 15% × 槓桿(5–10x)</code>（7x 以上看錯將穿倉超過本金；猜對再疊賭神+$1,000／凱旋門+$500）。<br>
-              • <strong>聚富第金庫</strong>：一般罰款／買蛋黃房 <strong>70%</strong> 入池、賭場輸金 <strong>50%</strong> 入池；抽水／轉盤後餘額恆保底 <strong>$1,000</strong>。
+              • <strong>發薪日公式</strong>：<code>(經過 $4,000 ／ 踩點或🚪任意門 $6,000) × (通膨或終局 ? 1.5 : 1) × (國王雙薪 ? 2 : 1) × (雙倍發薪券 ? 2 : 1) + 🏦中央儲備庫($1,500) + ⚖️雙域稱號($500) + 落後首富逾40%($1,500)</code>。<br>
+              • <strong>扣稅格優先級</strong>：① 🎉免稅世界線 → ② ☀️黃金天帝 → ③ 🛡️聖光保險庫（全免）→ ④ 👼天使稱號（打 <strong>8 折</strong>）→ ⑤ 🛡️免死金牌 → ⑥ <code>max(格價, 現金×10%/12%)</code> 全額無上限扣款（70% 入聚富第）。<br>
+              • <strong>聚富第金庫</strong>：一般罰款／買蛋黃房 <strong>70%</strong> 入池、賭場輸金 <strong>50%</strong> 入池；抽水／轉盤後餘額恆保底 <strong>$1,000</strong>。<br>
+              • <strong>經濟追趕與打工</strong>：📉逆風救濟（第 2 回起總資產低於平均 65% 自動領 $900–$1,500）｜💼主動打工（$1,000–$1,400，停地產 +$400，🦊九尾翻倍且冷卻 2→1 回；30% 撿道具，👑聖光光環 100% 必送）。<br>
+              • <strong>大回合排程</strong>：每 <strong>3 回</strong>全服事件＆世界線突變｜每 <strong>4 回</strong>動態傳送門移位｜每 <strong>5 回</strong>富人分配（首富繳完整 10% 無上限，半進金庫、半分最窮 2 人）｜<strong>第 5 回</strong>聚富第神免費分發每人 1 棟永久蛋黃房！
+            </div>
+          </div>
+
+          <div class="enc-card r-legendary" style="${cardStyle}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">📈</div>
+              <div><div class="enc-card-title">5. 賭場、四大賭博 ＆ 四大幣圈合約完整公式</div><span class="enc-card-badge">全場互動・雙重疊加</span></div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、賭博事件勝率 <strong>+15%</strong>、賭場輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+$1,000</strong>）＋ 👑凱旋門（贏 <strong>+$500</strong>）＝ 雙疊 <strong>+$1,500</strong>。<br>
+              • <strong>📈 #36 幣圈高倍合約（👑傳說・4-4-2 權重）</strong>：<br>
+                &nbsp;&nbsp;├ <strong>勝率</strong> ＝ <code>槓桿分(5x:32% / 6x:26% / 7x:20% / 8x:14% / 9x:8% / 10x:4%) + 投票分(同向票比例×40%) + 市場隨機(+10%) + 🎰賭神(+15%)</code>（5%–95%；🍀護符 100%）。<br>
+                &nbsp;&nbsp;└ <strong>損益</strong> ＝ <code>倉位(現金 10%–100%) × 15% × 槓桿(5–10x)</code>（7x 以上看錯穿倉）。<br>
+              • <strong>📊 #42 幣圈低倍長線合約（💎稀有・穩健 4-4-2）</strong>：2x–4x 槓桿分 <code>38% / 34% / 30%</code> ＋ 投票 40% ＋ 隨機 10%（賭神 +15%），損益 ＝ <code>倉位 × 10% × 槓桿</code>（不穿倉）。<br>
+              • <strong>🐶 #43 土狗幣合約（💜史詩・FOMO 站隊）</strong>：起飛率 ＝ <code>25% + 50% × (喊單票數/總票數)</code>（賭神方向 ±15%）；起飛 <code>做多+200% / 做空-120%穿倉</code>（喊單跟投 $500 賺 +$750），歸零 <code>做空+150% / 做多-95%</code>（砸盤各分 +$400）。<br>
+              • <strong>🦁 #44 貔貅盤（💜史詩・心理博弈）</strong>：莊家花 $800 設局（或良心領 +$800）；全場檢舉 <strong>&gt; 50%</strong> → 抄家罰莊家 $1,500＋小黑屋 1 回（檢舉者各 +$500），檢舉 <strong>≤ 50%</strong> → 上車者各被割 <strong>完整 15% 現金（最低 $600・無上限）</strong>進莊家口袋。
             </div>
           </div>
 
           <div class="enc-card r-common" style="${cardStyle}">
             <div class="enc-card-head">
               <div class="enc-card-icon">🎲</div>
-              <div><div class="enc-card-title">5. 步數計算、落地結算優先級 ＆ 世界線／天氣連動</div><span class="enc-card-badge">嚴格執行順序</span></div>
+              <div><div class="enc-card-title">6. 步數、落地順序、免疫與神明優先級 ＆ 世界線／天氣對照</div><span class="enc-card-badge">嚴格執行序</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>移動步數公式</strong>：<code>骰點(單/雙/三骰) + 👻幽靈(±1) + 👼天使之翼(+2) + 🚀星際雙子塔(+2)</code>（逆向世界線或限單骰強制單骰；⏳時空女神可於擲骰後自由微調 ±2 步）。<br>
+              • <strong>移動步數公式</strong>：<code>骰點(單/雙/三骰) + 👻幽靈(±1) + 👼天使之翼(+2) + 🚀星際雙子塔(+2)</code>（逆向世界線或限單骰強制單骰；⏳時空女神擲骰後可微調 ±2 步）。<br>
               • <strong>移動與落地嚴格順序</strong>：<br>
-              &nbsp;&nbsp;<strong>① 沿途經過</strong>：🚧路障停步 → 💣地雷 → 🍌香蕉皮 → 🍞扁麵包 → 💩黃金翔 → 🦊九尾偷錢（每回限2次）→ 🔥業火燒對手 → 🎁路過補給站 35% 順手摸道具（每回限1次）。<br>
-              &nbsp;&nbsp;<strong>② 最終落點神明</strong>：壞神免疫期擋惡神 → 吉神護駕彈開惡神 → 吉神自選替換。<br>
-              &nbsp;&nbsp;<strong>③ 區域入口優先序</strong>：👼😈天堂／地獄必進門 → 🎰皇家賭場門口（單回合防重複鎖）→ 👑蛋黃 VIP 閘口。<br>
+              &nbsp;&nbsp;<strong>① 沿途經過</strong>：🚧路障停步 → 💣地雷 → 🍌香蕉皮 → 🍞扁麵包 → 💩黃金翔 → 🦊九尾偷錢（每回限2次）→ 🔥業火燒對手（每回限2次）→ 🎁路過補給站 35% 摸道具（每回限1次）。<br>
+              &nbsp;&nbsp;<strong>② 最終落點神明優先序</strong>：壞神免疫期（2回）擋惡神 → 吉神在身自動護駕彈開惡神（兩神抵銷）→ 吉神遇新吉神可自選保留或替換。<br>
+              &nbsp;&nbsp;<strong>③ 區域傳送門優先序</strong>：👼😈天堂／地獄必進門 → 🎰皇家賭場門口（單回合防重複鎖）→ 👑蛋黃 VIP 閘口。<br>
               &nbsp;&nbsp;<strong>④ 原地結算</strong>：事件／補給／扣稅／聚富第／買地／收租。<br>
-              &nbsp;&nbsp;<strong>⑤ 回合末結算</strong>：返主圈（若在外島）→ 🎡鴻運道具轉盤 → 神明回合效果 → 蛋黃房股息／研發 → ✅真人確認鍵 → 換人／新大回合（每3回全服事件與世界線突變、每4回傳送門移位、每5回富人分配與第5回聚富第神分發蛋黃房）。<br>
-              • <strong>🛡️ 攻擊道具與拆房免疫優先級</strong>：🛡️茶哩王盾牌／🗑️垃圾桶護體（完全免疫所有隨機攻擊道具）＞ 🌟天堂聖光保護罩（免疫強制徵收、貼條查封、理髮卷、鐵拳、雷公與小男孩拆房）＞ ⏳時空女神／👼天使之翼（免疫地雷與香蕉皮）。<br>
-              • <strong>🌦️ 天氣與世界線連動</strong>：3D 天氣為氛圍視覺演出（☀️晴朗／🪙金幣雨：通膨、免稅、終局衝刺／⛈️暴風雨：共產、地獄域、雅玲威壓），所有數值增減益皆以對應世界線與事件規則為準。
+              &nbsp;&nbsp;<strong>⑤ 回合末結算</strong>：返主圈 → 🎡鴻運道具轉盤 → ⏱️時間暫停／🔥豹子連發 → 業火／蛋黃房股息／神明回合效果 → 🛡️全場破產安全掃描 → ✅真人確認鍵 → 換人／新大回合。<br>
+              • <strong>🛡️ 攻擊與拆房免疫優先級</strong>：🛡️茶哩王盾牌／🗑️垃圾桶護體（全道具隨機攻擊免疫）＞ 🌟天堂聖光保護罩（免疫徵收、貼條查封、理髮卷、鐵拳、雷公與小男孩拆房）＞ ⏳時空女神（免疫小黑屋／教務處／地雷／香蕉皮）＞ 👼天使之翼（免疫路障／地雷／香蕉皮）。<br>
+              • <strong>🌦️ 6 大世界線與 3D 天氣對照</strong>：🌐正常（☀️晴朗）｜🔄逆向（☀️晴朗・逆時針單骰）｜🏗️都更（☀️晴朗・蓋房 7 折）｜💸雙倍通膨（🪙金幣雨・過路費 ×2／薪水 ×1.5）｜🎉全民免稅（🪙金幣雨・免扣稅＋每大回領 +$400）｜🚩共產主義（⛈️暴風雨・過路費全充公進聚富第）。3D 天氣為氛圍演出，所有數值皆以對應世界線與事件為準。
             </div>
           </div>`;
       }
@@ -7725,7 +7809,7 @@ window.Game = (function () {
           <div class="enc-sort-row">
             <span style="font-size:11.5px;font-weight:800;color:var(--text-sub);">排序：</span>
             <button class="btn btn-xs ${sortMode === 'rarity' ? 'btn-gold' : 'btn-outline'}" id="enc-sort-rarity">👑 依稀有度</button>
-            <button class="btn btn-xs ${sortMode === 'order' ? 'btn-gold' : 'btn-outline'}" id="enc-sort-order">${tab === 'events' ? '🔢 依編號 #1–41' : '📂 依功能分類'}</button>
+            <button class="btn btn-xs ${sortMode === 'order' ? 'btn-gold' : 'btn-outline'}" id="enc-sort-order">${tab === 'events' ? '🔢 依編號 #1–44' : '📂 依功能分類'}</button>
             <input id="enc-search" class="enc-search" style="flex:1;min-width:130px;margin:0;" placeholder="🔍 搜尋名稱、編號或效果..." value="${keyword}" />
           </div>` : ''}
         </div>

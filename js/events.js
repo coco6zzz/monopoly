@@ -1,6 +1,6 @@
 /* =========================================================
    獨立事件執行模組 (js/events.js - EVENT_ENGINE)
-   專責處理全部 41 張事件卡（含 4 張 🔴 1% 神話事件），內建防崩潰安全護欄
+   專責處理全部 44 張事件卡（含 4 張 🔴 1% 神話事件），內建防崩潰安全護欄
    ========================================================= */
 window.EVENT_ENGINE = (function () {
   async function executeEvent(ctx, ev, p, done) {
@@ -852,6 +852,552 @@ window.EVENT_ENGINE = (function () {
         openTimedModal('🧧 【🔴神話】請神符・天界降臨', '<p style="font-size:13.5px;">選擇恭請 1 位正面神明降臨附身自己，或對隨機 2 位對手降下惡神！</p>', goodBtns, 25, () => summonGood('wealth'));
         return;
       }
+      case 42: { // 📊 v10.7.0 幣圈低倍長線合約（💎稀有：2x–4x 穩健 4-4-2 權重，波動 ±10%×槓桿，不穿倉！）
+        if (p.cash < 100) {
+          addLog(`📊 ${p.name} 現金不足，無法開設低倍長線合約。`);
+          done(); return;
+        }
+        const LONG_LEV_MAP = { 2: 38, 3: 34, 4: 30 };
+
+        const settleLongTerm = (dir, lev, pct, margin, useCharm, voteMap) => {
+          if (useCharm) consumeGambleCharm(p);
+          let upVotes = 0, downVotes = 0;
+          const voterLines = [];
+          Object.entries(voteMap || {}).forEach(([pidStr, choice]) => {
+            const vp = state.players[parseInt(pidStr, 10)];
+            if (choice === 'up') upVotes++; else downVotes++;
+            if (vp) voterLines.push(`${vp.name}:${choice === 'up' ? '📈牛市' : '📉熊市'}`);
+          });
+
+          const levScore = LONG_LEV_MAP[lev] != null ? LONG_LEV_MAP[lev] : 34;
+          const totalVotes = upVotes + downVotes;
+          const sameDirVotes = (dir === 'long') ? upVotes : downVotes;
+          const voteScore = totalVotes > 0 ? Math.round((sameDirVotes / totalVotes) * 40) : 20;
+          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+          const gamblerProb = isGamblerEv ? 15 : 0;
+          const finalWinProb = useCharm ? 100 : Math.max(10, Math.min(95, levScore + voteScore + 10 + gamblerProb));
+
+          const rollPct = Number((Math.random() * 100).toFixed(1));
+          const isWin = useCharm ? true : (rollPct < finalWinProb);
+          const marketDir = isWin ? (dir === 'long' ? 'up' : 'down') : (dir === 'long' ? 'down' : 'up');
+          const marketReason = useCharm
+            ? '🍀 賭神護符控盤 100%'
+            : `長線 4-4-2 勝率 ${finalWinProb}%（槓桿+${levScore}%｜投票+${voteScore}%｜隨機+10%${gamblerProb ? '｜賭神+15%' : ''}），開盤 ${rollPct}%`;
+
+          const dirLbl = dir === 'long' ? '📈 長線做多' : '📉 長線做空';
+          const mktLbl = marketDir === 'up' ? '🐂 多頭慢牛 (+10%)' : '🐻 空頭緩跌 (-10%)';
+          const basePnl = Math.max(50, Math.round(margin * 0.10 * lev));
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+          const finalAmt = isWin ? (basePnl + gBonus) : basePnl;
+
+          if (isWin) {
+            p.cash += finalAmt;
+            SFX.fanfare();
+            Board3D.spawnFloatingCash(p.id, finalAmt);
+            const bNote = gBonus ? `（含賭博加成 +${fmt(gBonus)}）` : '';
+            pushBroadcast('📊', `長線合約結算！${p.name}【${dirLbl} ${lev}x】穩健獲利 +${fmt(finalAmt)}！`, `${marketReason} ${bNote}`, 'gain', finalAmt);
+            addLog(`📊 長線合約揭曉：${p.name} 秘密開【${dirLbl} ${lev}x・${pct}% (${fmt(margin)})】，${marketReason} → ${mktLbl}，穩賺 +${fmt(finalAmt)}${bNote}！`);
+          } else {
+            p.cash -= finalAmt;
+            addToVault(finalAmt, true);
+            SFX.pay();
+            Board3D.spawnFloatingCash(p.id, -finalAmt);
+            pushBroadcast('📊', `長線合約止損！${p.name}【${dirLbl} ${lev}x】回撤 -${fmt(finalAmt)}！`, `${marketReason}，虧損匯入聚富第！`, 'loss', -finalAmt);
+            addLog(`📊 長線合約揭曉：${p.name} 秘密開【${dirLbl} ${lev}x・${pct}% (${fmt(margin)})】，${marketReason} → ${mktLbl}，止損 -${fmt(finalAmt)}！`);
+          }
+          renderHUD(); syncCloud();
+
+          if (ctx.isSandbox || devBotEnabled) { checkBankruptcy(p, done); return; }
+
+          const totV = Math.max(1, totalVotes);
+          const upPct = Math.round((upVotes / totV) * 100);
+          const revealHtml = `
+            <div class="crypto-panel">
+              <div style="text-align:center;font-size:15px;font-weight:900;color:${isWin ? '#34d399' : '#f87171'};">
+                ${isWin ? `🎉 ${p.name} 長線趨勢看準・穩賺 +${fmt(finalAmt)}！` : `📉 ${p.name} 長線止損・小幅虧損 -${fmt(finalAmt)}！`}
+              </div>
+              <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
+                <div>🔒 <strong>秘密合約揭曉</strong>：${p.name} 開了 <strong>${dirLbl}・${lev}x 槓桿</strong>（倉位 ${pct}% = ${fmt(margin)}）</div>
+                <div>⚖️ <strong>4-4-2 穩健權重</strong>：槓桿 <strong>+${levScore}%</strong> ＋ 投票 <strong>+${voteScore}%</strong> ＋ 隨機 <strong>+10%</strong>${gamblerProb ? ' ＋ 🎰賭神 <strong>+15%</strong>' : ''} ＝ <strong>${finalWinProb}%</strong></div>
+                <div>📊 <strong>最終宏觀走勢</strong>：<strong>${mktLbl}</strong>（點數 ${rollPct}%）</div>
+                <div>💵 <strong>${p.name} 結算後現金</strong>：<strong>${fmt(p.cash)}</strong></div>
+              </div>
+              <div>
+                <div style="font-size:11.5px;color:var(--text-sub);margin-bottom:4px;">🗳️ 全場牛熊投票（${voterLines.join('｜') || '無其他投票者'}）</div>
+                <div class="crypto-vote-bar">
+                  <div class="crypto-vote-up" style="width:${Math.max(18, upPct)}%;">🐂 牛市 ${upVotes}</div>
+                  <div class="crypto-vote-down" style="width:${Math.max(18, 100 - upPct)}%;">🐻 熊市 ${downVotes}</div>
+                </div>
+              </div>
+            </div>`;
+          openTimedModal('📢 幣圈低倍長線合約・全場公布', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
+        };
+
+        const runLongVote = (dir, lev, pct, margin, useCharm) => {
+          const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
+          const aiVotes = {}, humanVoters = [];
+          others.forEach(o => {
+            if (o.isAI || ctx.isSandbox || devBotEnabled) aiVotes[o.id] = Math.random() < 0.55 ? 'up' : 'down';
+            else humanVoters.push(o);
+          });
+          if (humanVoters.length === 0) { settleLongTerm(dir, lev, pct, margin, useCharm, aiVotes); return; }
+          if (typeof Network !== 'undefined' && Network.isOnline && Network.isOnline() && typeof collectOnlineCryptoVotes === 'function') {
+            collectOnlineCryptoVotes(p, humanVoters, aiVotes, (v) => settleLongTerm(dir, lev, pct, margin, useCharm, v), {
+              title: '🗳️ 低倍長線合約・全場牛熊投票！',
+              badge: `🔒 【${p.name}】已秘密建立低倍長線合約（方向與倉位保密中）`,
+              prompt: '投票決定本波宏觀走勢是「多頭牛市」還是「空頭熊市」（佔 40% 權重）：',
+              upLabel: '🐂 投「多頭牛市」(+10%)',
+              downLabel: '🐻 投「空頭熊市」(-10%)'
+            });
+            return;
+          }
+          const votes = { ...aiVotes };
+          let idx = 0;
+          const nextV = () => {
+            if (idx >= humanVoters.length) { settleLongTerm(dir, lev, pct, margin, useCharm, votes); return; }
+            const voter = humanVoters[idx++];
+            openTimedModal(
+              `🗳️ 低倍長線牛熊投票：請【${voter.name}】表決`,
+              `<div class="crypto-panel"><div class="crypto-secret-badge">🔒 ${p.name} 已秘密完成低倍長線開倉</div><p style="font-size:13.5px;margin:4px 0;">請 <strong>${voter.name}</strong> 投票決定宏觀牛熊走勢（佔 40% 權重）：</p></div>`,
+              [
+                { text: '🐂 投「多頭牛市」(+10%)', cls: 'btn-success', onClick: () => { votes[voter.id] = 'up'; nextV(); } },
+                { text: '🐻 投「空頭熊市」(-10%)', cls: 'btn-danger', onClick: () => { votes[voter.id] = 'down'; nextV(); } }
+              ],
+              15,
+              () => { votes[voter.id] = Math.random() < 0.5 ? 'up' : 'down'; nextV(); }
+            );
+          };
+          nextV();
+        };
+
+        if (p.isAI || devBotEnabled || ctx.isSandbox) {
+          if (p.cash < 800) { done(); return; }
+          const d = Math.random() < 0.6 ? 'long' : 'short';
+          const lv = 2 + Math.floor(Math.random() * 3);
+          const pc = 30 + Math.floor(Math.random() * 4) * 10;
+          runLongVote(d, lv, pc, Math.max(100, Math.round(p.cash * pc / 100)), hasGambleCharm(p));
+          return;
+        }
+
+        let pickedDir = 'long', pickedLev = 2, pickedPct = 40;
+        const hasC = hasGambleCharm(p);
+        const openHtml = `
+          <div class="crypto-panel">
+            <div class="crypto-secret-badge">🔒 穩健長線秘密開單（僅你可見）：2x–4x 槓桿不穿倉，高勝率滾雪球！</div>
+            <div class="crypto-dir-row">
+              <button type="button" id="cf2-long" class="crypto-dir-btn active-long">📈 長線做多（看牛）</button>
+              <button type="button" id="cf2-short" class="crypto-dir-btn">📉 長線做空（看熊）</button>
+            </div>
+            <div class="crypto-slider-box">
+              <div class="crypto-slider-head"><span>⚡ 低倍槓桿（2x – 4x）</span><strong id="cf2-lev-lbl" style="color:#facc15;">2x 槓桿 (±20%)</strong></div>
+              <input id="cf2-lev-range" class="crypto-range" type="range" min="2" max="4" step="1" value="2" />
+            </div>
+            <div class="crypto-slider-box">
+              <div class="crypto-slider-head"><span>💰 倉位比例（現金 ${fmt(p.cash)}）</span><strong id="cf2-pct-lbl" style="color:#38bdf8;">40%</strong></div>
+              <input id="cf2-pct-range" class="crypto-range" type="range" min="10" max="100" step="5" value="40" />
+            </div>
+            <div class="crypto-preview-grid">
+              <div class="crypto-preview-item win"><div>猜對穩健淨賺</div><strong id="cf2-win">+$0</strong></div>
+              <div class="crypto-preview-item lose"><div>猜錯溫和止損</div><strong id="cf2-lose">-$0</strong></div>
+            </div>
+            <div id="cf2-note" style="font-size:11.5px;color:#86efac;text-align:center;">⚖️ 4-4-2 穩健權重：2x 槓桿分 +38%（50/50投票勝率 68%）</div>
+          </div>`;
+
+        const goOpen = (useC = false) => {
+          const m = Math.max(100, Math.min(p.cash, Math.round(p.cash * pickedPct / 100)));
+          runLongVote(pickedDir, pickedLev, pickedPct, m, useC);
+        };
+        const btns = [
+          { text: '🚀 確認秘密開倉！', cls: 'btn-gold', onClick: () => goOpen(false) },
+          { text: '🚶 不開單（放棄）', cls: 'btn-outline', onClick: () => { addLog(`📊 ${p.name} 放棄低倍長線合約。`); done(); } }
+        ];
+        if (hasC) btns.splice(1, 0, { text: '🍀 賭神護符必勝開倉', cls: 'btn-primary', onClick: () => goOpen(true) });
+        openTimedModal(`📊 幣圈低倍長線合約・秘密開倉（僅 ${p.name} 可見）`, openHtml, btns, 30, () => done());
+
+        const upd2 = () => {
+          const m = Math.max(100, Math.min(p.cash, Math.round(p.cash * pickedPct / 100)));
+          const pnl = Math.max(50, Math.round(m * 0.10 * pickedLev));
+          const roi = pickedLev * 10;
+          const ls = LONG_LEV_MAP[pickedLev] || 34;
+          const elL = document.getElementById('cf2-lev-lbl'), elP = document.getElementById('cf2-pct-lbl');
+          const elW = document.getElementById('cf2-win'), elLo = document.getElementById('cf2-lose'), elN = document.getElementById('cf2-note');
+          if (elL) elL.textContent = `${pickedLev}x 槓桿（±${roi}%）`;
+          if (elP) elP.textContent = `${pickedPct}%（${fmt(m)}）`;
+          if (elW) elW.textContent = `+${fmt(pnl)} (+${roi}%)`;
+          if (elLo) elLo.textContent = `-${fmt(pnl)} (-${roi}%)`;
+          if (elN) elN.textContent = `⚖️ 4-4-2 穩健權重：${pickedLev}x 槓桿分 +${ls}%（50/50投票勝率 ${ls + 30}%），絕不穿倉！`;
+        };
+        const bL = document.getElementById('cf2-long'), bS = document.getElementById('cf2-short');
+        const rL = document.getElementById('cf2-lev-range'), rP = document.getElementById('cf2-pct-range');
+        if (bL && bS) {
+          bL.onclick = () => { SFX.click(); pickedDir = 'long'; bL.className = 'crypto-dir-btn active-long'; bS.className = 'crypto-dir-btn'; };
+          bS.onclick = () => { SFX.click(); pickedDir = 'short'; bS.className = 'crypto-dir-btn active-short'; bL.className = 'crypto-dir-btn'; };
+        }
+        if (rL) rL.oninput = (e) => { pickedLev = parseInt(e.target.value, 10) || 2; upd2(); };
+        if (rP) rP.oninput = (e) => { pickedPct = parseInt(e.target.value, 10) || 40; upd2(); };
+        upd2();
+        return;
+      }
+
+      case 43: { // 🐶 v10.7.0 土狗幣合約（💜史詩：極端暴漲 +200%／歸零 -95% ＋ 全場喊單拉盤跟投 $500 vs 砸盤分紅 $400！）
+        if (p.cash < 100) {
+          addLog(`🐶 ${p.name} 現金不足，錯過土狗幣狂潮。`);
+          done(); return;
+        }
+
+        const settleMemeCoin = (dir, pct, margin, useCharm, voteMap) => {
+          if (useCharm) consumeGambleCharm(p);
+          let pumpVotes = 0, dumpVotes = 0;
+          const pumpers = [], dumpers = [];
+          Object.entries(voteMap || {}).forEach(([pidStr, choice]) => {
+            const vp = state.players[parseInt(pidStr, 10)];
+            if (!vp || vp.bankrupt) return;
+            if (choice === 'up') { pumpVotes++; pumpers.push(vp); }
+            else { dumpVotes++; dumpers.push(vp); }
+          });
+
+          const totalV = pumpVotes + dumpVotes;
+          // 基礎起飛率 25% + 群體喊單占比 × 50%（全喊單最高 75%，全砸盤最低 25%）
+          let moonProb = totalV > 0 ? Math.round(25 + (pumpVotes / totalV) * 50) : 50;
+          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+          if (isGamblerEv) {
+            moonProb = dir === 'long' ? Math.min(90, moonProb + 15) : Math.max(10, moonProb - 15);
+          }
+
+          const roll = Number((Math.random() * 100).toFixed(1));
+          const isMoon = useCharm ? (dir === 'long') : (roll < moonProb);
+          const isWin = (dir === 'long' && isMoon) || (dir === 'short' && !isMoon);
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+
+          // 觸發者損益：起飛（做多 +200% / 做空 -120% 穿倉）；歸零（做空 +150% / 做多 -95%）
+          let delta = 0;
+          if (isMoon) {
+            delta = dir === 'long' ? (Math.round(margin * 2.0) + gBonus) : -Math.round(margin * 1.2);
+          } else {
+            delta = dir === 'short' ? (Math.round(margin * 1.5) + gBonus) : -Math.round(margin * 0.95);
+          }
+          p.cash += delta;
+          if (delta < 0) addToVault(Math.abs(delta), true);
+          Board3D.spawnFloatingCash(p.id, delta);
+
+          // 全場參與者共玩結算！
+          const crowdSummary = [];
+          if (isMoon) {
+            pumpers.forEach(vp => {
+              if (vp.cash >= 500) {
+                vp.cash += 750;
+                Board3D.spawnFloatingCash(vp.id, 750);
+                crowdSummary.push(`🚀${vp.name}(+$750)`);
+              } else {
+                vp.cash += 200;
+                Board3D.spawnFloatingCash(vp.id, 200);
+                crowdSummary.push(`🚀${vp.name}(喊單+$200)`);
+              }
+            });
+            dumpers.forEach(vp => crowdSummary.push(`📉${vp.name}(砸盤失敗)`));
+          } else {
+            pumpers.forEach(vp => {
+              const loseStake = Math.min(500, Math.max(0, vp.cash));
+              if (loseStake > 0) {
+                vp.cash -= loseStake;
+                addToVault(loseStake, false);
+                Board3D.spawnFloatingCash(vp.id, -loseStake);
+                crowdSummary.push(`🚀${vp.name}(被埋-${fmt(loseStake)})`);
+              } else {
+                crowdSummary.push(`🚀${vp.name}(喊單落空)`);
+              }
+            });
+            dumpers.forEach(vp => {
+              vp.cash += 400;
+              Board3D.spawnFloatingCash(vp.id, 400);
+              crowdSummary.push(`📉${vp.name}(砸盤+$400)`);
+            });
+          }
+
+          if (isWin) SFX.fanfare(); else SFX.alert();
+          const dirLbl = dir === 'long' ? '🚀 衝土狗做多' : '📉 空土狗砸盤';
+          const outcomeLbl = isMoon ? '🚀 百倍土狗起飛 (+200%)' : '💀 土狗項目歸零 (-95%)';
+          pushBroadcast('🐶', `土狗幣開盤！${outcomeLbl}`, `${p.name}【${dirLbl}】${delta >= 0 ? '狂賺 +' + fmt(delta) : '慘虧 -' + fmt(Math.abs(delta))}｜起飛率 ${moonProb}%`, delta >= 0 ? 'gain' : 'loss', delta);
+          addLog(`🐶 土狗幣揭曉：${p.name} 秘密【${dirLbl} ${pct}% (${fmt(margin)})】，${pumpVotes}人拉盤 vs ${dumpVotes}人砸盤（起飛率 ${moonProb}%）→ ${outcomeLbl}，損益 ${delta >= 0 ? '+' : '-'}${fmt(Math.abs(delta))}！`);
+          renderHUD(); syncCloud();
+
+          if (ctx.isSandbox || devBotEnabled) { checkBankruptcy(p, done); return; }
+
+          const totV = Math.max(1, totalV);
+          const upPct = Math.round((pumpVotes / totV) * 100);
+          const revealHtml = `
+            <div class="crypto-panel">
+              <div style="text-align:center;font-size:15px;font-weight:900;color:${isMoon ? '#34d399' : '#f87171'};">${outcomeLbl}</div>
+              <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
+                <div>🔒 <strong>${p.name} 秘密合約</strong>：${dirLbl}・倉位 ${pct}%（${fmt(margin)}）</div>
+                <div>💰 <strong>${p.name} 最終損益</strong>：<strong style="color:${delta >= 0 ? '#34d399' : '#f87171'};">${delta >= 0 ? '+' + fmt(delta) : '-' + fmt(Math.abs(delta))}</strong>（結餘 ${fmt(p.cash)}）</div>
+                <div>📊 <strong>群體 FOMO 起飛率</strong>：${moonProb}%（開盤點數 ${roll}%）</div>
+                <div>👥 <strong>全場跟單／砸盤戰況</strong>：${crowdSummary.join('｜') || '無其他參與者'}</div>
+              </div>
+              <div class="crypto-vote-bar">
+                <div class="crypto-vote-up" style="width:${Math.max(18, upPct)}%;">🚀 拉盤 ${pumpVotes}</div>
+                <div class="crypto-vote-down" style="width:${Math.max(18, 100 - upPct)}%;">📉 砸盤 ${dumpVotes}</div>
+              </div>
+            </div>`;
+          openTimedModal('🐶 土狗幣合約・全場瘋狂開盤', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
+        };
+
+        const runMemeVote = (dir, pct, margin, useCharm) => {
+          const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
+          const aiVotes = {}, humanVoters = [];
+          others.forEach(o => {
+            if (o.isAI || ctx.isSandbox || devBotEnabled) aiVotes[o.id] = Math.random() < 0.5 ? 'up' : 'down';
+            else humanVoters.push(o);
+          });
+          if (humanVoters.length === 0) { settleMemeCoin(dir, pct, margin, useCharm, aiVotes); return; }
+          if (typeof Network !== 'undefined' && Network.isOnline && Network.isOnline() && typeof collectOnlineCryptoVotes === 'function') {
+            collectOnlineCryptoVotes(p, humanVoters, aiVotes, (v) => settleMemeCoin(dir, pct, margin, useCharm, v), {
+              title: '🐶 土狗幣全場表決：拉盤跟單 or 砸盤空投！',
+              badge: `🔒 【${p.name}】已秘密開土狗幣合約（多空保密中）`,
+              prompt: '選「🚀 喊單拉盤」順手跟投 $500（起飛爽賺 +$750，歸零賠 $500）；選「📉 倒貨砸盤」拉低起飛率，歸零分紅 +$400！',
+              upLabel: '🚀 喊單拉盤（跟投 $500）',
+              downLabel: '📉 倒貨砸盤（歸零賺 $400）'
+            });
+            return;
+          }
+          const votes = { ...aiVotes };
+          let idx = 0;
+          const nextV = () => {
+            if (idx >= humanVoters.length) { settleMemeCoin(dir, pct, margin, useCharm, votes); return; }
+            const voter = humanVoters[idx++];
+            openTimedModal(
+              `🐶 土狗幣全場表決：請【${voter.name}】站隊`,
+              `<div class="crypto-panel"><div class="crypto-secret-badge">🔒 ${p.name} 已秘密開土狗幣合約（多空保密）</div><p style="font-size:13px;margin:4px 0;"><strong>${voter.name}</strong>：要喊單拉盤跟投 $500（起飛賺 +$750），還是趁機倒貨砸盤（歸零賺 +$400）？</p></div>`,
+              [
+                { text: '🚀 喊單拉盤（跟投 $500）', cls: 'btn-success', onClick: () => { votes[voter.id] = 'up'; nextV(); } },
+                { text: '📉 倒貨砸盤（歸零 +$400）', cls: 'btn-danger', onClick: () => { votes[voter.id] = 'down'; nextV(); } }
+              ],
+              15,
+              () => { votes[voter.id] = Math.random() < 0.5 ? 'up' : 'down'; nextV(); }
+            );
+          };
+          nextV();
+        };
+
+        if (p.isAI || devBotEnabled || ctx.isSandbox) {
+          if (p.cash < 800) { done(); return; }
+          const d = Math.random() < 0.5 ? 'long' : 'short';
+          const pc = 20 + Math.floor(Math.random() * 4) * 10;
+          runMemeVote(d, pc, Math.max(100, Math.round(p.cash * pc / 100)), hasGambleCharm(p));
+          return;
+        }
+
+        let pickedDir = 'long', pickedPct = 30;
+        const hasC = hasGambleCharm(p);
+        const openHtml = `
+          <div class="crypto-panel">
+            <div class="crypto-secret-badge">🔒 土狗幣極端波動（僅你可見）：開倉後全場玩家可跟著喊單拉盤或砸盤！</div>
+            <div class="crypto-dir-row">
+              <button type="button" id="cf3-long" class="crypto-dir-btn active-long">🚀 衝土狗做多 (+200% / -95%)</button>
+              <button type="button" id="cf3-short" class="crypto-dir-btn">📉 空土狗做空 (+150% / -120%)</button>
+            </div>
+            <div class="crypto-slider-box">
+              <div class="crypto-slider-head"><span>💰 投入倉位（現金 ${fmt(p.cash)}）</span><strong id="cf3-pct-lbl" style="color:#38bdf8;">30%</strong></div>
+              <input id="cf3-pct-range" class="crypto-range" type="range" min="10" max="100" step="5" value="30" />
+            </div>
+            <div class="crypto-preview-grid">
+              <div class="crypto-preview-item win"><div>猜對暴富淨賺</div><strong id="cf3-win">+$0</strong></div>
+              <div class="crypto-preview-item lose"><div>猜錯慘烈虧損</div><strong id="cf3-lose">-$0</strong></div>
+            </div>
+            <div id="cf3-note" style="font-size:11.5px;color:#fde047;text-align:center;">全場喊單越多起飛率越高（25%～75%）；做空遇起飛將 -120% 穿倉！</div>
+          </div>`;
+
+        const goMeme = (useC = false) => {
+          const m = Math.max(100, Math.min(p.cash, Math.round(p.cash * pickedPct / 100)));
+          runMemeVote(pickedDir, pickedPct, m, useC);
+        };
+        const btns = [
+          { text: '🐶 確認秘密開土狗單！', cls: 'btn-gold', onClick: () => goMeme(false) },
+          { text: '🚶 觀望不衝', cls: 'btn-outline', onClick: () => { addLog(`🐶 ${p.name} 放棄土狗幣合約。`); done(); } }
+        ];
+        if (hasC) btns.splice(1, 0, { text: '🍀 賭神護符必勝衝土狗', cls: 'btn-primary', onClick: () => goMeme(true) });
+        openTimedModal(`🐶 土狗幣合約・秘密開倉（僅 ${p.name} 可見）`, openHtml, btns, 30, () => done());
+
+        const upd3 = () => {
+          const m = Math.max(100, Math.min(p.cash, Math.round(p.cash * pickedPct / 100)));
+          const w = pickedDir === 'long' ? Math.round(m * 2.0) : Math.round(m * 1.5);
+          const l = pickedDir === 'long' ? Math.round(m * 0.95) : Math.round(m * 1.2);
+          const elP = document.getElementById('cf3-pct-lbl'), elW = document.getElementById('cf3-win'), elL = document.getElementById('cf3-lose');
+          if (elP) elP.textContent = `${pickedPct}%（${fmt(m)}）`;
+          if (elW) elW.textContent = `+${fmt(w)} (${pickedDir === 'long' ? '+200%' : '+150%'})`;
+          if (elL) elL.textContent = `-${fmt(l)} (${pickedDir === 'long' ? '-95%' : '-120%'})`;
+        };
+        const bL3 = document.getElementById('cf3-long'), bS3 = document.getElementById('cf3-short'), rP3 = document.getElementById('cf3-pct-range');
+        if (bL3 && bS3) {
+          bL3.onclick = () => { SFX.click(); pickedDir = 'long'; bL3.className = 'crypto-dir-btn active-long'; bS3.className = 'crypto-dir-btn'; upd3(); };
+          bS3.onclick = () => { SFX.click(); pickedDir = 'short'; bS3.className = 'crypto-dir-btn active-short'; bL3.className = 'crypto-dir-btn'; upd3(); };
+        }
+        if (rP3) rP3.oninput = (e) => { pickedPct = parseInt(e.target.value, 10) || 30; upd3(); };
+        upd3();
+        return;
+      }
+
+      case 44: { // 🦁 v10.7.0 貔貅盤（只進不出・💜史詩）：莊家秘密設局割韭菜 vs 全場玩家防詐檢舉抄家！
+        const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
+        if (others.length === 0) {
+          p.cash += 800; Board3D.spawnFloatingCash(p.id, 800);
+          done(); return;
+        }
+
+        const settleHoneypot = async (voteMap) => {
+          const setupCost = 800;
+          p.cash -= setupCost;
+          addToVault(setupCost, true);
+          Board3D.spawnFloatingCash(p.id, -setupCost);
+
+          const buyers = [], reporters = [];
+          Object.entries(voteMap || {}).forEach(([pidStr, choice]) => {
+            const vp = state.players[parseInt(pidStr, 10)];
+            if (!vp || vp.bankrupt) return;
+            if (choice === 'up') buyers.push(vp);
+            else reporters.push(vp);
+          });
+
+          const totalV = buyers.length + reporters.length;
+          const busted = totalV > 0 && (reporters.length > totalV / 2);
+          const lines = [];
+
+          if (busted) {
+            const fine = 1500;
+            p.cash -= fine;
+            addToVault(fine, true);
+            Board3D.spawnFloatingCash(p.id, -fine);
+            reporters.forEach(vp => {
+              vp.cash += 500;
+              Board3D.spawnFloatingCash(vp.id, 500);
+              lines.push(`🚔${vp.name}(檢舉+$500)`);
+            });
+            buyers.forEach(vp => lines.push(`🤑${vp.name}(逃過一劫)`));
+            SFX.alert();
+            pushBroadcast('🚔', `貔貅盤被抄家！莊家 ${p.name} 鋃鐺入獄！`, `檢舉過半 (${reporters.length}/${totalV})！沒收 -$1,500 並送進小黑屋 1 回合！`, 'loss', -fine);
+            addLog(`🚔 ${p.name} 設貔貅盤被全場檢舉抄家（${reporters.length}/${totalV}），重罰 $1,500 並進小黑屋！`);
+            if (!ctx.isSandbox) {
+              await sendToJail(p);
+              if (p.inJail > 0) p.inJail = 1;
+            }
+          } else {
+            let totalHarvest = 0;
+            buyers.forEach(vp => {
+              const cut = Math.max(600, Math.round(Math.max(0, vp.cash) * 0.15));
+              vp.cash -= cut;
+              totalHarvest += cut;
+              Board3D.spawnFloatingCash(vp.id, -cut);
+              lines.push(`🩸${vp.name}(被割-${fmt(cut)})`);
+            });
+            reporters.forEach(vp => lines.push(`🚔${vp.name}(平安脫身)`));
+            if (totalHarvest > 0) {
+              p.cash += totalHarvest;
+              Board3D.spawnFloatingCash(p.id, totalHarvest);
+            }
+            SFX.fanfare();
+            pushBroadcast('🦁', `貔貅盤收割成功！莊家 ${p.name} 狂割 +${fmt(totalHarvest)}！`, `${buyers.length} 人貪心上車只進不出，檢舉未過半 (${reporters.length}/${totalV})！`, 'gain', totalHarvest);
+            addLog(`🦁 ${p.name} 的貔貅盤成功收割 ${buyers.length} 名玩家，豪奪 +${fmt(totalHarvest)}！`);
+          }
+          renderHUD(); syncCloud();
+
+          // 若其他玩家被割到負債，AI 自動破產結算
+          buyers.forEach(vp => {
+            if (vp.cash < 0 && (vp.isAI || devBotEnabled || ctx.isSandbox)) {
+              checkBankruptcy(vp, () => {});
+            }
+          });
+
+          if (ctx.isSandbox || devBotEnabled) { checkBankruptcy(p, done); return; }
+
+          const totV = Math.max(1, totalV);
+          const upPct = Math.round((buyers.length / totV) * 100);
+          const revealHtml = `
+            <div class="crypto-panel">
+              <div style="text-align:center;font-size:15px;font-weight:900;color:${busted ? '#f87171' : '#facc15'};">
+                ${busted ? `🚔 鏈上警察抄家！莊家 ${p.name} 進小黑屋！` : `🦁 貔貅盤收割成功！只進不出關門放狗！`}
+              </div>
+              <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
+                <div>🎭 <strong>幕後莊家</strong>：${p.name}（宣發成本 -$800）</div>
+                <div>⚖️ <strong>防詐檢舉結果</strong>：檢舉 ${reporters.length} 人 vs 上車 ${buyers.length} 人（${busted ? '檢舉過半・抄家成功' : '未過半・收割成功'}）</div>
+                <div>👥 <strong>全場結算明細</strong>：${lines.join('｜')}</div>
+                <div>💵 <strong>${p.name} 結算後現金</strong>：<strong>${fmt(p.cash)}</strong></div>
+              </div>
+              <div class="crypto-vote-bar">
+                <div class="crypto-vote-up" style="width:${Math.max(18, upPct)}%;">🤑 上車 ${buyers.length}</div>
+                <div class="crypto-vote-down" style="width:${Math.max(18, 100 - upPct)}%;">🚔 檢舉 ${reporters.length}</div>
+              </div>
+            </div>`;
+          openTimedModal('🦁 貔貅盤事件・全場收網揭曉', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
+        };
+
+        const runHoneypotVote = () => {
+          const aiVotes = {}, humanVoters = [];
+          others.forEach(o => {
+            if (o.isAI || ctx.isSandbox || devBotEnabled) aiVotes[o.id] = Math.random() < 0.55 ? 'up' : 'down';
+            else humanVoters.push(o);
+          });
+          if (humanVoters.length === 0) { settleHoneypot(aiVotes); return; }
+          if (typeof Network !== 'undefined' && Network.isOnline && Network.isOnline() && typeof collectOnlineCryptoVotes === 'function') {
+            collectOnlineCryptoVotes(p, humanVoters, aiVotes, (v) => settleHoneypot(v), {
+              title: '🦁 神秘百倍新幣限時私募（疑似貔貅盤！）',
+              badge: `⚠️ 【${p.name}】發起神秘新幣募集：要上車還是檢舉？`,
+              prompt: '檢舉超過半數可抄家領 +$500；若檢舉未過半，所有「🤑 貪心上車」的玩家將被割走 15% 現金（最低 $600・無上限）！',
+              upLabel: '🤑 貪心上車搶百倍',
+              downLabel: '🚔 識破騙局・檢舉！'
+            });
+            return;
+          }
+          const votes = { ...aiVotes };
+          let idx = 0;
+          const nextV = () => {
+            if (idx >= humanVoters.length) { settleHoneypot(votes); return; }
+            const voter = humanVoters[idx++];
+            openTimedModal(
+              `🦁 神秘新幣表決：請【${voter.name}】決定`,
+              `<div class="crypto-panel"><div class="crypto-secret-badge">⚠️ ${p.name} 發起神秘百倍新幣（疑似只進不出貔貅盤！）</div><p style="font-size:13px;margin:4px 0;"><strong>${voter.name}</strong>：檢舉過半可抄家領 +$500，未過半上車者將被割走 15% 現金！</p></div>`,
+              [
+                { text: '🤑 貪心上車搶百倍', cls: 'btn-gold', onClick: () => { votes[voter.id] = 'up'; nextV(); } },
+                { text: '🚔 識破騙局・檢舉！', cls: 'btn-danger', onClick: () => { votes[voter.id] = 'down'; nextV(); } }
+              ],
+              15,
+              () => { votes[voter.id] = Math.random() < 0.5 ? 'up' : 'down'; nextV(); }
+            );
+          };
+          nextV();
+        };
+
+        const chooseHonest = () => {
+          p.cash += 800;
+          SFX.coin();
+          Board3D.spawnFloatingCash(p.id, 800);
+          pushBroadcast('😇', `${p.name} 良心發幣不作惡！`, '拒絕設貔貅盤，獲頒 +$800 區塊鏈誠信補助！', 'gain', 800);
+          addLog(`😇 ${p.name} 拒絕設貔貅盤，領取 +$800 誠信補助！`);
+          renderHUD(); syncCloud();
+          done();
+        };
+
+        if (p.isAI || devBotEnabled || ctx.isSandbox) {
+          if (p.cash >= 1600 && Math.random() < 0.65) runHoneypotVote();
+          else chooseHonest();
+          return;
+        }
+
+        const hpBtns = [];
+        if (p.cash >= 800) hpBtns.push({ text: '🦁 花 $800 設貔貅盤割韭菜！', cls: 'btn-danger', onClick: runHoneypotVote });
+        hpBtns.push({ text: '😇 良心發幣不作惡 (+$800)', cls: 'btn-success', onClick: chooseHonest });
+        openTimedModal(
+          `🦁 貔貅盤（只進不出）・莊家抉擇（僅 ${p.name} 可見）`,
+          `<div class="crypto-panel">
+            <div class="crypto-secret-badge">🔒 設局割韭菜（高風險高報酬）或 良心發幣穩領 $800</div>
+            <p style="font-size:13px;line-height:1.55;margin:4px 0;">• <strong>🦁 設貔貅盤（花 $800 宣發）</strong>：若全場檢舉未過半，所有貪心上車者各被割 <strong>15% 現金（最低 $600・無上限）</strong>進你口袋！<br>• <strong>🚔 翻車風險</strong>：若超過半數玩家選擇檢舉，你將被沒收 <strong>$1,500</strong> 並關進小黑屋 1 回合！</p>
+          </div>`,
+          hpBtns,
+          25,
+          chooseHonest
+        );
+        return;
+      }
+
       default: done();
     }
       } catch (err) {
