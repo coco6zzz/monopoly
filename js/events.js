@@ -28,7 +28,7 @@ window.EVENT_ENGINE = (function () {
 
     switch (ev.id) {
       case 1: // 直達聚富第（中速度升空淡化→降落顯形傳送）
-        pushBroadcast('🏯', `${p.name} 觸發【直達聚富第】！`, '立即飛升前往聚富第轉動黃金大獎池！', 'gain');
+        pushBroadcast('🏯', `${p.name} 觸發【直達聚富第】！`, '立即飛升前往正北【🏯 聚富第・本島】，由島主翊比丫丫接待自選 4 座豪門殿堂！', 'gain');
         if (teleportPlayerSmooth && !ctx.isSandbox) {
           await teleportPlayerSmooth(p, vaultIdx, { colorHex: 0xfacc15 });
           resolveLanding(p);

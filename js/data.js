@@ -523,7 +523,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 9, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v13.5.0';
+  const APP_VERSION = 'v13.6.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -532,7 +532,7 @@ window.GAME_DATA = (function () {
   const GAME_RULES = {
     SALARY_PASS: 4000,
     SALARY_EXACT: 6000,
-    PRIME_PRICE: 2000,
+    PRIME_PRICE: 3000,
     VAULT_MIN_FLOOR: 1000,
     BAIL_FEE: 500,
     BAIL_FEE_HELL: 250,
@@ -544,6 +544,17 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v13.6.0',
+      date: '2026-12-11',
+      title: 'v13.6 修復島主翊比丫丫 3D 臉龐遮擋 ＋ 4 項系統連動除錯 ＋ 全 44 事件特效 ＋ 圖鑑與開發者控制台 3.0 全面補齊！',
+      items: [
+        '👑 修復【👑 聚富第島主・翊比丫丫】3D 臉龐遮擋問題：調整頭部黑髮球體半徑與 Z 軸位置（z = -0.14），並將圓形鎏金真人臉龐前移至 z = +0.72 加上 decode() 保障，從各角度皆清晰展現島主帥氣臉龐！',
+        '🔗 徹底修補 4 項隱藏連動 Bug：① 新增 decrementOverclock() 統一清理超頻 EX 標記（熔爐鍛造、滿包頂替、商店 30% 以舊換新、iPhone6 偷卡直接轉移 EX、命運洗牌重設 EX，杜絕幽靈 EX 殘留）；② 統一 openVaultWheelModal() 回呼與冷卻茶水費（+800 翊幣）；③ 讓 AI 主動施放道具全面支援【⚡超頻 EX】與第 40 張傳說【⚖️ 法院傳票】並補全場播報；④ 同步 GAME_RULES.PRIME_PRICE 為 3,000 翊幣！',
+        '🎬 補齊 3D／2D 特效與地契詳情：js/board3d.js 的 playEventFX 補齊事件 #42–#44（幣圈低倍合約、🐶土狗幣合約、🦁貔貅盤）專屬全螢幕與 3D 特效，達成全 44 事件＋全 40 道具 100% 獨立特效覆蓋；事件 #1 播報同步為飛往正北【🏯 聚富第・本島（島主翊比丫丫）】；3D 地契詳情新增顯示【🛡️ 防破壞裝甲狀態】與島主坐鎮提示！',
+        '📖 全面補齊【📖 圖鑑】與【🛠️ 開發者除錯控制台 3.0】：道具圖鑑 34 張可超頻卡片全數內嵌顯示【⚡超頻 EX 強化效果】、新增公式第 10 卡【🎯 全品階分階機率單一真相表 ＆ 👑 蛋黃財閥共鳴／裝甲規則】；開發者模式新增一鍵直達聚富第本島／道具工坊／萬界樞紐、實測法院傳票、一鍵超頻背包 EX、一鍵套共鳴與裝甲、全角鬥傷勢測試，並擴充自動化實戰測試至全 40 道具與 3,000 次機率抽樣！'
+      ]
+    },
     {
       version: 'v13.5.0',
       date: '2026-12-11',

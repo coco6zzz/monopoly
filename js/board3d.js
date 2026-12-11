@@ -1393,9 +1393,9 @@ window.Board3D = (function () {
     landmarkAnimItems.push({ mesh: scepterOrb, kind: 'spinY', speed: 2.8 });
     landmarkAnimItems.push({ mesh: scepterRing, kind: 'spinZ', speed: 2.2 });
 
-    // 頭部：3D 圓頭＋後方黑髮罩＋正面高解析圓形真人照片臉龐（永遠清晰面向視角！）＋頭頂純金王冠
-    const lHead = new THREE.Mesh(new THREE.SphereGeometry(0.86, 20, 18), lordHairMat);
-    lHead.position.set(0, 3.16, 0); lHead.castShadow = true; lordBody.add(lHead);
+    // 頭部：後方黑髮球體（向後微收於 z = -0.14、半徑 0.78，前緣僅達 z = +0.64）＋ 正前方圓形鎏金真人照片臉龐（z = +0.72，徹底杜絕球體遮擋！）
+    const lHead = new THREE.Mesh(new THREE.SphereGeometry(0.78, 20, 18), lordHairMat);
+    lHead.position.set(0, 3.16, -0.14); lHead.castShadow = true; lordBody.add(lHead);
 
     // 將島主真人照片畫進圓形鎏金邊框 CanvasTexture，貼於臉龐 Sprite（高對比不模糊、絕無白方框！）
     const lordFaceCanvas = document.createElement('canvas');
@@ -1420,11 +1420,14 @@ window.Board3D = (function () {
     const lordFaceTex = new THREE.CanvasTexture(lordFaceCanvas);
     if (window.GAME_DATA && GAME_DATA.ISLAND_LORD_YIBI_FACE) {
       const yImg = new Image();
-      yImg.onload = () => { drawLordFace(yImg); lordFaceTex.needsUpdate = true; };
+      const applyYImg = () => { drawLordFace(yImg); lordFaceTex.needsUpdate = true; };
+      yImg.onload = applyYImg;
       yImg.src = GAME_DATA.ISLAND_LORD_YIBI_FACE;
+      if (yImg.complete && yImg.naturalWidth > 0) applyYImg();
+      else if (typeof yImg.decode === 'function') yImg.decode().then(applyYImg).catch(() => {});
     }
     const lordFaceSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lordFaceTex, transparent: true }));
-    lordFaceSprite.position.set(0, 3.18, 0.25);
+    lordFaceSprite.position.set(0, 3.18, 0.72);
     lordFaceSprite.scale.set(2.05, 2.05, 1);
     lordBody.add(lordFaceSprite);
 
@@ -6109,7 +6112,10 @@ window.Board3D = (function () {
         38: { flash: 'rgba(220,38,38,0.82)',   icon: '☢️', col: 0xdc2626, mode: 'shockwave', rain: true,  shake: 0.95 },
         39: { flash: 'rgba(245,158,11,0.72)',  icon: '⏱️', col: 0xf59e0b, mode: 'beam',      rain: true,  shake: 0.65 },
         40: { flash: 'rgba(56,189,248,0.72)',  icon: '🧊', col: 0x38bdf8, mode: 'shockwave', rain: false, shake: 0.65 },
-        41: { flash: 'rgba(239,68,68,0.75)',   icon: '🧧', col: 0xef4444, mode: 'beam',      rain: true,  shake: 0.70 }
+        41: { flash: 'rgba(239,68,68,0.75)',   icon: '🧧', col: 0xef4444, mode: 'beam',      rain: true,  shake: 0.70 },
+        42: { flash: 'rgba(34,211,238,0.56)',  icon: '📊', col: 0x22d3ee, mode: 'beam',      rain: false, shake: 0.35 },
+        43: { flash: 'rgba(251,146,60,0.62)',  icon: '🐶', col: 0xfb923c, mode: 'shockwave', rain: true,  shake: 0.55 },
+        44: { flash: 'rgba(234,179,8,0.62)',   icon: '🦁', col: 0xeab308, mode: 'beam',      rain: false, shake: 0.55 }
       };
       const st = evStyles[eventId] || { flash: 'rgba(247,201,87,0.48)', icon: ev.icon || '✨', col: 0xf7c957, mode: 'shockwave', rain: false, shake: 0 };
 

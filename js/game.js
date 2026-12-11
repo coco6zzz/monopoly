@@ -1230,6 +1230,55 @@ window.Game = (function () {
     };
     $('dev-clear-3d-drops').onclick = () => {
       const clearMap = (m, fn) => { Object.keys(m || {}).forEach(k => fn && fn(parseInt(k, 10), false)); };
+    $('dev-oc-items').onclick = () => {
+      const t = getTarget();
+      if (!t.overclockedItems) t.overclockedItems = {};
+      let cnt = 0;
+      (t.items || []).forEach(id => {
+        const def = GAME_DATA.ITEMS.find(x => x.id === id);
+        if (def && def.rarity !== 'mythic' && id !== 'stinky_poop') {
+          t.overclockedItems[id] = (t.overclockedItems[id] || 0) + 1;
+          cnt++;
+        }
+      });
+      pushBroadcast('⚡', `開發者超頻：${t.name}`, cnt > 0 ? `已將背包內 ${cnt} 張道具升級為 ⚡EX 超頻版！` : '背包尚無可超頻的非神話道具', 'gain');
+      renderHUD(); syncCloud();
+    };
+    $('dev-give-resonance').onclick = () => {
+      const t = getTarget();
+      const primes = state.tiles.filter(x => x.type === 'prime_buff').slice(0, 2);
+      primes.forEach(pt => {
+        state.boardState[pt.id] = { owner: t.id, level: 1, leaseStep: 0, justLeased: false, mortgaged: false, destroyed: false };
+        Board3D.updateHouse(pt.id, 1, t.color);
+        Board3D.refreshTile(pt.id, t.color, null, `${t.name}(永久)`, 1);
+      });
+      pushBroadcast('👑', `開發者共鳴測試：${t.name}`, `已授予 2 棟蛋黃奇觀（觸發👑蛋黃財閥共鳴：收益+30%・買空地85折）！`, 'gain');
+      renderHUD(); syncCloud();
+    };
+    $('dev-give-armor').onclick = () => {
+      const t = getTarget();
+      const tfTile = state.tiles.find(x => x.type === 'prime_buff' && x.buffType === 'tax_free');
+      if (tfTile) {
+        state.boardState[tfTile.id] = { owner: t.id, level: 1, leaseStep: 0, justLeased: false, mortgaged: false, destroyed: false, armorBroken: false };
+        Board3D.updateHouse(tfTile.id, 1, t.color);
+        Board3D.refreshTile(tfTile.id, t.color, null, `${t.name}(永久)`, 1);
+      }
+      Object.entries(state.boardState).forEach(([tid, bs]) => {
+        if (bs && bs.owner === t.id && state.tiles[tid] && state.tiles[tid].type === 'prime_buff') bs.armorBroken = false;
+      });
+      pushBroadcast('🛡️', `開發者裝甲測試：${t.name}`, '已授予【🛡️ 聖光財富保險庫】並重置名下蛋黃房防破壞裝甲！', 'gain');
+      renderHUD(); syncCloud();
+    };
+    $('dev-revive-prime').onclick = () => {
+      const dead = state.tiles.filter(x => x.type === 'prime_buff' && state.boardState[x.id] && state.boardState[x.id].destroyed);
+      dead.forEach(pt => {
+        delete state.boardState[pt.id];
+        Board3D.updateHouse(pt.id, 0, '#f59e0b');
+        Board3D.refreshTile(pt.id, null, null, '', 0);
+      });
+      pushBroadcast('✨', '開發者重鑄蛋黃區', dead.length > 0 ? `已復活 ${dead.length} 棟遭破壞的蛋黃奇觀！` : '場上目前沒有遭破壞的蛋黃房', 'gain');
+      renderHUD(); syncCloud();
+    };
       clearMap(state.droppedBreads, Board3D.setDroppedBread);
       clearMap(state.droppedPoops, Board3D.setDroppedPoop);
       clearMap(state.droppedBananas, Board3D.setBananaPeel);
@@ -1381,7 +1430,7 @@ window.Game = (function () {
 
     // 🧪 2. 真實實跑全部 39 種道具（真正呼叫 ITEM_ENGINE.useItemFlow 並驗證例外、NaN 與被動道具！）
     $('dev-real-items').onclick = () => {
-      setTestOut('⏳ 正在隔離沙盒中逐一真實執行全部 39 種道具...');
+      setTestOut('⏳ 正在隔離沙盒中逐一真實執行全部 40 種道具...');
       const failures = [];
       let passed = 0;
       const t0 = performance.now();
@@ -1608,7 +1657,7 @@ window.Game = (function () {
           if (!(discPrime === Math.round(baseC * 0.50) && discBoth === Math.round(discPrime * 0.5) && discUnlucky === Math.round(discPrime * 1.15))) {
             throw new Error(`折扣公式誤差: base=${baseC}, prime=${discPrime}, both=${discBoth}, unlucky=${discUnlucky}`);
           }
-          return `原價 ${fmt(baseC)} → 紫禁75折 ${fmt(discPrime)} → 疊魯班5折 ${fmt(discBoth)}｜衰神 ${fmt(discUnlucky)}`;
+          return `原價 ${fmt(baseC)} → 紫禁5折 ${fmt(discPrime)} → 疊魯班5折 ${fmt(discBoth)}｜衰神 ${fmt(discUnlucky)}`;
         });
 
         // 4. 👑 全部 10 棟蛋黃房存在性、獨立生效與抵押暫停校驗
@@ -1685,6 +1734,42 @@ window.Game = (function () {
           if (stock4.length !== 4 || new Set(stock4.map(s => s.item.id)).size !== 4) throw new Error('商店 4 格貨架重複或數量異常');
           return `史詩 75折×通膨1.3×天帝0.7 = ${fmt(pDisc)}｜4 格不重複貨架生成正常`;
         });
+
+        // 8. 👑 蛋黃財閥共鳴（≥2棟）＋ 🛡️ 聖光保險庫防破壞裝甲（首炸碎甲→二炸摧毀）＋ ⚖️ 法院傳票無上限和解
+        assertBuff('👑 蛋黃財閥共鳴(≥2棟) ＋ 🛡️ 防破壞裝甲 ＋ ⚖️ 法院傳票 15%/25% 無上限', () => {
+          clearAllPrimes();
+          const pt1 = setPrime(p0.id, 'rent_up');
+          const pt2 = setPrime(p0.id, 'tax_free');
+          if (!hasPrimeResonance(p0.id) || getOwnedActivePrimeCount(p0.id) !== 2) throw new Error('持有 2 棟未觸發財閥共鳴');
+          const hit1 = destroyPrimeTile(pt1.id, '測試攻擊', '💥', '首擊');
+          if (hit1 !== false || state.boardState[pt1.id].destroyed || !state.boardState[pt1.id].armorBroken) throw new Error('首擊防破壞裝甲未擋下或未碎甲');
+          const hit2 = destroyPrimeTile(pt1.id, '測試攻擊', '💥', '二擊');
+          if (hit2 !== true || !state.boardState[pt1.id].destroyed) throw new Error('裝甲碎裂後二擊未正常摧毀');
+          if (p1 !== p0) {
+            p0.cash = 10000; p1.cash = 20000;
+            executeCourtOutcome(p0, p1, 'settle', false);
+            if (p1.cash !== 17000 || p0.cash !== 13000) throw new Error(`法院傳票 15% 和解計算異常: p1=${p1.cash}, p0=${p0.cash}`);
+          }
+          return `財閥共鳴(2棟)正常｜防破壞裝甲首擊碎甲倖免→二擊摧毀通過｜法院傳票 15% 無上限結算正確`;
+        });
+
+        // 9. 🎯 全品階分階機率 3,000 次蒙地卡羅抽樣 ＋ 34 種 EX 覆蓋驗證
+        assertBuff('🎯 分階機率 3,000 次抽樣 ＋ 全 34 種非神話道具 EX 覆蓋驗證', () => {
+          const drawPool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread' && it.id !== 'stinky_poop');
+          let mythicHits = 0, legHits = 0;
+          for (let i = 0; i < 3000; i++) {
+            const x = pickByTierProbs(drawPool, GAME_DATA.ITEM_TIER_PROBS);
+            if (x.rarity === 'mythic') mythicHits++;
+            else if (x.rarity === 'legendary') legHits++;
+          }
+          const mPct = (mythicHits / 3000 * 100).toFixed(2);
+          const lPct = (legHits / 3000 * 100).toFixed(2);
+          if (mythicHits < 60 || mythicHits > 240) throw new Error(`神話抽樣偏差過大: ${mPct}%`);
+          const nonMythic = drawPool.filter(x => x.rarity !== 'mythic');
+          const missEx = nonMythic.filter(x => !GAME_DATA.OVERCLOCK_HINTS || !GAME_DATA.OVERCLOCK_HINTS[x.id]);
+          if (missEx.length > 0) throw new Error(`缺少 EX 說明: ${missEx.map(x => x.id).join(',')}`);
+          return `3,000次抽樣：神話 ${mPct}%（目標 4.5%）、傳說 ${lPct}%（目標 17.5%）｜34/34 非神話 EX 全覆蓋`;
+        });
       } finally {
         state = bakState;
         rebuildAll3DState();
@@ -1714,7 +1799,7 @@ window.Game = (function () {
           if (state.vault < RULES.VAULT_MIN_FLOOR) errs.push(`R${r} 聚富第低於底池: ${state.vault}`);
           const dTypes = state.deities.map(d => d.type);
           if (new Set(dTypes).size !== dTypes.length) errs.push(`R${r} 場上出現重複神明: ${dTypes.join(',')}`);
-          const ev = pickWeighted(GAME_DATA.EVENTS.filter(e => e.rarity !== 'mythic'));
+          const ev = pickByTierProbs(GAME_DATA.EVENTS, GAME_DATA.EVENT_TIER_PROBS);
           if (!ev) errs.push(`R${r} pickWeighted 事件回傳空值`);
           else eventsRan++;
         }

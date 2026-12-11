@@ -572,6 +572,7 @@ window.ITEM_ENGINE = (function () {
                     else pool.push(id);
                   });
                   o.items = kept;
+                  o.overclockedItems = {};
                 });
                 const bonusPool = GAME_DATA.ITEMS.filter(x => x.id !== 'bread' && x.id !== 'stinky_poop');
                 if (bonusPool.length > 0) pool.push(bonusPool[Math.floor(Math.random() * bonusPool.length)].id);
