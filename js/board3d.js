@@ -326,21 +326,30 @@ window.Board3D = (function () {
     const isPropTile = (tile.type === 'prop');
     const isEventTile = (tile.type === 'event');
     const isSupplyTile = (tile.type === 'supply');
-    const hasRichBand = isPropTile || isEventTile || isSupplyTile;
-    const effBandColor = isEventTile ? '#9333ea' : (isSupplyTile ? '#0891b2' : bandColor);
+    const isGoTile = (tile.type === 'go');
+    const hasRichBand = isPropTile || isEventTile || isSupplyTile || isGoTile;
+    const effBandColor = isGoTile ? '#b91c1c' : (isEventTile ? '#9333ea' : (isSupplyTile ? '#0891b2' : bandColor));
     if (hasRichBand) {
       ctx.save();
-      ctx.globalAlpha = isPropTile ? 0.13 : 0.16;
-      ctx.fillStyle = effBandColor;
+      ctx.globalAlpha = isGoTile ? 0.22 : (isPropTile ? 0.13 : 0.16);
+      ctx.fillStyle = isGoTile ? '#facc15' : effBandColor;
       ctx.fillRect(0, 84, 512, 428);
       ctx.restore();
       ctx.fillStyle = effBandColor;
       ctx.fillRect(0, 0, 512, 84);
-      ctx.fillRect(0, 84, 18, 428);
-      ctx.fillRect(494, 84, 18, 428);
-      const grpName = isEventTile
-        ? '🎴 命運事件格'
-        : (isSupplyTile ? '🛍️ 道具商店' : ((GAME_DATA.GROUP_NAMES && GAME_DATA.GROUP_NAMES[tile.group]) ? GAME_DATA.GROUP_NAMES[tile.group] : (tile.group || '地產')));
+      ctx.fillStyle = isGoTile ? '#f59e0b' : effBandColor;
+      ctx.fillRect(0, 84, isGoTile ? 24 : 18, 428);
+      ctx.fillRect(isGoTile ? 488 : 494, 84, isGoTile ? 24 : 18, 428);
+      if (isGoTile) {
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(0, 80, 512, 10);
+        ctx.fillRect(0, 492, 512, 20);
+      }
+      const grpName = isGoTile
+        ? '🏁 START・發薪起點'
+        : (isEventTile
+          ? '🎴 命運事件格'
+          : (isSupplyTile ? '🛍️ 道具商店' : ((GAME_DATA.GROUP_NAMES && GAME_DATA.GROUP_NAMES[tile.group]) ? GAME_DATA.GROUP_NAMES[tile.group] : (tile.group || '地產'))));
       ctx.fillStyle = '#ffffff';
       ctx.font = '900 34px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
       ctx.textAlign = 'center';
@@ -950,161 +959,415 @@ window.Board3D = (function () {
 
     boardGroup.add(demonRealm);
 
-    // ========== 西北側：🎰 巨型皇家不夜城賭場浮空島（暗紫霓虹大圓盤＋旋轉黃金籌碼塔＋6 座賭台！） ==========
+    // ========== 西北側：🎰 v14.2.0 動態皇家不夜城賭場浮空島（16 閃爍霓虹跑馬燈＋旋轉巨型輪盤＋5層反向籌碼巨塔＋公轉骰子金幣＋搖擺霓虹拱門！） ==========
     const casinoRealm = new THREE.Group();
     const casX = -outerR * 0.78;
     const casZ = -outerR * 0.78;
     islandCenters.casino = { x: casX, z: casZ };
     casinoRealm.position.set(casX, 0, casZ);
 
-    const casDeckMat = new THREE.MeshStandardMaterial({ color: 0x1e1136, roughness: 0.42, metalness: 0.35 });
-    const casRimMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const casDeckMat  = new THREE.MeshStandardMaterial({ color: 0x1e1136, roughness: 0.40, metalness: 0.38 });
+    const casVelvet   = new THREE.MeshStandardMaterial({ color: 0x3b0764, roughness: 0.55 });
+    const casRimMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.18 });
     const casNeonPink = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
     const casNeonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const casNeonGold = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const casWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
 
-    const casBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.3, 40), casDeckMat);
-    casBase.position.y = -0.66;
-    casBase.receiveShadow = true;
+    const casBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.35, 44), casDeckMat);
+    casBase.position.y = -0.68; casBase.receiveShadow = true;
     casinoRealm.add(casBase);
 
-    const casOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.34, 12, 48), casRimMat);
-    casOuterRing.rotation.x = Math.PI / 2;
-    casOuterRing.position.y = 0.04;
+    const casOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.36, 12, 52), casRimMat);
+    casOuterRing.rotation.x = Math.PI / 2; casOuterRing.position.y = 0.06;
     casinoRealm.add(casOuterRing);
 
-    const casInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.16, 10, 40), casNeonPink);
-    casInnerRing.rotation.x = Math.PI / 2;
-    casInnerRing.position.y = 0.05;
-    casinoRealm.add(casInnerRing);
+    // 外緣 16 顆交替閃爍不夜城霓虹跑馬燈球！
+    for (let bi = 0; bi < 16; bi++) {
+      const ba = (bi / 16) * Math.PI * 2;
+      const bulbMat = bi % 3 === 0 ? casNeonGold : (bi % 3 === 1 ? casNeonPink : casNeonCyan);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), bulbMat);
+      bulb.position.set(Math.cos(ba) * 15.85, 0.42, Math.sin(ba) * 15.85);
+      casinoRealm.add(bulb);
+      landmarkAnimItems.push({ mesh: bulb, kind: 'blink', speed: 4.2, phase: bi * 0.75, minScale: 0.65, maxScale: 1.38 });
+    }
 
-    // 中央旋轉黃金籌碼塔
+    // 雙層反向旋轉粉／青霓虹內環
+    const casInnerRing1 = new THREE.Mesh(new THREE.TorusGeometry(8.35, 0.18, 10, 40), casNeonPink);
+    casInnerRing1.rotation.x = Math.PI / 2; casInnerRing1.position.y = 0.08;
+    casinoRealm.add(casInnerRing1);
+    landmarkAnimItems.push({ mesh: casInnerRing1, kind: 'spinZ', speed: 0.75 });
+
+    const casInnerRing2 = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.14, 10, 36), casNeonCyan);
+    casInnerRing2.rotation.x = Math.PI / 2; casInnerRing2.position.y = 0.10;
+    casinoRealm.add(casInnerRing2);
+    landmarkAnimItems.push({ mesh: casInnerRing2, kind: 'spinZ', speed: -1.1 });
+
+    // 中央巨型旋轉歐式輪盤轉盤底座
+    const rouletteDeck = new THREE.Group();
+    rouletteDeck.position.y = 0.22;
+    const rDisc = new THREE.Mesh(new THREE.CylinderGeometry(5.3, 5.6, 0.38, 24), casVelvet);
+    rouletteDeck.add(rDisc);
+    for (let si = 0; si < 12; si++) {
+      const sa = (si / 12) * Math.PI * 2;
+      const segCol = si === 0 ? 0x10b981 : (si % 2 === 0 ? 0xdc2626 : 0x0f172a);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 2.2), new THREE.MeshStandardMaterial({ color: segCol, roughness: 0.4 }));
+      seg.position.set(Math.sin(sa) * 3.7, 0.24, Math.cos(sa) * 3.7);
+      seg.rotation.y = sa;
+      rouletteDeck.add(seg);
+    }
+    landmarkAnimItems.push({ mesh: rouletteDeck, kind: 'spinY', speed: 0.95 });
+    casinoRealm.add(rouletteDeck);
+
+    // 5 層反向交錯旋轉巨型籌碼塔 ＋ 懸浮旋轉黃金王冠巨鑽！
     const chipTower = new THREE.Group();
+    chipTower.position.y = 0.42;
     const chipColors = [0xe11d48, 0xfacc15, 0x2563eb, 0x10b981, 0xf59e0b];
     for (let ci = 0; ci < 5; ci++) {
+      const cGrp = new THREE.Group();
+      cGrp.position.y = 0.35 + ci * 0.66;
+      const rChip = 2.45 - ci * 0.24;
       const chip = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.3 - ci * 0.22, 2.3 - ci * 0.22, 0.55, 24),
-        new THREE.MeshStandardMaterial({ color: chipColors[ci], roughness: 0.28, metalness: 0.55 })
+        new THREE.CylinderGeometry(rChip, rChip, 0.54, 24),
+        new THREE.MeshStandardMaterial({ color: chipColors[ci], roughness: 0.26, metalness: 0.58 })
       );
-      chip.position.y = 0.4 + ci * 0.62;
-      chipTower.add(chip);
+      cGrp.add(chip);
+      // 籌碼邊緣 4 塊白金條紋讓旋轉視覺超明顯！
+      for (let st = 0; st < 4; st++) {
+        const sa = (st / 4) * Math.PI * 2;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.56, 0.20), casWhiteMat);
+        stripe.position.set(Math.cos(sa) * (rChip - 0.04), 0, Math.sin(sa) * (rChip - 0.04));
+        stripe.rotation.y = -sa;
+        cGrp.add(stripe);
+      }
+      landmarkAnimItems.push({ mesh: cGrp, kind: 'spinY', speed: (ci % 2 === 0 ? 1 : -1) * (0.9 + ci * 0.25) });
+      chipTower.add(cGrp);
     }
-    const topDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-    topDiamond.position.y = 4.55;
+
+    const topDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(1.22, 0), casNeonGold);
+    topDiamond.position.y = 4.95;
     chipTower.add(topDiamond);
-    const neonArch = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.16, 10, 32, Math.PI), casNeonCyan);
-    neonArch.position.y = 1.6;
-    chipTower.add(neonArch);
+    landmarkAnimItems.push({ mesh: topDiamond, kind: 'spinY', speed: 2.2 });
+    landmarkAnimItems.push({ mesh: topDiamond, kind: 'bob', baseY: 4.95, amp: 0.28, speed: 2.8 });
+
+    // 雙道左右搖擺霓虹探照拱門
+    const neonArch1 = new THREE.Mesh(new THREE.TorusGeometry(4.1, 0.18, 10, 36, Math.PI), casNeonCyan);
+    neonArch1.position.y = 1.4;
+    chipTower.add(neonArch1);
+    landmarkAnimItems.push({ mesh: neonArch1, kind: 'swayZ', speed: 1.6, amp: 0.22 });
+
+    const neonArch2 = new THREE.Mesh(new THREE.TorusGeometry(4.65, 0.16, 10, 36, Math.PI), casNeonPink);
+    neonArch2.position.y = 1.4; neonArch2.rotation.y = Math.PI / 2;
+    chipTower.add(neonArch2);
+    landmarkAnimItems.push({ mesh: neonArch2, kind: 'swayX', speed: 1.4, amp: 0.22, phase: 1.2 });
+
+    // 6 顆公轉浮空 3D 幸運巨骰與黃金籌碼！
+    for (let oi = 0; oi < 6; oi++) {
+      const orbObj = oi % 2 === 0
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), casWhiteMat)
+        : new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.18, 16), casRimMat);
+      if (oi % 2 === 1) orbObj.rotation.x = Math.PI / 2;
+      chipTower.add(orbObj);
+      landmarkAnimItems.push({ mesh: orbObj, kind: 'orbit', cx: 0, cy: 3.4, cz: 0, radius: 4.35, speed: 1.25, phase: (oi / 6) * Math.PI * 2, bobAmp: 0.55, bobSpeed: 2.6 });
+      landmarkAnimItems.push({ mesh: orbObj, kind: 'spinY', speed: 2.8 });
+    }
     casinoRealm.add(chipTower);
 
-    const casinoSign = makeTextSprite('🎰 皇家不夜城賭場', '#fef08a', '#7e22ce');
-    casinoSign.position.set(0, 8.6, 0);
-    casinoSign.scale.set(9.4, 1.7, 1);
-    casinoRealm.add(casinoSign);
+    // 四角落霓虹幸運燈塔柱
+    [[5.5, 5.5], [-5.5, 5.5], [5.5, -5.5], [-5.5, -5.5]].forEach(([px, pz], idxC) => {
+      const pPost = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 3.2, 10), casRimMat);
+      pPost.position.set(px, 1.65, pz); casinoRealm.add(pPost);
+      const pTop = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), idxC % 2 === 0 ? casNeonPink : casNeonCyan);
+      pTop.position.set(px, 3.55, pz); casinoRealm.add(pTop);
+      landmarkAnimItems.push({ mesh: pTop, kind: 'spinY', speed: 2.4 });
+      landmarkAnimItems.push({ mesh: pTop, kind: 'pulse', speed: 3.6, phase: idxC * 1.1, amp: 0.25 });
+    });
 
+    const casinoSign = makeTextSprite('🎰 皇家不夜城賭場・霓虹狂歡', '#fef08a', '#7e22ce');
+    casinoSign.position.set(0, 9.4, 0);
+    casinoSign.scale.set(10.6, 1.8, 1);
+    casinoRealm.add(casinoSign);
     boardGroup.add(casinoRealm);
 
-    // ========== 東北側：🏛️ v11.0.0 遠古神廟浮空神殿島（與賭場同規模 6 格・霓虹藍符文光環＋中央遠古神柱！） ==========
+    // ========== 東北側：🏛️ v14.2.0 遠古神廟（神秘宏偉・太古玄武岩階梯金字塔＋8座巨石陣＋幽光火盆＋三重青銅渾天儀＋浮空符文碎石！） ==========
     const templeRealm = new THREE.Group();
     const temX = outerR * 0.78;
     const temZ = -outerR * 0.78;
     islandCenters.temple = { x: temX, z: temZ };
     templeRealm.position.set(temX, 0, temZ);
 
-    const temDeckMat = new THREE.MeshStandardMaterial({ color: 0x0b2239, roughness: 0.45, metalness: 0.35 });
-    const temNeonBlue = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-    const temGlowBlue = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const temStoneMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55, metalness: 0.15 });
+    const temBasaltMat = new THREE.MeshStandardMaterial({ color: 0x1c212b, roughness: 0.84, metalness: 0.14 });
+    const temObsidian  = new THREE.MeshStandardMaterial({ color: 0x0d111a, roughness: 0.35, metalness: 0.45 });
+    const temSandstone = new THREE.MeshStandardMaterial({ color: 0x6b6357, roughness: 0.88, metalness: 0.06 });
+    const temMossStone = new THREE.MeshStandardMaterial({ color: 0x4b5749, roughness: 0.90, metalness: 0.05 });
+    const temBronzeMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.76, roughness: 0.34 });
+    const temOldGold   = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.82, roughness: 0.28 });
+    const temMysticTeal = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0f766e, emissiveIntensity: 1.15, roughness: 0.25 });
+    const temSpiritAmber = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 1.20, roughness: 0.2 });
 
-    const temBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.3, 40), temDeckMat);
-    temBase.position.y = -0.66;
-    temBase.receiveShadow = true;
+    // 1. 粗獷太古玄武岩圓盤 ＋ 斑駁青銅古環 ＋ 緩慢旋轉深邃符文陣
+    const temBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.4, 1.55, 24), temBasaltMat);
+    temBase.position.y = -0.78; temBase.receiveShadow = true;
     templeRealm.add(temBase);
 
-    const temOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.34, 12, 48), temNeonBlue);
-    temOuterRing.rotation.x = Math.PI / 2;
-    temOuterRing.position.y = 0.04;
+    const temOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.45, 0.38, 10, 32), temBronzeMat);
+    temOuterRing.rotation.x = Math.PI / 2; temOuterRing.position.y = 0.06;
     templeRealm.add(temOuterRing);
 
-    const temInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.18, 10, 40), temGlowBlue);
-    temInnerRing.rotation.x = Math.PI / 2;
-    temInnerRing.position.y = 0.05;
-    templeRealm.add(temInnerRing);
+    const temRuneRing = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.16, 8, 32), temMysticTeal);
+    temRuneRing.rotation.x = Math.PI / 2; temRuneRing.position.y = 0.08;
+    templeRealm.add(temRuneRing);
+    landmarkAnimItems.push({ mesh: temRuneRing, kind: 'spinZ', speed: 0.28 });
 
+    // 2. 外環 8 座太古巨石陣（Stonehenge 風格：斑駁風化石碑＋微傾斜古柱＋神秘幽光符文裂縫）
+    for (let mi = 0; mi < 8; mi++) {
+      const ma = (mi / 8) * Math.PI * 2 + Math.PI / 8;
+      const mx = Math.cos(ma) * 14.7;
+      const mz = Math.sin(ma) * 14.7;
+      const monoGrp = new THREE.Group();
+      monoGrp.position.set(mx, 0, mz);
+      monoGrp.rotation.y = -ma;
+      const hMono = 3.2 + (mi % 3) * 0.75;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.15, hMono, 0.75), mi % 2 === 0 ? temSandstone : temMossStone);
+      slab.position.y = hMono / 2;
+      slab.rotation.z = (mi % 2 === 0 ? 0.06 : -0.05);
+      slab.castShadow = true;
+      monoGrp.add(slab);
+      // 石碑正面嵌入神秘微光符文線
+      const runeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.14, hMono * 0.55, 0.80), mi % 2 === 0 ? temMysticTeal : temSpiritAmber);
+      runeSlit.position.y = hMono * 0.52;
+      runeSlit.rotation.z = slab.rotation.z;
+      monoGrp.add(runeSlit);
+      // 偶數石碑頂部加蓋古石門楣
+      if (mi % 2 === 0) {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.42, 0.95), temBasaltMat);
+        cap.position.y = hMono + 0.16;
+        monoGrp.add(cap);
+      }
+      templeRealm.add(monoGrp);
+    }
+
+    // 3. 中央宏偉【三層太古階梯金字塔神殿（Ziggurat）】＋ 四面登頂古石階 ＋ 四角幽火青銅鼎！
     const templeSpire = new THREE.Group();
-    const altarStep = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 4.1, 0.85, 8), temStoneMat);
-    altarStep.position.y = 0.42;
-    templeSpire.add(altarStep);
-    [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].forEach(([px, pz]) => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 4.4, 10), temStoneMat);
-      col.position.set(px, 2.6, pz);
-      templeSpire.add(col);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.3, 0.95), temNeonBlue);
-      cap.position.set(px, 4.9, pz);
-      templeSpire.add(cap);
+    const zig1 = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.25, 8.2), temSandstone);
+    zig1.position.y = 0.62; zig1.receiveShadow = true; zig1.castShadow = true; templeSpire.add(zig1);
+    const zig1Trim = new THREE.Mesh(new THREE.BoxGeometry(8.45, 0.18, 8.45), temBronzeMat);
+    zig1Trim.position.y = 1.26; templeSpire.add(zig1Trim);
+
+    const zig2 = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.35, 6.2), temMossStone);
+    zig2.position.y = 1.92; zig2.castShadow = true; templeSpire.add(zig2);
+    const zig2Trim = new THREE.Mesh(new THREE.BoxGeometry(6.45, 0.18, 6.45), temBronzeMat);
+    zig2Trim.position.y = 2.62; templeSpire.add(zig2Trim);
+
+    const zig3 = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.35, 4.4), temBasaltMat);
+    zig3.position.y = 3.28; zig3.castShadow = true; templeSpire.add(zig3);
+    const zig3Trim = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.20, 4.65), temOldGold);
+    zig3Trim.position.y = 3.98; templeSpire.add(zig3Trim);
+
+    // 四面貫穿三層的莊嚴石階
+    for (let si = 0; si < 4; si++) {
+      const sa = (si / 4) * Math.PI * 2;
+      const stair = new THREE.Mesh(new THREE.BoxGeometry(1.75, 4.2, 1.55), temSandstone);
+      stair.position.set(Math.sin(sa) * 3.55, 1.75, Math.cos(sa) * 3.55);
+      stair.rotation.y = sa;
+      stair.rotation.x = -0.58;
+      templeSpire.add(stair);
+    }
+
+    // 神殿四角刻紋巨柱 ＋ 跳動幽火青銅祭壇鼎
+    [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]].forEach(([px, pz], idxT) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 3.6, 8), temSandstone);
+      col.position.set(px, 1.85, pz); col.castShadow = true; templeSpire.add(col);
+      const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.36, 0.45, 8), temBronzeMat);
+      brazier.position.set(px, 3.85, pz); templeSpire.add(brazier);
+      const spiritFlame = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), idxT % 2 === 0 ? temMysticTeal : temSpiritAmber);
+      spiritFlame.position.set(px, 4.48, pz); templeSpire.add(spiritFlame);
+      landmarkAnimItems.push({ mesh: spiritFlame, kind: 'bob', baseY: 4.48, amp: 0.20, speed: 2.6, phase: idxT * 1.4 });
+      landmarkAnimItems.push({ mesh: spiritFlame, kind: 'spinY', speed: 2.0 });
     });
-    const epochCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.45, 0), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
-    epochCrystal.position.y = 3.4;
-    templeSpire.add(epochCrystal);
-    const crystalHalo = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.12, 10, 32), temGlowBlue);
-    crystalHalo.rotation.x = Math.PI / 3;
-    crystalHalo.position.y = 3.4;
-    templeSpire.add(crystalHalo);
+
+    // 4. 頂端敬畏核心：懸浮太古黑曜神碑 ＋ 三重反向旋轉青銅星象渾天儀 ＋ 柔和神秘光柱 ＋ 6 塊公轉符文碎石！
+    const sacredBeam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 1.55, 9.5, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x14b8a6, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+    );
+    sacredBeam.position.y = 8.4;
+    templeSpire.add(sacredBeam);
+    landmarkAnimItems.push({ mesh: sacredBeam, kind: 'pulse', speed: 1.6, amp: 0.14 });
+
+    const relicCore = new THREE.Group();
+    relicCore.position.y = 6.75;
+    const obsMonolith = new THREE.Mesh(new THREE.OctahedronGeometry(1.28, 0), temObsidian);
+    obsMonolith.scale.set(0.72, 1.65, 0.72);
+    relicCore.add(obsMonolith);
+    const runeCoreBand = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.09, 8, 24), temMysticTeal);
+    runeCoreBand.rotation.x = Math.PI / 2;
+    relicCore.add(runeCoreBand);
+    landmarkAnimItems.push({ mesh: relicCore, kind: 'spinY', speed: 0.85 });
+    landmarkAnimItems.push({ mesh: relicCore, kind: 'bob', baseY: 6.75, amp: 0.35, speed: 1.8 });
+    templeSpire.add(relicCore);
+
+    // 三重反向旋轉古老青銅星象渾天儀
+    const armRing1 = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.12, 10, 36), temBronzeMat);
+    armRing1.position.y = 6.75; armRing1.rotation.x = Math.PI * 0.32;
+    templeSpire.add(armRing1);
+    landmarkAnimItems.push({ mesh: armRing1, kind: 'spinY', speed: 0.95 });
+
+    const armRing2 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.10, 10, 36), temOldGold);
+    armRing2.position.y = 6.75; armRing2.rotation.z = Math.PI * 0.28;
+    templeSpire.add(armRing2);
+    landmarkAnimItems.push({ mesh: armRing2, kind: 'spinX', speed: -0.78 });
+
+    const armRing3 = new THREE.Mesh(new THREE.TorusGeometry(3.35, 0.08, 8, 36), temMysticTeal);
+    armRing3.position.y = 6.75; armRing3.rotation.y = Math.PI * 0.2;
+    templeSpire.add(armRing3);
+    landmarkAnimItems.push({ mesh: armRing3, kind: 'spinZ', speed: 0.55 });
+
+    // 6 塊緩慢公轉的懸浮遠古符文石塊
+    for (let ri = 0; ri < 6; ri++) {
+      const shard = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), ri % 2 === 0 ? temBasaltMat : temBronzeMat);
+      templeSpire.add(shard);
+      landmarkAnimItems.push({ mesh: shard, kind: 'orbit', cx: 0, cy: 5.8, cz: 0, radius: 4.5, speed: 0.55, phase: (ri / 6) * Math.PI * 2, bobAmp: 0.45, bobSpeed: 1.7 });
+      landmarkAnimItems.push({ mesh: shard, kind: 'spinY', speed: 1.3 });
+    }
     templeRealm.add(templeSpire);
 
-    const templeSign = makeTextSprite('🏛️ 遠古神廟・紀元聖殿', '#e0f2fe', '#0369a1');
-    templeSign.position.set(0, 8.6, 0);
-    templeSign.scale.set(9.4, 1.7, 1);
+    const templeSign = makeTextSprite('🏛️ 遠古神廟・太古紀元聖殿', '#fef3c7', '#1e293b');
+    templeSign.position.set(0, 11.4, 0);
+    templeSign.scale.set(10.8, 1.85, 1);
     templeRealm.add(templeSign);
-
     boardGroup.add(templeRealm);
 
-    // ========== 西南側：🏦 v12.0.0 皇家中央銀行・金融特區浮空島（6 格・翡翠金大圓盤＋羅馬柱金庫大廳＋旋轉黃金幣塔！） ==========
+    // ========== 西南側：🏦 v14.2.0 動態皇家中央銀行・金融特區（旋轉金庫大門＋8柱羅馬穹頂＋4座金條塔全息環＋6塊公轉金條＋雙星環巨幣！） ==========
     const bankRealm = new THREE.Group();
     const bnkX = -outerR * 0.78;
     const bnkZ = outerR * 0.78;
     islandCenters.bank = { x: bnkX, z: bnkZ };
     bankRealm.position.set(bnkX, 0, bnkZ);
 
-    const bnkDeckMat = new THREE.MeshStandardMaterial({ color: 0x0a2e25, roughness: 0.42, metalness: 0.3 });
-    const bnkEmeraldMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
-    const bnkGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22 });
-    const bnkMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 });
+    const bnkDeckMat    = new THREE.MeshStandardMaterial({ color: 0x0a2e25, roughness: 0.40, metalness: 0.34 });
+    const bnkEmeraldMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.85, roughness: 0.22 });
+    const bnkEmeraldGlow = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const bnkGoldMat    = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.84, roughness: 0.18 });
+    const bnkMarbleMat  = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.36 });
+    const bnkWinGlow    = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.95 });
 
-    const bnkBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.3, 40), bnkDeckMat);
-    bnkBase.position.y = -0.66; bnkBase.receiveShadow = true;
+    const bnkBase = new THREE.Mesh(new THREE.CylinderGeometry(16.6, 14.8, 1.35, 44), bnkDeckMat);
+    bnkBase.position.y = -0.68; bnkBase.receiveShadow = true;
     bankRealm.add(bnkBase);
 
-    const bnkOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.34, 12, 48), bnkGoldMat);
-    bnkOuterRing.rotation.x = Math.PI / 2; bnkOuterRing.position.y = 0.04;
+    const bnkOuterRing = new THREE.Mesh(new THREE.TorusGeometry(16.5, 0.36, 12, 52), bnkGoldMat);
+    bnkOuterRing.rotation.x = Math.PI / 2; bnkOuterRing.position.y = 0.06;
     bankRealm.add(bnkOuterRing);
 
-    const bnkInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.18, 10, 40), bnkEmeraldMat);
-    bnkInnerRing.rotation.x = Math.PI / 2; bnkInnerRing.position.y = 0.05;
-    bankRealm.add(bnkInnerRing);
+    // 雙層反向旋轉翡翠金金融資金流環
+    const bnkInnerRing1 = new THREE.Mesh(new THREE.TorusGeometry(8.3, 0.18, 10, 40), bnkEmeraldGlow);
+    bnkInnerRing1.rotation.x = Math.PI / 2; bnkInnerRing1.position.y = 0.08;
+    bankRealm.add(bnkInnerRing1);
+    landmarkAnimItems.push({ mesh: bnkInnerRing1, kind: 'spinZ', speed: 0.65 });
 
-    // 中央羅馬柱央行大廳 ＋ 旋轉巨大金幣塔
+    const bnkInnerRing2 = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.14, 10, 36), bnkGoldMat);
+    bnkInnerRing2.rotation.x = Math.PI / 2; bnkInnerRing2.position.y = 0.10;
+    bankRealm.add(bnkInnerRing2);
+    landmarkAnimItems.push({ mesh: bnkInnerRing2, kind: 'spinZ', speed: -0.95 });
+
+    // 中央宏偉羅馬圓頂央行總部 ＋ 正面旋轉圓形金庫大門轉盤 ＋ 雙星環巨幣 ＋ 6塊公轉金條！
     const bankHall = new THREE.Group();
-    const bnkStep = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 0.7, 12), bnkMarbleMat);
-    bnkStep.position.y = 0.35; bankHall.add(bnkStep);
-    const bnkCore = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, 3.8), bnkMarbleMat);
-    bnkCore.position.y = 2.05; bankHall.add(bnkCore);
-    for (let ci = 0; ci < 6; ci++) {
-      const a = (ci / 6) * Math.PI * 2;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 3.4, 10), bnkMarbleMat);
-      col.position.set(Math.cos(a) * 3.1, 2.3, Math.sin(a) * 3.1);
+    const bnkStep1 = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.4, 0.55, 16), bnkMarbleMat);
+    bnkStep1.position.y = 0.28; bnkStep1.receiveShadow = true; bankHall.add(bnkStep1);
+    const bnkStep2 = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.5, 0.45, 16), bnkGoldMat);
+    bnkStep2.position.y = 0.78; bankHall.add(bnkStep2);
+
+    const bnkCore = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 3.1, 16), bnkMarbleMat);
+    bnkCore.position.y = 2.55; bnkCore.castShadow = true; bankHall.add(bnkCore);
+
+    // 8 根帶金頂的羅馬大理石巨柱 ＋ 發光金庫窗
+    for (let ci = 0; ci < 8; ci++) {
+      const a = (ci / 8) * Math.PI * 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.3, 12), bnkMarbleMat);
+      col.position.set(Math.cos(a) * 3.65, 2.65, Math.sin(a) * 3.65);
+      col.castShadow = true;
       bankHall.add(col);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.26, 0.22, 12), bnkGoldMat);
+      cap.position.set(Math.cos(a) * 3.65, 4.35, Math.sin(a) * 3.65);
+      bankHall.add(cap);
+      if (ci % 2 === 1) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.35, 0.22), bnkWinGlow);
+        win.position.set(Math.cos(a) * 3.25, 2.65, Math.sin(a) * 3.25);
+        win.rotation.y = -a + Math.PI / 2;
+        bankHall.add(win);
+      }
     }
-    const bnkDome = new THREE.Mesh(new THREE.SphereGeometry(2.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), bnkGoldMat);
-    bnkDome.position.y = 3.55; bankHall.add(bnkDome);
-    const bnkCoin = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.28, 24), bnkGoldMat);
-    bnkCoin.rotation.x = Math.PI / 2; bnkCoin.position.y = 6.75;
+
+    // 正面超顯眼【旋轉機械黃金金庫大門輪盤】！
+    const vaultDoorRim = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.16, 10, 28), bnkGoldMat);
+    vaultDoorRim.position.set(0, 2.35, 3.42); bankHall.add(vaultDoorRim);
+    const vaultWheel = new THREE.Group();
+    vaultWheel.position.set(0, 2.35, 3.55);
+    const vwHub = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 16), bnkEmeraldMat);
+    vwHub.rotation.x = Math.PI / 2; vaultWheel.add(vwHub);
+    for (let sp = 0; sp < 4; sp++) {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.15, 0.14), bnkGoldMat);
+      spoke.rotation.z = (sp / 4) * Math.PI;
+      vaultWheel.add(spoke);
+    }
+    landmarkAnimItems.push({ mesh: vaultWheel, kind: 'spinZ', speed: 1.45 });
+    bankHall.add(vaultWheel);
+
+    // 屋頂翡翠金大穹頂
+    const bnkEave = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.0, 0.36, 16), bnkGoldMat);
+    bnkEave.position.y = 4.45; bankHall.add(bnkEave);
+    const bnkDome = new THREE.Mesh(new THREE.SphereGeometry(2.95, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2), bnkGoldMat);
+    bnkDome.position.y = 4.58; bnkDome.castShadow = true; bankHall.add(bnkDome);
+
+    // 穹頂旋轉巨型金幣 ＋ 雙重反向金融星環
+    const bnkCoin = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.28, 24), bnkGoldMat);
+    bnkCoin.rotation.x = Math.PI / 2; bnkCoin.position.y = 8.05;
     bankHall.add(bnkCoin);
-    landmarkAnimItems.push({ mesh: bnkCoin, kind: 'spinY', speed: 1.8 });
+    landmarkAnimItems.push({ mesh: bnkCoin, kind: 'spinY', speed: 1.9 });
+    landmarkAnimItems.push({ mesh: bnkCoin, kind: 'bob', baseY: 8.05, amp: 0.24, speed: 2.5 });
+
+    const bnkTicker1 = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.12, 10, 32), bnkEmeraldGlow);
+    bnkTicker1.position.y = 8.05; bnkTicker1.rotation.x = Math.PI * 0.34;
+    bankHall.add(bnkTicker1);
+    landmarkAnimItems.push({ mesh: bnkTicker1, kind: 'spinY', speed: -1.6 });
+
+    const bnkTicker2 = new THREE.Mesh(new THREE.TorusGeometry(3.05, 0.10, 10, 32), bnkGoldMat);
+    bnkTicker2.position.y = 8.05; bnkTicker2.rotation.z = Math.PI * 0.26;
+    bankHall.add(bnkTicker2);
+    landmarkAnimItems.push({ mesh: bnkTicker2, kind: 'spinX', speed: 1.25 });
+
+    // 6 塊公轉發光黃金金條環繞央行穹頂！
+    for (let gi = 0; gi < 6; gi++) {
+      const ingot = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.34, 0.46), bnkGoldMat);
+      bankHall.add(ingot);
+      landmarkAnimItems.push({ mesh: ingot, kind: 'orbit', cx: 0, cy: 6.2, cz: 0, radius: 4.45, speed: 1.05, phase: (gi / 6) * Math.PI * 2, bobAmp: 0.42, bobSpeed: 2.2 });
+      landmarkAnimItems.push({ mesh: ingot, kind: 'spinY', speed: 2.1 });
+    }
     bankRealm.add(bankHall);
 
-    const bankSign = makeTextSprite('🏦 皇家中央銀行・金融特區', '#fef08a', '#047857');
-    bankSign.position.set(0, 9.2, 0);
-    bankSign.scale.set(9.8, 1.7, 1);
+    // 4 座角落金條寶庫信標塔（全息翡翠光環旋轉＋閃爍燈塔）
+    [[5.8, 5.8], [-5.8, 5.8], [5.8, -5.8], [-5.8, -5.8]].forEach(([px, pz], idxB) => {
+      const tGrp = new THREE.Group();
+      tGrp.position.set(px, 0.1, pz);
+      const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 1.15, 8), bnkMarbleMat);
+      tBase.position.y = 0.58; tGrp.add(tBase);
+      const tIngot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 0.62), bnkGoldMat);
+      tIngot.position.y = 1.42; tGrp.add(tIngot);
+      const tHalo = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.08, 8, 22), bnkEmeraldGlow);
+      tHalo.rotation.x = Math.PI / 2; tHalo.position.y = 2.05; tGrp.add(tHalo);
+      landmarkAnimItems.push({ mesh: tHalo, kind: 'spinZ', speed: 1.8 });
+      landmarkAnimItems.push({ mesh: tHalo, kind: 'bob', baseY: 2.05, amp: 0.25, speed: 2.4, phase: idxB * 1.2 });
+      const tOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), bnkGoldMat);
+      tOrb.position.y = 2.68; tGrp.add(tOrb);
+      landmarkAnimItems.push({ mesh: tOrb, kind: 'spinY', speed: 2.3 });
+      landmarkAnimItems.push({ mesh: tOrb, kind: 'blink', speed: 3.4, phase: idxB * 1.4, minScale: 0.78, maxScale: 1.24 });
+      bankRealm.add(tGrp);
+    });
+
+    const bankSign = makeTextSprite('🏦 皇家中央銀行・動態金融樞紐', '#fef08a', '#047857');
+    bankSign.position.set(0, 10.8, 0);
+    bankSign.scale.set(10.8, 1.85, 1);
     bankRealm.add(bankSign);
     boardGroup.add(bankRealm);
 
@@ -2724,40 +2987,140 @@ window.Board3D = (function () {
   }
 
   // 第 0 格（發薪日起點）斜角更後方：發薪日黃金銀行總部
+  // 💰 v14.2.0 起點 #0 超高辨識度「🏁 黃金起點凱旋門」＋ 雙層白玉鎏金「💰 豪華發薪銀行總部」！
   function buildPaydayBank() {
     const corner = getTileCoords(0);
-    const g = new THREE.Group();
-    g.position.set(corner.x + 3.85, 0, corner.z + 3.85);
-    g.rotation.y = -Math.PI * 0.75;
+    const len = Math.hypot(corner.x, corner.z) || 1;
+    const nx = corner.x / len;
+    const nz = corner.z / len;
 
-    const marble = new THREE.MeshStandardMaterial({ color: 0xfff8e8, roughness: 0.4 });
-    const gold = new THREE.MeshStandardMaterial({ color: 0xf1c40f, metalness: 0.7, roughness: 0.2 });
-    const darkBlue = new THREE.MeshStandardMaterial({ color: 0x1e2c4f, roughness: 0.5 });
+    const marble     = new THREE.MeshStandardMaterial({ color: 0xfff8e8, roughness: 0.30, metalness: 0.08 });
+    const goldBright = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.86, roughness: 0.16 });
+    const goldRich   = new THREE.MeshStandardMaterial({ color: 0xe6a817, metalness: 0.76, roughness: 0.24 });
+    const redCarpet  = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.58 });
+    const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.65, roughness: 0.24 });
+    const glowWin    = new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffb703, emissiveIntensity: 1.0 });
+    const glowGold   = new THREE.MeshBasicMaterial({ color: 0xfde047 });
 
-    const steps = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.35, 3.4), marble);
-    steps.position.y = 0.175; g.add(steps);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.0, 2.4), marble);
-    body.position.y = 1.35; body.castShadow = true; g.add(body);
+    // ---------- A. 起點 #0 地塊本體：雙層脈動黃金光圈 ＋ 挑高黃金起點凱旋門（不遮字、不擋角色通過！） ----------
+    const startGate = new THREE.Group();
+    startGate.position.set(corner.x, 0, corner.z);
+    startGate.rotation.y = (mapTiles[0] && typeof mapTiles[0].rotY === 'number') ? mapTiles[0].rotY : 0;
 
-    [-1.2, -0.45, 0.45, 1.2].forEach(px => {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.9, 10), gold);
-      col.position.set(px, 1.3, 1.32); g.add(col);
+    // 貼地雙層旋轉黃金導引光圈
+    const gRing1 = new THREE.Mesh(new THREE.TorusGeometry(tileSize * 0.68, 0.09, 8, 32), glowGold);
+    gRing1.rotation.x = Math.PI / 2; gRing1.position.y = 0.05;
+    startGate.add(gRing1);
+    landmarkAnimItems.push({ mesh: gRing1, kind: 'pulse', speed: 2.8, amp: 0.08 });
+
+    const gRing2 = new THREE.Mesh(new THREE.TorusGeometry(tileSize * 0.78, 0.055, 8, 32), emeraldMat);
+    gRing2.rotation.x = Math.PI / 2; gRing2.position.y = 0.04;
+    startGate.add(gRing2);
+    landmarkAnimItems.push({ mesh: gRing2, kind: 'spinZ', speed: 1.2 });
+
+    // 挑高黃金起點凱旋拱門（兩柱立於左右外側 x = ±1.72，橫樑高 y = 3.55，玩家棋子輕鬆由門下穿過！）
+    [-1.72, 1.72].forEach((px, pidx) => {
+      const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.42, 0.56), goldRich);
+      pBase.position.set(px, 0.21, 0); startGate.add(pBase);
+      const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 3.25, 12), goldBright);
+      pCol.position.set(px, 1.92, 0); pCol.castShadow = true; startGate.add(pCol);
+      const pStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), glowGold);
+      pStar.position.set(px, 3.92, 0); startGate.add(pStar);
+      landmarkAnimItems.push({ mesh: pStar, kind: 'spinY', speed: pidx === 0 ? 2.4 : -2.4 });
     });
-    const pediment = new THREE.Mesh(new THREE.ConeGeometry(2.5, 1.0, 4), gold);
-    pediment.rotation.y = Math.PI / 4; pediment.position.y = 2.85; g.add(pediment);
+    const archBar = new THREE.Mesh(new THREE.BoxGeometry(4.05, 0.44, 0.48), redCarpet);
+    archBar.position.set(0, 3.62, 0); archBar.castShadow = true; startGate.add(archBar);
+    const archTrimTop = new THREE.Mesh(new THREE.BoxGeometry(4.22, 0.14, 0.56), goldBright);
+    archTrimTop.position.set(0, 3.88, 0); startGate.add(archTrimTop);
+    const archTrimBot = new THREE.Mesh(new THREE.BoxGeometry(4.15, 0.12, 0.52), goldBright);
+    archTrimBot.position.set(0, 3.38, 0); startGate.add(archTrimBot);
 
-    // 屋頂旋轉巨型金幣
-    const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.16, 18), gold);
-    coin.rotation.x = Math.PI / 2;
-    coin.position.set(0, 3.75, 0);
-    g.add(coin);
-    landmarkAnimItems.push({ mesh: coin, kind: 'spinY', speed: 1.8 });
+    const startBadge = makeTextSprite('🏁 START・起點領薪', '#fef08a', '#b91c1c');
+    startBadge.position.set(0, 4.78, 0);
+    startBadge.scale.set(4.6, 1.02, 1);
+    startGate.add(startBadge);
+    boardGroup.add(startGate);
 
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.2, 0.12), darkBlue);
-    door.position.set(0, 0.95, 1.22); g.add(door);
+    // ---------- B. 起點外側宏偉地標：【雙層白玉鎏金・豪華發薪銀行總部】（比照聚富第同級氣派！） ----------
+    const g = new THREE.Group();
+    g.position.set(corner.x + nx * 5.85, 0, corner.z + nz * 5.85);
+    g.lookAt(0, 0, 0);
 
-    const sp = makeTextSprite('💰 發薪銀行 💰', '#2b1a04', '#ffe58f');
-    sp.position.set(0, 4.9, 0); sp.scale.set(3.6, 1.0, 1); g.add(sp);
+    // 寬闊黃金白玉迎賓廣場 ＋ 旋轉發財光環 ＋ 紅毯迎賓大道
+    const bankRing = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.14, 8, 36), glowGold);
+    bankRing.rotation.x = Math.PI / 2; bankRing.position.y = 0.06;
+    g.add(bankRing);
+    landmarkAnimItems.push({ mesh: bankRing, kind: 'spinZ', speed: 0.7 });
+
+    const plazaGold = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.22, 5.8), goldBright);
+    plazaGold.position.y = 0.11; g.add(plazaGold);
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.42, 5.4), marble);
+    plaza.position.y = 0.34; plaza.receiveShadow = true; g.add(plaza);
+    const carpet = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.48, 2.35), redCarpet);
+    carpet.position.set(0, 0.36, 2.15); g.add(carpet);
+
+    // 一樓主殿 ＋ 左右雙座翡翠金圓頂金庫翼樓 ＋ 6 根黃金巨柱
+    const f1 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.15, 3.4), marble);
+    f1.position.y = 1.62; f1.castShadow = true; g.add(f1);
+
+    [-2.9, 2.9].forEach((wx, widx) => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.72, 2.7), marble);
+      wing.position.set(wx, 1.40, -0.1); wing.castShadow = true; g.add(wing);
+      const wDome = new THREE.Mesh(new THREE.SphereGeometry(0.76, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), emeraldMat);
+      wDome.position.set(wx, 2.26, -0.1); g.add(wDome);
+      const wOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glowGold);
+      wOrb.position.set(wx, 3.22, -0.1); g.add(wOrb);
+      landmarkAnimItems.push({ mesh: wOrb, kind: 'spinY', speed: 2.2 });
+      landmarkAnimItems.push({ mesh: wOrb, kind: 'pulse', speed: 3.0, phase: widx * 1.5, amp: 0.22 });
+    });
+
+    [-1.95, -1.25, -0.62, 0.62, 1.25, 1.95].forEach(px => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 2.18, 12), goldBright);
+      col.position.set(px, 1.64, 1.82); col.castShadow = true; g.add(col);
+    });
+    const gateFrame = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.68, 0.24), goldRich);
+    gateFrame.position.set(0, 1.38, 1.72); g.add(gateFrame);
+    const gateGlow = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.38, 0.28), glowWin);
+    gateGlow.position.set(0, 1.35, 1.74); g.add(gateGlow);
+
+    // 二樓黃金儲備閣 ＋ 巨型黃金穹頂
+    const eave1 = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.28, 4.0), goldBright);
+    eave1.position.y = 2.82; g.add(eave1);
+    const f2 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.45, 2.5), marble);
+    f2.position.y = 3.65; f2.castShadow = true; g.add(f2);
+    [-0.95, 0, 0.95].forEach(wx => {
+      const win2 = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.10), glowWin);
+      win2.position.set(wx, 3.68, 1.28); g.add(win2);
+    });
+    const eave2 = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.24, 3.0), goldBright);
+    eave2.position.y = 4.46; g.add(eave2);
+    const mainDome = new THREE.Mesh(new THREE.SphereGeometry(1.65, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), goldBright);
+    mainDome.position.y = 4.54; mainDome.castShadow = true; g.add(mainDome);
+
+    // 屋頂雙環旋轉巨型發薪金幣 ＋ 4 枚公轉小金幣！
+    const giantCoin = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.24, 24), goldBright);
+    giantCoin.rotation.x = Math.PI / 2; giantCoin.position.y = 6.72;
+    g.add(giantCoin);
+    landmarkAnimItems.push({ mesh: giantCoin, kind: 'spinY', speed: 2.1 });
+    landmarkAnimItems.push({ mesh: giantCoin, kind: 'bob', baseY: 6.72, amp: 0.18, speed: 2.6 });
+
+    const coinHalo = new THREE.Mesh(new THREE.TorusGeometry(1.48, 0.10, 8, 28), emeraldMat);
+    coinHalo.position.y = 6.72; coinHalo.rotation.x = Math.PI * 0.35;
+    g.add(coinHalo);
+    landmarkAnimItems.push({ mesh: coinHalo, kind: 'spinY', speed: -1.6 });
+
+    for (let mi = 0; mi < 4; mi++) {
+      const mc = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.10, 14), glowGold);
+      mc.rotation.x = Math.PI / 2;
+      g.add(mc);
+      landmarkAnimItems.push({ mesh: mc, kind: 'orbit', cx: 0, cy: 5.55, cz: 0, radius: 2.45, speed: 1.5, phase: (mi / 4) * Math.PI * 2, bobAmp: 0.25, bobSpeed: 2.4 });
+      landmarkAnimItems.push({ mesh: mc, kind: 'spinY', speed: 3.0 });
+    }
+
+    const sp = makeTextSprite('💰 起點・發薪銀行總部 💰', '#fef08a', '#991b1b');
+    sp.position.set(0, 8.85, 0);
+    sp.scale.set(6.2, 1.42, 1);
+    g.add(sp);
 
     boardGroup.add(g);
   }
@@ -3348,12 +3711,14 @@ window.Board3D = (function () {
 
   // 🎰 v9.7.0 皇家不夜城賭場 6 座專屬 3D 賭台模型（拉霸機／21點牌桌／紅黑輪盤／皇冠骰寶／龍虎鬥／VIP大獎台）
   // 🏦 v12.0.0 皇家中央銀行 6 座專屬 3D 金融櫃台模型
+  // 🏦 v14.2.0 皇家中央銀行 6 座全動態專屬 3D 金融櫃台模型！
   function createBankTileModel(tile) {
     const g = new THREE.Group();
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.4, metalness: 0.35 });
-    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
-    const emeraldMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+    const darkMat    = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.38, metalness: 0.36 });
+    const marbleMat  = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.36 });
+    const goldMat    = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.84, roughness: 0.18 });
+    const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.85 });
+    const emGlow     = new THREE.MeshBasicMaterial({ color: 0x34d399 });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
     plinth.position.y = 0.16; g.add(plinth);
@@ -3361,38 +3726,69 @@ window.Board3D = (function () {
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
 
     if (tile.type === 'bank_loan') {
-      const card = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.95, 0.18), goldMat);
-      card.position.y = 1.25; card.rotation.y = 0.25; g.add(card);
-      const chip = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.22), emeraldMat);
-      chip.position.set(-0.35, 1.3, 0.04); g.add(chip);
+      const cardGrp = new THREE.Group();
+      cardGrp.position.y = 1.35;
+      const card = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.96, 0.16), goldMat);
+      cardGrp.add(card);
+      const chip = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.20), emeraldMat);
+      chip.position.set(-0.36, 0.06, 0.02); cardGrp.add(chip);
+      landmarkAnimItems.push({ mesh: cardGrp, kind: 'spinY', speed: 1.5 });
+      landmarkAnimItems.push({ mesh: cardGrp, kind: 'bob', baseY: 1.35, amp: 0.16, speed: 2.6 });
+      g.add(cardGrp);
     } else if (tile.type === 'bank_deposit') {
       for (let i = 0; i < 3; i++) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.65 + i * 0.48, 0.32), emeraldMat);
-        bar.position.set(-0.48 + i * 0.48, 0.65 + i * 0.24, 0); g.add(bar);
+        const hBar = 0.72 + i * 0.48;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.34, hBar, 0.34), emeraldMat);
+        bar.position.set(-0.50 + i * 0.50, 0.34 + hBar / 2, 0); g.add(bar);
+        landmarkAnimItems.push({ mesh: bar, kind: 'bob', baseY: 0.34 + hBar / 2, amp: 0.12, speed: 2.8, phase: i * 0.9 });
       }
-      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 16), goldMat);
-      coin.rotation.x = Math.PI / 2; coin.position.set(0.48, 2.2, 0); g.add(coin);
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 18), goldMat);
+      coin.rotation.x = Math.PI / 2; coin.position.set(0.50, 2.38, 0); g.add(coin);
+      landmarkAnimItems.push({ mesh: coin, kind: 'spinY', speed: 2.4 });
     } else if (tile.type === 'bank_insure') {
       const shield = new THREE.Mesh(new THREE.OctahedronGeometry(0.82, 0), goldMat);
-      shield.scale.set(0.95, 1.25, 0.35); shield.position.y = 1.35; g.add(shield);
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 8, 24), emeraldMat);
-      halo.position.y = 1.35; g.add(halo);
+      shield.scale.set(0.95, 1.25, 0.35); shield.position.y = 1.42; g.add(shield);
+      landmarkAnimItems.push({ mesh: shield, kind: 'spinY', speed: 1.4 });
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.07, 8, 24), emGlow);
+      halo.position.y = 1.42; g.add(halo);
+      landmarkAnimItems.push({ mesh: halo, kind: 'spinZ', speed: 2.0 });
     } else if (tile.type === 'bank_foreclose') {
-      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 1.5, 8), marbleMat);
-      handle.position.y = 1.1; handle.rotation.z = -0.5; g.add(handle);
-      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.85, 12), goldMat);
-      head.position.set(0.32, 1.65, 0); head.rotation.z = 1.07; g.add(head);
+      const block = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.32, 12), marbleMat);
+      block.position.set(0, 0.48, 0); g.add(block);
+      const gavel = new THREE.Group();
+      gavel.position.set(-0.25, 1.25, 0);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.45, 8), marbleMat);
+      handle.position.set(0.35, 0, 0); handle.rotation.z = -Math.PI / 2; gavel.add(handle);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.82, 12), goldMat);
+      head.position.set(0.92, 0, 0); gavel.add(head);
+      landmarkAnimItems.push({ mesh: gavel, kind: 'swayZ', speed: 3.6, amp: 0.45 });
+      g.add(gavel);
     } else if (tile.type === 'bank_bond') {
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), emeraldMat);
-      gem.position.y = 1.45; g.add(gem);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 24), goldMat);
-      ring.rotation.x = Math.PI / 3; ring.position.y = 1.45; g.add(ring);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.76, 0), emeraldMat);
+      gem.position.y = 1.55; g.add(gem);
+      landmarkAnimItems.push({ mesh: gem, kind: 'spinY', speed: 2.0 });
+      landmarkAnimItems.push({ mesh: gem, kind: 'bob', baseY: 1.55, amp: 0.14, speed: 2.5 });
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(1.04, 0.07, 8, 24), goldMat);
+      ring1.rotation.x = Math.PI / 3; ring1.position.y = 1.55; g.add(ring1);
+      landmarkAnimItems.push({ mesh: ring1, kind: 'spinY', speed: -1.8 });
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.055, 8, 22), emGlow);
+      ring2.rotation.z = Math.PI / 4; ring2.position.y = 1.55; g.add(ring2);
+      landmarkAnimItems.push({ mesh: ring2, kind: 'spinX', speed: 2.2 });
     } else {
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.15, 0.9), marbleMat);
-      hall.position.y = 0.9; g.add(hall);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.7, 4), goldMat);
-      roof.position.y = 1.85; roof.rotation.y = Math.PI / 4; g.add(roof);
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.05, 0.92), marbleMat);
+      hall.position.y = 0.84; g.add(hall);
+      const scaleGrp = new THREE.Group();
+      scaleGrp.position.y = 1.85;
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.12, 0.14), goldMat);
+      scaleGrp.add(beam);
+      [-0.72, 0.72].forEach(sx => {
+        const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.14, 12), emeraldMat);
+        pan.position.set(sx, -0.32, 0); scaleGrp.add(pan);
+      });
+      landmarkAnimItems.push({ mesh: scaleGrp, kind: 'swayZ', speed: 2.1, amp: 0.24 });
+      g.add(scaleGrp);
     }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return g;
   }
 
@@ -3449,76 +3845,110 @@ window.Board3D = (function () {
   }
 
   // 🏛️ v11.0.0 遠古神廟 6 座專屬 3D 神殿祭壇模型
+  // 🏛️ v14.2.0 遠古神廟 6 座太古神秘巨石祭壇（玄武黑岩＋斑駁青銅＋動態符文星象儀＆靈火！）
   function createTempleTileModel(tile) {
     const g = new THREE.Group();
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 });
-    const marbleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
-    const neonMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.2 });
-    const crimsonMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+    const basaltMat   = new THREE.MeshStandardMaterial({ color: 0x1c212b, roughness: 0.85, metalness: 0.15 });
+    const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6357, roughness: 0.88 });
+    const bronzeMat   = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.76, roughness: 0.34 });
+    const oldGoldMat  = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.82, roughness: 0.28 });
+    const mysticTeal  = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0f766e, emissiveIntensity: 1.15 });
+    const amberFire   = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 1.2 });
+    const crimsonSeal = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x7f1d1d, emissiveIntensity: 0.75 });
 
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), stoneMat);
-    plinth.position.y = 0.16; g.add(plinth);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.06, 8, 24), neonMat);
-    rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.42, 0.34, 8), basaltMat);
+    plinth.position.y = 0.17; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.065, 8, 24), bronzeMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.34; g.add(rim);
 
     if (tile.type === 'temple_epoch') {
-      const shrine = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 1.5, 8), marbleMat);
-      shrine.position.y = 1.05; g.add(shrine);
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), neonMat);
-      gem.position.y = 2.35; g.add(gem);
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 8, 24), goldMat);
-      halo.position.y = 2.35; g.add(halo);
+      const shrine = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.92, 1.38, 6), sandstoneMat);
+      shrine.position.y = 1.02; g.add(shrine);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), mysticTeal);
+      gem.scale.set(0.8, 1.35, 0.8); gem.position.y = 2.38; g.add(gem);
+      landmarkAnimItems.push({ mesh: gem, kind: 'spinY', speed: 1.4 });
+      landmarkAnimItems.push({ mesh: gem, kind: 'bob', baseY: 2.38, amp: 0.18, speed: 2.2 });
+      const halo1 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 8, 24), oldGoldMat);
+      halo1.position.y = 2.38; halo1.rotation.x = Math.PI * 0.35; g.add(halo1);
+      landmarkAnimItems.push({ mesh: halo1, kind: 'spinY', speed: -1.6 });
+      const halo2 = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.055, 8, 24), bronzeMat);
+      halo2.position.y = 2.38; halo2.rotation.z = Math.PI * 0.3; g.add(halo2);
+      landmarkAnimItems.push({ mesh: halo2, kind: 'spinX', speed: 1.2 });
     } else if (tile.type === 'temple_wish') {
-      const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.72, 0.55, 18), marbleMat);
-      basin.position.y = 0.58; g.add(basin);
-      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.12, 18), neonMat);
-      water.position.y = 0.85; g.add(water);
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), goldMat);
-      orb.position.y = 1.65; g.add(orb);
+      const basin = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 0.78, 0.62, 8), sandstoneMat);
+      basin.position.y = 0.64; g.add(basin);
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.12, 16), mysticTeal);
+      water.position.y = 0.94; g.add(water);
+      landmarkAnimItems.push({ mesh: water, kind: 'pulse', speed: 2.2, amp: 0.06 });
+      for (let wi = 0; wi < 3; wi++) {
+        const wisp = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), amberFire);
+        g.add(wisp);
+        landmarkAnimItems.push({ mesh: wisp, kind: 'orbit', cx: 0, cy: 1.68, cz: 0, radius: 0.65, speed: 1.6, phase: (wi / 3) * Math.PI * 2, bobAmp: 0.22, bobSpeed: 2.8 });
+      }
     } else if (tile.type === 'temple_resonance') {
-      const obelisk = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.3, 4), marbleMat);
-      obelisk.position.y = 1.45; g.add(obelisk);
-      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.06, 8, 20), neonMat);
-      ring1.rotation.x = Math.PI / 2; ring1.position.y = 1.4; g.add(ring1);
-      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.06, 8, 20), goldMat);
-      ring2.rotation.x = Math.PI / 2; ring2.position.y = 2.0; g.add(ring2);
+      const obelisk = new THREE.Mesh(new THREE.ConeGeometry(0.54, 2.45, 4), basaltMat);
+      obelisk.position.y = 1.56; g.add(obelisk);
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.065, 8, 22), mysticTeal);
+      ring1.rotation.x = Math.PI / 2; ring1.position.y = 1.35; g.add(ring1);
+      landmarkAnimItems.push({ mesh: ring1, kind: 'spinZ', speed: 1.5 });
+      landmarkAnimItems.push({ mesh: ring1, kind: 'bob', baseY: 1.35, amp: 0.22, speed: 2.1 });
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.065, 8, 22), oldGoldMat);
+      ring2.rotation.x = Math.PI / 2; ring2.position.y = 2.05; g.add(ring2);
+      landmarkAnimItems.push({ mesh: ring2, kind: 'spinZ', speed: -1.9 });
+      landmarkAnimItems.push({ mesh: ring2, kind: 'bob', baseY: 2.05, amp: 0.22, speed: 2.1, phase: Math.PI });
     } else if (tile.type === 'temple_swap') {
-      const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.85, 10), neonMat);
-      p1.position.set(-0.55, 1.25, 0); g.add(p1);
-      const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.85, 10), crimsonMat);
-      p2.position.set(0.55, 1.25, 0); g.add(p2);
-      const portal = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.09, 8, 24), neonMat);
-      portal.position.y = 1.5; g.add(portal);
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.05, 0.42), sandstoneMat);
+      p1.position.set(-0.68, 1.35, 0); g.add(p1);
+      const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.05, 0.42), sandstoneMat);
+      p2.position.set(0.68, 1.35, 0); g.add(p2);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.34, 0.54), basaltMat);
+      lintel.position.set(0, 2.42, 0); g.add(lintel);
+      const vortex = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.10, 8, 24), mysticTeal);
+      vortex.position.y = 1.42; g.add(vortex);
+      landmarkAnimItems.push({ mesh: vortex, kind: 'spinZ', speed: 2.2 });
+      landmarkAnimItems.push({ mesh: vortex, kind: 'pulse', speed: 2.8, amp: 0.16 });
     } else if (tile.type === 'temple_shuffle') {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.8, 10), goldMat);
-      pillar.position.y = 1.2; g.add(pillar);
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 0.2), goldMat);
-      beam.position.y = 2.05; g.add(beam);
-      const panL = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.2, 0.15, 12), neonMat);
-      panL.position.set(-0.85, 1.65, 0); g.add(panL);
-      const panR = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.2, 0.15, 12), crimsonMat);
-      panR.position.set(0.85, 1.65, 0); g.add(panR);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 1.85, 8), bronzeMat);
+      pillar.position.y = 1.24; g.add(pillar);
+      const scaleGrp = new THREE.Group();
+      scaleGrp.position.y = 2.15;
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.16, 0.20), oldGoldMat);
+      scaleGrp.add(beam);
+      const panL = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.20, 0.16, 10), mysticTeal);
+      panL.position.set(-0.85, -0.42, 0); scaleGrp.add(panL);
+      const panR = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.20, 0.16, 10), crimsonSeal);
+      panR.position.set(0.85, -0.42, 0); scaleGrp.add(panR);
+      landmarkAnimItems.push({ mesh: scaleGrp, kind: 'swayZ', speed: 1.8, amp: 0.26 });
+      g.add(scaleGrp);
     } else {
-      const tomb = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.85, 0.85), stoneMat);
-      tomb.position.y = 0.75; g.add(tomb);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.92), crimsonMat);
-      lid.position.y = 1.28; g.add(lid);
-      const seal = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 0), neonMat);
-      seal.position.y = 1.85; g.add(seal);
+      const tomb = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.85, 0.88), basaltMat);
+      tomb.position.y = 0.76; g.add(tomb);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.24, 0.94), sandstoneMat);
+      lid.position.y = 1.30; g.add(lid);
+      const chain1 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 6, 18), bronzeMat);
+      chain1.position.set(-0.35, 0.98, 0); chain1.rotation.y = Math.PI / 2; g.add(chain1);
+      const chain2 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 6, 18), bronzeMat);
+      chain2.position.set(0.35, 0.98, 0); chain2.rotation.y = Math.PI / 2; g.add(chain2);
+      const seal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), crimsonSeal);
+      seal.position.y = 2.02; g.add(seal);
+      landmarkAnimItems.push({ mesh: seal, kind: 'spinY', speed: 1.8 });
+      landmarkAnimItems.push({ mesh: seal, kind: 'bob', baseY: 2.02, amp: 0.18, speed: 2.4 });
     }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return g;
   }
 
+  // 🎰 v14.2.0 皇家不夜城賭場 6 座全動態專屬 3D 賭台模型！
   function createCasinoTileModel(tile) {
     const g = new THREE.Group();
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.4, metalness: 0.45 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
-    const feltGreen = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
-    const feltRed = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
-    const neonPink = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-    const neonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.38, metalness: 0.45 });
+    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.84, roughness: 0.18 });
+    const feltGreen = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
+    const feltRed   = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.68 });
+    const whiteMat  = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32 });
+    const neonPink  = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+    const neonCyan  = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const neonGold  = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
     plinth.position.y = 0.16; g.add(plinth);
@@ -3526,21 +3956,27 @@ window.Board3D = (function () {
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
 
     if (tile.type === 'casino_slot') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.75, 0.9), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.4 }));
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.78, 0.92), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.34, metalness: 0.42 }));
       body.position.y = 1.2; g.add(body);
-      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 0.08), whiteMat);
-      screen.position.set(0, 1.45, 0.45); g.add(screen);
-      [-0.28, 0, 0.28].forEach(rx => {
-        const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 10), goldMat);
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.08), whiteMat);
+      screen.position.set(0, 1.45, 0.46); g.add(screen);
+      [-0.28, 0, 0.28].forEach((rx, ri) => {
+        const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 8), ri === 1 ? neonPink : goldMat);
         reel.rotation.z = Math.PI / 2;
-        reel.position.set(rx, 1.45, 0.49); g.add(reel);
+        reel.position.set(rx, 1.45, 0.50); g.add(reel);
+        landmarkAnimItems.push({ mesh: reel, kind: 'spinX', speed: 4.5 + ri * 1.4 });
       });
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.75, 8), goldMat);
-      arm.position.set(0.72, 1.35, 0); arm.rotation.z = -0.35; g.add(arm);
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), neonPink);
-      knob.position.set(0.86, 1.7, 0); g.add(knob);
-      const topLamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-      topLamp.position.y = 2.2; g.add(topLamp);
+      const leverGrp = new THREE.Group();
+      leverGrp.position.set(0.66, 1.15, 0);
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.78, 8), goldMat);
+      arm.position.set(0.12, 0.36, 0); arm.rotation.z = -0.32; leverGrp.add(arm);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), neonPink);
+      knob.position.set(0.26, 0.74, 0); leverGrp.add(knob);
+      landmarkAnimItems.push({ mesh: leverGrp, kind: 'swayX', speed: 3.0, amp: 0.38 });
+      g.add(leverGrp);
+      const topLamp = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), neonGold);
+      topLamp.position.y = 2.24; g.add(topLamp);
+      landmarkAnimItems.push({ mesh: topLamp, kind: 'blink', speed: 5.5, minScale: 0.72, maxScale: 1.38 });
     } else if (tile.type === 'casino_bj') {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 0.85, 10), darkMat);
       leg.position.y = 0.75; g.add(leg);
@@ -3548,46 +3984,76 @@ window.Board3D = (function () {
       table.position.y = 1.22; table.rotation.y = Math.PI / 2; g.add(table);
       const trim = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.07, 8, 20, Math.PI), goldMat);
       trim.rotation.x = Math.PI / 2; trim.position.y = 1.26; g.add(trim);
-      [-0.3, 0.15].forEach((cx, i) => {
-        const card = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.44), whiteMat);
-        card.position.set(cx, 1.34, 0.25); card.rotation.y = i === 0 ? -0.2 : 0.25; g.add(card);
+      [-0.32, 0.24].forEach((cx, i) => {
+        const card = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.50, 0.05), whiteMat);
+        card.position.set(cx, 1.72, 0.20); g.add(card);
+        landmarkAnimItems.push({ mesh: card, kind: 'bob', baseY: 1.72, amp: 0.14, speed: 2.8, phase: i * 1.4 });
+        landmarkAnimItems.push({ mesh: card, kind: 'spinY', speed: i === 0 ? 1.5 : -1.5 });
       });
     } else if (tile.type === 'casino_roulette') {
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 0.9, 12), darkMat);
       ped.position.y = 0.76; g.add(ped);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 0.88, 0.26, 20), feltRed);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 0.88, 0.26, 20), feltRed);
       bowl.position.y = 1.3; g.add(bowl);
+      const wheelGrp = new THREE.Group();
+      wheelGrp.position.y = 1.48;
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.12, 16), goldMat);
-      wheel.position.y = 1.46; g.add(wheel);
+      wheelGrp.add(wheel);
+      for (let rs = 0; rs < 4; rs++) {
+        const sp = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.14, 0.09), darkMat);
+        sp.rotation.y = (rs / 4) * Math.PI; wheelGrp.add(sp);
+      }
       const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 8), goldMat);
-      spinner.position.y = 1.7; g.add(spinner);
+      spinner.position.y = 0.24; wheelGrp.add(spinner);
+      landmarkAnimItems.push({ mesh: wheelGrp, kind: 'spinY', speed: 3.4 });
+      g.add(wheelGrp);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), whiteMat);
+      g.add(ball);
+      landmarkAnimItems.push({ mesh: ball, kind: 'orbit', cx: 0, cy: 1.56, cz: 0, radius: 0.74, speed: -4.2, phase: 0 });
     } else if (tile.type === 'casino_sicbo') {
       const desk = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.85, 1.15), darkMat);
       desk.position.y = 0.74; g.add(desk);
       const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.55, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.42 })
+        new THREE.SphereGeometry(0.60, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.36 })
       );
       dome.position.y = 1.18; g.add(dome);
-      [[-0.18, 0.1], [0.18, 0.08], [0, -0.16]].forEach(([dx, dz]) => {
-        const die = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), whiteMat);
-        die.position.set(dx, 1.32, dz); die.rotation.set(0.4, 0.6, 0.2); g.add(die);
+      [[-0.22, 0.12], [0.22, 0.10], [0, -0.20]].forEach(([dx, dz], di) => {
+        const die = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), whiteMat);
+        die.position.set(dx, 1.40, dz); g.add(die);
+        landmarkAnimItems.push({ mesh: die, kind: 'spinY', speed: 4.0 + di * 0.9 });
+        landmarkAnimItems.push({ mesh: die, kind: 'spinX', speed: 3.2 + di * 0.7 });
+        landmarkAnimItems.push({ mesh: die, kind: 'bob', baseY: 1.40, amp: 0.14, speed: 4.5, phase: di * 2.1 });
       });
     } else if (tile.type === 'casino_dragontiger') {
       const desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 1.05), feltRed);
       desk.position.y = 0.75; g.add(desk);
-      const cardL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.06), neonCyan);
-      cardL.position.set(-0.42, 1.48, 0); cardL.rotation.y = 0.22; g.add(cardL);
-      const cardR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.56, 0.06), neonPink);
-      cardR.position.set(0.42, 1.48, 0); cardR.rotation.y = -0.22; g.add(cardR);
+      const cardL = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.60, 0.07), neonCyan);
+      cardL.position.set(-0.46, 1.56, 0); cardL.rotation.y = 0.28; g.add(cardL);
+      landmarkAnimItems.push({ mesh: cardL, kind: 'bob', baseY: 1.56, amp: 0.16, speed: 2.8, phase: 0 });
+      const cardR = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.60, 0.07), neonPink);
+      cardR.position.set(0.46, 1.56, 0); cardR.rotation.y = -0.28; g.add(cardR);
+      landmarkAnimItems.push({ mesh: cardR, kind: 'bob', baseY: 1.56, amp: 0.16, speed: 2.8, phase: Math.PI });
+      const clashOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), neonGold);
+      clashOrb.position.set(0, 1.56, 0); g.add(clashOrb);
+      landmarkAnimItems.push({ mesh: clashOrb, kind: 'pulse', speed: 4.0, amp: 0.30 });
     } else {
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.52, 1.1, 12), goldMat);
       pillar.position.y = 0.86; g.add(pillar);
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-      gem.position.y = 1.92; g.add(gem);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.07, 8, 22), goldMat);
-      ring.position.y = 1.92; ring.rotation.x = 0.6; g.add(ring);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), neonCyan);
+      gem.position.y = 1.98; g.add(gem);
+      landmarkAnimItems.push({ mesh: gem, kind: 'spinY', speed: 2.3 });
+      landmarkAnimItems.push({ mesh: gem, kind: 'bob', baseY: 1.98, amp: 0.15, speed: 2.6 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.07, 8, 22), goldMat);
+      ring.position.y = 1.98; ring.rotation.x = 0.6; g.add(ring);
+      landmarkAnimItems.push({ mesh: ring, kind: 'spinY', speed: -2.0 });
+      for (let vi = 0; vi < 3; vi++) {
+        const vCoin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 12), neonGold);
+        vCoin.rotation.x = Math.PI / 2; g.add(vCoin);
+        landmarkAnimItems.push({ mesh: vCoin, kind: 'orbit', cx: 0, cy: 1.98, cz: 0, radius: 1.02, speed: 2.2, phase: (vi / 3) * Math.PI * 2 });
+      }
     }
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return g;
   }
 
@@ -7576,10 +8042,28 @@ window.Board3D = (function () {
         if (c.position.x > c.userData.limit) c.position.x = -c.userData.limit;
       });
       landmarkAnimItems.forEach(it => {
+        const ph = it.phase || 0;
         if (it.kind === 'spinY') it.mesh.rotation.y += dt * it.speed;
         else if (it.kind === 'spinZ') it.mesh.rotation.z += dt * it.speed;
-        else if (it.kind === 'bob') it.mesh.position.y = it.baseY + Math.sin(animClock * it.speed) * it.amp;
-        else if (it.kind === 'pulse') it.mesh.scale.setScalar(1 + Math.sin(animClock * it.speed) * 0.22);
+        else if (it.kind === 'spinX') it.mesh.rotation.x += dt * it.speed;
+        else if (it.kind === 'bob') it.mesh.position.y = it.baseY + Math.sin(animClock * it.speed + ph) * it.amp;
+        else if (it.kind === 'pulse') it.mesh.scale.setScalar(1 + Math.sin(animClock * it.speed + ph) * (it.amp || 0.22));
+        else if (it.kind === 'swayZ') it.mesh.rotation.z = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
+        else if (it.kind === 'swayX') it.mesh.rotation.x = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
+        else if (it.kind === 'orbit') {
+          const ang = animClock * it.speed + ph;
+          const by = it.bobAmp ? Math.sin(animClock * (it.bobSpeed || 2.2) + ph) * it.bobAmp : 0;
+          it.mesh.position.set(
+            (it.cx || 0) + Math.cos(ang) * (it.radius || 2),
+            (it.cy || 0) + by,
+            (it.cz || 0) + Math.sin(ang) * (it.radius || 2)
+          );
+        } else if (it.kind === 'blink') {
+          const lo = it.minScale != null ? it.minScale : 0.72;
+          const hi = it.maxScale != null ? it.maxScale : 1.32;
+          const k = (Math.sin(animClock * it.speed + ph) + 1) * 0.5;
+          it.mesh.scale.setScalar(lo + (hi - lo) * k);
+        }
       });
       portalRings.forEach(r => {
         r.rotation.z += dt * 1.4;
