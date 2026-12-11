@@ -1,17 +1,19 @@
-# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版（v12.1.0）
+# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版（v14.2.1）
 
 支援 2–10 人免費線上連線（Firebase Realtime Database）與 GitHub Pages 零成本部署。
 
 ## 資料夾結構（上傳 GitHub 時請保留子資料夾層級）
 - `index.html`：主頁面骨架（內建 Three.js r128 三重 CDN 自動備援）
-- `manifest.json` & `icons/`：PWA 手機桌面安裝設定與向量圖示（`short_name: 翊幣大富翁`）
+- `manifest.json
+  sw.js` & `icons/`：PWA 手機桌面安裝設定與向量圖示（`short_name: 翊幣大富翁`）
 - `database.rules.json`：Firebase Realtime Database 安全存取規則範本
 - `css/style.css`：暖象牙鎏金 × 深色星夜樣式表
 - `js/config.js`：**Firebase 連線金鑰設定檔（上線前只需改這支！）**
 - `js/data.js`：32／40／60 格地圖、44 張事件卡、39 種道具、13 位神明與 6 大世界線
 - `js/audio.js`：Web Audio API 合成音效引擎
 - `js/board3d.js`：Three.js 3D 城鎮、四大外島、漸進式豪宅與中速度三階段傳送動畫
-- `js/deities.js` / `js/items.js` / `js/events.js` / `js/game.js`：核心規則與全場循序演出引擎
+- `js/deities.js` / `js/items.js` / `js/events.js` / `js/extras.js
+  js/game.js`：核心規則與全場循序演出引擎
 
 ## 2 分鐘上線步驟
 1. 打開 `js/config.js`，將 Firebase Console 的 `firebaseConfig` 貼入對應欄位。

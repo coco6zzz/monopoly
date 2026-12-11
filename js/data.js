@@ -523,7 +523,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 9, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v14.2.0';
+  const APP_VERSION = 'v14.2.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -544,6 +544,17 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v14.2.1',
+      date: '2026-12-12',
+      title: 'v14.2.1 精準修正起點凱旋門方向、神廟巨石陣間距、省電模式動態保留 ＆ 防卡舊快取升級！',
+      items: [
+        '🏁 修正起點 #0【黃金起點凱旋門】朝向旋轉 90°（改為橫跨賽道內外兩側），確保玩家棋子順暢從門下穿過絕不撞柱，並收緊貼地雙光環半徑避免重疊相鄰地塊！',
+        '🏛️ 優化【遠古神廟】外環巨石陣配置：改為 6 座對稱精準錯開 6 座神殿祭壇各 30° 中點，徹底消除巨石與祭壇並排過近的穿模風險！',
+        '🎬 解除【極致省電模式】對地標核心動畫（landmarkAnimItems）的凍結，讓低耗電裝置下賭場、銀行、神廟、工坊與起點仍持續順暢運作！',
+        '🚀 強化 PWA sw.js（HTML 強制 cache: no-cache＋啟動即 reg.update()）並同步更新 README.md 至 v14.2.1，徹底根治 GitHub Pages 更新後瀏覽器卡舊版的問題！'
+      ]
+    },
     {
       version: 'v14.2.0',
       date: '2026-12-12',

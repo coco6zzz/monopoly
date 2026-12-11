@@ -1119,28 +1119,28 @@ window.Board3D = (function () {
     templeRealm.add(temRuneRing);
     landmarkAnimItems.push({ mesh: temRuneRing, kind: 'spinZ', speed: 0.28 });
 
-    // 2. 外環 8 座太古巨石陣（Stonehenge 風格：斑駁風化石碑＋微傾斜古柱＋神秘幽光符文裂縫）
-    for (let mi = 0; mi < 8; mi++) {
-      const ma = (mi / 8) * Math.PI * 2 + Math.PI / 8;
-      const mx = Math.cos(ma) * 14.7;
-      const mz = Math.sin(ma) * 14.7;
+    // 2. 外環 6 座太古巨石陣（精準錯開 6 座神殿祭壇各 30° 中點位置，六角對稱且 0% 穿模！）
+    for (let mi = 0; mi < 6; mi++) {
+      const ma = (mi / 6) * Math.PI * 2;
+      const mx = Math.cos(ma) * 14.85;
+      const mz = Math.sin(ma) * 14.85;
       const monoGrp = new THREE.Group();
       monoGrp.position.set(mx, 0, mz);
-      monoGrp.rotation.y = -ma;
-      const hMono = 3.2 + (mi % 3) * 0.75;
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.15, hMono, 0.75), mi % 2 === 0 ? temSandstone : temMossStone);
+      monoGrp.rotation.y = -ma + Math.PI / 2;
+      const hMono = 3.3 + (mi % 2) * 0.85;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.18, hMono, 0.72), mi % 2 === 0 ? temSandstone : temMossStone);
       slab.position.y = hMono / 2;
-      slab.rotation.z = (mi % 2 === 0 ? 0.06 : -0.05);
+      slab.rotation.z = (mi % 2 === 0 ? 0.05 : -0.05);
       slab.castShadow = true;
       monoGrp.add(slab);
-      // 石碑正面嵌入神秘微光符文線
-      const runeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.14, hMono * 0.55, 0.80), mi % 2 === 0 ? temMysticTeal : temSpiritAmber);
+      // 石碑正反面嵌入神秘微光符文線
+      const runeSlit = new THREE.Mesh(new THREE.BoxGeometry(0.14, hMono * 0.56, 0.78), mi % 2 === 0 ? temMysticTeal : temSpiritAmber);
       runeSlit.position.y = hMono * 0.52;
       runeSlit.rotation.z = slab.rotation.z;
       monoGrp.add(runeSlit);
-      // 偶數石碑頂部加蓋古石門楣
+      // 偶數石碑頂部加蓋厚重古石門楣
       if (mi % 2 === 0) {
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.42, 0.95), temBasaltMat);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.44, 0.96), temBasaltMat);
         cap.position.y = hMono + 0.16;
         monoGrp.add(cap);
       }
@@ -3005,15 +3005,16 @@ window.Board3D = (function () {
     // ---------- A. 起點 #0 地塊本體：雙層脈動黃金光圈 ＋ 挑高黃金起點凱旋門（不遮字、不擋角色通過！） ----------
     const startGate = new THREE.Group();
     startGate.position.set(corner.x, 0, corner.z);
-    startGate.rotation.y = (mapTiles[0] && typeof mapTiles[0].rotY === 'number') ? mapTiles[0].rotY : 0;
+    // 旋轉 rotY + Math.PI / 2，讓左右兩根拱門金柱嚴格橫跨賽道內外兩側，玩家棋子可從凱旋門正下方順暢穿過絕不撞柱！
+    startGate.rotation.y = ((mapTiles[0] && typeof mapTiles[0].rotY === 'number') ? mapTiles[0].rotY : 0) + Math.PI / 2;
 
-    // 貼地雙層旋轉黃金導引光圈
-    const gRing1 = new THREE.Mesh(new THREE.TorusGeometry(tileSize * 0.68, 0.09, 8, 32), glowGold);
+    // 貼地雙層旋轉黃金導引光圈（精準貼合起點方格周圍，不重疊鄰近地塊文字）
+    const gRing1 = new THREE.Mesh(new THREE.TorusGeometry(tileSize * 0.58, 0.085, 8, 32), glowGold);
     gRing1.rotation.x = Math.PI / 2; gRing1.position.y = 0.05;
     startGate.add(gRing1);
-    landmarkAnimItems.push({ mesh: gRing1, kind: 'pulse', speed: 2.8, amp: 0.08 });
+    landmarkAnimItems.push({ mesh: gRing1, kind: 'pulse', speed: 2.8, amp: 0.07 });
 
-    const gRing2 = new THREE.Mesh(new THREE.TorusGeometry(tileSize * 0.78, 0.055, 8, 32), emeraldMat);
+    const gRing2 = new THREE.Mesh(new THREE.TorusGeometry(tileSize * 0.65, 0.055, 8, 32), emeraldMat);
     gRing2.rotation.x = Math.PI / 2; gRing2.position.y = 0.04;
     startGate.add(gRing2);
     landmarkAnimItems.push({ mesh: gRing2, kind: 'spinZ', speed: 1.2 });
@@ -8041,36 +8042,37 @@ window.Board3D = (function () {
         c.position.x += dt * c.userData.speed;
         if (c.position.x > c.userData.limit) c.position.x = -c.userData.limit;
       });
-      landmarkAnimItems.forEach(it => {
-        const ph = it.phase || 0;
-        if (it.kind === 'spinY') it.mesh.rotation.y += dt * it.speed;
-        else if (it.kind === 'spinZ') it.mesh.rotation.z += dt * it.speed;
-        else if (it.kind === 'spinX') it.mesh.rotation.x += dt * it.speed;
-        else if (it.kind === 'bob') it.mesh.position.y = it.baseY + Math.sin(animClock * it.speed + ph) * it.amp;
-        else if (it.kind === 'pulse') it.mesh.scale.setScalar(1 + Math.sin(animClock * it.speed + ph) * (it.amp || 0.22));
-        else if (it.kind === 'swayZ') it.mesh.rotation.z = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
-        else if (it.kind === 'swayX') it.mesh.rotation.x = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
-        else if (it.kind === 'orbit') {
-          const ang = animClock * it.speed + ph;
-          const by = it.bobAmp ? Math.sin(animClock * (it.bobSpeed || 2.2) + ph) * it.bobAmp : 0;
-          it.mesh.position.set(
-            (it.cx || 0) + Math.cos(ang) * (it.radius || 2),
-            (it.cy || 0) + by,
-            (it.cz || 0) + Math.sin(ang) * (it.radius || 2)
-          );
-        } else if (it.kind === 'blink') {
-          const lo = it.minScale != null ? it.minScale : 0.72;
-          const hi = it.maxScale != null ? it.maxScale : 1.32;
-          const k = (Math.sin(animClock * it.speed + ph) + 1) * 0.5;
-          it.mesh.scale.setScalar(lo + (hi - lo) * k);
-        }
-      });
       portalRings.forEach(r => {
         r.rotation.z += dt * 1.4;
         const s = 1 + Math.sin(animClock * 3) * 0.08;
         r.scale.set(s, s, 1);
       });
     }
+    // 🎬 v14.2.1 地標核心動態演出於省電模式下亦保持運行（僅降幀率，不再靜止凍結賭場／銀行／神廟／起點動畫！）
+    landmarkAnimItems.forEach(it => {
+      const ph = it.phase || 0;
+      if (it.kind === 'spinY') it.mesh.rotation.y += dt * it.speed;
+      else if (it.kind === 'spinZ') it.mesh.rotation.z += dt * it.speed;
+      else if (it.kind === 'spinX') it.mesh.rotation.x += dt * it.speed;
+      else if (it.kind === 'bob') it.mesh.position.y = it.baseY + Math.sin(animClock * it.speed + ph) * it.amp;
+      else if (it.kind === 'pulse') it.mesh.scale.setScalar(1 + Math.sin(animClock * it.speed + ph) * (it.amp || 0.22));
+      else if (it.kind === 'swayZ') it.mesh.rotation.z = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
+      else if (it.kind === 'swayX') it.mesh.rotation.x = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
+      else if (it.kind === 'orbit') {
+        const ang = animClock * it.speed + ph;
+        const by = it.bobAmp ? Math.sin(animClock * (it.bobSpeed || 2.2) + ph) * it.bobAmp : 0;
+        it.mesh.position.set(
+          (it.cx || 0) + Math.cos(ang) * (it.radius || 2),
+          (it.cy || 0) + by,
+          (it.cz || 0) + Math.sin(ang) * (it.radius || 2)
+        );
+      } else if (it.kind === 'blink') {
+        const lo = it.minScale != null ? it.minScale : 0.72;
+        const hi = it.maxScale != null ? it.maxScale : 1.32;
+        const k = (Math.sin(animClock * it.speed + ph) + 1) * 0.5;
+        it.mesh.scale.setScalar(lo + (hi - lo) * k);
+      }
+    });
     if (focusFrame) {
       const fs = 1 + Math.sin(animClock * 4) * 0.06;
       focusFrame.scale.set(fs, fs, 1);
