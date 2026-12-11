@@ -37,12 +37,18 @@ window.ITEM_ENGINE = (function () {
       }
       p.stats.itemsUsed++;
       p._activeItemUsedCount = (p._activeItemUsedCount || 0) + 1;
-      const targetTxt = targetPlayer ? `（目標：${targetPlayer.name}）` : '';
+      const briefTxt = (GAME_DATA.getBrief ? GAME_DATA.getBrief('item', it.id) : '') || it.desc;
+      const actorTitle = targetPlayer && targetPlayer.id !== p.id
+        ? `${p.name} → ${targetPlayer.name}｜使用【${it.name}】`
+        : `${p.name} 使用道具【${it.name}】`;
       pushBroadcast(
         '🎒',
-        `${p.name} 使用道具【${it.name}】${targetTxt}`,
-        `效果：${it.desc}`,
-        'event'
+        actorTitle,
+        targetPlayer && targetPlayer.id !== p.id ? `對 ${targetPlayer.name} 發動道具效果！` : `立即啟動個人策略道具！`,
+        'event',
+        null,
+        false,
+        briefTxt
       );
       if (targetPlayer && targetPlayer.id !== p.id && !ctx.isSandbox && Board3D.focusTargetSmooth) {
         Board3D.focusTargetSmooth({ playerId: targetPlayer.id, tileId: targetPlayer.pos, waitMs: 520 });
@@ -66,10 +72,10 @@ window.ITEM_ENGINE = (function () {
           text: '⚡ 確認使用',
           cls: 'btn-gold',
           onClick: () => {
-            if (it.id === 'glasses') { consume(); p.halfRentTurns = 3; if (markFreshBuff) markFreshBuff(p, 'halfRentTurns'); Board3D.showBanner('👓 過路費對半砍 3 回合！'); renderHUD(); }
-            else if (it.id === 'fingers') { consume(); p.middleFingerShield = true; Board3D.showBanner('🖕 兩根中指護盾啟動！'); renderHUD(); }
+            if (it.id === 'glasses') { consume(); p.halfRentTurns = 3; if (markFreshBuff) markFreshBuff(p, 'halfRentTurns'); Board3D.showBanner('👓 過路費對半砍 3 回合！'); addLog(`👓 ${p.name} 戴上【對半的眼鏡】：3 回合付租打 5 折！`); renderHUD(); }
+            else if (it.id === 'fingers') { consume(); p.middleFingerShield = true; Board3D.showBanner('🖕 兩根中指護盾啟動！'); addLog(`🖕 ${p.name} 啟動【兩根中指護盾】：下次踩敵地免租並拆 1 級房！`); renderHUD(); }
             else if (it.id === 'chali_shield') { consume(); p.chaliShieldTurns = 2; if (markFreshBuff) markFreshBuff(p, 'chaliShieldTurns'); const healed = (p.legFractureTurns || 0) > 0 || (p.internalInjuryTurns || 0) > 0 || (p.wristSprainTurns || 0) > 0; p.legFractureTurns = 0; p.internalInjuryTurns = 0; p.wristSprainTurns = 0; pushBroadcast('🛡️', `${p.name} 啟動【茶哩王盾牌】！`, `2 回合免過路費＋免道具攻擊${healed ? '，並立即治癒所有角鬥傷勢' : ''}！`, 'gain'); renderHUD(); }
-            else if (it.id === 'hotpot') { consume(); p.doubleDiceNext = true; Board3D.showBanner('🍲 臭臭鍋發威！本回合雙倍衝刺！'); renderHUD(); }
+            else if (it.id === 'hotpot') { consume(); p.doubleDiceNext = true; Board3D.showBanner('🍲 臭臭鍋發威！本回合雙倍衝刺！'); addLog(`🍲 ${p.name} 吃下【爆辣三媽臭臭鍋】：本次步數 ×2 並震退附近對手！`); renderHUD(); }
             else if (it.id === 'agenda') {
               openModal('📜 國王議程：請立法 3 回合', '<p>選擇一項全場強制生效的法案：</p>', [
                 { text: '🏗️ 全場蓋房半價', cls: 'btn-gold', onClick: () => { consume(); state.kingLaw = 'half_build'; state.kingLawTurns = 3; pushBroadcast('📜', `${p.name} 立法：全場蓋房半價！`, '持續 3 回合', 'event'); addLog('📜 國王立法：全場蓋房半價 3 回合！'); } },
@@ -94,10 +100,12 @@ window.ITEM_ENGINE = (function () {
                   if (it.id === 'roadblock') {
                     state.roadblocks[tid] = { ownerId: p.id };
                     Board3D.setRoadblock(tid, true);
+                    pushBroadcast('🚧', `${p.name} 擺放【三角錐路障】`, `設置於 #${tid} ${state.tiles[tid].name}，下位對手撞上即停步！`, 'event', null, false, '撞上路障強制停在該格（不擋施放者）');
                     addLog(`🚧 ${p.name} 在 #${tid} ${state.tiles[tid].name} 擺下了 3D 三角錐路障！`);
                   } else {
                     state.landmines[tid] = { ownerId: p.id };
                     Board3D.setLandmine(tid, true);
+                    pushBroadcast('💣', `${p.name} 埋設【實體地雷】`, `埋藏於 #${tid} ${state.tiles[tid].name}，下位對手踩中即炸飛！`, 'event', null, false, '踩中罰 1,200 翊幣進聚富第並關小黑屋（不炸自己）');
                     addLog(`💣 ${p.name} 在 #${tid} ${state.tiles[tid].name} 埋下了 3D 實體地雷！`);
                   }
                   syncCloud();

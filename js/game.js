@@ -347,9 +347,26 @@ window.Game = (function () {
   let broadcastQueue = [];
   let broadcastActiveTimer = null;
   let turnActionRecap = [];
+  let battleReportTab = 'turns';
 
   function resetTurnActionRecap() {
     turnActionRecap = [];
+  }
+
+  function updateNewsTicker(msg) {
+    const txtEl = $('news-ticker-text') || $('news-ticker');
+    const barEl = $('news-ticker');
+    if (!txtEl || !msg) return;
+    const clean = String(msg).replace(/^\[R\d+\]\s*/, '').trim();
+    if (!clean) return;
+    if (txtEl.textContent !== clean) {
+      txtEl.textContent = clean;
+      if (barEl) {
+        barEl.classList.remove('ticker-pop');
+        void barEl.offsetWidth;
+        barEl.classList.add('ticker-pop');
+      }
+    }
   }
 
   function pumpBroadcastQueue() {
@@ -364,11 +381,13 @@ window.Game = (function () {
       const isPos = item.amount > 0;
       amtHtml = `<div class="bc-amount ${isPos ? 'pos' : 'neg'}">${isPos ? '+' : '-'}${fmt(Math.abs(item.amount))}</div>`;
     }
+    const briefHtml = item.brief ? `<div class="bc-brief">📌 簡述：${item.brief}</div>` : '';
     card.innerHTML = `
       <div class="bc-icon">${item.icon}</div>
       <div class="bc-text">
         <div class="bc-title">${item.title}</div>
         ${item.detail ? `<div class="bc-detail">${item.detail}</div>` : ''}
+        ${briefHtml}
       </div>
       ${amtHtml}
     `;
@@ -376,7 +395,8 @@ window.Game = (function () {
     lastBroadcastAt = Date.now();
     const curActor = state && state.players ? state.players[state.turnIndex] : null;
     const isSpectating = Network.isOnline() && curActor && curActor.id !== viewerId;
-    const baseStay = isSpectating ? 3600 : ((curActor && curActor.isAI) ? 3000 : 2800);
+    // 🐢 v12.7.0 延長清晰閱讀時間：主動玩家 3.8 秒、AI 或觀戰者 4.4 秒，不再一閃而過！
+    const baseStay = (isSpectating || (curActor && curActor.isAI)) ? 4400 : 3800;
     const stayMs = Math.round(baseStay * Board3D.getAnimSpeed());
     broadcastActiveTimer = setTimeout(() => {
       card.classList.add('fade-out');
@@ -388,11 +408,12 @@ window.Game = (function () {
     }, stayMs);
   }
 
-  function renderBroadcastCard(icon, title, detail = '', tone = 'info', amount = null) {
-    // 若同一時間有多條訊息，進入循序佇列逐條顯示，保留最多 10 條確保觀戰端不漏看！
-    if (broadcastQueue.length >= 10) broadcastQueue.shift();
-    broadcastQueue.push({ icon, title, detail, tone, amount });
+  function renderBroadcastCard(icon, title, detail = '', tone = 'info', amount = null, brief = '') {
+    // 保留最多 12 條佇列，確保多事件連發與觀戰端絕不漏看！
+    if (broadcastQueue.length >= 12) broadcastQueue.shift();
+    broadcastQueue.push({ icon, title, detail, tone, amount, brief });
     lastBroadcastAt = Date.now();
+    updateNewsTicker(`${icon || '📢'} ${title}${brief ? '（' + brief + '）' : (detail ? '：' + detail : '')}`);
     pumpBroadcastQueue();
   }
 
@@ -410,79 +431,136 @@ window.Game = (function () {
   const seenBroadcastIds = new Set();
 
   function buildRecapListHtml(list) {
-    return (list || []).map((rec) => {
+    return (list || []).map((rec, idx) => {
       let amtTag = '';
       if (rec.amount != null && rec.amount !== 0) {
         const isPos = rec.amount > 0;
         amtTag = `<span style="margin-left:auto;font-weight:900;color:${isPos ? '#10b981' : '#f87171'};white-space:nowrap;">${isPos ? '+' : '-'}${fmt(Math.abs(rec.amount))}</span>`;
       }
-      return `<div class="log-compact-item ${rec.tone !== 'info' ? 'log-hl' : ''}" style="align-items:center;border-left-color:${rec.tone === 'gain' ? '#10b981' : (rec.tone === 'loss' ? '#ef4444' : '#f59e0b')};">
-        <span style="font-size:16px;">${rec.icon || '📌'}</span>
+      const briefTag = rec.brief ? `<div class="recap-brief-tag">📌 簡述：${rec.brief}</div>` : '';
+      return `<div class="log-compact-item ${rec.tone !== 'info' ? 'log-hl' : ''}" style="align-items:flex-start;border-left-color:${rec.tone === 'gain' ? '#10b981' : (rec.tone === 'loss' ? '#ef4444' : '#f59e0b')};">
+        <span class="recap-step-num">${idx + 1}</span>
+        <span style="font-size:16px;line-height:1.25;">${rec.icon || '📌'}</span>
         <div style="flex:1;min-width:0;">
-          <div style="font-size:12.5px;font-weight:900;">${rec.title}</div>
-          ${rec.detail ? `<div style="font-size:11.5px;color:var(--text-sub);line-height:1.4;">${rec.detail}</div>` : ''}
+          <div style="font-size:12.5px;font-weight:900;line-height:1.35;">${rec.title}</div>
+          ${rec.detail ? `<div style="font-size:11.5px;color:var(--text-sub);line-height:1.4;margin-top:1px;">${rec.detail}</div>` : ''}
+          ${briefTag}
         </div>
         ${amtTag}
       </div>`;
     }).join('');
   }
 
-  function pushBroadcast(icon, title, detail = '', tone = 'info', amount = null, localOnly = false) {
-    renderBroadcastCard(icon, title, detail, tone, amount);
+  function buildActorStatusBadgesHtml(pl) {
+    if (!pl || pl.bankrupt) return '';
+    const chips = [];
+    const d = getPlayerDeity(pl.id);
+    if (d) {
+      const def = GAME_DATA.DEITIES.find(x => x.id === d.type);
+      if (def) chips.push(`<span class="w-tag ${def.isBad ? 'debuff' : 'deity'}">${def.icon}${def.name}(${d.permanent ? '∞' : d.turns + '回'})</span>`);
+    }
+    if ((pl.legFractureTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🤕骨折(${pl.legFractureTurns})</span>`);
+    if ((pl.internalInjuryTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🩹內傷(${pl.internalInjuryTurns})</span>`);
+    if ((pl.wristSprainTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🖐️挫傷(${pl.wristSprainTurns})</span>`);
+    if ((pl.frozenTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🧊凍結(${pl.frozenTurns})</span>`);
+    if ((pl.demonMarkTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🩸惡魔印(${pl.demonMarkTurns})</span>`);
+    if ((pl.chaliShieldTurns || 0) > 0) chips.push(`<span class="w-tag buff">🛡️茶哩盾(${pl.chaliShieldTurns})</span>`);
+    if ((pl.halfRentTurns || 0) > 0) chips.push(`<span class="w-tag buff">👓半租(${pl.halfRentTurns})</span>`);
+    if ((pl.angelWingsTurns || 0) > 0) chips.push(`<span class="w-tag buff">👼天使翼(${pl.angelWingsTurns})</span>`);
+    if ((pl.holyAuraTurns || 0) > 0) chips.push(`<span class="w-tag buff">👑聖光(${pl.holyAuraTurns})</span>`);
+    if ((pl.companyTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🏢加班(${pl.companyTurns})</span>`);
+    if ((pl.inJail || 0) > 0) chips.push(`<span class="w-tag debuff">⛓️小黑屋(${pl.inJail})</span>`);
+    if ((pl.officeTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🏫教務處(${pl.officeTurns})</span>`);
+    if (chips.length === 0) return '';
+    return `<div class="wealth-status-tags" style="margin-top:6px;">${chips.join('')}</div>`;
+  }
+
+  function pushBroadcast(icon, title, detail = '', tone = 'info', amount = null, localOnly = false, brief = '') {
+    renderBroadcastCard(icon, title, detail, tone, amount, brief);
     // 同步記錄至本回合循序結算清單（供全場玩家閱讀與真人點「✅ 確認」）
     if (state && !state.finished) {
       const last = turnActionRecap[turnActionRecap.length - 1];
       if (!last || last.title !== title || last.detail !== detail) {
-        turnActionRecap.push({ icon, title, detail, tone, amount });
+        turnActionRecap.push({ icon, title, detail, tone, amount, brief });
       }
     }
     if (!localOnly && state) {
       const bid = Date.now() * 1000 + Math.floor(Math.random() * 1000);
       lastBroadcastId = bid;
       seenBroadcastIds.add(bid);
-      const entry = { id: bid, icon, title, detail, tone, amount };
+      const entry = { id: bid, icon, title, detail, tone, amount, brief };
       state.lastBroadcast = entry;
       if (!Array.isArray(state.broadcastFeed)) state.broadcastFeed = [];
       state.broadcastFeed.push(entry);
-      if (state.broadcastFeed.length > 12) state.broadcastFeed = state.broadcastFeed.slice(-12);
+      if (state.broadcastFeed.length > 16) state.broadcastFeed = state.broadcastFeed.slice(-16);
     }
   }
 
-  // ✅ v12.1.0 全場共享詳細事件與結算確認彈窗（主動玩家點「✅ 我已閱讀・確認繼續」，線上觀戰玩家亦同步收到完整清單並可自由閱讀確認！）
-  function waitForTurnActionConfirm(p) {
+  function recordTurnToHistory(playerObj, itemsList, cashDelta = null, labelOverride = '') {
+    if (!state || !Array.isArray(itemsList) || itemsList.length === 0) return null;
+    if (!Array.isArray(state.turnHistory)) state.turnHistory = [];
+    const rec = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      round: state.round || 1,
+      playerId: playerObj ? playerObj.id : -1,
+      playerName: labelOverride || (playerObj ? playerObj.name : '全服系統'),
+      cashDelta: cashDelta,
+      endCash: playerObj ? playerObj.cash : null,
+      items: itemsList.map(x => ({ ...x }))
+    };
+    state.turnHistory.unshift(rec);
+    if (state.turnHistory.length > 30) state.turnHistory.pop();
+    return rec;
+  }
+
+  // ✅ v12.7.0 當回合完整結算與時間軸確認彈窗（彙整當回合所有事件／道具／神明／增減益／分紅與淨收支，真人與 AI 回合皆同步全場與歷史紀錄！）
+  function waitForTurnActionConfirm(p, customLabel = '') {
     return new Promise((resolve) => {
       if (!state || state.finished || !p || devBotEnabled || turnActionRecap.length === 0) {
         resolve();
         return;
       }
-      // 同步本回合完整詳細播報至雲端，讓全場所有人都能看到剛發生了什麼事！
-      const recapId = Date.now() + Math.floor(Math.random() * 1000);
+      const cashDelta = (typeof p._turnStartCash === 'number') ? (p.cash - p._turnStartCash) : null;
+      const histRec = recordTurnToHistory(p, turnActionRecap, cashDelta, customLabel);
+      const recapId = histRec ? histRec.id : (Date.now() + Math.floor(Math.random() * 1000));
       lastShownRecapId = recapId;
       state.turnRecapSummary = {
         id: recapId,
+        round: state.round || 1,
         playerId: p.id,
         playerName: p.name,
+        isAI: Boolean(p.isAI),
+        cashDelta,
+        endCash: p.cash,
         items: turnActionRecap.map(x => ({ ...x }))
       };
       if (Network.isOnline()) syncCloud();
 
       if (p.isAI) {
-        // AI 回合仍會同步全場摘要，單機則留給玩家看播報或按繼續
+        // AI 回合已同步完整摘要給全場並記入歷史戰報，不阻塞自動節奏
         resolve();
         return;
       }
       const canClickConfirm = !Network.isOnline() || p.id === viewerId;
-      const bodyHtml = `<div style="max-height:48vh;overflow-y:auto;padding-right:2px;">${buildRecapListHtml(turnActionRecap)}</div>`;
+      const deltaStr = cashDelta != null
+        ? `<span style="color:${cashDelta >= 0 ? '#10b981' : '#f87171'};">${cashDelta >= 0 ? '+' : '-'}${fmt(Math.abs(cashDelta))}</span>`
+        : '—';
+      const summaryStrip = `<div class="recap-summary-strip">
+        <span>👤 <strong>${p.name}</strong>（第 ${state.round || 1} 回合｜共 ${turnActionRecap.length} 件觸發）</span>
+        <span>本回合淨收支：${deltaStr}｜現有 <strong style="color:#fde047;">${fmt(p.cash)}</strong></span>
+        ${buildActorStatusBadgesHtml(p)}
+      </div>`;
+      const bodyHtml = summaryStrip + `<div style="max-height:46vh;overflow-y:auto;padding-right:2px;">${buildRecapListHtml(turnActionRecap)}</div>`;
       if (canClickConfirm) {
         openModal(
-          `📋 ${p.name}・本回合詳細播報與結算`,
+          `📋 第 ${state.round || 1} 回合・${p.name} 完整事件結算`,
           bodyHtml,
           [{ text: '✅ 我已閱讀・確認繼續', cls: 'btn-gold', onClick: () => { resetTurnActionRecap(); resolve(); } }],
           false
         );
       } else {
         openModal(
-          `📋 ${p.name}・本回合詳細播報與結算`,
+          `📋 第 ${state.round || 1} 回合・${p.name} 完整事件結算`,
           bodyHtml + `<div style="text-align:center;font-size:12px;color:var(--gold-1);font-weight:800;margin-top:6px;">⏳ 等待 ${p.name} 確認中（你可點下方按鈕先收起）</div>`,
           [{ text: '✅ 知道了（收起）', cls: 'btn-outline', onClick: () => resolve() }],
           true
@@ -492,7 +570,7 @@ window.Game = (function () {
     });
   }
 
-  // 📺 v12.5.0 線上觀戰端完整結算排程器：等本回合 3D 動畫播完且無決策彈窗時再彈出，絕不閃退或漏看！
+  // 📺 v12.7.0 線上觀戰端完整結算排程器：等本回合 3D 動畫播完且無決策彈窗時再彈出，絕不閃退或漏看！
   let pendingRemoteRecapSummary = null;
   function flushPendingRemoteRecap() {
     if (!pendingRemoteRecapSummary || !state || state.finished) return;
@@ -502,9 +580,18 @@ window.Game = (function () {
     const summary = pendingRemoteRecapSummary;
     pendingRemoteRecapSummary = null;
     lastShownRecapId = summary.id;
-    const bodyHtml = `<div style="max-height:48vh;overflow-y:auto;padding-right:2px;">${buildRecapListHtml(summary.items)}</div>`;
+    const deltaStr = summary.cashDelta != null
+      ? `<span style="color:${summary.cashDelta >= 0 ? '#10b981' : '#f87171'};">${summary.cashDelta >= 0 ? '+' : '-'}${fmt(Math.abs(summary.cashDelta))}</span>`
+      : '—';
+    const actorObj = state.players && state.players[summary.playerId];
+    const strip = `<div class="recap-summary-strip">
+      <span>📢 <strong>${summary.playerName}</strong>（第 ${summary.round || state.round || 1} 回合｜共 ${summary.items.length} 件觸發）</span>
+      <span>淨收支：${deltaStr}${summary.endCash != null ? `｜現有 <strong style="color:#fde047;">${fmt(summary.endCash)}</strong>` : ''}</span>
+      ${actorObj ? buildActorStatusBadgesHtml(actorObj) : ''}
+    </div>`;
+    const bodyHtml = strip + `<div style="max-height:46vh;overflow-y:auto;padding-right:2px;">${buildRecapListHtml(summary.items)}</div>`;
     openModal(
-      `📢 全場播報：${summary.playerName} 剛結束回合`,
+      `📢 全場播報：${summary.playerName} 本回合完整結算`,
       bodyHtml,
       [{ text: '✅ 我已閱讀（繼續）', cls: 'btn-gold', onClick: () => { setTimeout(flushPendingRemoteRecap, 180); } }],
       true
@@ -519,6 +606,103 @@ window.Game = (function () {
       pendingRemoteRecapSummary = summary;
     }
     flushPendingRemoteRecap();
+  }
+
+  // 📜 v12.7.0 獨立「詳細戰報與回合結算中心」（點擊道具欄上方通知欄即可開啟，絕不干擾進行中的任何決策彈窗！）
+  function closeBattleReportModal() {
+    const ov = $('battle-log-overlay');
+    if (ov) ov.classList.add('hidden');
+  }
+
+  function openBattleReportModal(defaultTab = null) {
+    if (!state) return;
+    if (defaultTab) battleReportTab = defaultTab;
+    const ov = $('battle-log-overlay');
+    const bodyEl = $('battle-log-body');
+    const titleEl = $('battle-log-title');
+    if (!ov || !bodyEl) return;
+
+    const curActor = state.players && state.players[state.turnIndex];
+    const renderInner = () => {
+      const tabsHtml = `
+        <div class="blog-tabs">
+          <button type="button" class="blog-tab ${battleReportTab === 'turns' ? 'active' : ''}" data-bltab="turns">📋 本回合與近期結算 (${(state.turnHistory || []).length + (turnActionRecap.length > 0 ? 1 : 0)})</button>
+          <button type="button" class="blog-tab ${battleReportTab === 'logs' ? 'active' : ''}" data-bltab="logs">📜 完整文字戰報 (${(state.logs || []).length})</button>
+        </div>`;
+
+      if (battleReportTab === 'turns') {
+        let cardsHtml = '';
+        if (turnActionRecap.length > 0) {
+          cardsHtml += `
+            <div class="turn-history-card is-live">
+              <div class="turn-history-head">
+                <span>⚡ 進行中｜第 ${state.round || 1} 回合・${curActor ? curActor.name : '目前玩家'}</span>
+                <span style="font-size:11px;color:#67e8f9;">共 ${turnActionRecap.length} 筆即時觸發</span>
+              </div>
+              ${buildRecapListHtml(turnActionRecap)}
+            </div>`;
+        }
+        const hist = Array.isArray(state.turnHistory) ? state.turnHistory : [];
+        if (hist.length > 0) {
+          cardsHtml += hist.map(h => {
+            const dStr = h.cashDelta != null
+              ? `<span style="color:${h.cashDelta >= 0 ? '#10b981' : '#f87171'};font-size:11.5px;">淨 ${h.cashDelta >= 0 ? '+' : '-'}${fmt(Math.abs(h.cashDelta))}</span>`
+              : '';
+            return `
+              <div class="turn-history-card">
+                <div class="turn-history-head">
+                  <span>📋 第 ${h.round} 回合・${h.playerName}</span>
+                  ${dStr}
+                </div>
+                ${buildRecapListHtml(h.items)}
+              </div>`;
+          }).join('');
+        }
+        if (!cardsHtml) {
+          cardsHtml = '<div class="list-card" style="text-align:center;color:var(--text-sub);">目前剛開局，尚無回合觸發紀錄。</div>';
+        }
+        bodyEl.innerHTML = tabsHtml + cardsHtml;
+      } else {
+        const lf = window._battleLogFilter || 'all';
+        const isHl = (s) => /👑|🔴|💠|🎴|🏛️|⚔️|🎰|🏦|👼|😈|💀|破產|神明|附身|徵收|核爆/.test(s);
+        const isItemDeity = (s) => /🎒|道具|神明|附身|護盾|骨折|內傷|挫傷|凍結|惡魔印|業火|天使翼|聖光/.test(s);
+        const isMoney = (s) => /翊幣|過路費|領取|薪水|罰款|股息|分紅|購買|升級|押注|定存|融資|債券/.test(s);
+        const allLogs = Array.isArray(state.logs) ? state.logs : [];
+        const filtered = allLogs.filter(l => {
+          if (lf === 'hl') return isHl(l);
+          if (lf === 'id') return isItemDeity(l);
+          if (lf === 'money') return isMoney(l);
+          return true;
+        });
+        const rows = filtered.length === 0
+          ? '<div class="list-card" style="text-align:center;color:var(--text-sub);">目前分類尚無戰報紀錄。</div>'
+          : filtered.map(l => {
+              const m = l.match(/^\[(R\d+)\]\s*(.*)$/);
+              const rTag = m ? `<span class="log-round-tag">${m[1]}</span>` : '';
+              const txt = m ? m[2] : l;
+              return `<div class="log-compact-item ${isHl(l) ? 'log-hl' : ''}">${rTag}<span>${txt}</span></div>`;
+            }).join('');
+        bodyEl.innerHTML = tabsHtml + `
+          <div class="log-filter-bar" style="margin-bottom:8px;">
+            <button type="button" class="log-filter-btn ${lf === 'all' ? 'active' : ''}" data-blf="all">📋 全部</button>
+            <button type="button" class="log-filter-btn ${lf === 'hl' ? 'active' : ''}" data-blf="hl">⭐ 重要事件</button>
+            <button type="button" class="log-filter-btn ${lf === 'id' ? 'active' : ''}" data-blf="id">🎒 道具與神明</button>
+            <button type="button" class="log-filter-btn ${lf === 'money' ? 'active' : ''}" data-blf="money">💰 收支</button>
+          </div>
+          ${rows}`;
+        bodyEl.querySelectorAll('[data-blf]').forEach(btn => {
+          btn.onclick = () => { SFX.click(); window._battleLogFilter = btn.dataset.blf; renderInner(); };
+        });
+      }
+
+      bodyEl.querySelectorAll('[data-bltab]').forEach(btn => {
+        btn.onclick = () => { SFX.click(); battleReportTab = btn.dataset.bltab; renderInner(); };
+      });
+    };
+
+    if (titleEl) titleEl.textContent = `📜 詳細戰報與回合結算（第 ${state.round || 1} 回合）`;
+    renderInner();
+    ov.classList.remove('hidden');
   }
 
   // 🚨 v10.1.0 全局即時除錯紀錄（真實捕獲瀏覽器例外、Promise 拒絕與引擎執行錯誤）
@@ -1508,6 +1692,7 @@ window.Game = (function () {
     if (!Array.isArray(s.logs)) s.logs = [];
     if (s.bankRateCutTurns == null) s.bankRateCutTurns = 0;
     if (!Array.isArray(s.broadcastFeed)) s.broadcastFeed = [];
+    if (!Array.isArray(s.turnHistory)) s.turnHistory = [];
     if (!Array.isArray(s.tiles)) s.tiles = JSON.parse(JSON.stringify(GAME_DATA.MAP_32));
     if (!Array.isArray(s.players)) s.players = [];
     s.players.forEach((p, idx) => {
@@ -1563,14 +1748,8 @@ window.Game = (function () {
   function addLog(msg) {
     if (!state) return;
     state.logs.unshift(`[R${state.round}] ${msg}`);
-    if (state.logs.length > 120) state.logs.pop();
-    const ticker = $('news-ticker');
-    if (ticker) {
-      ticker.textContent = msg;
-      ticker.classList.remove('ticker-pop');
-      void ticker.offsetWidth;
-      ticker.classList.add('ticker-pop');
-    }
+    if (state.logs.length > 160) state.logs.pop();
+    updateNewsTicker(msg);
   }
 
   function getNetWorth(p) {
@@ -2872,10 +3051,8 @@ window.Game = (function () {
         const bs = state.boardState[cur.pos];
         const ownerTxt = bs && bs.owner != null ? `｜地主：${state.players[bs.owner].name}` : '';
         if ($('tile-signpost')) $('tile-signpost').textContent = `📍 #${cur.pos} ${tile.name}${ownerTxt}`;
-        const tickerEl = $('news-ticker');
-        if (tickerEl && Array.isArray(state.logs) && state.logs.length > 0) {
-          const latestMsg = String(state.logs[0]).replace(/^\[R\d+\]\s*/, '');
-          if (tickerEl.textContent !== latestMsg) tickerEl.textContent = latestMsg;
+        if (Array.isArray(state.logs) && state.logs.length > 0) {
+          updateNewsTicker(state.logs[0]);
         }
       }
     }
@@ -3295,7 +3472,7 @@ window.Game = (function () {
     resetTurnActionRecap();
     inCasinoFlow = false;
     inTempleFlow = false;
-    if (state && state.players && state.players[state.turnIndex]) { const _tp = state.players[state.turnIndex]; _tp._casinoVisitedThisTurn = false; _tp._templeVisitedThisTurn = false; _tp._bankVisitedThisTurn = false; _tp._arenaVisitedThisTurn = false; _tp._portalDoneThisTurn = false; _tp._inForeignRealm = false; _tp._activeItemUsedCount = 0; }
+    if (state && state.players && state.players[state.turnIndex]) { const _tp = state.players[state.turnIndex]; _tp._casinoVisitedThisTurn = false; _tp._templeVisitedThisTurn = false; _tp._bankVisitedThisTurn = false; _tp._arenaVisitedThisTurn = false; _tp._portalDoneThisTurn = false; _tp._inForeignRealm = false; _tp._activeItemUsedCount = 0; _tp._turnStartCash = _tp.cash; }
     if (!state || state.finished) return;
     clearAllGameTimers();
     isBusy = false;
@@ -3865,7 +4042,8 @@ window.Game = (function () {
     SFX.fanfare();
     const durTxt = targetObj.permanent ? '永久(∞)' : `${targetObj.turns} 回合`;
     if (!opts.silentSummary) {
-      pushBroadcast(def.icon, `${def.name}附身 ${p.name}！（${durTxt}）`, def.desc, def.isBad ? 'loss' : 'gain');
+      const dBrief = GAME_DATA.getBrief ? GAME_DATA.getBrief('deity', def.id) : '';
+      pushBroadcast(def.icon, `${def.name}附身 ${p.name}！（${durTxt}）`, def.desc, def.isBad ? 'loss' : 'gain', null, false, dBrief);
     }
     addLog(`${def.icon} ${p.name} 獲得【${def.name}】附身（${durTxt}）！`);
 
@@ -9046,7 +9224,7 @@ window.Game = (function () {
     await Board3D.playDrawCardAnim('event', ev.icon || '🎴', evTitle);
     await emitFx({ kind: 'event', eventId: ev.id, actorName: p.name, tileId: p.pos });
     addLog(`🎴 ${p.name} 抽中事件【${ev.icon} ${ev.name}】：${ev.desc}`);
-    pushBroadcast(ev.icon || '🎴', `[${getRarityMeta(ev.rarity).name}] ${p.name} 觸發：${ev.name}`, ev.desc, 'event');
+    pushBroadcast(ev.icon || '🎴', `[${getRarityMeta(ev.rarity).name}] ${p.name} 觸發命運事件【${ev.name}】`, ev.desc, 'event', null, false, ev.desc.slice(0, 44));
 
     if (p.isAI || devBotEnabled) {
       Board3D.showBanner(`${ev.icon} ${p.name}：${ev.name}`);
@@ -9181,29 +9359,7 @@ window.Game = (function () {
       return;
     }
 
-    // 2. v9.6.0 閱讀節奏控制：
-    //    - 真人回合：彈出依序彙整的「本回合行動結算」確認視窗（僅當下執行玩家可點確認），避免還沒讀完就結束！
-    //    - AI 回合：延長至完整 3 秒（3,000ms）清晰閱讀時間，確保玩家看清楚 AI 做了什麼！
-    if (p && !p.isAI && !devBotEnabled && turnActionRecap.length > 0) {
-      clearBroadcastFeed();
-      await waitForTurnActionConfirm(p);
-      if (!state || state.finished || mySession !== gameSessionId) {
-        turnEnding = false;
-        return;
-      }
-    } else {
-      const elapsedSinceBc = Date.now() - lastBroadcastAt;
-      const minReadMs = Math.round((p && p.isAI ? 3400 : 2200) * Board3D.getAnimSpeed());
-      if (lastBroadcastAt > 0 && elapsedSinceBc < minReadMs) {
-        await new Promise(r => setTimeout(r, minReadMs - elapsedSinceBc));
-      }
-      if (!state || state.finished || mySession !== gameSessionId) {
-        turnEnding = false;
-        return;
-      }
-      clearBroadcastFeed();
-    }
-    resetTurnActionRecap();
+    // 📋 v12.7.0 延後至回合末全部結算（含鴻運轉盤、央行到期、蛋黃房分紅、神明效果）完成後統一彈出完整結算總覽！
 
     // 👼😈 天堂／地獄單格觸發完畢後，一律以中速度升空淡化→降落顯形送回原主圈入口格！
     if (p._returnToMainTile != null) {
@@ -9224,15 +9380,7 @@ window.Game = (function () {
         turnEnding = false;
         return;
       }
-      if (!p.isAI && !devBotEnabled && turnActionRecap.length > 0) {
-        clearBroadcastFeed();
-        await waitForTurnActionConfirm(p);
-        resetTurnActionRecap();
-        if (!state || state.finished || mySession !== gameSessionId) {
-          turnEnding = false;
-          return;
-        }
-      }
+
     } else {
       p._luckyWheelPending = false;
       p._luckyWheelReason = '';
@@ -9246,6 +9394,12 @@ window.Game = (function () {
       SFX.fanfare();
       pushBroadcast('⏱️', `🔴 ${p.name} 發動【時間暫停懷錶】！`, '時間靜止！立刻進行 1 個完整的額外回合（可再觸發豹子）！', 'gain');
       addLog(`⏱️ ${p.name} 觸發時間暫停懷錶，立刻獲得完整額外回合！`);
+      if (turnActionRecap.length > 0) {
+        clearBroadcastFeed();
+        await waitForTurnActionConfirm(p, `${p.name}（時間暫停前段）`);
+        resetTurnActionRecap();
+        if (!state || state.finished || mySession !== gameSessionId) { turnEnding = false; return; }
+      }
       syncCloud();
       renderHUD();
       const sIdTS = gameSessionId;
@@ -9265,6 +9419,12 @@ window.Game = (function () {
       SFX.fanfare();
       pushBroadcast('🎲', `🔥 ${p.name} 豹子連發！`, '立刻獲得額外 1 次擲骰行動機會！', 'gain');
       addLog(`🎲 ${p.name} 觸發豹子額外行動！`);
+      if (turnActionRecap.length > 0) {
+        clearBroadcastFeed();
+        await waitForTurnActionConfirm(p, `${p.name}（豹子連發前段）`);
+        resetTurnActionRecap();
+        if (!state || state.finished || mySession !== gameSessionId) { turnEnding = false; return; }
+      }
       syncCloud();
       renderHUD();
       const sIdBonus = gameSessionId;
@@ -9358,23 +9518,30 @@ window.Game = (function () {
         }
         if (t.buffType === 'dividend') {
           p.cash += 650; Board3D.spawnFloatingCash(p.id, 650);
+          pushBroadcast('👑', `蛋黃房分紅・${p.name}`, `【${t.name}】每回合固定發放穩定股息`, 'gain', 650, false, '持有萬界黃金交易所每回 +650');
           addLog(`👑 ${p.name} 領取【${t.name}】股息 +650 翊幣！`);
         } else if (t.buffType === 'extra_step') {
           p.cash += 350; Board3D.spawnFloatingCash(p.id, 350);
+          pushBroadcast('🚀', `蛋黃房津貼・${p.name}`, `【${t.name}】發放星際航線津貼`, 'gain', 350, false, '雙子塔每回 +350 且移動 +2 步');
           addLog(`🚀 ${p.name} 領取【${t.name}】星際航線津貼 +350 翊幣！`);
         } else if (t.buffType === 'gamble_luck') {
           p.cash += 450; Board3D.spawnFloatingCash(p.id, 450);
+          pushBroadcast('🎰', `蛋黃房分紅・${p.name}`, `【${t.name}】發放賭場紅利分潤`, 'gain', 450, false, '凱旋門每回 +450、賭博勝率 +10% 贏 +600');
           addLog(`🎰 ${p.name} 領取【${t.name}】分紅 +450 翊幣！`);
         } else if (t.buffType === 'tax_free') {
           p.cash += 450; Board3D.spawnFloatingCash(p.id, 450);
+          pushBroadcast('🛡️', `蛋黃房利息・${p.name}`, `【${t.name}】發放保險庫利息`, 'gain', 450, false, '免稅金格、負面事件罰款減半、每回 +450');
           addLog(`🛡️ ${p.name} 領取【${t.name}】保險庫利息 +450 翊幣！`);
         } else if (t.buffType === 'item_gen') {
           p.cash += 250; Board3D.spawnFloatingCash(p.id, 250);
           bs.leaseStep = (bs.leaseStep || 0) + 1;
           if (bs.leaseStep % 3 === 0) {
             const genIt = giveRandomItem(p);
+            const gBrief = genIt && GAME_DATA.getBrief ? GAME_DATA.getBrief('item', genIt.id) : '';
+            pushBroadcast('🎁', `蛋黃房研發完成・${p.name}`, `【${t.name}】領 +250 津貼並研發出【${genIt ? genIt.name : '神秘道具'}】！`, 'gain', 250, false, gBrief || '每 3 回合研發 1 張策略道具');
             addLog(`🎁 ${p.name} 的【${t.name}】領 +250 津貼並研發出道具【${genIt ? genIt.name : '神秘道具'}】！`);
           } else {
+            pushBroadcast('🎁', `蛋黃房研發津貼・${p.name}`, `【${t.name}】研發進度 ${bs.leaseStep % 3}/3`, 'gain', 250, false, '每回 +250、滿 3 回贈 1 道具');
             addLog(`🎁 ${p.name} 的【${t.name}】領取研發津貼 +250 翊幣（研發進度 ${bs.leaseStep % 3}/3）！`);
           }
         }
@@ -9409,6 +9576,7 @@ window.Game = (function () {
           const empBonus = Math.max(500, Math.round(totalBase * 0.08));
           p.cash += empBonus;
           Board3D.spawnFloatingCash(p.id, empBonus);
+          pushBroadcast('☀️', `黃金天帝紅利・${p.name}`, `依名下地產總原價 8% 發放黃金紅利！`, 'gain', empBonus, false, '買地5折＋免租免稅＋每回地產8%紅利');
           addLog(`☀️ ${p.name} 的【黃金天帝】點石成金，領取地產黃金紅利 +${fmt(empBonus)}！`);
         } else if (d.type === 'underworld_judge') {
           const alive = state.players.filter(x => !x.bankrupt).sort((a, b) => b.cash - a.cash);
@@ -9418,10 +9586,12 @@ window.Game = (function () {
             rich.cash -= levy; p.cash += levy;
             Board3D.spawnFloatingCash(rich.id, -levy);
             Board3D.spawnFloatingCash(p.id, levy);
+            pushBroadcast('⚖️', `審判冥王徵稅・${p.name} ← ${rich.name}`, `向現金首富 ${rich.name} 徵收冥界稅 ${fmt(levy)}！`, 'gain', levy, false, '資產低於地主免租反罰50%＋每回向首富徵600');
             addLog(`⚖️ ${p.name} 的【審判冥王】向翊幣首富 ${rich.name} 徵收冥界稅 ${fmt(levy)}！`);
           } else {
             p.cash += 400;
             Board3D.spawnFloatingCash(p.id, 400);
+            pushBroadcast('⚖️', `審判冥王津貼・${p.name}`, `已為現金首富，改領冥界津貼 +400 翊幣！`, 'gain', 400, false, '審判冥王回合末津貼');
             addLog(`⚖️ ${p.name} 的【審判冥王】發放冥界津貼 +400 翊幣！`);
           }
         } else if (d.type === 'fortune') {
@@ -9459,6 +9629,32 @@ window.Game = (function () {
       turnEnding = false;
       return;
     }
+
+    // 📋 v12.7.0 統一單回合完整結算總覽（涵蓋移動、道具、事件、外島、轉盤、央行、蛋黃房與神明全部觸發！）
+    if (p && !devBotEnabled && turnActionRecap.length > 0) {
+      if (!p.isAI) {
+        clearBroadcastFeed();
+        await waitForTurnActionConfirm(p);
+        if (!state || state.finished || mySession !== gameSessionId) {
+          turnEnding = false;
+          return;
+        }
+      } else {
+        // AI 回合：同樣寫入歷史戰報與雲端摘要給全場，並保留充足 4.2 秒閱讀時間！
+        await waitForTurnActionConfirm(p);
+        const elapsedSinceBc = Date.now() - lastBroadcastAt;
+        const minReadMs = Math.round(4200 * Board3D.getAnimSpeed());
+        if (lastBroadcastAt > 0 && elapsedSinceBc < minReadMs) {
+          await new Promise(r => setTimeout(r, minReadMs - elapsedSinceBc));
+        }
+        if (!state || state.finished || mySession !== gameSessionId) {
+          turnEnding = false;
+          return;
+        }
+        clearBroadcastFeed();
+      }
+    }
+    resetTurnActionRecap();
 
     const prevIdx = state.turnIndex;
     state.turnIndex = (state.turnIndex + 1) % state.players.length;
@@ -9639,6 +9835,10 @@ window.Game = (function () {
         pushBroadcast('🌀', `第 ${state.round} 回合・世界線突變：【${nextW.name}】！`, nextW.desc, 'event');
         Board3D.showBanner(`🌀 世界線突變：${nextW.name}！`);
         addLog(`🌀 第 ${state.round} 回合世界線切換為【${nextW.name}】：${nextW.desc}`);
+      }
+      if (turnActionRecap.length > 0) {
+        recordTurnToHistory(null, turnActionRecap, null, `🌐 第 ${state.round} 大回合・全服事件`);
+        resetTurnActionRecap();
       }
     }
 
@@ -11499,7 +11699,7 @@ window.Game = (function () {
             if (b && b.id && !seenBroadcastIds.has(b.id) && b.id !== lastBroadcastId) {
               seenBroadcastIds.add(b.id);
               lastBroadcastId = Math.max(lastBroadcastId, b.id);
-              renderBroadcastCard(b.icon, b.title, b.detail, b.tone, b.amount);
+              renderBroadcastCard(b.icon, b.title, b.detail, b.tone, b.amount, b.brief || '');
             }
           });
         }
@@ -12371,6 +12571,9 @@ window.Game = (function () {
     $('btn-modal-close').onclick = closeModal;
     if ($('btn-status-inspect-close')) $('btn-status-inspect-close').onclick = closeStatusInspectModal;
     if ($('btn-status-inspect-ok')) $('btn-status-inspect-ok').onclick = closeStatusInspectModal;
+    if ($('btn-battle-log-close')) $('btn-battle-log-close').onclick = closeBattleReportModal;
+    if ($('btn-battle-log-ok')) $('btn-battle-log-ok').onclick = closeBattleReportModal;
+    if ($('news-ticker')) $('news-ticker').onclick = () => { if (!state) return; SFX.click(); openBattleReportModal('turns'); };
     $('btn-pass-confirm').onclick = () => {
       $('pass-overlay').classList.add('hidden');
       proceedActiveTurn();

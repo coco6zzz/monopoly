@@ -532,7 +532,7 @@ html.dark-theme .badge-ver, body.dark-theme .badge-ver {
   position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%);
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   pointer-events: none; z-index: 28;
-  animation: fxCardPop 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fxCardPop 2.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .fx-emblem {
   width: 108px; height: 108px; border-radius: 26px;
@@ -4396,4 +4396,154 @@ body.device-mobile-portrait .item-slots .item-slot {
   font-weight: 800;
   line-height: 1.45;
   text-align: center;
+}
+
+/* =========================================================
+   v12.7.0 📜 可點擊道具欄上方通知欄 ＋ 📌 效果簡述 ＋ 回合時間軸結算樣式
+   ========================================================= */
+#game-hud .news-ticker {
+  pointer-events: auto !important;
+  cursor: pointer;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(780px, 100%);
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+#game-hud .news-ticker:hover {
+  border-color: #fef08a !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.6), 0 0 18px rgba(250, 204, 21, 0.55) !important;
+}
+#game-hud .news-ticker:active {
+  transform: scale(0.985);
+}
+.news-ticker-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.news-ticker-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .news-ticker-pill {
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+}
+
+.bc-brief {
+  margin-top: 4px;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+body.device-mobile-portrait .bc-brief,
+body.device-mobile-landscape .bc-brief {
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
+
+.recap-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.82));
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  font-size: 12px;
+  font-weight: 800;
+}
+.recap-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-size: 10.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.recap-brief-tag {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+  background: rgba(14, 116, 144, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 2px 7px;
+  border-radius: 6px;
+  display: inline-block;
+  line-height: 1.35;
+}
+.turn-history-card {
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+}
+.turn-history-card.is-live {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.08);
+}
+.turn-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.25);
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fde047;
+}
+.blog-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.blog-tab {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--panel-item);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.blog-tab.active {
+  background: linear-gradient(135deg, #facc15, #d97706);
+  color: #1e1b08;
+  border-color: transparent;
 }

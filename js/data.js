@@ -510,7 +510,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v12.6.2';
+  const APP_VERSION = 'v12.7.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -527,6 +527,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v12.7.0',
+      date: '2026-12-11',
+      title: 'v12.7 全回合結算時間軸重構 ＋ 慢速清晰效果簡述播報 ＋ 點擊道具欄上方通知欄直開「詳細戰報」！',
+      items: [
+        '📋 全面重構【當回合完整事件與結算總覽】：將結算確認移至鴻運轉盤、央行定存／貸款到期、蛋黃房分紅、神明回合末效果與破產掃描全部跑完之後統一彙整（不再漏掉回合後半段觸發！），附上步驟編號（#1 #2 #3…）、誰對誰、📌 效果簡述、本回合淨收支與最新生效狀態，並將 AI 回合與大回合全服事件一併收錄進歷史回合紀錄！',
+        '🐢 放慢播報節奏並全面加上【📌 效果簡述】：建立全 39 道具／13 神明／9 大核心增減益簡述字典（EFFECT_BRIEFS），延長全場播報停留（3.8s／觀戰與 AI 4.4s）與抽卡／道具／事件動畫（1.75s–1.85s），任何道具目標、命運事件、神明附身與增減益皆附帶一句話效果簡述，不再一閃而過看不懂！',
+        '📜 升級【道具欄上方通知欄】為可點擊入口：即時同步最新行動快訊與「📜 詳情 ▸」徽章，對局中隨時點擊（含彈窗決策期間亦不衝突！）即可直接開啟獨立【📜 詳細戰報與回合結算中心】，自由切換「📋 本回合與近期結算（按回合分組）」與「📜 完整戰報紀錄（附全部／重要／道具神明／收支篩選）」！'
+      ]
+    },
     {
       version: 'v12.6.2',
       date: '2026-12-11',
@@ -2386,9 +2396,86 @@ window.GAME_DATA = (function () {
     return [...base, ...richTiles, ...hellTiles, ...primeTiles, ...casinoTiles, ...templeTiles, ...bankTiles, ...arenaTiles];
   }
 
+
+  // 📌 v12.7.0 全系統精簡效果簡述字典（供播報卡、當回合完整結算與詳細戰報即時顯示！）
+  const EFFECT_BRIEFS = {
+    item: {
+      pigeon:         '自用+450且1回免陷阱；敵用跳過1回並搶500',
+      glasses:        '3回合踩敵地過路費打5折',
+      agenda:         '全場3回合立法：蓋房半價／租金×2／發薪×2',
+      fingers:        '下次踩敵地免租並拆1級房（無房反罰地主1,200）',
+      iphone6:        '隨機偷1張非詛咒道具（無道具改搶1,000）',
+      scooter:        '自選前方1–12格精準移動',
+      haircut:        '隨機剪對手最高級房1級（或35%炸蛋黃房／剪15%現金）',
+      exam:           '隨機逼對手下回英文補考（答錯罰800進小黑屋）',
+      hotpot:         '本次步數×2，停下震退前後2格對手3格並罰800',
+      bread:          '硬塞對手：下回限單骰＋禁道具，自己領+500',
+      roadblock:      '前方1–8格設路障，撞上強制停步（不擋自己）',
+      landmine:       '前方1–8格埋地雷，踩中罰1,200進小黑屋（不炸自己）',
+      zhewei_fist:    '自選對手拆1級房（或40%炸蛋黃）並掠奪1,200（無房1,800）',
+      chali_shield:   '2回免租＋免道具／地獄攻擊＋立即治癒所有角鬥傷勢',
+      curry_bat:      '隨機把對手打飛前後5格、限單骰並搶1,000',
+      stinky_poop:    '強制佔1道具欄，走滿35格自動消失',
+      remote_dice:    '自選前方1–6格精準落點',
+      magnet:         '隨機吸對手到自己格（自家地直接收租，否則吸600）',
+      swap_pos:       '隨機與對手換位並洗劫10%現金（踩自家地再收租）',
+      free_pass:      '踩敵地時可自選免付過路費1次',
+      credit_card:    '盜刷現金首富15%翊幣（最低500）',
+      rent_double:    '自家最高價地產接下來4回合過路費×2',
+      shop_seal:      '查封對手最高價地產3回停租停建並罰地主600',
+      free_build:     '名下1塊未滿級主圈地產免費升+1級（最高Lv.3）',
+      force_buy:      '以地皮原價6折強徵對手1塊Lv.2以下地產',
+      banana_peel:    '前方1–8格放香蕉皮，踩中罰600並多滑3格（不滑自己）',
+      water_meter:    '檢舉總資產首富罰1,000並進小黑屋1回',
+      fate_shuffle:   '全場道具加碼重洗（自己先拿）並領+1,000紅利',
+      triple_dice:    '接下來3回合擲3顆骰子（最高18步）',
+      double_salary:  '下次經過或踩中發薪日薪水×2倍',
+      gamble_charm:   '下次賭博事件／蛋黃VIP優惠／聚富第轉盤必勝60%',
+      death_shield:   '可自選抵擋過路費／扣稅／地雷／負面事件／禁閉',
+      wealth_box:     '開出1,000–4,500隨機翊幣＋1張隨機道具',
+      vault_siphon:   '從聚富第直接抽走45%翊幣（保底1,800）',
+      any_door:       '領+1,500紅利並直飛主圈任意格立即結算',
+      blank_check:    '被動神話：踩敵地時可原價直接買斷並免租',
+      black_card:     '被動神話：踩敵地時指定另一位對手替你全額買單',
+      time_hourglass: '讀檔恢復至上回合開始的位置、翊幣與手牌',
+      golden_plot:    '將名下1塊主圈地產永久升級為黃金地段（基礎租×3）'
+    },
+    deity: {
+      yibi_duck_god:    '永久∞｜單回送三骰／雙回-2步領5%｜欺善怕惡遇惡逃跑捲8%',
+      asura_god:        '6回｜單回反噬扣10%付租+50%禁工買地／雙回掠奪+免租+收租×1.5+必拆房',
+      golden_emperor:   '4回｜買空地5折＋免租免稅＋商店7折＋每回領地產8%紅利',
+      chrono_goddess:   '4回｜擲骰後可點棋盤微調±2步＋免小黑屋／教務處／地雷／香蕉皮',
+      underworld_judge: '5回｜資產低於地主免租並反罰50%＋每回向首富徵稅600',
+      nine_tail_fox:    '5回｜自家收租+30%＋路過敵地50%偷500＋打工翻倍冷卻1回',
+      wealth:           '5回｜買空地8折＋踩敵地過路費全免＋商店85折',
+      fortune:          '5回｜每2回送1張隨機道具，其餘回合與滿包領+600紅包',
+      gambler:          '5回｜直通賭場・勝率+20%・輸退半・贏+1,000・聚富第保底40%',
+      luban:            '5回｜買主圈空地免費贈Lv.1屋＋所有蓋房費用再半價',
+      thunder:          '4回｜踩敵地付租減半且65%落雷拆1級房（40%炸蛋黃房）',
+      unlucky:          '4回｜所有正向中獎率-10%＋買地蓋房商店全面+15%',
+      poor:             '4回｜每回合結束強制流失10%當前翊幣進聚富第'
+    },
+    status: {
+      legFracture:    '2回限單骰且移動步數-2（勝出競技場／天使聖域／茶哩盾可治癒）',
+      internalInjury: '2回自家收租減半×0.5、踩敵地過路費+30%（天使／茶哩盾可治癒）',
+      wristSprain:    '2回禁止主動使用道具與主動打工（天使／茶哩盾可治癒）',
+      angelWings:     '移動+2步、免路障地雷香蕉皮、付敵租打5折',
+      holyAura:       '自家收租+35%且主動打工100%必送道具',
+      demonMark:      '付敵地過路費+30%且禁止主動打工',
+      hellfireAura:   '路過對手或敵地燒對方800進金庫，每回末自損500',
+      frozen:         '禁收租、禁買空地、禁蓋房、禁商店購物、禁打工',
+      company:        '於血汗公司大樓加班休息1回合（下回合跳過行動）'
+    }
+  };
+
+  function getBrief(kind, id) {
+    if (!kind || !id) return '';
+    return (EFFECT_BRIEFS[kind] && EFFECT_BRIEFS[kind][id]) ? EFFECT_BRIEFS[kind][id] : '';
+  }
+
   return {
     APP_VERSION, GAME_RULES, RARITIES, PROPERTY_TIERS, buildBranchingMap, CHANGELOG,
-    PLAYER_COLORS, GROUP_COLORS, GROUP_NAMES, DEFAULT_AVATARS,
+    PLAYER_COLORS, GROUP_COLORS, GROUP_NAMES, EFFECT_BRIEFS, getBrief, DEFAULT_AVATARS,
     MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
     ENGLISH_QUIZ, BARRAGE_PRESETS, DEITIES
   };

@@ -4737,7 +4737,7 @@ window.Board3D = (function () {
   function playDrawCardAnim(kind, iconHtml, title) {
     return new Promise((resolve) => {
       const layer = document.getElementById('fx-layer');
-      const durHold = Math.round(1350 * animSpeedMul);
+      const durHold = Math.round(1750 * animSpeedMul);
       if (SFX.shuffle) SFX.shuffle();
       let wrap = null;
       if (layer) {
@@ -5696,7 +5696,7 @@ window.Board3D = (function () {
       const pos = getTileCoords(tileId);
       spawnParticles(new THREE.Vector3(pos.x, 1.3, pos.z), st.col, 18);
 
-      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1250 * animSpeedMul));
+      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1750 * animSpeedMul));
     });
   }
 
@@ -5765,7 +5765,7 @@ window.Board3D = (function () {
       const pos = getTileCoords(tileId);
       spawnParticles(new THREE.Vector3(pos.x, 1.4, pos.z), st.col, 20);
 
-      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1350 * animSpeedMul));
+      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1850 * animSpeedMul));
     });
   }
 
