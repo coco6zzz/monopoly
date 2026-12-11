@@ -416,7 +416,7 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('🛡️', `${rich.name} 護盾擋下了信用卡盜刷！`, '', 'gain');
                   addLog(`🛡️ ${rich.name} 的護盾擋下了信用卡盜刷！`);
                 } else {
-                  const steal = Math.max(isOverclocked ? 1000 : 500, Math.round(Math.max(0, rich.cash) * (isOverclocked ? 0.30 : 0.15)));
+                  const steal = Math.max(isOverclocked ? 900 : 500, Math.round(Math.max(0, rich.cash) * (isOverclocked ? 0.20 : 0.12)));
                   rich.cash -= steal;
                   p.cash += steal;
                   SFX.coin();
@@ -730,7 +730,7 @@ window.ITEM_ENGINE = (function () {
                 }).join('');
                 openModal(
                   '🌟 【🔴神話】地價暴漲券・黃金地段',
-                  `<p style="font-size:13.5px;">選擇你名下 1 塊主圈地產，永久標記為<strong>黃金地段（基礎過路費 ×3 倍）</strong>：</p>
+                  `<p style="font-size:13.5px;">選擇你名下 1 塊主圈地產，永久標記為<strong>黃金地段（基礎過路費 ×2 倍）</strong>：</p>
                    <select id="golden-plot-sel" style="width:100%;padding:8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${opts}</select>`,
                   [
                     {
@@ -747,7 +747,7 @@ window.ITEM_ENGINE = (function () {
                         Board3D.refreshTile(tid, p.color, customTileImages[tid] || null, `🌟${p.name}(×3)`, bs.level || 0);
                         SFX.fanfare();
                         Board3D.shakeCamera(0.65, 0.3);
-                        pushBroadcast('🌟', `${p.name} 打造神話【黃金地段】！`, `【${tObj.name}】基礎過路費永久 ×3 倍！`, 'gain');
+                        pushBroadcast('🌟', `${p.name} 打造神話【黃金地段】！`, `【${tObj.name}】基礎過路費永久 ×2 倍！`, 'gain');
                         addLog(`🌟 ${p.name} 將【${tObj.name}】永久升級為黃金地段（基礎過路費 ×3）！`);
                         renderHUD(); syncCloud();
                       }

@@ -66,9 +66,9 @@ window.GAME_DATA = (function () {
   // 32 格標準地圖（9×9）
   const MAP_32 = [
     { id: 0, type: 'go', name: '發薪日（起點）', group: 'special', price: 0, icon: '💰', desc: '【動態發薪】32格 2,500/3,800｜40格 3,000/4,500｜60格 3,800/5,500 翊幣（套用通膨/終局×1.5、雙倍薪×2、中央儲備庫+1,500、雙域+500、落後首富逾40%補助+1,500；逆行跨過記起點負債防刷薪）。' },
-    { id: 1, type: 'prop', name: '阿嬤的廚房', group: 'brown', price: 600, icon: '🍲', desc: '永遠覺得你沒吃飽，過路費便宜但溫馨。' },
+    { id: 1, type: 'prop', name: '阿嬤的廚房', group: 'brown', price: 900, icon: '🍲', desc: '永遠覺得你沒吃飽，過路費便宜但溫馨。' },
     { id: 2, type: 'event', name: '命運（網路風向）', group: 'special', price: 0, icon: '❓', desc: '抽取一張命運事件卡。' },
-    { id: 3, type: 'prop', name: '巷口早餐店', group: 'brown', price: 600, icon: '🥪', desc: '帥哥美女早安，附贈一杯必拉大冰奶。' },
+    { id: 3, type: 'prop', name: '巷口早餐店', group: 'brown', price: 900, icon: '🥪', desc: '帥哥美女早安，附贈一杯必拉大冰奶。' },
     { id: 4, type: 'portal', name: '11號公車', group: 'portal', price: 2000, icon: '🌀', desc: '最原始的雙腳移動方式。擁有 2 座以上傳送門可瞬移！' },
     { id: 5, type: 'prop', name: '月底吃土公園', group: 'cyan', price: 1000, icon: '🌿', desc: '附設免費飲水機，月底聚會首選。' },
     { id: 6, type: 'prop', name: '老闆畫大餅廠', group: 'cyan', price: 1000, icon: '🫓', desc: '明年一定加薪，產值無限大。' },
@@ -155,8 +155,8 @@ window.GAME_DATA = (function () {
   // 全新 26 塊「普通 / 高級 / 傳奇」可買賣蓋房地產
   const EXTRA_26_PROPS = [
     // 普通地產 (10塊)
-    { type: 'prop', tier: 'normal', group: 'brown',   name: '巷口豆漿店',     price: 700,  icon: '🥛', desc: '【普通地產】凌晨四點還在營業，燒餅油條配冰豆漿。' },
-    { type: 'prop', tier: 'normal', group: 'brown',   name: '自助洗衣坊',     price: 800,  icon: '🧺', desc: '【普通地產】雨天必爆滿，烘衣機永遠少一台。' },
+    { type: 'prop', tier: 'normal', group: 'brown',   name: '巷口豆漿店',     price: 950,  icon: '🥛', desc: '【普通地產】凌晨四點還在營業，燒餅油條配冰豆漿。' },
+    { type: 'prop', tier: 'normal', group: 'brown',   name: '自助洗衣坊',     price: 1000,  icon: '🧺', desc: '【普通地產】雨天必爆滿，烘衣機永遠少一台。' },
     { type: 'prop', tier: 'normal', group: 'cyan',    name: '社畜便利商店',   price: 950,  icon: '🏪', desc: '【普通地產】珍食 65 折戰場，八點準時開搶。' },
     { type: 'prop', tier: 'normal', group: 'cyan',    name: '平價夾娃娃機店', price: 1100, icon: '🧸', desc: '【普通地產】保夾金額比買新的還貴。' },
     { type: 'prop', tier: 'normal', group: 'nangong', name: '南工街・鹽酥雞', price: 1300, icon: '🍗', desc: '【普通地產】蒜片九層塔免費加爆，整條街都聞得到。' },
@@ -214,7 +214,7 @@ window.GAME_DATA = (function () {
       ...base.slice(24, 28),
       { type: 'event', name: '星際賭場命運站', group: 'special', price: 0, icon: '🎰', desc: '觸發 1 張隨機事件（含高回報賭博局）！' },
       ...base.slice(28, 32),
-      ...EXTRA_26_PROPS.slice(20, 25),
+      ...EXTRA_26_PROPS.slice(21, 26),
       { type: 'supply', name: '傳奇黑市道具商店', group: 'special', price: 0, icon: '🛍️', desc: '【停下進店】精選 4 格貨架（含 75 折特惠／限量神話）自由購買，每次限購 1 件、可花 300 翊幣換貨 1 次，滿 4 格可 30% 以舊換新！' }
     ];
     return [...seg0, ...seg1, ...seg2, ...seg3].map((t, idx) => ({ ...t, id: idx }));
@@ -324,7 +324,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'credit_card', rarity: 'epic', name: '信用卡盜刷', type: '經濟反制', target: 'other',
-      desc: '直接盜刷全場翊幣首富完整 15% 翊幣（最低 500 翊幣・無上限）匯入自己口袋！',
+      desc: '直接盜刷全場翊幣首富完整 12% 翊幣（最低 500 翊幣・無上限）匯入自己口袋！',
       svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/><rect x="8" y="24" width="48" height="7" fill="#fbbf24"/><rect x="15" y="36" width="14" height="5" rx="2" fill="#38bdf8"/></svg>'
     },
     {
@@ -404,7 +404,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'blank_check', rarity: 'mythic', name: '強制徵收令・空白支票', type: '資產掠奪', target: 'self',
-      desc: '【🔴神話・背包即時觸發】踩到對手任意等級地產（含 Lv.3 滿級奇觀）時選用：免付過路費，直接以「地皮原價（不含蓋房費）」連地帶房全數買斷！',
+      desc: '【🔴神話・背包即時觸發】踩到對手任意等級地產（含 Lv.3 滿級奇觀）時選用：免付過路費，直接以「地皮原價 ＋ 建築估值 50%」連地帶房買斷！',
       svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#991b1b" stroke="#fde047" stroke-width="3"/><text x="32" y="38" text-anchor="middle" font-size="16" font-weight="900" fill="#fef08a">空白支票</text></svg>'
     },
     {
@@ -419,7 +419,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'golden_plot', rarity: 'mythic', name: '地價暴漲券・黃金地段', type: '霸權奇觀', target: 'self',
-      desc: '【🔴神話】永久標記你名下 1 塊主圈地產為「🌟黃金地段」，基礎過路費永久 ×3 倍（再疊加建築倍率！每人限 1 塊，不可疊加租金翻倍券）！',
+      desc: '【🔴神話】永久標記你名下 1 塊主圈地產為「🌟黃金地段」，基礎過路費永久 ×2 倍（再疊加建築倍率！每人限 1 塊，不可疊加租金翻倍券）！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#b91c1c" stroke="#fde047" stroke-width="4"/><text x="32" y="40" text-anchor="middle" font-size="22" font-weight="900" fill="#fef08a">×3</text></svg>'
     }
   ];
@@ -510,7 +510,7 @@ window.GAME_DATA = (function () {
   const DEITIES = [
     { id: 'yibi_duck_god',    rarity: 'epoch',     weight: 3,  turns: 999, permanent: true, isBad: false, name: '翊幣翊幣鴨鴨之神', icon: '🦆', color: '#00f0ff', desc: '【💠紀元・霓虹藍・永久∞】獲得宇宙精力永不主動脫離（附身當下依單雙回合立刻觸發）！單數回合：送 1 張【🎲狂飆三骰卡】；雙數回合：擲骰點數 -2 後移動（保底 1 步），移動結束獲 5% 當前翊幣（無上限）！欺善怕惡：遇好神將其驅除回主圈；遇惡神或修羅神立即嚇跑脫離並捲走 8% 當前翊幣！' },
     { id: 'asura_god',        rarity: 'epoch',     weight: 3,  turns: 6,   permanent: false, isBad: false, isEpochFierce: true, name: '修羅神', icon: '👹', color: '#00f0ff', desc: '【💠紀元・霓虹藍・6回合】具紀元煞氣（附身當下依單雙回合立刻觸發，不可被吉神彈開且會嚇跑鴨鴨之神）！單數回合（負面・修羅反噬）：血祭扣 10% 當前翊幣（最低 800 翊幣・無上限）、付過路費 +50%、禁打工與禁買空地；雙數回合（正面・修羅霸體）：向全場每位對手各掠奪 600 翊幣、免付過路費、收租 ×1.5 且踩敵地 100% 拆 1 級房（無房 40% 永久炸 1 棟蛋黃房）！' },
-    { id: 'golden_emperor',   rarity: 'mythic',    weight: 5,  turns: 4, isBad: false, name: '黃金天帝',     icon: '☀️', color: '#facc15', desc: '【🔴神話】附身 4 回合：買空地 5 折、免疫過路費與扣稅、每回合結束領自有主圈地產原價 8% 黃金紅利（最低 500 翊幣・無上限）！' },
+    { id: 'golden_emperor',   rarity: 'mythic',    weight: 5,  turns: 4, isBad: false, name: '黃金天帝',     icon: '☀️', color: '#facc15', desc: '【🔴神話】附身 4 回合：買空地 5 折、免疫過路費與扣稅、每回合結束領自有主圈地產原價 5% 黃金紅利（最低 500・每回上限 1,500 翊幣）！' },
     { id: 'chrono_goddess',   rarity: 'mythic',    weight: 5,  turns: 4, isBad: false, name: '時空命運女神', icon: '⏳', color: '#e879f9', desc: '【🔴神話】附身 4 回合：擲骰後可直接點擊棋盤自由微調最終步數 ±2 格，且完全免疫小黑屋、教務處、地雷與香蕉皮！' },
     { id: 'underworld_judge', rarity: 'legendary', weight: 7,  turns: 5, isBad: false, name: '審判冥王',     icon: '⚖️', color: '#818cf8', desc: '【👑傳奇】附身 5 回合：踩到總資產高於你的對手地產免單並反彈 50% 過路費給地主；每回合結束向翊幣首富徵收 600 翊幣（自己為首富改領聚富第 400 翊幣）！' },
     { id: 'nine_tail_fox',    rarity: 'legendary', weight: 7,  turns: 5, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 5 回合：經過或停在對手地產 50% 偷 500 翊幣（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
@@ -523,7 +523,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 9, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v13.8.1';
+  const APP_VERSION = 'v13.9.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -544,6 +544,17 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v13.9.0',
+      date: '2026-12-11',
+      title: 'v13.9 全局數值與經濟連動大平衡：過路費全面有感抬升 ＋ 封死 4 大無風險套利／極端漏洞！',
+      items: [
+        '🏠 過路費全面有感抬升（解決早期地塊與傳送門過於便宜）：① 4 座交通傳送門收租從 250/500/1,000/2,000 大幅提升至 600 / 1,200 / 2,200 / 3,800 翊幣；② 全階主圈地產過路費倍率上調（普通 35%/80%/145%/230%｜高級 38%/88%/160%/255%｜傳奇 42%/95%/175%/285%），且前段 600–800 低價地起跳價抬升至 900–1,000 翊幣；③ 修復 60 格地圖切片缺漏，正式納入壓軸傳奇地標【💎 萬界創世神殿（6,000 翊幣）】！',
+        '🎰 封死賭場與工坊套利漏洞：① 🎰賭神(+1,000) 與 👑凱旋門(+1,200) 賭場贏錢加成改為「下注 ≥ 1,000 領滿額；下注不足 1,000 時總加成上限不超過下注額本身」，徹底杜絕押 100 白嫖 +2,200 零風險印鈔！② ⚒️ 道具工坊典當回收率調整為 65%（EX 另補 +400），封死天帝／特惠低買高賣套利！',
+        '⚖️ 修正極端倍率與蓋房地板：① 蓋房五重折扣與付租四重減免皆新增「25% 折扣下限」（最多打 2.5 折，不再疊出 7% 免費蓋房或 9.6% 抓癢付租）；② 🔴 空白支票買斷價改為「地皮原價 ＋ 建築估值 50%」；③ 🌟 黃金地段永久倍率由 ×3 調為 ×2（保留無上限爽感並修剪天文溢位）！',
+        '🃏 同階強度校準＆文案修復：① 💳 信用卡盜刷（史詩）改為 12%／EX 20%（讓傳說級【⚖️ 法院傳票】15%／EX 25% 穩壓史詩卡）；② ☀️ 黃金天帝地產紅利改為 5%（上限 1,500/回）；③ 平衡 10 棟蛋黃奇觀（交易所 700+每地150｜雙子塔 +800｜研發中心 +700）；④ 修正【⚖️ 天使的聖諭抉擇】彈窗舊文案（1,500/3回 → 2,200/永久）並同步更新圖鑑、規則與自動化測試！'
+      ]
+    },
     {
       version: 'v13.8.1',
       date: '2026-12-11',
@@ -2373,14 +2384,14 @@ window.GAME_DATA = (function () {
     const innerR = Math.max(8.8, Math.min(12.2, Number((radius * 0.43).toFixed(2))));
     const primeDefs = [
       { type: 'prime_buff', buffType: 'rent_up',    rentPerTurn: 450, name: '💎 信義帝寶旗艦棟', price: 3000, icon: '💎', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】永久持有期間，你所有地產過路費收入 +45%，且每次成功收租再額外向對手抽取 +400 翊幣豪宅管理費！（持有≥2棟觸發👑蛋黃財閥共鳴）' },
-      { type: 'prime_buff', buffType: 'dividend',   rentPerTurn: 450, name: '👑 萬界黃金交易所', price: 3000, icon: '👑', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】永久持有期間，每回合結束領取 +1,000 翊幣穩定股息 ＋ 名下每塊主圈地產額外 +200 翊幣！（受👑財閥共鳴 +30% 加成）' },
+      { type: 'prime_buff', buffType: 'dividend',   rentPerTurn: 450, name: '👑 萬界黃金交易所', price: 3000, icon: '👑', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】永久持有期間，每回合結束領取 +700 翊幣穩定股息 ＋ 名下每塊主圈地產額外 +150 翊幣！（受👑財閥共鳴 +30% 加成）' },
       { type: 'prime_buff', buffType: 'build_disc', rentPerTurn: 450, name: '🏯 蛋黃區・紫禁別院', price: 3000, icon: '🏯', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】永久持有期間，你所有蓋房升級費用全面 5 折，且每次升級建築自動套上 2 回合「🌟 聖光保護罩」（免拆免查封）！' },
       { type: 'prime_buff', buffType: 'gamble_luck',rentPerTurn: 450, name: '🎰 皇家水晶凱旋門', price: 3000, icon: '🎰', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】每回合領 +600 翊幣（受共鳴 +30%）、全賭博勝率 +15%、獲勝額外 +1,200 翊幣（與賭神雙疊 +35%／+2,200），且賭場輸錢自動退還 25% 本金（與賭神疊加退 65%）！' },
-      { type: 'prime_buff', buffType: 'extra_step', rentPerTurn: 450, name: '🚀 星際總部雙子塔', price: 3000, icon: '🚀', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】擲骰後可自由選擇「照原點數走」或「加速 +3 步」（可控不踩雷！），且每回合結束領取 +600 翊幣星際航線津貼（受共鳴 +30%）！' },
+      { type: 'prime_buff', buffType: 'extra_step', rentPerTurn: 450, name: '🚀 星際總部雙子塔', price: 3000, icon: '🚀', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】擲骰後可自由選擇「照原點數走」或「加速 +3 步」（可控不踩雷！），且每回合結束領取 +800 翊幣星際航線津貼（受共鳴 +30%）！' },
       { type: 'prime_buff', buffType: 'rent_down',  rentPerTurn: 450, name: '🥂 雲端米其林三星塔', price: 3000, icon: '🥂', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】踩到對手地產時過路費減免 45%，且每 3 回合結束自動補充 1 層「🎫 免費通行盾」！' },
       { type: 'prime_buff', buffType: 'salary_up',  rentPerTurn: 450, name: '🏦 中央黃金儲備庫', price: 3000, icon: '🏦', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】經過或踩到發薪日額外加領 +3,000 翊幣，並順手領走聚富第獎池 10% 黃金紅利！' },
       { type: 'prime_buff', buffType: 'all_boost',  rentPerTurn: 500, name: '🌟 萬界帝國核心王座', price: 3000, icon: '🌟', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】收租 +30% 且付租 -30% 雙向加持，並永久免疫競技場角鬥傷勢（骨折／內傷／挫傷）與自家地產遭查封！' },
-      { type: 'prime_buff', buffType: 'item_gen',   rentPerTurn: 450, name: '🎁 皇家道具研發中心', price: 3000, icon: '🎁', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】每回合領 +500 翊幣（受共鳴 +30%）、每 2 回合自動產出 1 張「史詩以上」高階道具，且每回合主動道具使用上限永久 +1（2→3 張）！' },
+      { type: 'prime_buff', buffType: 'item_gen',   rentPerTurn: 450, name: '🎁 皇家道具研發中心', price: 3000, icon: '🎁', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】每回合領 +700 翊幣（受共鳴 +30%）、每 2 回合自動產出 1 張「史詩以上」高階道具，且每回合主動道具使用上限永久 +1（2→3 張）！' },
       { type: 'prime_buff', buffType: 'tax_free',   rentPerTurn: 450, name: '🛡️ 聖光財富保險庫', price: 3000, icon: '🛡️', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】全稅金格免疫、負面事件罰款減免 75%、每回合領 +800 翊幣（受共鳴 +30%），且名下每棟蛋黃房皆獲 1 層「防破壞裝甲」（首次遭炸僅碎甲不毀）！' }
     ];
 
@@ -2575,7 +2586,7 @@ window.GAME_DATA = (function () {
       { type: 'ws_forge',      wsIdx: 1, name: '🔥 神話鍛造熔爐', icon: '🔥', desc: '【⚒️道具工坊・自主任選】丟 2 張道具：70% 鍛出👑傳說／30% 爆出🔴神話（3 選 1 帶走）；若帶【💩臭烘烘的翔】可直接煉金銷毀並白賺 1 張史詩以上卡 ＋ 1,000 翊幣！' },
       { type: 'ws_overclock',  wsIdx: 2, name: '⚡ 道具超頻魔改台', icon: '⚡', desc: '【⚒️道具工坊・自主任選】花 800 翊幣為背包內 1 張道具注入超頻 EX 核心：護盾回合／層數翻倍、攻擊掠奪與法院傳票威力暴增、陷阱卡直接變 2 張且本回主動上限 +1！' },
       { type: 'ws_lever',      wsIdx: 3, name: '🎰 瘋狂工匠拉桿', icon: '🎰', desc: '【⚒️道具工坊・自主任選】免費拉 1 次（可再花 1,000 加碼第 2 次・支援賭神／凱旋門／衰神機率與聖光保險庫減免 75% 罰款）：35% 史詩/傳說 3 選 1｜25% 1 道具+1,500｜20% 全能急救包｜12% 🔴神話試作品｜8% 小爆扣 500 送地雷！' },
-      { type: 'ws_pawn_clone', wsIdx: 4, name: '♻️ 全額典當＆鏡像', icon: '♻️', desc: '【⚒️道具工坊・自主任選】二選一：① 85% 高價典當換現金（EX 超頻卡另補 +400，防低買高賣套利）；② 花 1,200 複製 1 張非神話道具並使本回合主動道具上限額外 +1！' }
+      { type: 'ws_pawn_clone', wsIdx: 4, name: '♻️ 全額典當＆鏡像', icon: '♻️', desc: '【⚒️道具工坊・自主任選】二選一：① 65% 高價典當換現金（EX 超頻卡另補 +400，徹底防商店折扣低買高賣套利）；② 花 1,200 複製 1 張非神話道具並使本回合主動道具上限額外 +1！' }
     ];
     const workshopTiles = wsDefs.map((def, i) => {
       const ang = -Math.PI * 0.75 + (i / wsDefs.length) * Math.PI * 2;
@@ -2618,7 +2629,7 @@ window.GAME_DATA = (function () {
       magnet:         '隨機吸對手到自己格（自家地直接收租，否則吸600）',
       swap_pos:       '隨機與對手換位並洗劫10%現金（踩自家地再收租）',
       free_pass:      '踩敵地時可自選免付過路費1次',
-      credit_card:    '盜刷現金首富15%翊幣（最低500）',
+      credit_card:    '盜刷現金首富12%翊幣（最低500）',
       rent_double:    '自家最高價地產接下來4回合過路費×2',
       shop_seal:      '查封對手最高價地產3回停租停建並罰地主600',
       free_build:     '名下1塊未滿級主圈地產免費升+1級（最高Lv.3）',
