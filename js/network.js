@@ -17,10 +17,13 @@ window.Network = (function () {
   let isHost = false;
   let unsubRoom = null;
   let unsubBarrage = null;
+  let unsubChat = null;
   let hostCheckTimer = null;
   let onStateCb = null;
   let onBarrageCb = null;
+  let onChatCb = null;
   const seenBarrageIds = new Set();
+  const LAST_ROOM_KEY = 'monopoly_last_online_room';
 
   function getOrCreateClientId() {
     let cid = sessionStorage.getItem('monopoly_client_id');
@@ -116,6 +119,8 @@ window.Network = (function () {
       }
     };
     await fb.set(roomRef, payload);
+    saveLastOnlineRoom(roomCode, (hostName || '').trim() || '房主');
+    pruneStaleRooms().catch(() => {});
     setupPresence();
     listenRoom();
     return roomCode;
@@ -147,6 +152,7 @@ window.Network = (function () {
       readyState: (existing && existing.readyState) || 'idle',
       joinedAt: (existing && existing.joinedAt) || Date.now()
     });
+    saveLastOnlineRoom(roomCode, (playerName || '').trim() || (existing && existing.name) || '旅人');
     setupPresence();
     listenRoom();
     return data;
@@ -163,6 +169,7 @@ window.Network = (function () {
     if (!fb || !roomCode) return;
     if (unsubRoom) { unsubRoom(); unsubRoom = null; }
     if (unsubBarrage) { unsubBarrage(); unsubBarrage = null; }
+    if (unsubChat) { unsubChat(); unsubChat = null; }
 
     const roomRef = fb.ref(fb.db, `rooms/${roomCode}`);
     unsubRoom = fb.onValue(roomRef, (snap) => {
@@ -205,6 +212,18 @@ window.Network = (function () {
         onBarrageCb(latest);
       }
     });
+
+    const chatRef = fb.ref(fb.db, `rooms/${roomCode}/chat`);
+    unsubChat = fb.onValue(chatRef, (snap) => {
+      if (!onChatCb) return;
+      const val = snap.val();
+      if (!val) { onChatCb([]); return; }
+      const list = Object.entries(val)
+        .map(([k, v]) => ({ ...(v || {}), id: k }))
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+        .slice(-40);
+      onChatCb(list);
+    });
   }
 
   async function pushGameState(stateObj) {
@@ -220,6 +239,7 @@ window.Network = (function () {
   async function endRoom() {
     if (!fb || !isOnline || !roomCode) return;
     try {
+      clearLastOnlineRoom();
       await fb.update(fb.ref(fb.db, `rooms/${roomCode}/meta`), {
         status: 'ended',
         endedAt: Date.now()
@@ -233,6 +253,8 @@ window.Network = (function () {
     if (hostCheckTimer) { clearTimeout(hostCheckTimer); hostCheckTimer = null; }
     if (unsubRoom) { unsubRoom(); unsubRoom = null; }
     if (unsubBarrage) { unsubBarrage(); unsubBarrage = null; }
+    if (unsubChat) { unsubChat(); unsubChat = null; }
+    if (markOffline) clearLastOnlineRoom();
     if (markOffline && fb && roomCode && clientId) {
       try {
         await fb.set(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}/online`), false);
@@ -271,6 +293,65 @@ window.Network = (function () {
     await fb.push(fb.ref(fb.db, `rooms/${roomCode}/barrage`), {
       id: bid, sender, text, ts: Date.now()
     });
+  }
+
+  function saveLastOnlineRoom(code, name) {
+    try {
+      sessionStorage.setItem(LAST_ROOM_KEY, JSON.stringify({ code: String(code || ''), name: String(name || ''), ts: Date.now() }));
+    } catch (e) {}
+  }
+
+  function getLastOnlineRoom() {
+    try {
+      const raw = sessionStorage.getItem(LAST_ROOM_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !parsed.code || (Date.now() - (parsed.ts || 0) > 6 * 3600 * 1000)) return null;
+      return parsed;
+    } catch (e) { return null; }
+  }
+
+  function clearLastOnlineRoom() {
+    try { sessionStorage.removeItem(LAST_ROOM_KEY); } catch (e) {}
+  }
+
+  async function sendChatMessage(sender, text, avatar = '') {
+    if (!fb || !isOnline || !roomCode) return;
+    const clean = String(text || '').trim().slice(0, 120);
+    if (!clean) return;
+    await fb.push(fb.ref(fb.db, `rooms/${roomCode}/chat`), {
+      uid: clientId,
+      sender: String(sender || '玩家').trim().slice(0, 12),
+      text: clean,
+      avatar: avatar || '',
+      ts: Date.now()
+    });
+  }
+
+  // 🧹 v14.0.0 自動清理超過 24 小時未更新或已結束的廢棄房間（背景非阻塞執行）
+  async function pruneStaleRooms() {
+    if (!fb) return 0;
+    try {
+      const snap = await fb.get(fb.ref(fb.db, 'rooms'));
+      if (!snap.exists()) return 0;
+      const now = Date.now();
+      const maxAge = 24 * 3600 * 1000;
+      const entries = Object.entries(snap.val() || {});
+      let removed = 0;
+      for (const [code, r] of entries) {
+        if (code === roomCode) continue;
+        const lastTs = (r && r.updatedAt) || (r && r.meta && (r.meta.endedAt || r.meta.createdAt)) || 0;
+        const endedOld = Boolean(r && r.meta && r.meta.status === 'ended' && (now - lastTs > 2 * 3600 * 1000));
+        if (endedOld || (lastTs > 0 && now - lastTs > maxAge)) {
+          await fb.set(fb.ref(fb.db, `rooms/${code}`), null).catch(() => {});
+          removed++;
+          if (removed >= 12) break;
+        }
+      }
+      return removed;
+    } catch (e) {
+      return 0;
+    }
   }
 
   function getInviteUrl() {
@@ -529,6 +610,8 @@ window.Network = (function () {
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },
+    onChatMessage(cb) { onChatCb = cb; },
+    sendChatMessage, getLastOnlineRoom, clearLastOnlineRoom, pruneStaleRooms,
     isOnline() { return isOnline; },
     isHost() { return isHost; },
     getUid() { return clientId; },

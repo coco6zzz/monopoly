@@ -1029,6 +1029,7 @@ window.Game = (function () {
             <button class="btn btn-xs btn-danger" id="dev-go-hell">😈 踩地獄入口</button>
             <button class="btn btn-xs btn-gold" id="dev-go-vault-island">🏯 進聚富第本島(清冷卻)</button>
             <button class="btn btn-xs btn-gold" id="dev-test-lord-egg">👑 實測第10回島主降臨彩蛋</button>
+            <button class="btn btn-xs btn-gold" id="dev-test-lord-decree">📜 實測島主治世敕令</button>
             <button class="btn btn-xs btn-primary" id="dev-go-workshop">⚒️ 進萬界道具工坊</button>
             <button class="btn btn-xs btn-gold" id="dev-go-hub">🌐 測萬界浮空樞紐</button>
             <button class="btn btn-xs btn-danger" id="dev-test-court">⚖️ 實測法院傳票</button>
@@ -1217,6 +1218,12 @@ window.Game = (function () {
       state.islandLordArrived = false;
       if (Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(false);
       triggerIslandLordArrivalEgg(true);
+    };
+    $('dev-test-lord-decree').onclick = () => {
+      closeModal();
+      state.islandLordArrived = true;
+      if (Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(true);
+      triggerIslandLordDecree(true);
     };
     $('dev-go-workshop').onclick = () => {
       const t = getTarget();
@@ -2039,6 +2046,8 @@ window.Game = (function () {
     };
     s.boardState = cleanMap(s.boardState);
     if (s.islandLordArrived == null) s.islandLordArrived = false;
+    if (s.lordDecreeLastRound == null) s.lordDecreeLastRound = 0;
+    if (!Array.isArray(s.netWorthHistory)) s.netWorthHistory = [];
     s.droppedBreads = cleanMap(s.droppedBreads);
     s.droppedPoops = cleanMap(s.droppedPoops);
     s.droppedBananas = cleanMap(s.droppedBananas);
@@ -2725,7 +2734,8 @@ window.Game = (function () {
     colorHex = 0xfacc15,
     renderCard = null,
     onSelect = null,
-    onLeave = null
+    onLeave = null,
+    extraBtns = []
   }) {
     closeModal();
     closeTilePickerUI();
@@ -2803,16 +2813,12 @@ window.Game = (function () {
           <div class="venue-pick-grid">${cardsHtml}</div>
         </div>`;
 
-      openModal(
-        title,
-        bodyHtml,
-        [
-          { text: '🗺️ 關閉面板・直接點擊 3D 地塊', cls: 'btn-primary', close: false, onClick: enter3DBoardMode },
-          { text: '🚶 離開返回原格', cls: 'btn-outline', close: false, onClick: handleLeave }
-        ],
-        true,
-        enter3DBoardMode
-      );
+      const panelBtns = [
+        ...(Array.isArray(extraBtns) ? extraBtns.map(b => ({ ...b, onClick: () => b.onClick && b.onClick(openSelectionPanel) })) : []),
+        { text: '🗺️ 關閉面板・直接點擊 3D 地塊', cls: 'btn-primary', close: false, onClick: enter3DBoardMode },
+        { text: '🚶 離開返回原格', cls: 'btn-outline', close: false, onClick: handleLeave }
+      ];
+      openModal(title, bodyHtml, panelBtns, true, enter3DBoardMode);
 
       const mBody = $('modal-body');
       if (mBody) {
@@ -3238,9 +3244,146 @@ window.Game = (function () {
       kingLawTurns: 0,
       isFrenzy: false,
       islandLordArrived: false,
+      lordDecreeLastRound: 0,
+      netWorthHistory: [],
       finished: false,
       bets: [], // { bettorId, targetId, amount }
       logs: ['🎉 遊戲開始！祝各位成為社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版！']
+    };
+  }
+
+  // 📈 v14.0.0 記錄每大回合全員總資產快照（供結算折線圖使用）
+  function recordNetWorthSnapshot(label = '') {
+    if (!state || !Array.isArray(state.players)) return;
+    if (!Array.isArray(state.netWorthHistory)) state.netWorthHistory = [];
+    const values = {};
+    state.players.forEach(pl => {
+      values[pl.id] = pl.bankrupt ? 0 : Math.round(getNetWorth(pl));
+    });
+    const last = state.netWorthHistory[state.netWorthHistory.length - 1];
+    if (last && last.round === state.round && last.label === label) {
+      last.values = values;
+    } else {
+      state.netWorthHistory.push({ round: state.round || 1, label: label || `R${state.round || 1}`, values });
+    }
+  }
+
+  // 🏆 v14.0.0 大廳【榮譽戰績榜】彈窗
+  function openLifetimeStatsModal() {
+    SFX.click();
+    const bodyHtml = window.GAME_EXTRAS ? GAME_EXTRAS.renderLifetimeStatsHtml() : '<p>戰績模組未載入</p>';
+    openModal(`🏆 萬界生涯榮譽戰績榜（${GAME_DATA.APP_VERSION}）`, bodyHtml, [
+      {
+        text: '🗑️ 清空本機戰績',
+        cls: 'btn-danger',
+        close: false,
+        onClick: () => {
+          if (window.GAME_EXTRAS) GAME_EXTRAS.resetLifetimeStats();
+          Board3D.showBanner('🗑️ 已清空生涯戰績紀錄');
+          openLifetimeStatsModal();
+        }
+      },
+      { text: '✅ 關閉', cls: 'btn-gold' }
+    ], true);
+  }
+
+  // 💾 v14.0.0 載入並恢復單機自動存檔
+  function resumeLocalSavedGame() {
+    if (!window.GAME_EXTRAS) return;
+    const saved = GAME_EXTRAS.loadLocalGame();
+    if (!saved || !saved.state) {
+      Board3D.showBanner('⚠️ 找不到有效的單機存檔');
+      renderLobbyResumeBanners();
+      return;
+    }
+    gameSessionId++;
+    clearAllGameTimers();
+    devBotEnabled = false;
+    isBusy = false;
+    turnEnding = false;
+    inCasinoFlow = false; inTempleFlow = false; inBankFlow = false; inArenaFlow = false;
+    inVaultIslandFlow = false; inWorkshopFlow = false; inLordArrivalFlow = false;
+    inShopFlow = false; isTeleporting = false; courtRemoteModalOpen = false;
+
+    state = normalizeState(saved.state);
+    const firstHuman = state.players.findIndex(p => !p.isAI && !p.bankrupt);
+    viewerId = (typeof saved.viewerId === 'number' && state.players[saved.viewerId]) ? saved.viewerId : (firstHuman >= 0 ? firstHuman : 0);
+    devMode = Boolean($('opt-dev-mode') && $('opt-dev-mode').checked);
+    SFX.ensureBgmStarted();
+    SFX.fanfare();
+    enterGameScreen();
+    renderHUD();
+    Board3D.showBanner(`💾 已恢復上次單機對局（第 ${state.round} 回合）！`);
+    setTimeout(() => {
+      if (state && !state.finished) startTurn();
+    }, 500);
+  }
+
+  // 💾🔄 v14.0.0 更新大廳「繼續單機對局」與「一鍵重返線上房間」提示列
+  function renderLobbyResumeBanners() {
+    const stack = $('resume-banner-stack');
+    if (!stack) return;
+    const parts = [];
+    const localMeta = window.GAME_EXTRAS ? GAME_EXTRAS.getLocalSaveMeta() : null;
+    if (localMeta) {
+      const dt = new Date(localMeta.savedAt || Date.now());
+      const tStr = `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+      const rStr = localMeta.maxRounds > 0 ? `第 ${localMeta.round}/${localMeta.maxRounds} 回` : `第 ${localMeta.round} 回`;
+      parts.push(`
+        <div class="resume-banner">
+          <div class="resume-banner-info">💾 偵測到上次單機存檔：<strong>${rStr}</strong>（${localMeta.boardSize} 格・${localMeta.playerNames.join('、')}）<br><span style="font-size:11px;color:var(--text-sub);">儲存於 ${tStr}</span></div>
+          <div class="resume-banner-actions">
+            <button type="button" id="btn-resume-local" class="btn btn-xs btn-gold">▶️ 繼續對局</button>
+            <button type="button" id="btn-discard-local" class="btn btn-xs btn-outline">🗑️</button>
+          </div>
+        </div>`);
+    }
+    const lastOnline = Network.getLastOnlineRoom ? Network.getLastOnlineRoom() : null;
+    if (lastOnline && lastOnline.code && !Network.isOnline()) {
+      parts.push(`
+        <div class="resume-banner is-online">
+          <div class="resume-banner-info">🔄 偵測到剛斷線的線上房間：<strong>#${lastOnline.code}</strong>（暱稱：${lastOnline.name || '玩家'}）</div>
+          <div class="resume-banner-actions">
+            <button type="button" id="btn-rejoin-online" class="btn btn-xs btn-primary">🔄 一鍵重返</button>
+            <button type="button" id="btn-dismiss-online" class="btn btn-xs btn-outline">✕</button>
+          </div>
+        </div>`);
+    }
+    if (parts.length === 0) {
+      stack.classList.add('hidden');
+      stack.innerHTML = '';
+      return;
+    }
+    stack.innerHTML = parts.join('');
+    stack.classList.remove('hidden');
+    if ($('btn-resume-local')) $('btn-resume-local').onclick = () => { SFX.click(); resumeLocalSavedGame(); };
+    if ($('btn-discard-local')) $('btn-discard-local').onclick = () => {
+      SFX.click();
+      if (window.GAME_EXTRAS) GAME_EXTRAS.clearLocalGame();
+      renderLobbyResumeBanners();
+    };
+    if ($('btn-rejoin-online')) $('btn-rejoin-online').onclick = async () => {
+      SFX.click();
+      try {
+        document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === 'online'));
+        if ($('online-panel')) $('online-panel').classList.remove('hidden');
+        if ($('local-players-panel')) $('local-players-panel').classList.add('hidden');
+        if ($('online-room-code')) $('online-room-code').value = lastOnline.code;
+        if ($('online-name') && lastOnline.name && !$('online-name').value.trim()) $('online-name').value = lastOnline.name;
+        await Network.joinRoom(lastOnline.code, ($('online-name') && $('online-name').value.trim()) || lastOnline.name, myOnlineAvatar);
+        updateHostLobbyPermissions();
+        Board3D.showBanner(`🔄 已重新連回房間 #${lastOnline.code}！`);
+        renderLobbyResumeBanners();
+      } catch (e) {
+        if (Network.clearLastOnlineRoom) Network.clearLastOnlineRoom();
+        renderLobbyResumeBanners();
+        Board3D.showBanner('❌ 重連失敗（房間可能已結束）：' + (e.message || e));
+      }
+    };
+    if ($('btn-dismiss-online')) $('btn-dismiss-online').onclick = () => {
+      SFX.click();
+      if (Network.clearLastOnlineRoom) Network.clearLastOnlineRoom();
+      renderLobbyResumeBanners();
     };
   }
 
@@ -3276,6 +3419,7 @@ window.Game = (function () {
 
     state = buildInitialState(src);
     refreshRegionPortals(true);
+    recordNetWorthSnapshot('R1');
 
     // 決定獨立視角 viewerId
     if (Network.isOnline()) {
@@ -3322,6 +3466,8 @@ window.Game = (function () {
     renderHUD();
     setDockCollapsed(localStorage.getItem('monopoly_dock_collapsed') === '1', false);
     syncJoystickUI();
+    if ($('chat-dock')) $('chat-dock').classList.toggle('hidden', !Network.isOnline());
+    if ($('minimap-panel')) $('minimap-panel').classList.add('hidden');
   }
 
   function rebuildAll3DState() {
@@ -3904,6 +4050,9 @@ window.Game = (function () {
     Board3D.syncPlayers(state.players);
     Board3D.syncDeities(state.deities, state.players);
     if (cur) Board3D.setActiveTurnPlayer(cur.id);
+    if (window.GAME_EXTRAS && $('minimap-panel') && !$('minimap-panel').classList.contains('hidden') && $('minimap-canvas')) {
+      GAME_EXTRAS.renderMinimap($('minimap-canvas'), state, viewerId);
+    }
   }
 
   // ========== 回合流轉 ==========
@@ -5751,7 +5900,7 @@ window.Game = (function () {
       shares: shares.map(s => ({ playerId: s.playerId, name: s.name, amount: s.amount, isLuckyKing: s.isLuckyKing }))
     });
 
-    SFX.fanfare();
+    if (SFX.lordArrival) SFX.lordArrival(); else SFX.fanfare();
     pushBroadcast(
       '👑',
       '恭迎聚富第島主・翊比丫丫降臨！',
@@ -5781,7 +5930,7 @@ window.Game = (function () {
         const targetPl = state.players[sh.playerId];
         if (!targetPl || targetPl.bankrupt) return;
         targetPl.cash += sh.amount;
-        if (sh.isLuckyKing) SFX.fanfare(); else SFX.coin();
+        if (sh.isLuckyKing) { if (!targetPl.stats) targetPl.stats = {}; targetPl.stats.luckyKingCount = (targetPl.stats.luckyKingCount || 0) + 1; SFX.fanfare(); } else SFX.coin();
         if (Board3D.playCoinArc) Board3D.playCoinArc(vaultIslandTid, targetPl.pos, sh.amount);
         Board3D.spawnFloatingCash(targetPl.id, sh.amount);
         pushBroadcast(
@@ -5845,6 +5994,132 @@ window.Game = (function () {
     clearBroadcastFeed();
     renderHUD();
     syncCloud();
+  }
+
+  // ========== 👑 v14.0.0 島主翊比丫丫「降臨後常駐彩蛋」：第 15/20/25… 回合治世敕令 ＆ 本島隱藏單挑！ ==========
+  function triggerIslandLordDecree(isDevPreview = false) {
+    if (!state || state.finished) return;
+    const alive = state.players.filter(pl => !pl.bankrupt);
+    if (alive.length === 0) return;
+    state.lordDecreeLastRound = state.round;
+    if (SFX.lordArrival) SFX.lordArrival(); else SFX.fanfare();
+    const roll = Math.floor(Math.random() * 3);
+
+    if (roll === 0 && alive.length >= 2) {
+      const sorted = [...alive].sort((a, b) => b.cash - a.cash);
+      const rich = sorted[0];
+      const others = sorted.slice(1);
+      const totalGive = Math.max(600, Math.round(Math.max(0, rich.cash) * 0.08));
+      const each = Math.max(100, Math.round(totalGive / others.length));
+      rich.cash -= each * others.length;
+      Board3D.spawnFloatingCash(rich.id, -(each * others.length));
+      others.forEach(o => { o.cash += each; Board3D.spawnFloatingCash(o.id, each); });
+      const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'epic' || x.rarity === 'legendary') && x.id !== 'bread' && x.id !== 'stinky_poop');
+      const gift = hiPool.length > 0 ? hiPool[Math.floor(Math.random() * hiPool.length)] : null;
+      if (gift) addItemToPlayer(rich, gift.id);
+      pushBroadcast('👑', `島主翊比丫丫治世敕令：首富撒紅包！`, `點名首富 ${rich.name} 分給其餘每人 +${fmt(each)}，島主回贈首富【${gift ? gift.name : '史詩卡'}】！`, 'event');
+      addLog(`👑 【島主治世敕令】點名首富 ${rich.name} 發紅包（其餘每人 +${fmt(each)}），島主回贈首富【${gift ? gift.name : '史詩卡'}】！`);
+    } else if (roll === 1) {
+      state.worldline = 'tax_holiday';
+      if (Board3D.setWeather) Board3D.setWeather('gold');
+      alive.forEach(o => { o.cash += 600; Board3D.spawnFloatingCash(o.id, 600); });
+      pushBroadcast('👑', '島主翊比丫丫治世敕令：全民免稅狂歡！', '世界線立刻切換為【🎉 全民免稅狂歡】並加發全員 +600 翊幣紅包！', 'gain', 600);
+      addLog('👑 【島主治世敕令】全場切換為【🎉 全民免稅狂歡】並發放全體存活玩家 +600 翊幣！');
+    } else {
+      addToVault(2500, false);
+      const lucky = alive[Math.floor(Math.random() * alive.length)];
+      lucky.freePassShield = (lucky.freePassShield || 0) + 1;
+      pushBroadcast('👑', '島主翊比丫丫治世敕令：金庫大加碼！', `島主注入 +2,500 翊幣進聚富第（現共 ${fmt(state.vault)}），並賜予 ${lucky.name}【🎫 免費通行盾 ×1】！`, 'gain', 2500);
+      addLog(`👑 【島主治世敕令】聚富第加碼 +2,500 翊幣，幸運兒 ${lucky.name} 獲贈【🎫 免費通行盾】！`);
+    }
+    if (isDevPreview) { renderHUD(); syncCloud(); }
+  }
+
+  function openIslandLordDuelModal(p, onBackToVaultPanel) {
+    if (!state || !p || p.challengedIslandLord) {
+      if (onBackToVaultPanel) onBackToVaultPanel();
+      return;
+    }
+    const finishDuel = (outcome, detailHtml) => {
+      p.challengedIslandLord = true;
+      let rewardTxt = '';
+      if (outcome === 'win') {
+        p.cash += 2500;
+        Board3D.spawnFloatingCash(p.id, 2500);
+        const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'legendary' || x.rarity === 'mythic') && x.id !== 'bread' && x.id !== 'stinky_poop');
+        const prizeIt = hiPool.length > 0 ? pickByTierProbs(hiPool, { legendary: 75, mythic: 25 }) : null;
+        if (prizeIt) addItemToPlayer(p, prizeIt.id);
+        if (SFX.lordArrival) SFX.lordArrival(); else SFX.fanfare();
+        rewardTxt = `🏆 你贏了島主！爽領 <strong>+2,500 翊幣</strong>${prizeIt ? ` ＋ 【${prizeIt.name}】` : ''}！`;
+        pushBroadcast('👑', `${p.name} 單挑擊敗聚富第島主・翊比丫丫！`, `豪取 +2,500 翊幣${prizeIt ? ` ＋ 【${prizeIt.name}】` : ''}！`, 'gain', 2500);
+        addLog(`👑 ${p.name} 在本島隱藏單挑擊敗島主翊比丫丫，獲得 +2,500 翊幣${prizeIt ? ` ＋ 【${prizeIt.name}】` : ''}！`);
+      } else if (outcome === 'draw') {
+        p.cash += 1000;
+        Board3D.spawnFloatingCash(p.id, 1000);
+        SFX.coin();
+        rewardTxt = '🤝 勢均力敵平手！島主大笑賞你 <strong>+1,000 翊幣</strong>！';
+        pushBroadcast('👑', `${p.name} 與島主翊比丫丫打成平手！`, '島主大笑打賞 +1,000 翊幣！', 'gain', 1000);
+        addLog(`👑 ${p.name} 與島主翊比丫丫單挑平手，獲賞 +1,000 翊幣！`);
+      } else {
+        p.cash += 300;
+        Board3D.spawnFloatingCash(p.id, 300);
+        SFX.coin();
+        rewardTxt = '😏 島主略勝一籌！「哈哈下次再來～」仍送你 <strong>+300 翊幣</strong> 迎賓茶水費！';
+        pushBroadcast('👑', `${p.name} 挑戰島主翊比丫丫惜敗！`, '島主笑贈 +300 翊幣茶水費！', 'info', 300);
+        addLog(`👑 ${p.name} 單挑島主翊比丫丫惜敗，領取 +300 翊幣安慰茶水費！`);
+      }
+      renderHUD(); syncCloud();
+      openTimedModal(
+        '👑 島主隱藏單挑結算！',
+        `<div class="lord-welcome-banner" style="margin-bottom:10px;">
+          ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="翊比丫丫">` : ''}
+          <div class="lord-welcome-text">
+            <div class="lord-welcome-name">👑 聚富第島主・翊比丫丫</div>
+            <div class="lord-welcome-quote">${detailHtml}</div>
+          </div>
+        </div>
+        <div class="list-card" style="text-align:center;font-size:13.5px;">${rewardTxt}<br><span style="font-size:11.5px;color:var(--text-sub);">（不消耗本島機會，接下來請繼續挑選 4 座豪門殿堂！）</span></div>`,
+        [{ text: '🏯 返回挑選 4 座豪門殿堂', cls: 'btn-gold', onClick: () => { if (onBackToVaultPanel) onBackToVaultPanel(); } }],
+        12,
+        () => { if (onBackToVaultPanel) onBackToVaultPanel(); }
+      );
+    };
+
+    const playRps = (myChoice) => {
+      const opts = ['rock', 'scissors', 'paper'];
+      const names = { rock: '✊ 石頭', scissors: '✌️ 剪刀', paper: '🖐️ 布' };
+      const lordChoice = opts[Math.floor(Math.random() * 3)];
+      const beats = { rock: 'scissors', scissors: 'paper', paper: 'rock' };
+      const outcome = myChoice === lordChoice ? 'draw' : (beats[myChoice] === lordChoice ? 'win' : 'lose');
+      finishDuel(outcome, `你出 <strong>${names[myChoice]}</strong> vs 島主出 <strong>${names[lordChoice]}</strong>！`);
+    };
+
+    const playDice = () => {
+      const myRoll = Math.floor(Math.random() * 6) + 1;
+      const lordRoll = Math.floor(Math.random() * 6) + 1;
+      const outcome = myRoll > lordRoll ? 'win' : (myRoll === lordRoll ? 'draw' : 'lose');
+      finishDuel(outcome, `你擲出 <strong>🎲 ${myRoll} 點</strong> vs 島主擲出 <strong>🎲 ${lordRoll} 點</strong>！`);
+    };
+
+    openModal(
+      '🎲 隱藏彩蛋：找聚富第島主・翊比丫丫單挑！',
+      `<div class="lord-welcome-banner" style="margin-bottom:10px;">
+        ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="翊比丫丫">` : ''}
+        <div class="lord-welcome-text">
+          <div class="lord-welcome-name">👑 聚富第島主・翊比丫丫</div>
+          <div class="lord-welcome-quote">「難得本島主親自在此，免費陪你玩一把！贏我拿 <strong>+2,500＋傳說以上道具</strong>，平手領 <strong>+1,000</strong>，輸了也送 <strong>+300</strong> 茶水費！」</div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--text-sub);text-align:center;">每局每人限挑戰 1 次，打完後照常可選 4 座豪門殿堂！</div>`,
+      [
+        { text: '✊ 出石頭', cls: 'btn-gold', close: false, onClick: () => playRps('rock') },
+        { text: '✌️ 出剪刀', cls: 'btn-gold', close: false, onClick: () => playRps('scissors') },
+        { text: '🖐️ 出布', cls: 'btn-gold', close: false, onClick: () => playRps('paper') },
+        { text: '🎲 改比單骰大小', cls: 'btn-primary', close: false, onClick: playDice },
+        { text: '⬅️ 先不單挑', cls: 'btn-outline', close: false, onClick: () => { if (onBackToVaultPanel) onBackToVaultPanel(); } }
+      ],
+      true
+    );
   }
 
   function openVaultWheelModal(p, onFinish = null) {
@@ -8311,6 +8586,7 @@ window.Game = (function () {
 
       // 步驟 5：播放 3D 中央沙坑衝撞交鋒動畫！
       emitActionLive({ type: 'arena_clash', challengerId: p.id, defenderId: defender.id, winnerId: winner ? winner.id : null });
+      if (SFX.arenaClash) SFX.arenaClash();
       if (Board3D.playArenaClash) await Board3D.playArenaClash(p.id, defender.id, winner ? winner.id : null);
 
       const betLines = settleSpectatorBets(bets, p, defender, winner ? winner.id : null);
@@ -9092,6 +9368,9 @@ window.Game = (function () {
         addLog(`🏯 ${p.name} 進入聚富第・本島，選擇【${chosenTile.name}】！`);
         resolveVaultHall(chosenTile);
       },
+      extraBtns: (state.islandLordArrived && !p.challengedIslandLord && !p.isAI && !devBotEnabled)
+        ? [{ text: '🎲 隱藏彩蛋：找島主單挑（每局1次）', cls: 'btn-gold', close: false, onClick: (reopenPanel) => openIslandLordDuelModal(p, reopenPanel) }]
+        : [],
       onLeave: () => {
         pushBroadcast('🏯', `${p.name} 離開聚富第本島`, '本次未領取豪門特權（不進入冷卻），返回主圈！', 'info');
         returnFromVaultIsland(false);
@@ -11898,7 +12177,8 @@ window.Game = (function () {
       if (state.opts.maxRounds > 0 && state.round === Math.max(1, state.opts.maxRounds - 2)) {
         Board3D.setWeather('gold');
         Board3D.shakeCamera(0.6, 0.3);
-        SFX.fanfare();
+        if (SFX.frenzyAlert) SFX.frenzyAlert(); else SFX.fanfare();
+        if (SFX.setBgmTempo) SFX.setBgmTempo(195);
         pushBroadcast('🔥', '最後 3 回合・熱血衝刺模式開啟！', 'BGM 加速！全場過路費 ×1.5 倍大決戰！', 'event');
         addLog('🔥 進入最後 3 回合衝刺模式！全場過路費 ×1.5！');
       }
@@ -12057,10 +12337,17 @@ window.Game = (function () {
           turnEnding = false;
           return;
         }
+      } else if (state.round >= 15 && state.round % 5 === 0 && state.islandLordArrived && (state.lordDecreeLastRound || 0) < state.round) {
+        // 👑 v14.0.0 第 15／20／25… 回合：聚富第島主降臨後常駐治世敕令！
+        triggerIslandLordDecree(false);
       }
+      recordNetWorthSnapshot(`R${state.round}`);
     }
 
     state.turnIndex = nextTurnIdx;
+    if (!Network.isOnline() && window.GAME_EXTRAS && state && !state.finished) {
+      GAME_EXTRAS.saveLocalGame(state, { viewerId });
+    }
     syncCloud();
     renderHUD();
     const sId = gameSessionId;
@@ -12357,8 +12644,23 @@ window.Game = (function () {
       }
     };
 
+    // 📈🏆 v14.0.0 記錄最終總資產快照、寫入生涯戰績牆並清除單機暫存檔
+    recordNetWorthSnapshot('終局');
+    if (window.GAME_EXTRAS) {
+      if (!Network.isOnline()) GAME_EXTRAS.clearLocalGame();
+      GAME_EXTRAS.recordMatchResult(scored, { rounds: state.round || 1, boardSize: (state.opts && state.opts.boardSize) || 32 });
+    }
+    const nwLegendHtml = state.players.map(pl => `<span class="nw-legend-item"><span class="nw-legend-dot" style="background:${pl.color};"></span>${pl.name}</span>`).join('');
+    const nwChartHtml = (Array.isArray(state.netWorthHistory) && state.netWorthHistory.length >= 2)
+      ? `<div class="nw-chart-box">
+          <div class="nw-chart-title"><span>📈 全員總資產走勢曲線</span><span style="font-size:10.5px;color:var(--text-sub);">R1 ～ 終局</span></div>
+          <canvas id="finish-nw-chart" style="width:100%;display:block;border-radius:8px;"></canvas>
+          <div class="nw-chart-legend">${nwLegendHtml}</div>
+        </div>`
+      : '';
+
     const openSettlementModal = () => {
-      openModal('🏆 頒獎典禮・最終結算稱號牆', podiumHtml + rows, [
+      openModal('🏆 頒獎典禮・最終結算稱號牆', podiumHtml + nwChartHtml + rows, [
         {
           text: '🖼️ 生成戰報圖片卡',
           cls: 'btn-primary',
@@ -12374,6 +12676,11 @@ window.Game = (function () {
         },
         { text: '🔄 結束並返回大廳', cls: 'btn-gold', onClick: () => returnToLobby(true) }
       ], true);
+      if (window.GAME_EXTRAS && $('finish-nw-chart') && Array.isArray(state.netWorthHistory)) {
+        setTimeout(() => {
+          if ($('finish-nw-chart') && state) GAME_EXTRAS.drawNetWorthChart($('finish-nw-chart'), state.netWorthHistory, state.players);
+        }, 60);
+      }
     };
 
     // 先播放 3D 中心發財樹頒獎台動畫（約 2.6 秒），再彈出最終獎台結算視窗
@@ -13186,7 +13493,7 @@ window.Game = (function () {
         <div class="rules-card accent-cyan">
           <div class="rules-card-head"><span>🕹️ 3D 棋盤操作 ＆ 閱讀節奏</span><span class="rules-card-tag">PC／手機皆流暢</span></div>
           <div class="rules-card-body"><ul>
-            <li>拖曳旋轉視角、雙指／滾輪縮放、左下視角搖桿平移；點擊任意 3D 地塊可查地契、陷阱與裝甲狀態。</li>
+            <li>拖曳旋轉視角、雙指／滾輪縮放、左下視角搖桿平移、左上<strong>🗺️ 2D 星環雷達</strong>一鍵飛鏡；電腦支援快捷鍵 <strong>Space 擲骰／1–4 用道具／R 全景／M 雷達／C 聊天／Esc 關窗</strong>！</li>
             <li>真人回合結算完畢會整理收支清單並由執行者親手按「✅ 確認」才換人；AI 回合保留 3 秒閱讀。</li>
             <li>詳細單卡機率與數學公式可點下方按鈕一鍵切換至<strong>「📖 雙層多分類圖鑑」</strong>查看！</li>
           </ul></div>
@@ -15185,6 +15492,167 @@ window.Game = (function () {
       $('pass-overlay').classList.add('hidden');
       proceedActiveTurn();
     };
+
+    // 🏆 大廳生涯戰績榜 & 💾🔄 自動續玩提示列
+    if ($('btn-stats-lobby')) $('btn-stats-lobby').onclick = openLifetimeStatsModal;
+    renderLobbyResumeBanners();
+
+    // 🗺️ v14.0.0 2D 迷你星環雷達開關與點擊飛鏡
+    const toggleMinimap = () => {
+      const panel = $('minimap-panel');
+      if (!panel || !state) return false;
+      const willShow = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willShow);
+      if (willShow && window.GAME_EXTRAS && $('minimap-canvas')) {
+        GAME_EXTRAS.renderMinimap($('minimap-canvas'), state, viewerId);
+      }
+      return true;
+    };
+    if ($('btn-minimap-toggle')) $('btn-minimap-toggle').onclick = () => { SFX.click(); toggleMinimap(); };
+    if ($('btn-minimap-close')) $('btn-minimap-close').onclick = () => { SFX.click(); if ($('minimap-panel')) $('minimap-panel').classList.add('hidden'); };
+    if ($('minimap-canvas')) {
+      $('minimap-canvas').onclick = (e) => {
+        if (!state || !window.GAME_EXTRAS) return;
+        const hit = GAME_EXTRAS.pickMinimapTarget($('minimap-canvas'), e, state);
+        if (!hit) return;
+        SFX.click();
+        if (hit.kind === 'island' && Board3D.focusOnIsland) {
+          Board3D.focusOnIsland(hit.realm);
+        } else if (hit.kind === 'tile' && Board3D.focusOnTile) {
+          Board3D.focusOnTile(hit.tileId);
+        }
+      };
+    }
+
+    // 💬 v14.0.0 線上房間即時自由聊天室
+    let lastChatCount = 0;
+    let chatUnread = 0;
+    const syncChatUnreadBadge = () => {
+      const badge = $('chat-unread-badge');
+      if (!badge) return;
+      if (chatUnread > 0) {
+        badge.textContent = String(Math.min(99, chatUnread));
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    };
+    const toggleChatPanel = () => {
+      if (!Network.isOnline()) return false;
+      const panel = $('chat-panel');
+      if (!panel) return false;
+      const willShow = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willShow);
+      if (willShow) {
+        chatUnread = 0;
+        syncChatUnreadBadge();
+        const box = $('chat-messages');
+        if (box) box.scrollTop = box.scrollHeight;
+        if ($('chat-input')) setTimeout(() => $('chat-input').focus(), 60);
+      }
+      return true;
+    };
+    if ($('btn-chat-toggle')) $('btn-chat-toggle').onclick = () => { SFX.click(); toggleChatPanel(); };
+    if ($('btn-chat-close')) $('btn-chat-close').onclick = () => { SFX.click(); if ($('chat-panel')) $('chat-panel').classList.add('hidden'); };
+    const sendChatNow = async () => {
+      const inp = $('chat-input');
+      if (!inp || !Network.isOnline() || !Network.sendChatMessage) return;
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      const mePl = state && state.players && state.players[viewerId];
+      const sender = (mePl && mePl.name) || ($('online-name') && $('online-name').value.trim()) || '玩家';
+      const av = (mePl && mePl.avatar) || myOnlineAvatar || '';
+      try { await Network.sendChatMessage(sender, txt, av); } catch (e) {}
+    };
+    if ($('btn-chat-send')) $('btn-chat-send').onclick = () => { SFX.click(); sendChatNow(); };
+    if ($('chat-input')) {
+      $('chat-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); sendChatNow(); }
+      });
+    }
+    if (Network.onChatMessage) {
+      Network.onChatMessage((msgs) => {
+        const box = $('chat-messages');
+        if (!box) return;
+        const myUid = Network.getUid();
+        const escapeHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        if (!Array.isArray(msgs) || msgs.length === 0) {
+          box.innerHTML = '<div style="color:var(--text-sub);text-align:center;padding:8px;">還沒有聊天訊息，打聲招呼吧！</div>';
+          lastChatCount = 0;
+          return;
+        }
+        box.innerHTML = msgs.map(m => {
+          const isMe = (m.uid === myUid);
+          return `<div class="chat-msg-row ${isMe ? 'is-me' : ''}"><span class="chat-msg-sender">${escapeHtml(m.sender || '玩家')}</span><span>${escapeHtml(m.text || '')}</span></div>`;
+        }).join('');
+        box.scrollTop = box.scrollHeight;
+        const panelHidden = !$('chat-panel') || $('chat-panel').classList.contains('hidden');
+        if (msgs.length > lastChatCount && panelHidden) {
+          const added = msgs.slice(lastChatCount).filter(m => m.uid !== myUid).length;
+          if (added > 0) {
+            chatUnread += added;
+            syncChatUnreadBadge();
+          }
+        }
+        lastChatCount = msgs.length;
+      });
+    }
+
+    // ⌨️ v14.0.0 電腦鍵盤快捷鍵（Space 擲骰 / Esc 關窗 / 1–4 用道具 / R 全景 / M 雷達 / C 聊天室）
+    if (window.GAME_EXTRAS && GAME_EXTRAS.bindKeyboardShortcuts) {
+      GAME_EXTRAS.bindKeyboardShortcuts({
+        onRoll: () => {
+          if (!state || state.finished) return false;
+          if ($('modal-overlay') && !$('modal-overlay').classList.contains('hidden')) return false;
+          if ($('drawer-overlay') && !$('drawer-overlay').classList.contains('hidden')) return false;
+          const btn = $('btn-roll');
+          if (btn && !btn.disabled && $('game-hud') && !$('game-hud').classList.contains('hidden')) {
+            btn.click();
+            return true;
+          }
+          return false;
+        },
+        onEsc: () => {
+          if ($('status-inspect-overlay') && !$('status-inspect-overlay').classList.contains('hidden')) { closeStatusInspectModal(); return true; }
+          if ($('battle-log-overlay') && !$('battle-log-overlay').classList.contains('hidden')) { closeBattleReportModal(); return true; }
+          if ($('drawer-overlay') && !$('drawer-overlay').classList.contains('hidden')) { $('drawer-overlay').classList.add('hidden'); syncJoystickUI(); return true; }
+          if ($('chat-panel') && !$('chat-panel').classList.contains('hidden')) { $('chat-panel').classList.add('hidden'); return true; }
+          if ($('minimap-panel') && !$('minimap-panel').classList.contains('hidden')) { $('minimap-panel').classList.add('hidden'); return true; }
+          if ($('modal-overlay') && !$('modal-overlay').classList.contains('hidden') && $('btn-modal-close') && $('btn-modal-close').style.display !== 'none') {
+            closeModal();
+            return true;
+          }
+          return false;
+        },
+        onItemSlot: (idx) => {
+          if (!state || state.finished) return false;
+          if ($('modal-overlay') && !$('modal-overlay').classList.contains('hidden')) return false;
+          const slots = $('item-slots');
+          if (!slots || !slots.children[idx]) return false;
+          const slotEl = slots.children[idx];
+          if (slotEl && !slotEl.classList.contains('empty') && typeof slotEl.onclick === 'function') {
+            slotEl.click();
+            return true;
+          }
+          return false;
+        },
+        onResetCam: () => {
+          if (!state || !$('game-hud') || $('game-hud').classList.contains('hidden')) return false;
+          Board3D.resetCamera();
+          Board3D.showBanner('🎯 已一鍵復位至全景視角 (R)');
+          return true;
+        },
+        onToggleMinimap: () => {
+          if (!state || !$('game-hud') || $('game-hud').classList.contains('hidden')) return false;
+          return toggleMinimap();
+        },
+        onToggleChat: () => {
+          if (!state || !$('game-hud') || $('game-hud').classList.contains('hidden')) return false;
+          return toggleChatPanel();
+        }
+      });
+    }
 
     // 若版本更新，自動彈出更新公告提示本次修改內容
     if (localStorage.getItem('monopoly_seen_version') !== GAME_DATA.APP_VERSION) {

@@ -5280,3 +5280,233 @@ body.device-mobile-landscape.dock-is-collapsed .cam-joystick-wrap {
   color: #7c2d12;
   font-weight: 900;
 }
+
+/* =========================================================
+   v14.0.0 💾 自動續玩列 ＋ 🗺️ 2D 星環雷達 ＋ 💬 線上聊天室 ＋ 📈 資產折線圖＆戰績牆
+   ========================================================= */
+.resume-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(14, 116, 144, 0.28));
+  border: 1.5px solid rgba(52, 211, 153, 0.72);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.18);
+}
+.resume-banner.is-online {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.28));
+  border-color: rgba(56, 189, 248, 0.78);
+}
+.resume-banner-info {
+  font-size: 12.2px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.4;
+}
+.resume-banner-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 🗺️ 2D 迷你星環雷達 */
+.minimap-dock {
+  position: fixed;
+  left: 12px;
+  top: 108px;
+  z-index: 36;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: auto;
+}
+.minimap-panel {
+  padding: 8px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+}
+.minimap-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--gold-1);
+}
+#minimap-canvas {
+  width: 176px;
+  height: 176px;
+  border-radius: 50%;
+  cursor: crosshair;
+  display: block;
+}
+.minimap-hint {
+  font-size: 10px;
+  color: var(--text-sub);
+  text-align: center;
+}
+@media (max-width: 640px) {
+  .minimap-dock {
+    left: 8px;
+    top: 98px;
+  }
+  #minimap-canvas {
+    width: 148px;
+    height: 148px;
+  }
+}
+
+/* 💬 線上房間即時聊天室 */
+.chat-dock {
+  position: fixed;
+  left: 12px;
+  bottom: 205px;
+  z-index: 37;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: auto;
+}
+.chat-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  margin-left: 4px;
+}
+.chat-panel {
+  width: 270px;
+  max-width: 82vw;
+  padding: 9px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+.chat-messages {
+  max-height: 170px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  font-size: 12px;
+}
+.chat-msg-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.72);
+  word-break: break-word;
+}
+.chat-msg-row.is-me {
+  background: rgba(14, 116, 144, 0.45);
+  border-left: 2.5px solid #38bdf8;
+}
+.chat-msg-sender {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #fde047;
+}
+.chat-input-row {
+  display: flex;
+  gap: 5px;
+}
+.chat-input-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-border);
+  background: var(--input-bg);
+  color: var(--text-main);
+}
+
+/* 📈 結算資產走勢圖 & 🏆 生涯戰績 KPI */
+.nw-chart-box {
+  margin: 10px 0 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1.5px solid rgba(250, 204, 21, 0.42);
+}
+.nw-chart-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #fde047;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.nw-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.nw-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.nw-legend-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.stats-kpi-card {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+}
+.stats-kpi-lbl {
+  font-size: 11px;
+  color: var(--text-sub);
+  font-weight: 800;
+}
+.stats-kpi-val {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--gold-1);
+  margin-top: 2px;
+}
