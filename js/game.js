@@ -14425,6 +14425,8 @@ window.Game = (function () {
         const av = m.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10];
         const rs = m.readyState || 'idle';
         const rsLabel = rs === 'ready' ? '✅ 已準備' : (rs === 'wait' ? '⏳ 等等我！' : '🕒 準備中');
+        const psLabels = { classic: '♟️立牌', cube: '🧊方塊', human: '🧍人形', chess: '👑皇冠' };
+        const psTag = psLabels[m.pawnStyle || 'classic'] || '♟️立牌';
         const isRoomHost = m.uid === hostUid;
         const isOnlineNow = m.online !== false && (!m.lastSeen || (Date.now() - m.lastSeen <= 12000));
         const kickBtn = (Network.isHost() && m.uid !== myUid)
@@ -14437,7 +14439,7 @@ window.Game = (function () {
             <span class="seat-online-dot ${isOnlineNow ? '' : 'off'}"></span>
           </div>
           <div class="seat-name">${m.name || '旅人'}${m.uid === myUid ? ' (你)' : ''}</div>
-          <span class="seat-status-tag ${rs}">${isOnlineNow ? rsLabel : '🔴 已離線'}</span>
+          <span class="seat-status-tag ${rs}">${isOnlineNow ? rsLabel : '🔴 已離線'} · ${psTag}</span>
           ${kickBtn}
         </div>`;
       }).join('');
@@ -14877,8 +14879,13 @@ window.Game = (function () {
 
     // 初始化線上個人頭像預覽與自訂上傳/切換
     const onlinePawnEl = $('online-pawn-style');
+    const initSavedPawn = localStorage.getItem('monopoly_pawn_style') || 'classic';
+    if (lobbyPlayers[0] && !lobbyPlayers[0].pawnStyle) {
+      lobbyPlayers[0].pawnStyle = initSavedPawn;
+      renderLobbyPlayers();
+    }
     if (onlinePawnEl) {
-      onlinePawnEl.value = localStorage.getItem('monopoly_pawn_style') || 'classic';
+      onlinePawnEl.value = initSavedPawn;
       onlinePawnEl.onchange = () => {
         SFX.click();
         const st = onlinePawnEl.value || 'classic';

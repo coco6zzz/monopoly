@@ -1474,46 +1474,159 @@ window.Board3D = (function () {
     vaultRealm.add(vaultIslandSign);
     boardGroup.add(vaultRealm);
 
-    // ========== 正南側：⚒️ v13.0.0 萬界道具工坊（青鋼鍛造大圓盤＋熾熱熔爐核心＋旋轉黃金齒輪環！） ==========
+    // ========== 正南側：⚒️ v14.1.0 萬界道具工坊（蒸汽魔導鍛造聖城・雙環實體齒輪＋4 座特斯拉電弧塔＋熾熱高爐鐵砧＋動態神匠戰錘！） ==========
     const wsRealm = new THREE.Group();
     wsRealm.position.set(0, 0, northSouthR);
     islandCenters.workshop = { x: 0, z: northSouthR };
 
-    const wsDeckMat = new THREE.MeshStandardMaterial({ color: 0x0f2537, roughness: 0.45, metalness: 0.42 });
-    const wsCyanMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-    const wsCopperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.75, roughness: 0.28 });
-    const wsLavaMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const wsDeckMat   = new THREE.MeshStandardMaterial({ color: 0x0f2537, roughness: 0.40, metalness: 0.48 });
+    const wsSteelMat  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.34, metalness: 0.72 });
+    const wsDarkSteel = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.65 });
+    const wsCyanMat   = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const wsCyanGlow  = new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 1.05 });
+    const wsCopperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.80, roughness: 0.24 });
+    const wsGoldMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.86, roughness: 0.18 });
+    const wsLavaMat   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.25 });
 
-    const wsBase = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 13.4, 1.3, 40), wsDeckMat);
-    wsBase.position.y = -0.66; wsBase.receiveShadow = true;
+    // 1. 雙層精鋼赤銅基盤 ＋ 青藍能量外環 ＋ 雙層反向旋轉實體齒輪環
+    const wsBase = new THREE.Mesh(new THREE.CylinderGeometry(15.6, 13.8, 1.35, 48), wsDeckMat);
+    wsBase.position.y = -0.68; wsBase.receiveShadow = true;
     wsRealm.add(wsBase);
 
-    const wsOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.1, 0.34, 12, 48), wsCyanMat);
-    wsOuterRing.rotation.x = Math.PI / 2; wsOuterRing.position.y = 0.04;
+    const wsTrimDeck = new THREE.Mesh(new THREE.CylinderGeometry(14.7, 15.0, 0.24, 48), wsDarkSteel);
+    wsTrimDeck.position.y = 0.08; wsTrimDeck.receiveShadow = true;
+    wsRealm.add(wsTrimDeck);
+
+    const wsOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.55, 0.38, 12, 56), wsCyanMat);
+    wsOuterRing.rotation.x = Math.PI / 2; wsOuterRing.position.y = 0.08;
     wsRealm.add(wsOuterRing);
 
-    const wsGearRing = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.22, 8, 24), wsCopperMat);
-    wsGearRing.rotation.x = Math.PI / 2; wsGearRing.position.y = 0.14;
-    wsRealm.add(wsGearRing);
-    landmarkAnimItems.push({ mesh: wsGearRing, kind: 'spinZ', speed: 0.9 });
+    const wsOuterGear = new THREE.Group();
+    wsOuterGear.position.y = 0.22;
+    const wogRing = new THREE.Mesh(new THREE.TorusGeometry(8.2, 0.28, 10, 36), wsCopperMat);
+    wogRing.rotation.x = Math.PI / 2; wsOuterGear.add(wogRing);
+    for (let gi = 0; gi < 16; gi++) {
+      const ga = (gi / 16) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.28, 0.55), wsCopperMat);
+      tooth.position.set(Math.cos(ga) * 8.65, 0, Math.sin(ga) * 8.65);
+      tooth.rotation.y = -ga;
+      wsOuterGear.add(tooth);
+    }
+    landmarkAnimItems.push({ mesh: wsOuterGear, kind: 'spinY', speed: 0.42 });
+    wsRealm.add(wsOuterGear);
 
-    // 中央神話鍛造熔爐＋懸浮能量核
+    const wsInnerGear = new THREE.Group();
+    wsInnerGear.position.y = 0.28;
+    const wigRing = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.22, 8, 28), wsGoldMat);
+    wigRing.rotation.x = Math.PI / 2; wsInnerGear.add(wigRing);
+    for (let gi = 0; gi < 12; gi++) {
+      const ga = (gi / 12) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.24, 0.42), wsGoldMat);
+      tooth.position.set(Math.cos(ga) * 5.98, 0, Math.sin(ga) * 5.98);
+      tooth.rotation.y = -ga;
+      wsInnerGear.add(tooth);
+    }
+    landmarkAnimItems.push({ mesh: wsInnerGear, kind: 'spinY', speed: -0.68 });
+    wsRealm.add(wsInnerGear);
+
+    // 2. 四方位 4 座特斯拉超頻電弧塔（避開 4 格斜向工作台）
+    [[0, -13.6], [0, 13.6], [-13.6, 0], [13.6, 0]].forEach(([px, pz]) => {
+      const pylon = new THREE.Group();
+      pylon.position.set(px, 0.2, pz);
+      const pBase = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 0.85, 8), wsSteelMat);
+      pBase.position.y = 0.42; pylon.add(pBase);
+      const pShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.36, 3.2, 10), wsCopperMat);
+      pShaft.position.y = 2.3; pylon.add(pShaft);
+      [1.8, 2.5, 3.2].forEach(ry => {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.08, 8, 18), wsCyanGlow);
+        coil.rotation.x = Math.PI / 2; coil.position.y = ry; pylon.add(coil);
+      });
+      const pOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.52, 0), wsCyanMat);
+      pOrb.position.y = 4.25; pylon.add(pOrb);
+      landmarkAnimItems.push({ mesh: pOrb, kind: 'spinY', speed: 2.6 });
+      wsRealm.add(pylon);
+    });
+
+    // 3. 中央超豪華【神話蒸汽鍛造高爐聖殿】＋ 雙煙囪 ＋ 懸浮熔岩星環核 ＋ 巨型神匠鐵砧與戰錘！
     const wsForge = new THREE.Group();
-    const wfBase = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.1, 1.2, 12), wsCopperMat);
-    wfBase.position.y = 0.6; wsForge.add(wfBase);
-    const wfBody = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.0, 2.8, 10), wsDeckMat);
-    wfBody.position.y = 2.6; wfBody.castShadow = true; wsForge.add(wfBody);
-    const wfCore = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 16), wsLavaMat);
-    wfCore.position.y = 4.65; wsForge.add(wfCore);
-    landmarkAnimItems.push({ mesh: wfCore, kind: 'pulse', speed: 3.4 });
-    const wfHalo = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.14, 10, 28), wsCyanMat);
-    wfHalo.position.y = 4.65; wfHalo.rotation.x = Math.PI * 0.32; wsForge.add(wfHalo);
-    landmarkAnimItems.push({ mesh: wfHalo, kind: 'spinY', speed: 2.3 });
+    wsForge.position.y = 0.2;
+
+    const wfStep1 = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.2, 0.72, 8), wsSteelMat);
+    wfStep1.position.y = 0.36; wfStep1.receiveShadow = true; wsForge.add(wfStep1);
+    const wfStep2 = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.3, 0.62, 8), wsCopperMat);
+    wfStep2.position.y = 1.02; wsForge.add(wfStep2);
+
+    const wfCoreBody = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 3.45, 3.2, 8), wsDarkSteel);
+    wfCoreBody.position.y = 2.92; wfCoreBody.castShadow = true; wsForge.add(wfCoreBody);
+    for (let fi = 0; fi < 4; fi++) {
+      const fa = (fi / 4) * Math.PI * 2;
+      const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.45, 0.35), wsLavaMat);
+      hearth.position.set(Math.sin(fa) * 3.05, 2.55, Math.cos(fa) * 3.05);
+      hearth.rotation.y = fa;
+      wsForge.add(hearth);
+      const archFrame = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.72, 0.22), wsCopperMat);
+      archFrame.position.set(Math.sin(fa) * 2.98, 2.55, Math.cos(fa) * 2.98);
+      archFrame.rotation.y = fa;
+      wsForge.add(archFrame);
+    }
+
+    [-2.85, 2.85].forEach(cx => {
+      const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 5.6, 12), wsSteelMat);
+      chim.position.set(cx, 4.2, -1.25); chim.castShadow = true; wsForge.add(chim);
+      const chimLip = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.14, 8, 18), wsCopperMat);
+      chimLip.rotation.x = Math.PI / 2; chimLip.position.set(cx, 7.0, -1.25); wsForge.add(chimLip);
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), wsLavaMat);
+      ember.position.set(cx, 7.45, -1.25); wsForge.add(ember);
+      landmarkAnimItems.push({ mesh: ember, kind: 'bob', baseY: 7.45, amp: 0.35, speed: 3.1 });
+    });
+
+    const wfCrownRing = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 2.95, 0.55, 16), wsCopperMat);
+    wfCrownRing.position.y = 4.78; wsForge.add(wfCrownRing);
+
+    const wfCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.55, 1), wsLavaMat);
+    wfCore.position.y = 6.95; wsForge.add(wfCore);
+    landmarkAnimItems.push({ mesh: wfCore, kind: 'pulse', speed: 3.2 });
+    landmarkAnimItems.push({ mesh: wfCore, kind: 'spinY', speed: 1.5 });
+
+    const wfHalo1 = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.16, 10, 32), wsCyanMat);
+    wfHalo1.position.y = 6.95; wfHalo1.rotation.x = Math.PI * 0.32; wsForge.add(wfHalo1);
+    landmarkAnimItems.push({ mesh: wfHalo1, kind: 'spinY', speed: 2.2 });
+
+    const wfHalo2 = new THREE.Mesh(new THREE.TorusGeometry(3.15, 0.14, 10, 32), wsGoldMat);
+    wfHalo2.position.y = 6.95; wfHalo2.rotation.z = Math.PI * 0.28; wsForge.add(wfHalo2);
+    landmarkAnimItems.push({ mesh: wfHalo2, kind: 'spinY', speed: -1.65 });
+
+    // 正前方巨型神匠鐵砧 ＋ 懸浮鍛造戰錘（上下錘擊動畫！）
+    const anvilGrp = new THREE.Group();
+    anvilGrp.position.set(0, 0.2, 5.25);
+    const anvBase = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.65, 1.5), wsDarkSteel);
+    anvBase.position.y = 0.32; anvilGrp.add(anvBase);
+    const anvWaist = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.72, 1.05), wsSteelMat);
+    anvWaist.position.y = 0.96; anvilGrp.add(anvWaist);
+    const anvTop = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.62, 1.35), wsSteelMat);
+    anvTop.position.y = 1.62; anvilGrp.add(anvTop);
+    const anvHorn = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.35, 8), wsSteelMat);
+    anvHorn.rotation.z = -Math.PI / 2; anvHorn.position.set(1.92, 1.62, 0); anvilGrp.add(anvHorn);
+    const anvIngot = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.46), wsLavaMat);
+    anvIngot.position.set(0, 2.02, 0); anvilGrp.add(anvIngot);
+
+    const hammerGrp = new THREE.Group();
+    hammerGrp.position.set(0.35, 3.15, 0);
+    const hmHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 2.0, 10), wsCopperMat);
+    hmHandle.rotation.z = Math.PI * 0.36; hmHandle.position.set(0.75, 0.18, 0); hammerGrp.add(hmHandle);
+    const hmHead = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.78, 0.78), wsGoldMat);
+    hmHead.position.set(-0.22, 0.05, 0); hammerGrp.add(hmHead);
+    const hmGlow = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.18, 0.84), wsCyanGlow);
+    hmGlow.position.set(-0.22, 0.05, 0); hammerGrp.add(hmGlow);
+    landmarkAnimItems.push({ mesh: hammerGrp, kind: 'bob', baseY: 3.15, amp: 0.42, speed: 4.2 });
+    anvilGrp.add(hammerGrp);
+    wsForge.add(anvilGrp);
+
     wsRealm.add(wsForge);
 
-    const wsSign = makeTextSprite('⚒️ 萬界道具工坊・鍛造超頻', '#e0f2fe', '#0e7490');
-    wsSign.position.set(0, 9.4, 0);
-    wsSign.scale.set(10.2, 1.75, 1);
+    const wsSign = makeTextSprite('⚒️ 萬界道具工坊・神話鍛造聖城', '#e0f2fe', '#0e7490');
+    wsSign.position.set(0, 11.4, 0);
+    wsSign.scale.set(11.4, 1.9, 1);
     wsRealm.add(wsSign);
     boardGroup.add(wsRealm);
 
@@ -3478,21 +3591,340 @@ window.Board3D = (function () {
     return g;
   }
 
+  // 👑 v14.1.0 黃金蛋黃區【10 棟奇觀專屬獨立 3D 模型】（每棟造型與動態效果皆獨一無二！）
+  function createPrimeWonderModel(tile) {
+    const g = new THREE.Group();
+    const bt = tile && tile.buffType ? tile.buffType : 'rent_up';
+    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.18 });
+    const goldRich  = new THREE.MeshStandardMaterial({ color: 0xe6a817, metalness: 0.76, roughness: 0.24 });
+    const ivoryMat  = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.30, metalness: 0.08 });
+    const redMat    = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.42 });
+    const glassMat  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55, metalness: 0.55, roughness: 0.12 });
+    const emMat     = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.50, metalness: 0.5, roughness: 0.18 });
+    const glowMat   = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.95 });
+    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.52 });
+    const purpleMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.65 });
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.28, 8), ivoryMat);
+    plinth.position.y = 0.14; plinth.receiveShadow = true; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.065, 8, 24), goldMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.28; g.add(rim);
+
+    if (bt === 'rent_up') {
+      const main = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.75, 1.05), ivoryMat);
+      main.position.y = 1.15; g.add(main);
+      const glassFront = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.45, 1.10), emMat);
+      glassFront.position.y = 1.18; g.add(glassFront);
+      [-0.78, 0.78].forEach(wx => {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.25, 0.82), ivoryMat);
+        wing.position.set(wx, 0.90, 0); g.add(wing);
+        const wCap = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.88), goldMat);
+        wCap.position.set(wx, 1.56, 0); g.add(wCap);
+      });
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.18, 1.22), goldMat);
+      crown.position.y = 2.08; g.add(crown);
+      const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), glassMat);
+      dia.position.y = 2.72; g.add(dia);
+      landmarkAnimItems.push({ mesh: dia, kind: 'spinY', speed: 2.2 });
+      landmarkAnimItems.push({ mesh: dia, kind: 'bob', baseY: 2.72, amp: 0.12, speed: 2.8 });
+    } else if (bt === 'dividend') {
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.15, 1.15), ivoryMat);
+      hall.position.y = 0.86; g.add(hall);
+      [-0.72, -0.36, 0, 0.36, 0.72].forEach(px => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 1.18, 10), goldMat);
+        col.position.set(px, 0.88, 0.64); g.add(col);
+      });
+      const ped = new THREE.Mesh(new THREE.ConeGeometry(1.38, 0.58, 4), goldRich);
+      ped.rotation.y = Math.PI / 4; ped.scale.set(1.05, 1, 0.78); ped.position.y = 1.72; g.add(ped);
+      const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.14, 20), glowMat);
+      coin.rotation.x = Math.PI / 2; coin.position.y = 2.48; g.add(coin);
+      landmarkAnimItems.push({ mesh: coin, kind: 'spinY', speed: 2.1 });
+    } else if (bt === 'build_disc') {
+      const f1 = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.82, 1.28), redMat);
+      f1.position.y = 0.69; g.add(f1);
+      const eave1 = new THREE.Mesh(new THREE.ConeGeometry(1.42, 0.42, 4), goldMat);
+      eave1.rotation.y = Math.PI / 4; eave1.position.y = 1.28; g.add(eave1);
+      const f2 = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.68, 0.88), redMat);
+      f2.position.y = 1.72; g.add(f2);
+      const eave2 = new THREE.Mesh(new THREE.ConeGeometry(1.02, 0.52, 4), goldMat);
+      eave2.rotation.y = Math.PI / 4; eave2.position.y = 2.28; g.add(eave2);
+      const spire = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), glowMat);
+      spire.position.y = 2.72; g.add(spire);
+      landmarkAnimItems.push({ mesh: spire, kind: 'spinY', speed: 2.0 });
+    } else if (bt === 'gamble_luck') {
+      [-0.64, 0.64].forEach(px => {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.54, 1.85, 0.82), ivoryMat);
+        pil.position.set(px, 1.20, 0); g.add(pil);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.14, 0.86), goldMat);
+        strip.position.set(px, 1.88, 0); g.add(strip);
+      });
+      const topArch = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.52, 0.88), ivoryMat);
+      topArch.position.y = 2.28; g.add(topArch);
+      const goldRoof = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.18, 0.96), goldMat);
+      goldRoof.position.y = 2.60; g.add(goldRoof);
+      const keyGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), purpleMat);
+      keyGem.position.y = 1.48; g.add(keyGem);
+      landmarkAnimItems.push({ mesh: keyGem, kind: 'spinY', speed: 2.4 });
+    } else if (bt === 'extra_step') {
+      [-0.56, 0.56].forEach(tx => {
+        const twr = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.35, 10), darkMat);
+        twr.position.set(tx, 1.45, 0); g.add(twr);
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 10), goldMat);
+        tip.position.set(tx, 2.95, 0); g.add(tip);
+      });
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.24, 0.34), glassMat);
+      bridge.position.y = 1.75; g.add(bridge);
+      const orbit = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 8, 28), glassMat);
+      orbit.position.y = 2.35; orbit.rotation.x = Math.PI * 0.35; g.add(orbit);
+      landmarkAnimItems.push({ mesh: orbit, kind: 'spinY', speed: 2.3 });
+    } else if (bt === 'rent_down') {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 2.1, 16), ivoryMat);
+      shaft.position.y = 1.32; g.add(shaft);
+      const deck1 = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.72, 0.38, 18), goldMat);
+      deck1.position.y = 2.15; g.add(deck1);
+      const deckGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.26, 18), glowMat);
+      deckGlass.position.y = 2.42; g.add(deckGlass);
+      const starGrp = new THREE.Group();
+      starGrp.position.y = 2.92;
+      for (let si = 0; si < 3; si++) {
+        const sa = (si / 3) * Math.PI * 2;
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), glowMat);
+        st.position.set(Math.cos(sa) * 0.62, 0, Math.sin(sa) * 0.62);
+        starGrp.add(st);
+      }
+      landmarkAnimItems.push({ mesh: starGrp, kind: 'spinY', speed: 2.0 });
+      g.add(starGrp);
+    } else if (bt === 'salary_up') {
+      const vault = new THREE.Mesh(new THREE.BoxGeometry(1.62, 1.48, 1.32), darkMat);
+      vault.position.y = 1.02; g.add(vault);
+      const doorRim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.09, 10, 22), goldMat);
+      doorRim.position.set(0, 1.02, 0.68); g.add(doorRim);
+      const wheel = new THREE.Group();
+      wheel.position.set(0, 1.02, 0.72);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 12), glowMat);
+      hub.rotation.x = Math.PI / 2; wheel.add(hub);
+      for (let sp = 0; sp < 4; sp++) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.08, 0.08), goldMat);
+        bar.rotation.z = (sp / 4) * Math.PI; wheel.add(bar);
+      }
+      landmarkAnimItems.push({ mesh: wheel, kind: 'spinZ', speed: 1.5 });
+      g.add(wheel);
+      [[-0.32, 1.88], [0.32, 1.88], [0, 2.16]].forEach(([bx, by]) => {
+        const ing = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.24, 0.85), goldMat);
+        ing.position.set(bx, by, 0); g.add(ing);
+      });
+    } else if (bt === 'all_boost') {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.35, 1.35), redMat);
+      step.position.y = 0.45; g.add(step);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.58, 0.85), goldRich);
+      seat.position.set(0, 0.88, -0.05); g.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.65, 0.24), goldMat);
+      back.position.set(0, 1.48, -0.45); g.add(back);
+      const halo1 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 8, 28), glowMat);
+      halo1.position.set(0, 1.85, 0); g.add(halo1);
+      landmarkAnimItems.push({ mesh: halo1, kind: 'spinY', speed: 1.8 });
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), glowMat);
+      core.position.set(0, 1.85, 0.12); g.add(core);
+      landmarkAnimItems.push({ mesh: core, kind: 'pulse', speed: 3.0 });
+    } else if (bt === 'item_gen') {
+      const labBase = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.12, 0.62, 16), darkMat);
+      labBase.position.y = 0.59; g.add(labBase);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.92, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), glassMat);
+      dome.position.y = 0.88; g.add(dome);
+      [-0.95, 0.95].forEach(cx => {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.55, 10), goldMat);
+        pil.position.set(cx, 1.05, 0); g.add(pil);
+      });
+      const gift = new THREE.Group();
+      gift.position.y = 2.38;
+      const gBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), purpleMat);
+      gift.add(gBox);
+      const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), goldMat);
+      const rib2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.66, 0.66), goldMat);
+      gift.add(rib1); gift.add(rib2);
+      landmarkAnimItems.push({ mesh: gift, kind: 'spinY', speed: 2.0 });
+      landmarkAnimItems.push({ mesh: gift, kind: 'bob', baseY: 2.38, amp: 0.14, speed: 2.8 });
+      g.add(gift);
+    } else {
+      const keep = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.04, 1.55, 8), ivoryMat);
+      keep.position.y = 1.05; g.add(keep);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.06, 0.72, 8), goldMat);
+      roof.position.y = 2.18; g.add(roof);
+      const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.34, 0.14, 6), goldMat);
+      shield.rotation.x = Math.PI / 2; shield.position.set(0, 1.15, 0.92); g.add(shield);
+      const sGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), glassMat);
+      sGem.position.set(0, 1.15, 1.02); g.add(sGem);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.065, 8, 28), glowMat);
+      halo.rotation.x = Math.PI / 2; halo.position.y = 2.78; g.add(halo);
+      landmarkAnimItems.push({ mesh: halo, kind: 'spinZ', speed: 1.9 });
+    }
+
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+
+  // ⚒️ v14.1.0 正南【萬界道具工坊】4 座工作台專屬獨立 3D 模型！
+  function createWorkshopTileModel(tile) {
+    const g = new THREE.Group();
+    const steelMat  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.36, metalness: 0.72 });
+    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.55 });
+    const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.78, roughness: 0.25 });
+    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.18 });
+    const cyanMat   = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.0 });
+    const lavaMat   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.15 });
+    const redMat    = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.40, 0.32, 12), darkMat);
+    plinth.position.y = 0.16; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.26, 0.065, 8, 24), cyanMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
+
+    if (tile.type === 'ws_forge') {
+      const fur = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.35, 1.05), steelMat);
+      fur.position.set(0, 1.0, -0.22); g.add(fur);
+      const fire = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.65, 0.18), lavaMat);
+      fire.position.set(0, 0.85, 0.30); g.add(fire);
+      const chim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.25, 10), copperMat);
+      chim.position.set(-0.35, 2.2, -0.35); g.add(chim);
+      const anv = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.52), steelMat);
+      anv.position.set(0.15, 0.55, 0.68); g.add(anv);
+      const ham = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.32, 0.34), goldMat);
+      ham.position.set(0.15, 1.35, 0.68); g.add(ham);
+      landmarkAnimItems.push({ mesh: ham, kind: 'bob', baseY: 1.35, amp: 0.26, speed: 4.5 });
+    } else if (tile.type === 'ws_overclock') {
+      [-0.76, 0.76].forEach(cx => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.85, 10), copperMat);
+        col.position.set(cx, 1.24, 0); g.add(col);
+        [0.95, 1.45, 1.92].forEach(ry => {
+          const coil = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.045, 8, 16), cyanMat);
+          coil.rotation.x = Math.PI / 2; coil.position.set(cx, ry, 0); g.add(coil);
+        });
+      });
+      const exCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), cyanMat);
+      exCore.position.y = 1.45; g.add(exCore);
+      const exRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.055, 8, 24), goldMat);
+      exRing.position.y = 1.45; exRing.rotation.x = Math.PI * 0.35; g.add(exRing);
+      landmarkAnimItems.push({ mesh: exCore, kind: 'spinY', speed: 3.0 });
+      landmarkAnimItems.push({ mesh: exRing, kind: 'spinY', speed: -2.2 });
+    } else if (tile.type === 'ws_lever') {
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.75, 0.92), copperMat);
+      cab.position.y = 1.18; g.add(cab);
+      const screen = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.58, 0.14), darkMat);
+      screen.position.set(0, 1.38, 0.46); g.add(screen);
+      [-0.32, 0, 0.32].forEach((rx, ri) => {
+        const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.22, 12), ri === 1 ? goldMat : cyanMat);
+        reel.rotation.z = Math.PI / 2; reel.position.set(rx, 1.38, 0.52); g.add(reel);
+      });
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.95, 8), steelMat);
+      arm.position.set(0.84, 1.45, 0.15); arm.rotation.z = -0.32; g.add(arm);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), redMat);
+      knob.position.set(1.02, 1.92, 0.15); g.add(knob);
+      landmarkAnimItems.push({ mesh: knob, kind: 'bob', baseY: 1.92, amp: 0.18, speed: 3.5 });
+      const topGear = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.10, 8, 16), goldMat);
+      topGear.position.y = 2.38; g.add(topGear);
+      landmarkAnimItems.push({ mesh: topGear, kind: 'spinZ', speed: 2.0 });
+    } else {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.16, 1.95, 10), goldMat);
+      pole.position.y = 1.28; g.add(pole);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.14), goldMat);
+      beam.position.y = 2.08; g.add(beam);
+      [-0.78, 0.78].forEach(px => {
+        const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.22, 0.16, 12), copperMat);
+        pan.position.set(px, 1.48, 0); g.add(pan);
+        const prism = new THREE.Mesh(new THREE.OctahedronGeometry(0.26, 0), cyanMat);
+        prism.position.set(px, 1.78, 0); g.add(prism);
+        landmarkAnimItems.push({ mesh: prism, kind: 'spinY', speed: 2.4 });
+      });
+    }
+
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+
+  // 🏯 v14.1.0 正北【聚富第・本島】4 座豪門殿堂專屬獨立 3D 模型！
+  function createVaultIslandTileModel(tile) {
+    const g = new THREE.Group();
+    const redMat   = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.40 });
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.30 });
+    const goldMat  = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.86, roughness: 0.18 });
+    const glowMat  = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.95 });
+    const cyanMat  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 });
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.40, 0.32, 14), redMat);
+    plinth.position.y = 0.16; g.add(plinth);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.26, 0.065, 8, 24), goldMat);
+    rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
+
+    if (tile.type === 'vault_jackpot') {
+      const stand = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.35, 0.32), goldMat);
+      stand.position.set(0, 1.0, -0.25); g.add(stand);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.16, 16), glowMat);
+      wheel.rotation.x = Math.PI / 2; wheel.position.set(0, 1.72, -0.15); g.add(wheel);
+      landmarkAnimItems.push({ mesh: wheel, kind: 'spinZ', speed: 1.7 });
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.56, 0.68), redMat);
+      chest.position.set(0, 0.60, 0.45); g.add(chest);
+      const pile = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), goldMat);
+      pile.position.set(0, 0.86, 0.45); g.add(pile);
+    } else if (tile.type === 'vault_auction') {
+      const desk = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.15, 0.92), redMat);
+      desk.position.y = 0.88; g.add(desk);
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.16, 1.02), goldMat);
+      trim.position.y = 1.50; g.add(trim);
+      const gavel = new THREE.Group();
+      gavel.position.set(0, 2.08, 0);
+      const gHead = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.78, 12), goldMat);
+      gHead.rotation.z = Math.PI / 2; gavel.add(gHead);
+      const gStick = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.95, 8), ivoryMat);
+      gStick.position.set(0, -0.45, 0); gavel.add(gStick);
+      landmarkAnimItems.push({ mesh: gavel, kind: 'bob', baseY: 2.08, amp: 0.20, speed: 3.4 });
+      g.add(gavel);
+    } else if (tile.type === 'vault_merger') {
+      [-0.55, 0.55].forEach(bx => {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.85, 0.72), ivoryMat);
+        b.position.set(bx, 1.24, 0); g.add(b);
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.42, 0.45), goldMat);
+        w.position.set(bx, 1.24, 0); g.add(w);
+      });
+      const br = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.26, 0.58), redMat);
+      br.position.y = 2.25; g.add(br);
+      const cr = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.28, 0.36, 8), glowMat);
+      cr.position.y = 2.58; g.add(cr);
+      landmarkAnimItems.push({ mesh: cr, kind: 'spinY', speed: 2.0 });
+    } else {
+      const alt = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.98, 0.85, 12), ivoryMat);
+      alt.position.y = 0.74; g.add(alt);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.56, 0), cyanMat);
+      gem.position.y = 1.92; g.add(gem);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.065, 8, 28), glowMat);
+      ring.position.y = 1.92; ring.rotation.x = Math.PI * 0.35; g.add(ring);
+      landmarkAnimItems.push({ mesh: gem, kind: 'spinY', speed: 2.4 });
+      landmarkAnimItems.push({ mesh: ring, kind: 'spinY', speed: -1.8 });
+    }
+
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+
   function buildAllTileLandmarks(tiles) {
     const perSide = sideCount - 1;
     const offset = 3.45;
     tiles.forEach((tile, idx) => {
-      if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino' || tile.realm === 'temple' || tile.realm === 'bank' || tile.realm === 'arena') {
+      if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino' || tile.realm === 'temple' || tile.realm === 'bank' || tile.realm === 'arena' || tile.realm === 'workshop' || tile.realm === 'vault_island') {
         const pos = getTileCoords(idx);
-        const realmTiles = tiles.filter(t => t.realm === tile.realm);
-        let cx = 0, cz = 0;
-        realmTiles.forEach(rt => { cx += (rt.x || 0); cz += (rt.z || 0); });
-        if (realmTiles.length > 0) { cx /= realmTiles.length; cz /= realmTiles.length; }
+        const centerRef = islandCenters && islandCenters[tile.realm];
+        let cx = centerRef ? centerRef.x : 0;
+        let cz = centerRef ? centerRef.z : 0;
+        if (!centerRef) {
+          const realmTiles = tiles.filter(t => t.realm === tile.realm);
+          realmTiles.forEach(rt => { cx += (rt.x || 0); cz += (rt.z || 0); });
+          if (realmTiles.length > 0) { cx /= realmTiles.length; cz /= realmTiles.length; }
+        }
         const dx = pos.x - cx;
         const dz = pos.z - cz;
         const dLen = Math.hypot(dx, dz) || 1;
         const isSixIsland = (tile.realm === 'casino' || tile.realm === 'temple' || tile.realm === 'bank' || tile.realm === 'arena');
-        const distOut = isSixIsland ? 3.1 : 2.75;
+        const isNSIsland = (tile.realm === 'workshop' || tile.realm === 'vault_island');
+        const distOut = isNSIsland ? 2.65 : (isSixIsland ? 3.1 : 2.75);
         const lx = pos.x + (dx / dLen) * distOut;
         const lz = pos.z + (dz / dLen) * distOut;
         const model = tile.realm === 'casino'
@@ -3501,33 +3933,20 @@ window.Board3D = (function () {
               ? createTempleTileModel(tile)
               : (tile.realm === 'bank'
                   ? createBankTileModel(tile)
-                  : (tile.realm === 'arena' ? createArenaTileModel(tile) : createRealmTileModel(tile))));
+                  : (tile.realm === 'arena'
+                      ? createArenaTileModel(tile)
+                      : (tile.realm === 'workshop'
+                          ? createWorkshopTileModel(tile)
+                          : (tile.realm === 'vault_island'
+                              ? createVaultIslandTileModel(tile)
+                              : createRealmTileModel(tile))))));
+        const sc = isNSIsland ? 0.92 : (isSixIsland ? 0.96 : 0.92);
         model.position.set(lx, 0, lz);
-        model.scale.setScalar(isSixIsland ? 0.96 : 0.92);
+        model.scale.setScalar(sc);
         model.lookAt(cx, 0, cz);
         model.userData.basePos = new THREE.Vector3(lx, 0, lz);
         model.userData.baseRotY = model.rotation.y;
-        boardGroup.add(model);
-        landmarkMeshes[idx] = model;
-        return;
-      }
-      if (false) {
-        const pos = getTileCoords(idx);
-        const realmTiles = tiles.filter(t => t.realm === tile.realm);
-        let cx = 0, cz = 0;
-        realmTiles.forEach(rt => { cx += (rt.x || 0); cz += (rt.z || 0); });
-        if (realmTiles.length > 0) { cx /= realmTiles.length; cz /= realmTiles.length; }
-        const dx = pos.x - cx;
-        const dz = pos.z - cz;
-        const dLen = Math.hypot(dx, dz) || 1;
-        const lx = pos.x + (dx / dLen) * 2.75;
-        const lz = pos.z + (dz / dLen) * 2.75;
-        const model = createRealmTileModel(tile);
-        model.position.set(lx, 0, lz);
-        model.scale.setScalar(0.92);
-        model.lookAt(cx, 0, cz);
-        model.userData.basePos = new THREE.Vector3(lx, 0, lz);
-        model.userData.baseRotY = model.rotation.y;
+        model.userData.baseScale = sc;
         boardGroup.add(model);
         landmarkMeshes[idx] = model;
         return;
@@ -3536,17 +3955,18 @@ window.Board3D = (function () {
       if (tile.realm === 'prime') {
         if (tile.type !== 'prop' && tile.type !== 'prime_buff') return;
         const pos = getTileCoords(idx);
-        const model = createTileLandmarkModel(tile);
+        const model = createPrimeWonderModel(tile);
         const len = Math.hypot(pos.x, pos.z) || 1;
         const nx = pos.x / len;
         const nz = pos.z / len;
-        const lx = pos.x + nx * 2.15;
-        const lz = pos.z + nz * 2.15;
+        const lx = pos.x + nx * 2.18;
+        const lz = pos.z + nz * 2.18;
         model.position.set(lx, 0, lz);
-        model.scale.setScalar(0.78);
+        model.scale.setScalar(0.84);
         model.lookAt(0, 0, 0);
         model.userData.basePos = new THREE.Vector3(lx, 0, lz);
         model.userData.baseRotY = model.rotation.y;
+        model.userData.baseScale = 0.84;
         boardGroup.add(model);
         landmarkMeshes[idx] = model;
         return;
@@ -3994,24 +4414,28 @@ window.Board3D = (function () {
           update(k) {
             const ease = 1 - Math.pow(1 - k, 3);
             const shake = Math.sin(k * 44) * 0.24 * (1 - k);
+            const bSc = lm.userData.baseScale || 1;
             lm.position.set(basePos.x + shake, THREE.MathUtils.lerp(fromY0, 0, ease), basePos.z);
-            lm.scale.setScalar(THREE.MathUtils.lerp(fromS0, 1, ease));
+            lm.scale.setScalar(THREE.MathUtils.lerp(fromS0, bSc, ease));
           },
           done() {
+            const bSc = lm.userData.baseScale || 1;
             lm.position.set(basePos.x, 0, basePos.z);
-            lm.scale.set(1, 1, 1);
+            lm.scale.setScalar(bSc);
           }
         });
       } else {
+        const bSc = lm.userData.baseScale || 1;
         lm.position.set(basePos.x, 0, basePos.z);
-        lm.scale.set(1, 1, 1);
+        lm.scale.setScalar(bSc);
       }
       return;
     }
 
     const pedestal = createThemedEvolutionBase(tile, level, ownerColor);
     const towerH = pedestal.userData.towerH || 0.65;
-    const targetScale = 1 + level * 0.10;
+    const bScTarget = lm.userData.baseScale || 1;
+    const targetScale = bScTarget * (1 + level * 0.10);
 
     pedestal.position.set(basePos.x, 0, basePos.z);
     pedestal.rotation.y = lm.userData.baseRotY || 0;
@@ -4494,26 +4918,100 @@ window.Board3D = (function () {
     }
   }
 
+  // 🎨 v14.1.0 高畫質裁切頭像貼圖產生器（支援圓形鎏金徽章 circle 與方塊科技螢幕 rounded，徹底去除生硬白邊與載入失敗！）
+  function makePawnAvatarTexture(avatarUrl, borderColor = '#ffd700', shape = 'circle') {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const drawRoundedPath = (x, y, w, h, r) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    };
+    const renderFrame = (imgObj) => {
+      ctx.clearRect(0, 0, 256, 256);
+      if (shape === 'rounded') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.save();
+        drawRoundedPath(16, 16, 224, 224, 34);
+        ctx.clip();
+        if (imgObj) {
+          const sw = imgObj.naturalWidth || imgObj.width || 256;
+          const sh = imgObj.naturalHeight || imgObj.height || 256;
+          const minS = Math.min(sw, sh) || 1;
+          ctx.drawImage(imgObj, (sw - minS) / 2, (sh - minS) / 2, minS, minS, 16, 16, 224, 224);
+        } else {
+          ctx.fillStyle = '#334155'; ctx.fillRect(16, 16, 224, 224);
+        }
+        ctx.restore();
+        drawRoundedPath(14, 14, 228, 228, 36);
+        ctx.lineWidth = 10; ctx.strokeStyle = borderColor || '#ffd700'; ctx.stroke();
+        drawRoundedPath(8, 8, 240, 240, 40);
+        ctx.lineWidth = 4; ctx.strokeStyle = '#ffd700'; ctx.stroke();
+      } else {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(128, 128, 112, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+        if (imgObj) {
+          const sw = imgObj.naturalWidth || imgObj.width || 256;
+          const sh = imgObj.naturalHeight || imgObj.height || 256;
+          const minS = Math.min(sw, sh) || 1;
+          ctx.drawImage(imgObj, (sw - minS) / 2, (sh - minS) / 2, minS, minS, 16, 16, 224, 224);
+        } else {
+          ctx.fillStyle = '#fde68a'; ctx.fillRect(0, 0, 256, 256);
+        }
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(128, 128, 114, 0, Math.PI * 2);
+        ctx.lineWidth = 12; ctx.strokeStyle = borderColor || '#ffd700'; ctx.stroke();
+        ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2);
+        ctx.lineWidth = 5; ctx.strokeStyle = '#ffd700'; ctx.stroke();
+      }
+    };
+    renderFrame(null);
+    const tex = new THREE.CanvasTexture(c);
+    if (avatarUrl) {
+      const img = new Image();
+      if (!String(avatarUrl).startsWith('data:')) img.crossOrigin = 'anonymous';
+      const applyImg = () => { renderFrame(img); tex.needsUpdate = true; };
+      img.onload = applyImg;
+      img.src = avatarUrl;
+      if (img.complete && (img.naturalWidth > 0 || img.width > 0)) applyImg();
+      else if (typeof img.decode === 'function') img.decode().then(applyImg).catch(() => {});
+    }
+    return tex;
+  }
+
   function syncPlayers(players) {
     players.forEach((pl, idx) => {
       const desiredStyle = pl.pawnStyle || 'classic';
+      const desiredAvatar = pl.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10];
       let obj = playerMeshes[pl.id];
-      if (obj && obj.userData.pawnStyle && obj.userData.pawnStyle !== desiredStyle) {
+      const needRebuild = Boolean(obj && (
+        (obj.userData.pawnStyle && obj.userData.pawnStyle !== desiredStyle) ||
+        (obj.userData.avatarUrl && obj.userData.avatarUrl !== desiredAvatar)
+      ));
+      if (needRebuild) {
         boardGroup.remove(obj);
         delete playerMeshes[pl.id];
         obj = null;
       }
       if (!obj) {
         obj = new THREE.Group();
-        // 4 款自訂 3D 棋子模型（頭像會精準呈現在各模型的專屬位置！）
         const pawnStyle = desiredStyle;
         obj.userData.pawnStyle = pawnStyle;
+        obj.userData.avatarUrl = desiredAvatar;
         const pawnColor = new THREE.Color(pl.color);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.35, metalness: 0.15 });
-        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.75, roughness: 0.22 });
-        const loader = new THREE.TextureLoader();
-        loader.setCrossOrigin('anonymous');
-        const tex = loader.load(pl.avatar || GAME_DATA.DEFAULT_AVATARS[idx % 10]);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.34, metalness: 0.18 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.78, roughness: 0.20 });
+        const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.35 });
 
         const baseRing = new THREE.Mesh(
           new THREE.TorusGeometry(0.44, 0.045, 8, 22),
@@ -4524,89 +5022,101 @@ window.Board3D = (function () {
         obj.add(baseRing);
 
         if (pawnStyle === 'cube') {
-          // 🧊 潮玩方塊：立體機身＋小天線，頭像直接貼在方塊正面與頂面螢幕上！
-          const avFaceMat = new THREE.MeshBasicMaterial({ map: tex });
-          const cubeMats = [bodyMat, bodyMat, avFaceMat, bodyMat, avFaceMat, avFaceMat];
-          const cube = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.86), cubeMats);
+          const screenTex = makePawnAvatarTexture(desiredAvatar, pl.color || '#ffd700', 'rounded');
+          const avFaceMat = new THREE.MeshBasicMaterial({ map: screenTex });
+          const cubeMats = [avFaceMat, avFaceMat, bodyMat, darkTrimMat, avFaceMat, avFaceMat];
+          const cube = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.84, 0.84), cubeMats);
           cube.position.y = 0.50;
           cube.castShadow = true;
           obj.add(cube);
 
-          const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8), goldMat);
-          antStem.position.y = 1.05;
-          obj.add(antStem);
-          const antBall = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), goldMat);
-          antBall.position.y = 1.22;
-          obj.add(antBall);
+          const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.10, 0.70), goldMat);
+          topCap.position.y = 0.96; obj.add(topCap);
+          [-0.46, 0.46].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.10, 12), goldMat);
+            ear.rotation.z = Math.PI / 2; ear.position.set(ex, 0.56, 0); obj.add(ear);
+          });
+          const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.26, 8), goldMat);
+          antStem.position.y = 1.13; obj.add(antStem);
+          const antBall = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          antBall.position.y = 1.30; obj.add(antBall);
         } else if (pawnStyle === 'human') {
-          // 🧍 可愛人形：3D Q版立體小人（雙腿、身體、雙手、圓頭），頭像精準呈現於頭部正前方臉龐！
-          const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.11, 0.32, 10), bodyMat);
-          legL.position.set(-0.14, 0.18, 0); obj.add(legL);
-          const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.11, 0.32, 10), bodyMat);
-          legR.position.set(0.14, 0.18, 0); obj.add(legR);
-
-          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.48, 12), bodyMat);
-          torso.position.y = 0.56; torso.castShadow = true; obj.add(torso);
-
-          const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.36, 8), bodyMat);
-          armL.position.set(-0.31, 0.58, 0); armL.rotation.z = 0.32; obj.add(armL);
-          const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.36, 8), bodyMat);
-          armR.position.set(0.31, 0.58, 0); armR.rotation.z = -0.32; obj.add(armR);
+          const circleTex = makePawnAvatarTexture(desiredAvatar, pl.color || '#ffd700', 'circle');
+          [-0.14, 0.14].forEach(lx => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.30, 10), darkTrimMat);
+            leg.position.set(lx, 0.19, 0); obj.add(leg);
+            const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 0.28), goldMat);
+            shoe.position.set(lx, 0.07, 0.04); obj.add(shoe);
+          });
+          const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.27, 0.46, 14), bodyMat);
+          torso.position.y = 0.54; torso.castShadow = true; obj.add(torso);
+          const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.255, 0.265, 0.08, 14), goldMat);
+          belt.position.y = 0.38; obj.add(belt);
+          const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.34, 8), bodyMat);
+          armL.position.set(-0.29, 0.56, 0); armL.rotation.z = 0.34; obj.add(armL);
+          const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.34, 8), bodyMat);
+          armR.position.set(0.29, 0.56, 0); armR.rotation.z = -0.34; obj.add(armR);
 
           const head = new THREE.Mesh(
-            new THREE.SphereGeometry(0.32, 16, 16),
-            new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.5 })
+            new THREE.SphereGeometry(0.28, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.48 })
           );
-          head.position.y = 1.08; head.castShadow = true; obj.add(head);
+          head.position.y = 1.04; head.castShadow = true; obj.add(head);
+          const miniCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.16, 8), goldMat);
+          miniCrown.position.y = 1.38; obj.add(miniCrown);
 
-          // 頭像立體臉龐（面向鏡頭貼合在頭部正前方）
-          const faceSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-          faceSp.position.set(0, 1.09, 0);
-          faceSp.scale.set(0.68, 0.68, 1);
+          const faceSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: circleTex, transparent: true }));
+          faceSp.position.set(0, 1.04, 0.35);
+          faceSp.scale.set(0.72, 0.72, 1);
           obj.add(faceSp);
           obj.userData.avatarSprite = faceSp;
+          obj.userData.faceAnchorY = 1.04;
+          obj.userData.faceOffsetR = 0.35;
         } else if (pawnStyle === 'chess') {
-          // 👑 皇冠棋座：西洋棋國王立體造型＋頂部黃金皇冠，頭像鑲嵌在棋身正面圓形黃金徽章！
-          const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.44, 0.24, 18), bodyMat);
-          cBase.position.y = 0.14; obj.add(cBase);
-          const cBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.72, 16), bodyMat);
-          cBody.position.y = 0.60; cBody.castShadow = true; obj.add(cBody);
-          const cCollar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.055, 8, 18), goldMat);
-          cCollar.rotation.x = Math.PI / 2; cCollar.position.y = 0.96; obj.add(cCollar);
-          const cCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.26, 8), goldMat);
-          cCrown.position.y = 1.14; obj.add(cCrown);
-          const cCross = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat);
-          cCross.position.y = 1.36; obj.add(cCross);
+          const circleTex = makePawnAvatarTexture(desiredAvatar, pl.color || '#ffd700', 'circle');
+          const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.22, 18), bodyMat);
+          cBase.position.y = 0.13; obj.add(cBase);
+          const cBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 0.70, 16), bodyMat);
+          cBody.position.y = 0.58; cBody.castShadow = true; obj.add(cBody);
+          const cCollar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 8, 18), goldMat);
+          cCollar.rotation.x = Math.PI / 2; cCollar.position.y = 0.94; obj.add(cCollar);
+          const cCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.17, 0.26, 8), goldMat);
+          cCrown.position.y = 1.12; obj.add(cCrown);
+          const cCross = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.5 }));
+          cCross.position.y = 1.34; obj.add(cCross);
 
-          // 正面圓形黃金頭像徽章
-          const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-          badge.position.set(0, 0.66, 0);
-          badge.scale.set(0.76, 0.76, 1);
+          const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: circleTex, transparent: true }));
+          badge.position.set(0, 0.64, 0.34);
+          badge.scale.set(0.68, 0.68, 1);
           obj.add(badge);
           obj.userData.avatarSprite = badge;
+          obj.userData.faceAnchorY = 0.64;
+          obj.userData.faceOffsetR = 0.34;
         } else {
-          // ♟️ 經典立牌：精緻底座＋頸柱＋正上方頭像立牌
-          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.22, 20), bodyMat);
-          base.position.y = 0.11; obj.add(base);
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.36, 14), bodyMat);
-          stem.position.y = 0.38; obj.add(stem);
-          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-          sp.position.y = 0.96;
-          sp.scale.set(1.12, 1.12, 1);
+          const circleTex = makePawnAvatarTexture(desiredAvatar, pl.color || '#ffd700', 'circle');
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.20, 20), bodyMat);
+          base.position.y = 0.10; obj.add(base);
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.28, 14), bodyMat);
+          stem.position.y = 0.34; obj.add(stem);
+          const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.04, 8, 18), goldMat);
+          collar.rotation.x = Math.PI / 2; collar.position.y = 0.50; obj.add(collar);
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: circleTex, transparent: true }));
+          sp.position.y = 1.06;
+          sp.scale.set(0.96, 0.96, 1);
           obj.add(sp);
           obj.userData.avatarSprite = sp;
         }
 
         // 緊湊玩家名稱牌（開啟深度測試，遠近層次自然不亂飄！）
         const nameSp = makeTextSprite(pl.name || `玩家${idx + 1}`, '#101b33', '#fff8dc', false);
-        nameSp.position.y = 1.72;
+        nameSp.position.y = 1.82;
         nameSp.scale.set(1.75, 0.44, 1);
         obj.add(nameSp);
         obj.userData.nameSprite = nameSp;
 
         // 專屬「▼ 你」金色小指標（緊貼自己頭頂不擋螢幕）
         const meArrow = makeTextSprite('▼ 你在這裡', '#1c1204', '#ffd700', false);
-        meArrow.position.y = 2.24;
+        meArrow.position.y = 2.34;
         meArrow.scale.set(1.95, 0.48, 1);
         meArrow.visible = false;
         obj.add(meArrow);
@@ -4614,7 +5124,7 @@ window.Board3D = (function () {
 
         // 狀態牌（平時隱藏）
         const tag = makeTextSprite('', '#ffffff', '#d63031', false);
-        tag.position.y = 2.76;
+        tag.position.y = 2.86;
         tag.scale.set(2.1, 0.5, 1);
         tag.visible = false;
         obj.add(tag);
@@ -7160,6 +7670,26 @@ window.Board3D = (function () {
     camera.position.set(cx + sx, cy + sy, cz + sz);
     camera.lookAt(camTarget);
 
+    // ♟️ v14.1.0 動態 3D 鏡頭法線前移（徹底根除人形／皇冠棋座頭像在任何 360° 視角下穿模，且保留建築遮擋深度！）
+    if (camera && playerMeshes) {
+      Object.values(playerMeshes).forEach(pm => {
+        if (!pm || !pm.visible || !pm.userData || !pm.userData.faceOffsetR || !pm.userData.avatarSprite) return;
+        const ay = pm.userData.faceAnchorY || 1.0;
+        const rOff = pm.userData.faceOffsetR;
+        const dx = camera.position.x - pm.position.x;
+        const dy = camera.position.y - (pm.position.y + ay);
+        const dz = camera.position.z - pm.position.z;
+        const dLen = Math.hypot(dx, dy, dz) || 1;
+        const wx = (dx / dLen) * rOff;
+        const wy = (dy / dLen) * rOff;
+        const wz = (dz / dLen) * rOff;
+        const rotY = pm.rotation.y || 0;
+        const cosR = Math.cos(-rotY), sinR = Math.sin(-rotY);
+        const lx = wx * cosR - wz * sinR;
+        const lz = wx * sinR + wz * cosR;
+        pm.userData.avatarSprite.position.set(lx, ay + wy, lz);
+      });
+    }
     renderer.render(scene, camera);
   }
 

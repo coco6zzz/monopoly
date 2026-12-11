@@ -144,10 +144,12 @@ window.Network = (function () {
     isHost = Boolean(data.meta && data.meta.hostUid === clientId);
 
     const existing = data.members && data.members[clientId];
+    const myPawnStyle = localStorage.getItem('monopoly_pawn_style') || (existing && existing.pawnStyle) || 'classic';
     await fb.update(fb.ref(fb.db, `rooms/${roomCode}/members/${clientId}`), {
       uid: clientId,
       name: (playerName || '').trim() || (existing && existing.name) || '旅人',
       avatar: avatar || (existing && existing.avatar) || '',
+      pawnStyle: myPawnStyle,
       online: true,
       readyState: (existing && existing.readyState) || 'idle',
       joinedAt: (existing && existing.joinedAt) || Date.now()
