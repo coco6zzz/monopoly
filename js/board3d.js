@@ -19,6 +19,7 @@ window.Board3D = (function () {
   let ringRadius = 13.4;
   let arenaCenterPos = { x: 28, z: 28 };
   let islandCenters = {};
+  let islandLordActorGroup = null, islandLordWaitSign = null, islandLordVisible = false;
   let tileSize = 3.0;
   let viewerPlayerId = 0;
   let myRadarRing = null;
@@ -621,6 +622,8 @@ window.Board3D = (function () {
     landmineMeshes = {};
     playerMeshes = {};
     landmarkAnimItems = [];
+    islandLordActorGroup = null;
+    islandLordWaitSign = null;
 
     const perSide = sideCount - 1;
     const totalSpan = sideCount * tileSize;
@@ -1441,13 +1444,24 @@ window.Board3D = (function () {
     landmarkAnimItems.push({ mesh: lCrown, kind: 'bob', baseY: 4.22, amp: 0.08, speed: 2.4 });
     lordBody.add(lCrown);
 
-    lordGroup.add(lordBody);
+    // 👑 v13.8.0 島主本體與名牌封裝於 islandLordActorGroup（前 9 回合隱藏，第 10 回合盛大從天降臨！）
+    islandLordActorGroup = new THREE.Group();
+    islandLordActorGroup.position.set(0, 0, 0);
+    islandLordActorGroup.add(lordBody);
 
-    // 島主專屬鎏金名牌
     const lordNameSign = makeTextSprite('👑 聚富第島主・翊比丫丫', '#fef08a', '#991b1b');
     lordNameSign.position.set(0, 6.25, 0);
     lordNameSign.scale.set(6.8, 1.32, 1);
-    lordGroup.add(lordNameSign);
+    islandLordActorGroup.add(lordNameSign);
+    islandLordActorGroup.visible = Boolean(islandLordVisible);
+    lordGroup.add(islandLordActorGroup);
+
+    // 第 10 回合降臨前的虛位王座光牌（降臨後自動隱藏）
+    islandLordWaitSign = makeTextSprite('👑 島主王座・靜候降臨', '#fde68a', '#7c2d12');
+    islandLordWaitSign.position.set(0, 2.35, 0);
+    islandLordWaitSign.scale.set(5.6, 1.08, 1);
+    islandLordWaitSign.visible = !islandLordVisible;
+    lordGroup.add(islandLordWaitSign);
 
     vaultRealm.add(lordGroup);
 
@@ -7179,7 +7193,123 @@ window.Board3D = (function () {
     boardGroup.add(tilePickGroup);
   }
 
+  // 👑 v13.8.0 切換聚富第島主・翊比丫丫 3D 模型顯隱狀態（第 10 回合降臨彩蛋！）
+  function setIslandLordVisible(visible) {
+    islandLordVisible = Boolean(visible);
+    if (islandLordActorGroup) {
+      islandLordActorGroup.visible = islandLordVisible;
+      islandLordActorGroup.position.set(0, 0, 0);
+      islandLordActorGroup.scale.set(1, 1, 1);
+      islandLordActorGroup.rotation.set(0, 0, 0);
+    }
+    if (islandLordWaitSign) {
+      islandLordWaitSign.visible = !islandLordVisible;
+    }
+  }
+
+  // 👑 v13.8.0 恭迎聚富第島主・翊比丫丫 3D 從天降臨 ＋ 全螢幕紅包雨華麗演出！
+  function playIslandLordArrivalAnim(faceUrl, totalPool = 1000) {
+    return new Promise((resolve) => {
+      islandLordVisible = true;
+      if (islandLordWaitSign) islandLordWaitSign.visible = false;
+
+      // 1. 鏡頭平順拉至正北聚富第本島王座前
+      const vc = (islandCenters && islandCenters.vault_island) ? islandCenters.vault_island : { x: 0, z: -44 };
+      followingPlayerId = null;
+      followActiveTurn = false;
+      userCameraHoldUntil = Date.now() + 9000;
+      targetGoal.set(vc.x, 2.4, vc.z + 3.2);
+      const aspect = Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight));
+      camGoals = { azimuth: 0, polar: 0.72, dist: aspect < 0.75 ? 36 : 26 };
+
+      // 2. 黃金天降光柱 ＋ 衝擊波 ＋ 紅包雨 ＋ 全螢幕恭迎島主橫幅
+      const daisWorld = new THREE.Vector3(vc.x, 0.5, vc.z + 5.45);
+      const skyBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.6, 2.4, 26, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+      );
+      skyBeam.position.set(daisWorld.x, 13, daisWorld.z);
+      boardGroup.add(skyBeam);
+
+      const waveRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.8, 1.5, 36),
+        new THREE.MeshBasicMaterial({ color: 0xffd700, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+      );
+      waveRing.rotation.x = -Math.PI / 2;
+      waveRing.position.set(daisWorld.x, 0.55, daisWorld.z);
+      boardGroup.add(waveRing);
+
+      spawn2DFlash('rgba(250, 204, 21, 0.65)');
+      spawn2DRain('🧧', 24);
+      spawn2DRain('🪙', 16);
+      shakeCamera(0.9, 0.5);
+      spawnParticles(new THREE.Vector3(daisWorld.x, 2.5, daisWorld.z), 0xffd700, 36);
+
+      const layer = document.getElementById('fx-layer');
+      if (layer) {
+        const ov = document.createElement('div');
+        ov.className = 'fx-lord-arrival';
+        const imgHtml = faceUrl
+          ? `<img class="fx-lord-portrait" src="${faceUrl}" alt="聚富第島主・翊比丫丫" />`
+          : '<div class="fx-lord-portrait" style="display:flex;align-items:center;justify-content:center;font-size:52px;">👑</div>';
+        ov.innerHTML = `
+          <div class="fx-lord-portrait-wrap">
+            <div class="fx-lord-crown">👑</div>
+            ${imgHtml}
+          </div>
+          <div class="fx-lord-banner">👑 恭迎聚富第島主・翊比丫丫 盛大降臨！！</div>
+          <div class="fx-lord-sub">🧧 島主自掏腰包狂撒【翊比丫丫紅包】總額 ${Math.round(totalPool).toLocaleString()} 翊幣・全場隨機瓜分！</div>
+        `;
+        layer.appendChild(ov);
+        setTimeout(() => ov.remove(), Math.round(3350 * Math.max(0.65, animSpeedMul)));
+      }
+
+      // 3. 3D 島主自高空盤旋降落至紅毯王座
+      if (islandLordActorGroup) {
+        islandLordActorGroup.visible = true;
+        islandLordActorGroup.position.set(0, 22, 0);
+        islandLordActorGroup.scale.set(0.25, 0.25, 0.25);
+        islandLordActorGroup.rotation.set(0, Math.PI * 2, 0);
+      }
+
+      const descendDur = Math.max(0.95, 1.55 * animSpeedMul);
+      runningAnimations.push({
+        t: 0,
+        dur: descendDur,
+        update(k) {
+          const ease = 1 - Math.pow(1 - k, 3);
+          if (islandLordActorGroup) {
+            islandLordActorGroup.position.y = 22 * (1 - ease);
+            const sc = 0.25 + 0.75 * ease;
+            islandLordActorGroup.scale.set(sc, sc, sc);
+            islandLordActorGroup.rotation.y = Math.PI * 2 * (1 - ease);
+          }
+          skyBeam.rotation.y += 0.14;
+          skyBeam.material.opacity = 0.72 * (1 - k * 0.85);
+          const ws = 1 + k * 6.5;
+          waveRing.scale.set(ws, ws, 1);
+          waveRing.material.opacity = 0.95 * (1 - k);
+        },
+        done() {
+          boardGroup.remove(skyBeam);
+          boardGroup.remove(waveRing);
+          if (islandLordActorGroup) {
+            islandLordActorGroup.position.set(0, 0, 0);
+            islandLordActorGroup.scale.set(1, 1, 1);
+            islandLordActorGroup.rotation.set(0, 0, 0);
+          }
+          shakeCamera(0.55, 0.28);
+          spawnParticles(new THREE.Vector3(daisWorld.x, 1.8, daisWorld.z), 0xfde047, 28);
+        }
+      });
+
+      const totalMs = Math.round(3100 * Math.max(0.65, animSpeedMul));
+      setTimeout(() => resolve(), totalMs);
+    });
+  }
+
   return {
+    setIslandLordVisible, playIslandLordArrivalAnim,
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, focusOnIsland, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,

@@ -5152,3 +5152,131 @@ body.device-mobile-landscape.dock-is-collapsed .cam-joystick-wrap {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* =========================================================
+   v13.8.0 👑 第 10 回合彩蛋：島主翊比丫丫盛大降臨 ＆ 翊比丫丫紅包開獎榜樣式
+   ========================================================= */
+.fx-lord-arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: radial-gradient(circle at center, rgba(250, 204, 21, 0.28) 0%, rgba(127, 29, 29, 0.52) 55%, rgba(15, 23, 42, 0.72) 100%);
+  animation: lordArrivalFade 3.3s ease forwards;
+}
+@keyframes lordArrivalFade {
+  0%   { opacity: 0; transform: scale(1.06); }
+  12%  { opacity: 1; transform: scale(1); }
+  84%  { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.98); }
+}
+.fx-lord-portrait-wrap {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  padding: 5px;
+  background: conic-gradient(from 0deg, #fde047, #dc2626, #f59e0b, #fff7ed, #fde047);
+  box-shadow: 0 0 36px rgba(250, 204, 21, 0.95), 0 0 70px rgba(220, 38, 38, 0.65);
+  animation: lordPortraitPop 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes lordPortraitPop {
+  0%   { opacity: 0; transform: translateY(-60px) scale(0.35); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fx-lord-portrait {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #fef08a;
+  background: #450a0a;
+}
+.fx-lord-crown {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 34px;
+  filter: drop-shadow(0 3px 10px rgba(250, 204, 21, 0.95));
+}
+.fx-lord-banner {
+  padding: 10px 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #991b1b, #b45309, #991b1b);
+  border: 2.5px solid #fde047;
+  color: #fef08a;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 20px rgba(250, 204, 21, 0.65);
+  text-align: center;
+  max-width: 92vw;
+}
+.fx-lord-sub {
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1.5px solid rgba(250, 204, 21, 0.68);
+  color: #fef3c7;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+  max-width: 90vw;
+}
+.redpacket-board {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+.redpacket-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: rgba(127, 29, 29, 0.42);
+  border: 1.5px solid rgba(250, 204, 21, 0.35);
+}
+.redpacket-row.is-king {
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.72), rgba(202, 138, 4, 0.52));
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.38);
+}
+.redpacket-player {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+}
+.redpacket-player img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid #fde047;
+}
+.redpacket-amt {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #fde047;
+  white-space: nowrap;
+}
+.redpacket-king-tag {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fde047;
+  color: #7c2d12;
+  font-weight: 900;
+}

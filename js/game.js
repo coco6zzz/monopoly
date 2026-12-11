@@ -1016,6 +1016,13 @@ window.Game = (function () {
             <button class="btn btn-xs btn-danger" id="dev-go-arena">⚔️ 進決鬥競技場</button>
             <button class="btn btn-xs btn-primary" id="dev-go-rich">👼 踩天堂入口</button>
             <button class="btn btn-xs btn-danger" id="dev-go-hell">😈 踩地獄入口</button>
+            <button class="btn btn-xs btn-gold" id="dev-go-vault-island">🏯 進聚富第本島(清冷卻)</button>
+            <button class="btn btn-xs btn-gold" id="dev-test-lord-egg">👑 實測第10回島主降臨彩蛋</button>
+            <button class="btn btn-xs btn-primary" id="dev-go-workshop">⚒️ 進萬界道具工坊</button>
+            <button class="btn btn-xs btn-gold" id="dev-go-hub">🌐 測萬界浮空樞紐</button>
+            <button class="btn btn-xs btn-danger" id="dev-test-court">⚖️ 實測法院傳票</button>
+            <button class="btn btn-xs btn-danger" id="dev-give-injuries">🤕 測試全角鬥傷勢</button>
+            <button class="btn btn-xs btn-success" id="dev-heal-all">🏥 治癒全傷＋清冷卻</button>
             <button class="btn btn-xs btn-outline" id="dev-refresh-portals">🌀 刷新傳送門</button>
           </div>
         </div>
@@ -1024,7 +1031,7 @@ window.Game = (function () {
       <!-- 分頁 2：事件、道具、神明、蛋黃房、回合 -->
       <div class="dev-pane ${activeDevTab === 'world' ? 'active' : ''}" data-dp="world">
         <div class="dev-section">
-          <h4>🎴 事件卡 (44) ／ 🎒 道具 (39)</h4>
+          <h4>🎴 事件卡 (44) ／ 🎒 道具 (40)</h4>
           <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-ev-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${evOpts}</select>
             <button class="btn btn-xs btn-gold" id="dev-run-ev">⚡ 觸發</button>
@@ -1081,7 +1088,7 @@ window.Game = (function () {
           <div class="dev-desc-note">每項測試皆會在隔離沙盒中<strong>真正執行遊戲函式</strong>，即時攔截 JS 例外、漏呼叫回呼卡死、NaN 金額與座標越界，跑完自動 100% 還原戰局！</div>
           <div class="dev-grid" style="margin-bottom:6px;">
             <button class="btn btn-xs btn-success" id="dev-real-events">🎴 真實實跑全 44 事件</button>
-            <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 39 道具</button>
+            <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 40 道具</button>
             <button class="btn btn-xs btn-gold" id="dev-real-systems">⚙️ 真實實測核心系統</button>
             <button class="btn btn-xs btn-danger" id="dev-real-sim20">⚡ 20 回合真實引擎壓力跑</button>
             <button class="btn btn-xs btn-gold" id="dev-real-buffs" style="grid-column:1/-1;">📊 真實實測全加成（賭神機率／10蛋黃房／13神明疊加（含紀元雙神）／防禦優先級）</button>
@@ -1183,6 +1190,47 @@ window.Game = (function () {
       const ht = state.tiles.find(x => x.realmPortal && x.realmPortal.realm === 'hell');
       if (!ht) return;
       closeModal(); teleportPlayerSmooth(t, ht.id, { colorHex: 0xef4444 }).then(() => resolveLanding(t));
+    };
+    $('dev-go-vault-island').onclick = () => {
+      const t = getTarget();
+      t.vaultCooldownTurns = 0;
+      closeModal();
+      enterVaultIslandFlow(t, t.pos, () => { renderHUD(); syncCloud(); });
+    };
+    $('dev-test-lord-egg').onclick = () => {
+      closeModal();
+      state.islandLordArrived = false;
+      if (Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(false);
+      triggerIslandLordArrivalEgg(true);
+    };
+    $('dev-go-workshop').onclick = () => {
+      const t = getTarget();
+      closeModal();
+      enterWorkshopFlow(t, t.pos, () => { renderHUD(); syncCloud(); });
+    };
+    $('dev-go-hub').onclick = () => {
+      const t = getTarget();
+      closeModal();
+      openSkyHubModal(t, t.pos, () => { renderHUD(); syncCloud(); });
+    };
+    $('dev-test-court').onclick = () => {
+      const t = getTarget();
+      const opp = state.players.find(o => o.id !== t.id && !o.bankrupt) || t;
+      closeModal();
+      triggerCourtSummons(t, opp, false);
+    };
+    $('dev-give-injuries').onclick = () => {
+      const t = getTarget();
+      t.legFractureTurns = 2; t.internalInjuryTurns = 2; t.wristSprainTurns = 2;
+      pushBroadcast('🤕', `開發者測試：${t.name}`, '已套用骨折＋內傷＋挫傷（各 2 回合）', 'loss');
+      renderHUD(); syncCloud();
+    };
+    $('dev-heal-all').onclick = () => {
+      const t = getTarget();
+      healGladiatorInjuries(t);
+      t.vaultCooldownTurns = 0; t.frozenTurns = 0; t.demonMarkTurns = 0; t.banItemTurns = 0; t.oneDieTurns = 0;
+      pushBroadcast('🏥', `開發者測試：${t.name}`, '已治癒全傷並清除冷卻與負面狀態！', 'gain');
+      renderHUD(); syncCloud();
     };
     $('dev-refresh-portals').onclick = () => {
       refreshRegionPortals(false);
@@ -1973,6 +2021,7 @@ window.Game = (function () {
       return out;
     };
     s.boardState = cleanMap(s.boardState);
+    if (s.islandLordArrived == null) s.islandLordArrived = false;
     s.droppedBreads = cleanMap(s.droppedBreads);
     s.droppedPoops = cleanMap(s.droppedPoops);
     s.droppedBananas = cleanMap(s.droppedBananas);
@@ -2253,6 +2302,17 @@ window.Game = (function () {
     return item;
   }
 
+  // ⚡ v13.8.0 統一清理超頻 EX 標記（杜絕滿包頂替、踩翔丟棄、商店換購或熔爐鍛造殘留幽靈 EX！）
+  function decrementOverclock(player, itemId) {
+    if (!player || !itemId || !player.overclockedItems) return false;
+    if ((player.overclockedItems[itemId] || 0) > 0) {
+      player.overclockedItems[itemId]--;
+      if (player.overclockedItems[itemId] <= 0) delete player.overclockedItems[itemId];
+      return true;
+    }
+    return false;
+  }
+
   function addItemToPlayer(player, itemId) {
     if (player.items.length < 4) {
       player.items.push(itemId);
@@ -2266,6 +2326,7 @@ window.Game = (function () {
     if (replaceable.length === 0) return null; // 3 格全是翔，無法再塞入新道具
     const pickIdx = replaceable[replaceable.length - 1];
     const dropped = player.items[pickIdx];
+    decrementOverclock(player, dropped);
     player.items[pickIdx] = itemId;
     return dropped;
   }
@@ -2279,6 +2340,7 @@ window.Game = (function () {
       const pool = nonPoop.length > 0 ? nonPoop : [0, 1, 2];
       const dropIdx = pool[Math.floor(Math.random() * pool.length)];
       const oldId = player.items[dropIdx];
+      decrementOverclock(player, oldId);
       const oldIt = GAME_DATA.ITEMS.find(x => x.id === oldId);
       discardedName = oldIt ? oldIt.name : '原道具';
       player.items[dropIdx] = 'stinky_poop';
@@ -3155,6 +3217,7 @@ window.Game = (function () {
       kingLaw: null,
       kingLawTurns: 0,
       isFrenzy: false,
+      islandLordArrived: false,
       finished: false,
       bets: [], // { bettorId, targetId, amount }
       logs: ['🎉 遊戲開始！祝各位成為社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版！']
@@ -3232,6 +3295,7 @@ window.Game = (function () {
 
   function rebuildAll3DState() {
     if (!state) return;
+    if (Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(Boolean(state.islandLordArrived));
     state.tiles.forEach((t, i) => {
       const bs = state.boardState[i];
       if (t.type === 'prime_buff' && bs && bs.destroyed) {
@@ -3291,6 +3355,7 @@ window.Game = (function () {
     inArenaFlow = false;
     inVaultIslandFlow = false;
     inWorkshopFlow = false;
+    inLordArrivalFlow = false;
     courtRemoteModalOpen = false;
     inShopFlow = false;
     isTeleporting = false;
@@ -3299,6 +3364,7 @@ window.Game = (function () {
     inArenaFlow = false;
     inVaultIslandFlow = false;
     inWorkshopFlow = false;
+    inLordArrivalFlow = false;
     isTeleporting = false;
     activeCryptoVoteCb = null;
     activeArenaActionsCb = null;
@@ -3931,6 +3997,7 @@ window.Game = (function () {
   let inArenaFlow = false;
   let inVaultIslandFlow = false;
   let inWorkshopFlow = false;
+  let inLordArrivalFlow = false;
   let isTeleporting = false;
   function startTurn() {
     resetTurnActionRecap();
@@ -4111,66 +4178,78 @@ window.Game = (function () {
         return;
       }
     }
-    // 🤖 v11.9.0 AI 主動使用經濟／戰術道具（100% 同步 v11.8.0 數值平衡，含自選資產第一名揮出喆威鐵拳！）
-    if (p && p.isAI && !p.bankrupt && !(p.inJail > 0) && !(p.officeTurns > 0) && !(p.companyTurns > 0) && (p.banItemTurns || 0) === 0 && (p.wristSprainTurns || 0) === 0 && Array.isArray(p.items) && p.items.length > 0 && Math.random() < 0.48) {
-      const useful = ['wealth_box', 'free_build', 'glasses', 'vault_siphon', 'double_salary', 'chali_shield', 'rent_double', 'shop_seal', 'zhewei_fist'];
+    // 🤖 v13.8.0 AI 主動使用經濟／戰術道具（完整支援 ⚡超頻 EX 倍率、第 40 張【⚖️ 法院傳票】與全場播報！）
+    if (p && p.isAI && !p.bankrupt && !(p.inJail > 0) && !(p.officeTurns > 0) && !(p.companyTurns > 0) && (p.banItemTurns || 0) === 0 && (p.wristSprainTurns || 0) === 0 && Array.isArray(p.items) && p.items.length > 0 && Math.random() < 0.50) {
+      const useful = ['wealth_box', 'free_build', 'glasses', 'vault_siphon', 'double_salary', 'chali_shield', 'rent_double', 'shop_seal', 'zhewei_fist', 'court_summons'];
       const slot = p.items.findIndex(id => useful.includes(id));
       if (slot !== -1) {
         const itId = p.items[slot];
+        const isAiEx = Boolean(p.overclockedItems && (p.overclockedItems[itId] || 0) > 0);
+        const aiExTag = isAiEx ? '⚡[超頻EX] ' : '';
+        const consumeAiSlot = () => {
+          p.items.splice(slot, 1);
+          if (isAiEx) decrementOverclock(p, itId);
+        };
         let usedOk = false;
         if (itId === 'wealth_box') {
-          p.items.splice(slot, 1); usedOk = true;
-          const prize = 1000 + Math.floor(Math.random() * 8) * 500;
+          consumeAiSlot(); usedOk = true;
+          const prize = (1000 + Math.floor(Math.random() * 8) * 500) * (isAiEx ? 2 : 1);
           p.cash += prize; Board3D.spawnFloatingCash(p.id, prize);
           const extraIt = giveRandomItem(p);
-          addLog(`🤖 ${p.name} 主動開啟【暴富盲盒】獲得 ${fmt(prize)}${extraIt ? '＋【' + extraIt.name + '】' : ''}！`);
+          pushBroadcast('🎁', `${p.name}（AI）開啟【${aiExTag}暴富盲盒】！`, `抽中 ${fmt(prize)}${extraIt ? '＋【' + extraIt.name + '】' : ''}！`, 'gain', prize);
+          addLog(`🤖 ${p.name} 主動開啟【${aiExTag}暴富盲盒】獲得 ${fmt(prize)}${extraIt ? '＋【' + extraIt.name + '】' : ''}！`);
         } else if (itId === 'glasses') {
-          p.items.splice(slot, 1); usedOk = true;
-          p.halfRentTurns = 3; markFreshBuff(p, 'halfRentTurns');
-          addLog(`🤖 ${p.name} 主動戴上【對半的眼鏡】（3 回合過路費 5 折）！`);
+          consumeAiSlot(); usedOk = true;
+          const durG = isAiEx ? 6 : 3;
+          p.halfRentTurns = Math.max(p.halfRentTurns || 0, durG); markFreshBuff(p, 'halfRentTurns');
+          pushBroadcast('👓', `${p.name}（AI）戴上【${aiExTag}對半的眼鏡】`, `${durG} 回合過路費打 5 折！`, 'gain');
+          addLog(`🤖 ${p.name} 主動戴上【${aiExTag}對半的眼鏡】（${durG} 回合過路費 5 折）！`);
         } else if (itId === 'double_salary') {
-          p.items.splice(slot, 1); usedOk = true;
-          p.doubleSalaryBuff = (p.doubleSalaryBuff || 0) + 1;
-          addLog(`🤖 ${p.name} 啟用了【雙倍發薪券】！`);
+          consumeAiSlot(); usedOk = true;
+          const dsAdd = isAiEx ? 2 : 1;
+          p.doubleSalaryBuff = (p.doubleSalaryBuff || 0) + dsAdd;
+          pushBroadcast('💰', `${p.name}（AI）啟用【${aiExTag}雙倍發薪券】`, `獲得 ${dsAdd} 次發薪日薪水 ×2！`, 'gain');
+          addLog(`🤖 ${p.name} 啟用了【${aiExTag}雙倍發薪券】（${dsAdd} 次）！`);
         } else if (itId === 'vault_siphon') {
-          p.items.splice(slot, 1); usedOk = true;
-          const take = Math.max(1800, Math.round((state.vault || 1000) * 0.45));
+          consumeAiSlot(); usedOk = true;
+          const take = Math.max(isAiEx ? 3000 : 1800, Math.round((state.vault || 1000) * (isAiEx ? 0.70 : 0.45)));
           p.cash += take; state.vault = Math.max(1000, (state.vault || 1000) - take);
           Board3D.updateVaultCounter(state.vault); Board3D.spawnFloatingCash(p.id, take);
           const vIdxAi = Math.max(0, state.tiles.findIndex(x => x.type === 'vault'));
           if (Board3D.playCoinArc) Board3D.playCoinArc(vIdxAi, p.pos, take);
-          addLog(`🤖 ${p.name} 使用【聚富第抽水機】抽走 ${fmt(take)}！`);
+          pushBroadcast('🧲', `${p.name}（AI）啟動【${aiExTag}聚富第抽水機】`, `從金庫抽走 ${fmt(take)}！`, 'gain', take);
+          addLog(`🤖 ${p.name} 使用【${aiExTag}聚富第抽水機】抽走 ${fmt(take)}！`);
         } else if (itId === 'free_build') {
           const upg = Object.entries(state.boardState).find(([tid, bs]) => {
             if (!bs || bs.owner !== p.id || bs.mortgaged || (bs.sealedTurns || 0) > 0) return false;
             const tObj = state.tiles[tid];
-            if (!tObj || tObj.type !== 'prop') return false;
-            const lv = bs.level || 0;
-            if (lv >= 3) return false;
-            return true;
+            return Boolean(tObj && tObj.type === 'prop' && (bs.level || 0) < 3);
           });
           if (upg) {
-            const isAiExFb = Boolean(p.overclockedItems && (p.overclockedItems[itId] || 0) > 0);
-            if (isAiExFb) { p.overclockedItems[itId]--; if (p.overclockedItems[itId] <= 0) delete p.overclockedItems[itId]; }
-            p.items.splice(slot, 1); usedOk = true;
+            consumeAiSlot(); usedOk = true;
             const [uTid, uBs] = upg;
-            uBs.level = Math.min(3, (uBs.level || 0) + (isAiExFb ? 2 : 1));
+            uBs.level = Math.min(3, (uBs.level || 0) + (isAiEx ? 2 : 1));
             if (hasPrimeBuff(p.id, 'build_disc')) { uBs.holyShieldTurns = Math.max(uBs.holyShieldTurns || 0, 2); uBs.justShielded = true; }
             Board3D.updateHouse(uTid, uBs.level, p.color);
             Board3D.refreshTile(uTid, p.color, customTileImages[uTid] || null, p.name, uBs.level);
-            addLog(`🤖 ${p.name} 使用【免費違建包】將 ${state.tiles[uTid].name} 升至 Lv.${uBs.level}！`);
+            pushBroadcast('🔨', `${p.name}（AI）使用【${aiExTag}免費違建包】`, `【${state.tiles[uTid].name}】免費進化為 Lv.${uBs.level}！`, 'gain');
+            addLog(`🤖 ${p.name} 使用【${aiExTag}免費違建包】將 ${state.tiles[uTid].name} 升至 Lv.${uBs.level}！`);
           }
         } else if (itId === 'chali_shield') {
-          p.items.splice(slot, 1); usedOk = true;
-          p.chaliShieldTurns = Math.max(p.chaliShieldTurns || 0, 2); markFreshBuff(p, 'chaliShieldTurns');
+          consumeAiSlot(); usedOk = true;
+          const durC = isAiEx ? 4 : 2;
+          p.chaliShieldTurns = Math.max(p.chaliShieldTurns || 0, durC); markFreshBuff(p, 'chaliShieldTurns');
           healGladiatorInjuries(p);
-          addLog(`🤖 ${p.name} 啟用了【茶哩王盾牌】（2 回合護體並治癒全傷）！`);
+          pushBroadcast('🛡️', `${p.name}（AI）啟動【${aiExTag}茶哩王盾牌】`, `${durC} 回合護體並治癒全傷！`, 'gain');
+          addLog(`🤖 ${p.name} 啟用了【${aiExTag}茶哩王盾牌】（${durC} 回合護體並治癒全傷）！`);
         } else if (itId === 'rent_double') {
           const best = Object.entries(state.boardState).find(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && !bs.goldenPlot && state.tiles[tid] && state.tiles[tid].type === 'prop');
           if (best) {
-            p.items.splice(slot, 1); usedOk = true;
-            best[1].rentDoubleTurns = Math.max(best[1].rentDoubleTurns || 0, 4); best[1].justRentDoubled = true;
-            addLog(`🤖 ${p.name} 對【${state.tiles[best[0]].name}】使用了【租金翻倍券】（4 回合）！`);
+            consumeAiSlot(); usedOk = true;
+            const rdDur = isAiEx ? 7 : 4;
+            best[1].rentDoubleTurns = Math.max(best[1].rentDoubleTurns || 0, rdDur); best[1].justRentDoubled = true;
+            pushBroadcast('📈', `${p.name}（AI）使用【${aiExTag}租金翻倍券】`, `【${state.tiles[best[0]].name}】過路費翻倍 ${rdDur} 回合！`, 'gain');
+            addLog(`🤖 ${p.name} 對【${state.tiles[best[0]].name}】使用了【${aiExTag}租金翻倍券】（${rdDur} 回合）！`);
           }
         } else if (itId === 'shop_seal') {
           const oppP = Object.entries(state.boardState).find(([tid, bs]) => {
@@ -4178,9 +4257,7 @@ window.Game = (function () {
             return bs && ow && bs.owner !== p.id && !bs.mortgaged && !(bs.holyShieldTurns > 0) && !(ow.chaliShieldTurns > 0) && !(ow.trashShieldTurns > 0) && !hasPrimeBuff(ow.id, 'all_boost') && state.tiles[tid] && state.tiles[tid].type === 'prop';
           });
           if (oppP) {
-            const isAiEx = Boolean(p.overclockedItems && (p.overclockedItems[itId] || 0) > 0);
-            if (isAiEx) { p.overclockedItems[itId]--; if (p.overclockedItems[itId] <= 0) delete p.overclockedItems[itId]; }
-            p.items.splice(slot, 1); usedOk = true;
+            consumeAiSlot(); usedOk = true;
             const sTurns = isAiEx ? 5 : 3; const sFine = isAiEx ? 1400 : 600;
             oppP[1].sealedTurns = Math.max(oppP[1].sealedTurns || 0, sTurns);
             const ow = state.players[oppP[1].owner];
@@ -4189,34 +4266,49 @@ window.Game = (function () {
               const vIdxS2 = Math.max(0, state.tiles.findIndex(x => x.type === 'vault'));
               if (Board3D.playCoinArc) Board3D.playCoinArc(ow.pos, vIdxS2, sFine);
             }
+            pushBroadcast('🚧', `${p.name}（AI）使用【${aiExTag}強制封店貼條】`, `查封【${state.tiles[oppP[0]].name}】${sTurns} 回合並罰款 ${fmt(sFine)}！`, 'event', -sFine);
             addLog(`🤖 ${p.name} 貼條查封了【${state.tiles[oppP[0]].name}】（${sTurns} 回合）並罰地主 ${fmt(sFine)}！`);
           }
         } else if (itId === 'zhewei_fist') {
           const targetAi = state.players.filter(o => o.id !== p.id && !o.bankrupt).sort((a, b) => getNetWorth(b) - getNetWorth(a))[0];
           if (targetAi) {
-            p.items.splice(slot, 1); usedOk = true;
+            consumeAiSlot(); usedOk = true;
             if (targetAi.trashShieldTurns > 0 || targetAi.chaliShieldTurns > 0) {
+              pushBroadcast('🛡️', `${targetAi.name} 的護盾擋下了喆威鐵拳！`, '', 'gain');
               addLog(`🛡️ ${targetAi.name} 的護盾擋下了 ${p.name}（AI）的喆威鐵拳！`);
             } else {
               const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === targetAi.id && bs.level > 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop').sort((a, b) => b[1].level - a[1].level);
               if (owned.length > 0) {
                 const [tid, bs] = owned[0];
-                bs.level--;
-                targetAi.cash -= 1200; p.cash += 1200;
+                const prevLv = bs.level;
+                bs.level = Math.max(0, bs.level - (isAiEx ? 2 : 1));
+                const dropLv = prevLv - bs.level;
+                const loot = isAiEx ? 2400 : 1200;
+                targetAi.cash -= loot; p.cash += loot;
                 Board3D.updateHouse(tid, bs.level, targetAi.color, true);
                 Board3D.refreshTile(tid, targetAi.color, customTileImages[tid] || null, targetAi.name, bs.level);
-                Board3D.spawnFloatingCash(targetAi.id, -1200); Board3D.spawnFloatingCash(p.id, 1200);
-                if (Board3D.playCoinArc) Board3D.playCoinArc(targetAi.pos, p.pos, 1200);
-                pushBroadcast('👊', `${p.name}（AI）喆威鐵拳鎖定 ${targetAi.name}！`, `${state.tiles[tid].name} 震掉 1 級並掠奪 1,200 翊幣！`, 'event', 1200);
-                addLog(`👊 ${p.name}（AI）用喆威鐵拳震掉 ${targetAi.name} 的 ${state.tiles[tid].name} 1 級並掠奪 1,200 翊幣！`);
+                Board3D.spawnFloatingCash(targetAi.id, -loot); Board3D.spawnFloatingCash(p.id, loot);
+                if (Board3D.playCoinArc) Board3D.playCoinArc(targetAi.pos, p.pos, loot);
+                pushBroadcast('👊', `${p.name}（AI）${aiExTag}喆威鐵拳鎖定 ${targetAi.name}！`, `${state.tiles[tid].name} 震掉 ${dropLv} 級並掠奪 ${fmt(loot)}！`, 'event', loot);
+                addLog(`👊 ${p.name}（AI）用${aiExTag}喆威鐵拳震掉 ${targetAi.name} 的 ${state.tiles[tid].name} ${dropLv} 級並掠奪 ${fmt(loot)}！`);
               } else {
-                targetAi.cash -= 1800; p.cash += 1800;
-                Board3D.spawnFloatingCash(targetAi.id, -1800); Board3D.spawnFloatingCash(p.id, 1800);
-                if (Board3D.playCoinArc) Board3D.playCoinArc(targetAi.pos, p.pos, 1800);
-                pushBroadcast('👊', `${p.name}（AI）喆威鐵拳鎖定 ${targetAi.name}！`, `無房可拆直接掠奪 1,800 翊幣！`, 'event', 1800);
-                addLog(`👊 ${p.name}（AI）用喆威鐵拳掠奪 ${targetAi.name} 1,800 翊幣！`);
+                const loot = isAiEx ? 3600 : 1800;
+                targetAi.cash -= loot; p.cash += loot;
+                Board3D.spawnFloatingCash(targetAi.id, -loot); Board3D.spawnFloatingCash(p.id, loot);
+                if (Board3D.playCoinArc) Board3D.playCoinArc(targetAi.pos, p.pos, loot);
+                pushBroadcast('👊', `${p.name}（AI）${aiExTag}喆威鐵拳鎖定 ${targetAi.name}！`, `無房可拆直接掠奪 ${fmt(loot)}！`, 'event', loot);
+                addLog(`👊 ${p.name}（AI）用${aiExTag}喆威鐵拳掠奪 ${targetAi.name} ${fmt(loot)}！`);
               }
             }
+          }
+        } else if (itId === 'court_summons') {
+          const targetCs = state.players.filter(o => o.id !== p.id && !o.bankrupt && !(o.trashShieldTurns > 0) && !(o.chaliShieldTurns > 0)).sort((a, b) => b.cash - a.cash)[0];
+          if (targetCs) {
+            consumeAiSlot(); usedOk = true;
+            p.stats.itemsUsed++;
+            renderHUD(); syncCloud();
+            triggerCourtSummons(p, targetCs, isAiEx);
+            return;
           }
         }
         if (usedOk) {
@@ -4226,7 +4318,7 @@ window.Game = (function () {
         }
       }
     }
-    checkTurnSkips(p);
+        checkTurnSkips(p);
   }
 
   function checkTurnSkips(p) {
@@ -4308,7 +4400,7 @@ window.Game = (function () {
         if (!state || state.finished) { clearTurnTimer(); return; }
         const modalOpen = Boolean($('modal-overlay') && !$('modal-overlay').classList.contains('hidden'));
         const pickerOpen = Boolean($('tile-pick-bar') && !$('tile-pick-bar').classList.contains('hidden'));
-        if (isBusy || turnEnding || inCasinoFlow || inTempleFlow || inBankFlow || inArenaFlow || inVaultIslandFlow || inWorkshopFlow || inShopFlow || isTeleporting || Boolean(state.cryptoVote) || Boolean(state.arenaSync) || Boolean(state.courtSummons) || modalOpen || pickerOpen) {
+        if (isBusy || turnEnding || inCasinoFlow || inTempleFlow || inBankFlow || inArenaFlow || inVaultIslandFlow || inWorkshopFlow || inLordArrivalFlow || inShopFlow || isTeleporting || Boolean(state.cryptoVote) || Boolean(state.arenaSync) || Boolean(state.courtSummons) || modalOpen || pickerOpen) {
           if ($('hud-timer')) $('hud-timer').textContent = '⏸️';
           return;
         }
@@ -5574,16 +5666,172 @@ window.Game = (function () {
 
   // ========== 格子結算 ==========
   // 🎡 聚富第「黃金轉盤」領獎（20%–60% 比例制，支援賭神護符鎖定 60%！）
-  function openVaultWheelModal(p) {
-    // 🏯 v12.4.0 聚富第個人領獎冷卻（3 回合防遙控骰子／任意門連續刷金庫！）
+  // ========== 👑 v13.8.0 第 10 回合驚喜彩蛋：【聚富第島主・翊比丫丫 盛大降臨 ＋ 翊比丫丫紅包全場瓜分】 ==========
+  function splitYibiRedPacket(totalAmount, alivePlayers) {
+    const pool = Math.max(1000, Math.round(totalAmount || 1000));
+    const n = Array.isArray(alivePlayers) ? alivePlayers.length : 0;
+    if (n === 0) return [];
+    if (n === 1) {
+      const p0 = alivePlayers[0];
+      return [{ playerId: p0.id, name: p0.name, avatar: p0.avatar, amount: pool, isLuckyKing: true }];
+    }
+    // 每位存活玩家享有基本保底（均值 35%），其餘 65% 以隨機權重搶紅包瓜分，總和精準等於 totalAmount！
+    const baseMin = Math.max(100, Math.floor((pool / n) * 0.35));
+    const rem = Math.max(0, pool - baseMin * n);
+    const weights = alivePlayers.map(() => Math.pow(Math.random() + 0.15, 1.45));
+    const wSum = weights.reduce((s, w) => s + w, 0) || 1;
+    const amounts = weights.map(w => baseMin + Math.floor((w / wSum) * rem));
+    let diff = pool - amounts.reduce((s, a) => s + a, 0);
+    if (diff !== 0) {
+      const maxIdx = amounts.indexOf(Math.max(...amounts));
+      amounts[maxIdx] += diff;
+    }
+    const topAmt = Math.max(...amounts);
+    let kingAssigned = false;
+    return alivePlayers.map((pl, idx) => {
+      const isKing = (!kingAssigned && amounts[idx] === topAmt);
+      if (isKing) kingAssigned = true;
+      return {
+        playerId: pl.id,
+        name: pl.name,
+        avatar: pl.avatar,
+        amount: amounts[idx],
+        isLuckyKing: isKing
+      };
+    });
+  }
+
+  async function triggerIslandLordArrivalEgg(isDevPreview = false) {
+    if (!state || state.finished) return;
+    const mySession = gameSessionId;
+    const alive = state.players.filter(pl => !pl.bankrupt);
+    if (alive.length === 0) return;
+
+    inLordArrivalFlow = true;
+    isBusy = true;
+    clearTurnTimer();
+    closeModal();
+
+    state.islandLordArrived = true;
+    // 總紅包金額 ＝ 當下聚富第獎池金額（完全不扣除原本的 state.vault！）
+    const totalPool = Math.max(1000, Math.round(state.vault || 1000));
+    const shares = splitYibiRedPacket(totalPool, alive);
+    const kingShare = shares.find(s => s.isLuckyKing) || shares[0];
+
+    // 同步線上所有玩家播放島主天降動畫與紅包瓜分！
+    emitActionLive({
+      type: 'island_lord_arrival',
+      totalPool,
+      shares: shares.map(s => ({ playerId: s.playerId, name: s.name, amount: s.amount, isLuckyKing: s.isLuckyKing }))
+    });
+
+    SFX.fanfare();
+    pushBroadcast(
+      '👑',
+      '恭迎聚富第島主・翊比丫丫降臨！',
+      `第 ${state.round} 回合彩蛋觸發！島主自掏腰包發放【🧧 翊比丫丫紅包】共 ${fmt(totalPool)}（比照聚富第獎池金額，不動用原金庫！）由全場 ${alive.length} 位存活玩家隨機瓜分！`,
+      'gain',
+      totalPool,
+      false,
+      `島主降臨自掏腰包發放與金庫同額紅包 ${fmt(totalPool)} 全場瓜分`
+    );
+    addLog(`👑 【第 ${state.round} 回合彩蛋】恭迎聚富第島主・翊比丫丫降臨！發放總額 ${fmt(totalPool)}【🧧 翊比丫丫紅包】（原聚富第獎池 ${fmt(state.vault)} 完整保留）由全場 ${alive.length} 人隨機瓜分！`);
+
+    // 1. 3D 島主自高空盤旋降落至正北皇宮王座 ＋ 全螢幕恭迎橫幅與紅包雨！
+    if (Board3D.playIslandLordArrivalAnim) {
+      await Board3D.playIslandLordArrivalAnim(GAME_DATA.ISLAND_LORD_YIBI_FACE, totalPool);
+    } else if (Board3D.setIslandLordVisible) {
+      Board3D.setIslandLordVisible(true);
+    }
+    if (!state || state.finished || mySession !== gameSessionId) { inLordArrivalFlow = false; return; }
+
+    // 2. 每位存活玩家當下依序觸發領取【🧧 翊比丫丫紅包】（先移鏡目標 → 金幣飛弧 → 跳錢 → 播報）
+    const vaultIslandTid = Math.max(0, state.tiles.findIndex(t => t.realm === 'vault_island'));
+    await runSequentialSteps(shares.map(sh => ({
+      playerId: sh.playerId,
+      tileId: state.players[sh.playerId] ? state.players[sh.playerId].pos : 0,
+      pauseMs: 850,
+      run: () => {
+        const targetPl = state.players[sh.playerId];
+        if (!targetPl || targetPl.bankrupt) return;
+        targetPl.cash += sh.amount;
+        if (sh.isLuckyKing) SFX.fanfare(); else SFX.coin();
+        if (Board3D.playCoinArc) Board3D.playCoinArc(vaultIslandTid, targetPl.pos, sh.amount);
+        Board3D.spawnFloatingCash(targetPl.id, sh.amount);
+        pushBroadcast(
+          sh.isLuckyKing ? '👑' : '🧧',
+          `翊比丫丫紅包・${targetPl.name}${sh.isLuckyKing ? '（👑手氣王！）' : ''}`,
+          `喜獲島主親發紅包 +${fmt(sh.amount)}！`,
+          'gain',
+          sh.amount,
+          false,
+          `第 ${state.round} 回合島主降臨紅包瓜分`
+        );
+        addLog(`🧧 ${targetPl.name} 拆開【翊比丫丫紅包】獲得 +${fmt(sh.amount)}${sh.isLuckyKing ? '（👑 手氣王！）' : ''}！`);
+        renderHUD();
+      }
+    })));
+    if (!state || state.finished || mySession !== gameSessionId) { inLordArrivalFlow = false; return; }
+
+    if (turnActionRecap.length > 0) {
+      recordTurnToHistory(null, turnActionRecap, null, `👑 第 ${state.round} 回合彩蛋・恭迎聚富第島主降臨`);
+      resetTurnActionRecap();
+    }
+    syncCloud();
+    renderHUD();
+
+    // 3. 顯示【🧧 翊比丫丫紅包開獎榜】確認彈窗，完成後才正式開始第 10 回合玩家 1 的操作！
+    if (!devBotEnabled) {
+      const sortedShares = [...shares].sort((a, b) => b.amount - a.amount);
+      const rowsHtml = sortedShares.map(sh => `
+        <div class="redpacket-row ${sh.isLuckyKing ? 'is-king' : ''}">
+          <div class="redpacket-player">
+            ${sh.avatar ? `<img src="${sh.avatar}" alt="${sh.name}">` : ''}
+            <span>${sh.name}</span>
+            ${sh.isLuckyKing ? '<span class="redpacket-king-tag">👑 手氣王</span>' : ''}
+          </div>
+          <div class="redpacket-amt">+${fmt(sh.amount)}</div>
+        </div>`).join('');
+      const modalHtml = `
+        <div class="lord-welcome-banner" style="margin-bottom:8px;">
+          ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="聚富第島主・翊比丫丫">` : ''}
+          <div class="lord-welcome-text">
+            <div class="lord-welcome-name">👑 恭迎聚富第島主・翊比丫丫 降臨本島！</div>
+            <div class="lord-welcome-quote">「本島主駕到！自掏腰包發放與聚富第金庫同額的 <strong style="color:#fde047;">${fmt(totalPool)}</strong> 紅包給全場隨機瓜分（原金庫 ${fmt(state.vault)} 一毛未少）！」</div>
+          </div>
+        </div>
+        <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:4px;">🧧 翊比丫丫紅包開獎榜（本回手氣王：${kingShare ? kingShare.name : ''}）</div>
+        <div class="redpacket-board">${rowsHtml}</div>
+      `;
+      await new Promise((resolve) => {
+        openTimedModal(
+          '👑 恭迎島主降臨・🧧 翊比丫丫紅包全場瓜分！',
+          modalHtml,
+          [{ text: isDevPreview ? '✅ 結束預覽' : `🎉 謝過島主・開始第 ${state.round} 回合操作！`, cls: 'btn-gold', onClick: resolve }],
+          12,
+          resolve
+        );
+      });
+    }
+
+    inLordArrivalFlow = false;
+    isBusy = false;
+    clearBroadcastFeed();
+    renderHUD();
+    syncCloud();
+  }
+
+  function openVaultWheelModal(p, onFinish = null) {
+    const finishWheel = () => { if (typeof onFinish === 'function') onFinish(); else endTurn(); };
+    // 🏯 v13.8.0 聚富第個人領獎冷卻（3 回合防遙控骰子／任意門連續刷金庫！統一與本島領 +800 茶水費）
     if ((p.vaultCooldownTurns || 0) > 0) {
-      p.cash += 500;
-      Board3D.spawnFloatingCash(p.id, 500);
+      p.cash += 800;
+      Board3D.spawnFloatingCash(p.id, 800);
       SFX.coin();
-      pushBroadcast('🏯', `${p.name} 造訪聚富第（冷卻剩 ${p.vaultCooldownTurns} 回合）`, '近期已領過大獎池，本次改領參觀茶水費 +500 翊幣！', 'info', 500);
-      addLog(`🏯 ${p.name} 踩入聚富第（個人冷卻剩 ${p.vaultCooldownTurns} 回），改領茶水費 +500 翊幣！`);
+      pushBroadcast('🏯', `${p.name} 造訪聚富第（冷卻剩 ${p.vaultCooldownTurns} 回合）`, '近期已領過大獎池，本次改領豪門茶水費 +800 翊幣！', 'info', 800);
+      addLog(`🏯 ${p.name} 踩入聚富第（個人冷卻剩 ${p.vaultCooldownTurns} 回），改領茶水費 +800 翊幣！`);
       renderHUD(); syncCloud();
-      endTurn();
+      finishWheel();
       return;
     }
     const vaultAmt = Math.max(1000, state.vault || 1000);
@@ -5622,7 +5870,7 @@ window.Game = (function () {
       pushBroadcast('🎡', `${p.name} 聚富第轉盤：${chosen.label}！`, `帶走 ${Math.round(chosen.pct * 100)}% 獎池${charmNote}（進入 3 回合個人領獎冷卻）`, 'gain', prize);
       addLog(`🎡 ${p.name} 轉動聚富第黃金轉盤獲得 ${chosen.label}（${Math.round(chosen.pct * 100)}% = ${fmt(prize)}，冷卻 3 回合）！`);
       renderHUD(); syncCloud();
-      endTurn();
+      finishWheel();
     };
 
     if (p.isAI || devBotEnabled) {
@@ -6929,6 +7177,7 @@ window.Game = (function () {
             }
             p.cash -= netCost;
             if (netCost > 0) addToVault(Math.round(netCost * 0.5), false);
+            decrementOverclock(p, oldId);
             p.items[sIdx] = slot.item.id;
             slot.sold = true;
             buyLeft--;
@@ -8422,7 +8671,7 @@ window.Game = (function () {
         const doSteadyWheel = () => {
           inVaultIslandFlow = false;
           // 飛回聚富第原位後啟動原本的 20%–60% 黃金轉盤（內建設 3 回冷卻＋endTurn）
-          teleportPlayerSmooth(p, originPos, { colorHex: 0xfacc15 }).then(() => openVaultWheelModal(p));
+          teleportPlayerSmooth(p, originPos, { colorHex: 0xfacc15 }).then(() => openVaultWheelModal(p, () => returnFromVaultIsland(true)));
         };
         const doGambleKey = () => {
           const curD = getPlayerDeity(p.id);
@@ -8794,16 +9043,18 @@ window.Game = (function () {
     openVenueTileChooser({
       realm: 'vault_island',
       themeCls: 'theme-vault',
-      title: '🏯 聚富第・本島（島主：翊比丫丫）',
+      title: state.islandLordArrived ? '🏯 聚富第・本島（島主：翊比丫丫）' : '🏯 聚富第・本島（帝王豪門總部）',
       boardTitle: '🏯 聚富第本島：請直接點擊島上發光 3D 殿堂',
       boardSub: '點擊正北浮空皇宮任一發光殿堂立刻飛往領獎，或點「展開選擇面板」',
-      headerHtml: `<div class="lord-welcome-banner">
-        ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="聚富第島主・翊比丫丫">` : ''}
-        <div class="lord-welcome-text">
-          <div class="lord-welcome-name">👑 聚富第島主・翊比丫丫 親自迎賓</div>
-          <div class="lord-welcome-quote">「歡迎蒞臨本島帝王總部！金庫現有 <strong style="color:#fde047;">${fmt(vAmtNow)}</strong>，4 座豪門殿堂隨你挑選！」</div>
-        </div>
-      </div>`,
+      headerHtml: state.islandLordArrived
+        ? `<div class="lord-welcome-banner">
+            ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="聚富第島主・翊比丫丫">` : ''}
+            <div class="lord-welcome-text">
+              <div class="lord-welcome-name">👑 聚富第島主・翊比丫丫 親自迎賓</div>
+              <div class="lord-welcome-quote">「歡迎蒞臨本島帝王總部！金庫現有 <strong style="color:#fde047;">${fmt(vAmtNow)}</strong>，4 座豪門殿堂隨你挑選！」</div>
+            </div>
+          </div>`
+        : `<div style="font-size:12.5px;font-weight:900;color:#fde047;">🏯 當前聚富第獎池：${fmt(vAmtNow)}｜自由挑選 1 座豪門殿堂！（👑 島主王座虛位以待，靜候第 10 回合神秘降臨…）</div>`,
       tiles: vaultTiles,
       colorHex: 0xfacc15,
       renderCard: (t) => vaultCardMeta[t.type] || { badge: '豪門特權', desc: t.desc || '', warn: false },
@@ -8875,7 +9126,7 @@ window.Game = (function () {
 
         const doForge2to1 = (idxA, idxB) => {
           const toRemove = [idxA, idxB].sort((a, b) => b - a);
-          toRemove.forEach(i => { if (i >= 0 && i < p.items.length) p.items.splice(i, 1); });
+          toRemove.forEach(i => { if (i >= 0 && i < p.items.length) { decrementOverclock(p, p.items[i]); p.items.splice(i, 1); } });
           const isUnl = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
           const isMythicRoll = Math.random() < (isUnl ? 0.20 : 0.30);
           const picks = pickFromPool(isMythicRoll ? ['mythic'] : ['legendary'], 3);
@@ -11765,6 +12016,14 @@ window.Game = (function () {
         recordTurnToHistory(null, turnActionRecap, null, `🌐 第 ${state.round} 大回合・全服事件`);
         resetTurnActionRecap();
       }
+      // 👑 v13.8.0 第 10 大回合開始彩蛋：恭迎聚富第島主・翊比丫丫盛大降臨 ＋ 翊比丫丫紅包全場瓜分（全體觸發完畢才開始玩家 1 操作！）
+      if (state.round >= 10 && !state.islandLordArrived) {
+        await triggerIslandLordArrivalEgg(false);
+        if (!state || state.finished || mySession !== gameSessionId) {
+          turnEnding = false;
+          return;
+        }
+      }
     }
 
     syncCloud();
@@ -11794,6 +12053,7 @@ window.Game = (function () {
     inArenaFlow = false;
     inVaultIslandFlow = false;
     inWorkshopFlow = false;
+    inLordArrivalFlow = false;
     courtRemoteModalOpen = false;
     inShopFlow = false;
     isTeleporting = false;
@@ -12765,7 +13025,7 @@ window.Game = (function () {
           <div class="rules-card accent-gold">
             <div class="rules-card-head"><span>🏯 正北：聚富第・本島（帝王皇宮）</span><span class="rules-card-tag">島主：翊比丫丫</span></div>
             <div class="rules-card-body"><ul>
-              <li>踩中主圈角位<strong>✨ 聚富第</strong>直接飛上正北帝王皇宮，由<strong>👑 聚富第島主・翊比丫丫</strong>親自接待，自選 4 座豪門殿堂（3 回個人冷卻，冷卻中領 +800 茶水費）：</li>
+              <li>踩中主圈角位<strong>✨ 聚富第</strong>直飛正北帝王皇宮自選 4 座豪門殿堂（3 回冷卻，冷卻中領 +800）；<strong>👑 第 10 回合彩蛋</strong>：島主翊比丫丫盛大天降並發放與聚富第獎池同額的【🧧 翊比丫丫紅包】（不扣原金庫）全場隨機瓜分！</li>
               <li><strong>🎡 豪門開箱</strong>：穩健 20%–60% 轉盤 OR 🔥 豪賭鑰匙（4–6 點抱走 <strong>80% 保底 +3,000</strong>）。</li>
               <li><strong>🔨 黑市拍賣</strong>：5 折起標（線上 6 折直購）蛋黃奇觀或無主傳奇地（附贈 Lv.1 屋）。</li>
               <li><strong>👑 霸道併購</strong>：地皮原價 1× 免建築費強買敵地 OR 全場收割 8%＋自家每棟房 +400。</li>
@@ -13465,7 +13725,13 @@ window.Game = (function () {
     if (t.workshopPortal) occupants.push('⚒️ 萬界道具工坊入口');
     if (t.hubPortal) occupants.push('🌐 萬界浮空樞紐（強制三選一：盲抽秘境／直通競技場／直通賭場）');
     if (t.primePortal) occupants.push('👑 蛋黃VIP閘口');
-    if (t.type === 'prime_buff' && bs && bs.destroyed) occupants.push('💀 已永久破壞（本局失效）');
+    if (t.type === 'prime_buff' && bs) {
+      if (bs.destroyed) occupants.push('💀 已永久破壞（本局失效）');
+      else if (owner && hasPrimeBuff(owner.id, 'tax_free')) {
+        occupants.push(bs.armorBroken ? '💔 防破壞裝甲（已碎裂）' : '🛡️ 防破壞裝甲（完好・可擋 1 次摧毀）');
+      }
+    }
+    if (t.realm === 'vault_island') occupants.push(state.islandLordArrived ? '👑 聚富第島主・翊比丫丫 已降臨坐鎮帝王皇宮' : '👑 島主王座虛位以待（傳說第 10 回合將有神秘大事發生…）');
 
     let rentTableHtml = '';
     if (t.type === 'prop') {
@@ -14007,6 +14273,25 @@ window.Game = (function () {
                   Board3D.syncPlayers(state.players);
                   if (Board3D.animatePlayerTeleport) {
                     await Board3D.animatePlayerTeleport(a.playerId, a.fromPos, a.toPos, { colorHex: a.colorHex || 0x38bdf8 });
+                  }
+                } else if (a.type === 'island_lord_arrival') {
+                  SFX.fanfare();
+                  Board3D.showBanner(`👑 恭迎聚富第島主・翊比丫丫 盛大降臨！！`);
+                  if (Board3D.playIslandLordArrivalAnim) {
+                    await Board3D.playIslandLordArrivalAnim(GAME_DATA.ISLAND_LORD_YIBI_FACE, a.totalPool || 1000);
+                  } else if (Board3D.setIslandLordVisible) {
+                    Board3D.setIslandLordVisible(true);
+                  }
+                  const vTidRem = Math.max(0, state.tiles.findIndex(t => t.realm === 'vault_island'));
+                  if (Array.isArray(a.shares)) {
+                    for (const sh of a.shares) {
+                      const rp = state.players[sh.playerId];
+                      if (!rp) continue;
+                      if (Board3D.playCoinArc) Board3D.playCoinArc(vTidRem, rp.pos, sh.amount);
+                      Board3D.spawnFloatingCash(rp.id, sh.amount);
+                      SFX.coin();
+                      await new Promise(r => setTimeout(r, 380));
+                    }
                   }
                   if (tpPl) tpPl.pos = savedTp;
                   rebuildAll3DState();
