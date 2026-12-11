@@ -154,11 +154,13 @@ window.EVENT_ENGINE = (function () {
               }
             });
             if (myFee > 0) {
-              o.cash -= myFee;
-              addToVault(myFee, true);
-              Board3D.spawnFloatingCash(o.id, -myFee);
-              totalBubble += myFee;
-              pushBroadcast('🏚️', `房市泡沫・${o.name} 繳維修稅 ${fmt(myFee)}`, `70% 匯入聚富第`, 'loss', -myFee);
+              const hasTf7 = hasPrimeBuff(o.id, 'tax_free');
+              const realFee7 = hasTf7 ? Math.round(myFee * 0.25) : myFee;
+              o.cash -= realFee7;
+              addToVault(realFee7, true);
+              Board3D.spawnFloatingCash(o.id, -realFee7);
+              totalBubble += realFee7;
+              pushBroadcast('🏚️', `房市泡沫・${o.name} 繳維修稅 ${fmt(realFee7)}`, hasTf7 ? '🛡️聖光保險庫減免 75%（原 ' + fmt(myFee) + '）' : '70% 匯入聚富第', 'loss', -realFee7);
             } else {
               pushBroadcast('😌', `房市泡沫・${o.name} 無主圈建築免稅`, '', 'info');
             }
@@ -169,8 +171,8 @@ window.EVENT_ENGINE = (function () {
       }
       case 8: p.cash += 2500; Board3D.spawnFloatingCash(p.id, 2500); SFX.fanfare(); pushBroadcast('🫓', `${p.name} 老闆大餅兌現！`, '意外爽領年終大獎 +2,500 翊幣！', 'gain', 2500); addLog(`🫓 老闆大餅兌現！${p.name} 爽領獎金 2,500 翊幣！`); done(); return;
       case 9: {
-        const fine9 = hasPrimeBuff(p.id, 'tax_free') ? 400 : 800;
-        askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: `即將損失 <strong>${fmt(fine9)}</strong>${fine9 < 800 ? '（🛡️聖光保險庫減半）' : ''} 進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
+        const fine9 = hasPrimeBuff(p.id, 'tax_free') ? 200 : 800;
+        askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: `即將損失 <strong>${fmt(fine9)}</strong>${fine9 < 800 ? '（🛡️聖光保險庫減免 75%）' : ''} 進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
           (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋購物車清空罰款！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 ${fmt(fine9)} 購物車清空罰款！`); done(); },
           () => { p.cash -= fine9; addToVault(fine9, true); Board3D.spawnFloatingCash(p.id, -fine9); pushBroadcast('🛒', `${p.name} 手滑清空購物車！`, `損失 ${fmt(fine9)} 進聚富第`, 'loss', -fine9); addLog(`🛒 手滑清空購物車！${p.name} 損失 ${fmt(fine9)} 進聚富第！`); checkBankruptcy(p, done); }
         );
@@ -190,7 +192,7 @@ window.EVENT_ENGINE = (function () {
         const resolveGuess = (wantOdd) => {
           const isGam12 = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           const hasArch12 = hasPrimeBuff(p.id, 'gamble_luck');
-          const winProb = Math.max(0.20, Math.min(0.85, (isGam12 ? 0.65 : (isUnluckyEv ? 0.40 : 0.50)) + (hasArch12 ? 0.10 : 0)));
+          const winProb = Math.max(0.20, Math.min(0.85, (isGam12 ? 0.65 : (isUnluckyEv ? 0.40 : 0.50)) + (hasArch12 ? 0.15 : 0)));
           const ok = Math.random() < winProb;
           const oddRolls = [3, 5, 7, 9, 11];
           const evenRolls = [2, 4, 6, 8, 10, 12];
@@ -198,7 +200,7 @@ window.EVENT_ENGINE = (function () {
           const rollPool = needOddRoll ? oddRolls : evenRolls;
           const roll = rollPool[Math.floor(Math.random() * rollPool.length)];
           if (ok) {
-            const gBonus12 = (hasArch12 ? 600 : 0) + (isGam12 ? 1000 : 0);
+            const gBonus12 = (hasArch12 ? 1200 : 0) + (isGam12 ? 1000 : 0);
             const totalWin12 = 2000 + gBonus12;
             p.cash += totalWin12;
             Board3D.spawnFloatingCash(p.id, totalWin12);
@@ -277,11 +279,13 @@ window.EVENT_ENGINE = (function () {
           tileId: o.pos,
           pauseMs: 900,
           run: () => {
-            const f = Math.max(300, Math.round(Math.max(0, o.cash) * 0.10));
+            const rawF15 = Math.max(300, Math.round(Math.max(0, o.cash) * 0.10));
+            const hasTf15 = hasPrimeBuff(o.id, 'tax_free');
+            const f = hasTf15 ? Math.round(rawF15 * 0.25) : rawF15;
             o.cash -= f;
             Board3D.spawnFloatingCash(o.id, -f);
             addToVault(f, false);
-            pushBroadcast('⚡', `雅玲威壓・${o.name} 上繳 ${fmt(f)}！`, `10% 翊幣匯入聚富第`, 'loss', -f);
+            pushBroadcast('⚡', `雅玲威壓・${o.name} 上繳 ${fmt(f)}！`, hasTf15 ? '🛡️聖光保險庫減免 75%（原 ' + fmt(rawF15) + '）' : '10% 翊幣匯入聚富第', 'loss', -f);
           }
         })), { isSandbox: ctx.isSandbox });
         p.banItemTurns = 1; if (markFreshBuff) markFreshBuff(p, 'banItemTurns'); done(); return;
@@ -336,15 +340,15 @@ window.EVENT_ENGINE = (function () {
       case 21: { // 🎰 v12.2.1 嚕一發？（3 轉輪霓虹拉霸機動畫＋支援 🎰賭神 +15% ／ 🌧️衰神 -10% 機率連動！）
         const isGam21 = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
         const hasArch21 = hasPrimeBuff(p.id, 'gamble_luck');
-        const pBig = Math.min(0.65, (isGam21 ? 0.50 : (isUnluckyEv ? 0.30 : 0.40)) + (hasArch21 ? 0.10 : 0));
-        const pMid = Math.min(0.95, (isGam21 ? 0.90 : (isUnluckyEv ? 0.65 : 0.75)) + (hasArch21 ? 0.05 : 0));
+        const pBig = Math.min(0.70, (isGam21 ? 0.50 : (isUnluckyEv ? 0.30 : 0.40)) + (hasArch21 ? 0.15 : 0));
+        const pMid = Math.min(0.96, (isGam21 ? 0.90 : (isUnluckyEv ? 0.65 : 0.75)) + (hasArch21 ? 0.08 : 0));
         const r = Math.random();
         const outcome = r < pBig ? 'big' : (r < pMid ? 'mid' : 'bad');
         const finalSyms = outcome === 'big' ? ['7️⃣', '7️⃣', '7️⃣'] : (outcome === 'mid' ? ['🎁', '🎁', '🎁'] : ['💣', '💨', '💣']);
 
         const settleLu = () => {
           if (outcome === 'big') {
-            const bonus21 = (isGam21 ? 1000 : 0) + (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0);
+            const bonus21 = (isGam21 ? 1000 : 0) + (hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0);
             const amt = 2800 + bonus21;
             p.cash += amt; Board3D.spawnFloatingCash(p.id, amt); SFX.fanfare();
             Board3D.showBanner(`🎰 大吉！爽領 ${fmt(amt)}！`);
@@ -374,9 +378,13 @@ window.EVENT_ENGINE = (function () {
         }
 
         const syms21 = ['7️⃣', '🎁', '💎', '🍒', '💣', '🔔'];
-        const luckPill = isGam21
-          ? '<div class="casino-gambler-pill">🎰 賭神加持：大吉 50%・中吉 40%・小凶僅 10%！</div>'
-          : (isUnluckyEv ? '<div class="casino-gambler-pill" style="background:rgba(108,92,231,0.32);border-color:#a78bfa;color:#e9d5ff;">🌧️ 衰神影響：大吉／中吉機率 -10%！</div>' : '');
+        const luckPill = (isGam21 && hasArch21)
+          ? '<div class="casino-gambler-pill">🎰 賭神＋👑凱旋門雙疊：大吉 65%（大吉額外 +2,200 翊幣）！</div>'
+          : (isGam21
+            ? '<div class="casino-gambler-pill">🎰 賭神加持：大吉 50%（贏 +1,000）・小凶僅 10%！</div>'
+            : (hasArch21
+              ? '<div class="casino-gambler-pill">👑 凱旋門加持：大吉機率 +15%（贏額外 +1,200 翊幣）！</div>'
+              : (isUnluckyEv ? '<div class="casino-gambler-pill" style="background:rgba(108,92,231,0.32);border-color:#a78bfa;color:#e9d5ff;">🌧️ 衰神影響：大吉／中吉機率 -10%！</div>' : '')));
         const slotHtml = `<div class="casino-stage">${luckPill}
           <div class="slot-machine-row">
             <div id="ev21-r0" class="slot-reel">7️⃣</div>
@@ -435,8 +443,8 @@ window.EVENT_ENGINE = (function () {
         else { p.counterShield = true; p.cash += 500; Board3D.spawnFloatingCash(p.id, 500); pushBroadcast('🥊', `${p.name} 獲得【宗聖反殺護盾】＋500 翊幣！`, '領取 +500 翊幣氣勢紅包，且下次踩敵地免單並令地主倒賠全額！', 'gain', 500); addLog(`🥊 ${p.name} 獲得反殺地主護盾與 +500 翊幣！`); }
         done(); return;
       case 23: { // 你手放在下面幹什麼
-        const fine23 = hasPrimeBuff(p.id, 'tax_free') ? 300 : 600;
-        askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: `即將繳交 <strong>${fmt(fine23)}</strong>${fine23 < 600 ? '（🛡️聖光保險庫減半）' : ''} 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
+        const fine23 = hasPrimeBuff(p.id, 'tax_free') ? 150 : 600;
+        askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: `即將繳交 <strong>${fmt(fine23)}</strong>${fine23 < 600 ? '（🛡️聖光保險庫減免 75%）' : ''} 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
           (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋封口費！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 ${fmt(fine23)} 封口費！`); done(); },
           () => { p.exposedTurns = 2; if (markFreshBuff) markFreshBuff(p, 'exposedTurns'); p.cash -= fine23; addToVault(fine23, true); Board3D.spawnFloatingCash(p.id, -fine23); pushBroadcast('👀', `${p.name} 當場社死！`, `繳交 ${fmt(fine23)} 封口費進聚富第`, 'loss', -fine23); addLog(`👀 當場社死！${p.name} 繳交 ${fmt(fine23)} 封口費進聚富第！`); checkBankruptcy(p, done); }
         );
@@ -451,16 +459,18 @@ window.EVENT_ENGINE = (function () {
         syncCloud();
         done(); return;
       }
-      case 25: // 你不該有褲子
+      case 25: { // 你不該有褲子
+        const pantsFee = hasPrimeBuff(p.id, 'tax_free') ? 175 : 700;
         if (p.isAI) {
-          if (p.cash >= 2200) { p.cash -= 700; addToVault(700, true); } else { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; }
+          if (p.cash >= 2200) { p.cash -= pantsFee; addToVault(pantsFee, true); } else { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; }
           done(); return;
         }
-        openTimedModal('👖 你不該有褲子', '<p>你要急花 700 翊幣 買新褲，還是光腿省錢領 <strong>+300 翊幣</strong> 通風補貼（2 回合無法收租）？</p>', [
-          { text: '👖 花 700 翊幣 買新褲', cls: 'btn-gold', onClick: () => { p.cash -= 700; addToVault(700, true); checkBankruptcy(p, done); } },
+        openTimedModal('👖 你不該有褲子', `<p>你要急花 <strong>${fmt(pantsFee)}</strong>${pantsFee < 700 ? '（🛡️聖光保險庫減免 75%）' : ''} 買新褲，還是光腿省錢領 <strong>+300 翊幣</strong> 通風補貼（2 回合無法收租）？</p>`, [
+          { text: `👖 花 ${fmt(pantsFee)} 買新褲`, cls: 'btn-gold', onClick: () => { p.cash -= pantsFee; addToVault(pantsFee, true); checkBankruptcy(p, done); } },
           { text: '🩲 光腿省錢（領 +300 翊幣補貼）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; Board3D.spawnFloatingCash(p.id, 300); Board3D.syncPlayers(state.players); done(); } }
-        ], 25, () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; Board3D.syncPlayers(state.players); done(); });
+        ], 25, () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; Board3D.spawnFloatingCash(p.id, 300); Board3D.syncPlayers(state.players); done(); });
         return;
+      }
       case 26: // 去操場舉柑橘
         pickOtherPlayer(p, '🍊 選 1 位玩家陪你去中央舉大柑橘！', (t) => {
           p.orangeTurns = 1;
@@ -468,8 +478,10 @@ window.EVENT_ENGINE = (function () {
             t.orangeTurns = 1;
             const richest = [...state.players].filter(x => !x.bankrupt).sort((a, b) => getNetWorth(b) - getNetWorth(a))[0];
             if (richest && richest.id === t.id) {
-              t.cash -= 400; addToVault(400, true);
-              addLog(`🍊 首富 ${t.name} 被點名舉柑橘，額外繳 400 翊幣 柑橘採購費！`);
+              const f26 = hasPrimeBuff(t.id, 'tax_free') ? 100 : 400;
+              t.cash -= f26; addToVault(f26, true);
+              Board3D.spawnFloatingCash(t.id, -f26);
+              addLog(`🍊 首富 ${t.name} 被點名舉柑橘，額外繳 ${fmt(f26)}${f26 < 400 ? '（聖光保險庫減免 75%）' : ''} 柑橘採購費！`);
             }
           }
           pushBroadcast('🍊', `${p.name} 揪 ${t ? t.name : '自己'} 去操場【舉大柑橘】！`, '下回合暫停行動並禁止收租（首富額外繳 400 翊幣）！', 'event');
@@ -535,9 +547,14 @@ window.EVENT_ENGINE = (function () {
           pushBroadcast('👑', '蛋黃區 10 棟增益房已全數歸屬或毀損！', `${p.name} 獲得 1,000 翊幣 VIP 補償金！`, 'gain', 1000);
           done(); return;
         }
-        const vipPrice = 1000;
+        const vipPrice = 1500;
+        if ((p.frozenTurns || 0) > 0) {
+          p.cash += 800; Board3D.spawnFloatingCash(p.id, 800); SFX.coin();
+          pushBroadcast('🧊', `${p.name} 處於資產凍結狀態`, '無法參與蛋黃區 VIP 抽獎，改領 +800 翊幣補償！', 'info', 800);
+          done(); return;
+        }
         const doClaimPermanent = () => {
-          if (p.cash < vipPrice) { Board3D.showBanner('⚠️ 翊幣不足 1,000 翊幣！'); done(); return; }
+          if (p.cash < vipPrice) { Board3D.showBanner('⚠️ 翊幣不足 1,500 翊幣！'); done(); return; }
           const drawn = availPrimes[Math.floor(Math.random() * availPrimes.length)];
           p.cash -= vipPrice;
           addToVault(vipPrice, true);
@@ -546,8 +563,8 @@ window.EVENT_ENGINE = (function () {
           Board3D.refreshTile(drawn.id, p.color, null, `${p.name}(永久)`, 1);
           Board3D.spawnFloatingCash(p.id, -vipPrice);
           SFX.fanfare();
-          pushBroadcast('👑', `${p.name} VIP 直通永久獲得【${drawn.name}】！`, `半價 1,000 翊幣 入手！${drawn.desc}`, 'gain', -vipPrice);
-          addLog(`👑 ${p.name} 透過 VIP 直通抽獎花費 1,000 翊幣 永久獲得蛋黃房【${drawn.name}】！`);
+          pushBroadcast('👑', `${p.name} VIP 直通永久獲得【${drawn.name}】！`, `半價 1,500 翊幣 入手！${drawn.desc}`, 'gain', -vipPrice);
+          addLog(`👑 ${p.name} 透過 VIP 直通抽獎花費 1,500 翊幣 永久獲得蛋黃房【${drawn.name}】！`);
           renderHUD(); syncCloud();
           done();
         };
@@ -560,7 +577,7 @@ window.EVENT_ENGINE = (function () {
         btns.push({ text: '放棄抽獎', cls: 'btn-outline', onClick: done });
         openTimedModal(
           '👑 蛋黃區 VIP 直通抽獎（半價特惠！）',
-          `<p style="font-size:14px;">享有 VIP 半價特權！只需 <strong>1,000 翊幣</strong>（原價 2,000 翊幣）即可從剩餘 <strong>${availPrimes.length} 棟</strong>蛋黃增益房中隨機抽出 1 棟<strong>永久歸屬</strong>（可抵押 +1,000 翊幣，若遭破壞將本局永久失效）！<br><span style="font-size:12px;color:var(--text-sub);">目前翊幣：${fmt(p.cash)}</span></p>`,
+          `<p style="font-size:14px;">享有 VIP 半價特權！只需 <strong>1,500 翊幣</strong>（原價 3,000 翊幣）即可從剩餘 <strong>${availPrimes.length} 棟</strong>蛋黃增益房中隨機抽出 1 棟<strong>永久歸屬</strong>（可抵押 +1,500 翊幣，若遭破壞將本局永久失效）！<br><span style="font-size:12px;color:var(--text-sub);">目前翊幣：${fmt(p.cash)}</span></p>`,
           btns,
           25,
           done
@@ -571,13 +588,14 @@ window.EVENT_ENGINE = (function () {
         const myProps = Object.entries(state.boardState).filter(([tid, bs]) =>
           bs && bs.owner === p.id && state.tiles[tid] && state.tiles[tid].type === 'prop'
         );
-        const upgList = myProps.filter(([_, bs]) => (bs.level || 0) < 3 && !bs.mortgaged);
+        const upgList = myProps.filter(([_, bs]) => (bs.level || 0) < 3 && !bs.mortgaged && !(bs.sealedTurns > 0));
         if (upgList.length > 0) {
           // 優先免費升級最高價的未滿級主圈地產
           upgList.sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
           const [uTidStr, uBs] = upgList[0];
           const uTid = parseInt(uTidStr, 10);
           uBs.level = (uBs.level || 0) + 1;
+          if (hasPrimeBuff(p.id, 'build_disc')) { uBs.holyShieldTurns = Math.max(uBs.holyShieldTurns || 0, 2); uBs.justShielded = true; }
           Board3D.updateHouse(uTid, uBs.level, p.color);
           Board3D.refreshTile(uTid, p.color, customTileImages[uTid] || null, p.name, uBs.level);
           const grant = myProps.length * 400;
@@ -609,10 +627,12 @@ window.EVENT_ENGINE = (function () {
               bs && bs.owner === pl.id && (bs.level || 0) >= 2 && state.tiles[tid] && state.tiles[tid].type === 'prop'
             ).length;
             if (highCnt > 0) {
-              const tax = highCnt * 500;
+              const rawTax33 = highCnt * 500;
+              const hasTf33 = hasPrimeBuff(pl.id, 'tax_free');
+              const tax = hasTf33 ? Math.round(rawTax33 * 0.25) : rawTax33;
               pl.cash -= tax; addToVault(tax, true); Board3D.spawnFloatingCash(pl.id, -tax);
-              pushBroadcast('💎', `豪宅稅・${pl.name} 繳交 ${fmt(tax)}`, `${highCnt} 棟 Lv.2+ 建築（每棟 500 翊幣）`, 'loss', -tax);
-              addLog(`💎 ${pl.name} 擁有 ${highCnt} 棟 Lv.2+ 豪宅，繳交豪宅稅 ${fmt(tax)} 進聚富第！`);
+              pushBroadcast('💎', `豪宅稅・${pl.name} 繳交 ${fmt(tax)}`, hasTf33 ? `🛡️聖光保險庫減免 75%（原 ${fmt(rawTax33)}）` : `${highCnt} 棟 Lv.2+ 建築（每棟 500 翊幣）`, 'loss', -tax);
+              addLog(`💎 ${pl.name} 擁有 ${highCnt} 棟 Lv.2+ 豪宅，繳交豪宅稅 ${fmt(tax)}${hasTf33 ? '（聖光保險庫減免 75%）' : ''}進聚富第！`);
             } else {
               pl.cash += 1000; Board3D.spawnFloatingCash(pl.id, 1000);
               pushBroadcast('🏠', `居住正義・${pl.name} 領 +1,000 翊幣`, `無 Lv.2+ 豪宅補助`, 'gain', 1000);
@@ -628,9 +648,9 @@ window.EVENT_ENGINE = (function () {
           if (bet <= 0 || p.cash < bet) { addLog(`🎰 ${p.name} 選擇放棄德州撲克。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const win = useCharm || (Math.random() < Math.min(0.85, (isGamblerEv ? 0.70 : (isUnluckyEv ? 0.45 : 0.55)) + (hasPrimeBuff(p.id, 'gamble_luck') ? 0.10 : 0)));
+          const win = useCharm || (Math.random() < Math.min(0.85, (isGamblerEv ? 0.70 : (isUnluckyEv ? 0.45 : 0.55)) + (hasPrimeBuff(p.id, 'gamble_luck') ? 0.15 : 0)));
           if (win) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
@@ -665,10 +685,10 @@ window.EVENT_ENGINE = (function () {
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           let roll = useCharm ? 6 : Math.min(6, Math.floor(Math.random() * 6) + 1 + (isGamblerEv ? 1 : 0));
-          if (!useCharm && hasPrimeBuff(p.id, 'gamble_luck') && roll === 3 && Math.random() < 0.60) roll = 4;
+          if (!useCharm && hasPrimeBuff(p.id, 'gamble_luck') && roll === 3 && Math.random() < 0.90) roll = 4;
           if (!useCharm && !isGamblerEv && isUnluckyEv && Math.random() < 0.60) roll = Math.max(1, roll - 1);
           if (roll === 6) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             const winAmt = bet * 2 + gBonus;
             p.cash += winAmt;
             const it = giveRandomItem(p);
@@ -677,7 +697,7 @@ window.EVENT_ENGINE = (function () {
             pushBroadcast('🎲', `${p.name} 擲出 6 點大暴擊！`, `×3 倍抱走並獲贈【${it.name}】！`, 'gain', winAmt);
             addLog(`🎲 ${p.name} 比大小擲出 6 點，淨賺 ${fmt(winAmt)}＋道具【${it.name}】！`);
           } else if (roll >= 4) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
             SFX.coin();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
@@ -730,7 +750,7 @@ window.EVENT_ENGINE = (function () {
           const voteScore = totalVotes > 0 ? Math.round((sameDirVotes / totalVotes) * 40) : 20;
           const marketBase = 10; // 20% 權重進行 50/50 隨機之基準分
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const archProb36 = hasPrimeBuff(p.id, 'gamble_luck') ? 10 : 0;
+          const archProb36 = hasPrimeBuff(p.id, 'gamble_luck') ? 15 : 0;
           const deityProb36 = isGamblerEv ? 15 : (isUnluckyEv ? -10 : 0);
           const finalWinProb = useCharm ? 100 : Math.max(5, Math.min(95, levScore + voteScore + marketBase + deityProb36 + archProb36));
 
@@ -738,7 +758,7 @@ window.EVENT_ENGINE = (function () {
           const isWin = useCharm ? true : (rollPct < finalWinProb);
           const marketDir = isWin ? (dir === 'long' ? 'up' : 'down') : (dir === 'long' ? 'down' : 'up');
           const deityReasonTag36 = isGamblerEv ? '｜賭神+15%' : (isUnluckyEv ? '｜衰神-10%' : '');
-          const archReasonTag36 = archProb36 ? '｜凱旋門+10%' : '';
+          const archReasonTag36 = archProb36 ? '｜凱旋門+15%' : '';
           const marketReason = useCharm
             ? '🍀 賭神護符發動・莊家控盤 100%'
             : `4-4-2 勝率 ${finalWinProb}%（槓桿+${levScore}%｜投票+${voteScore}%｜隨機+10%${deityReasonTag36}${archReasonTag36}），開盤點數 ${rollPct}%`;
@@ -746,7 +766,7 @@ window.EVENT_ENGINE = (function () {
           const dirLbl = dir === 'long' ? '📈 做多(看漲)' : '📉 做空(看跌)';
           const mktLbl = marketDir === 'up' ? '🚀 暴漲 (+15%)' : '💥 暴跌 (-15%)';
           const basePnl = Math.max(100, Math.round(margin * 0.15 * lev));
-          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
           const finalAmt = isWin ? (basePnl + gBonus) : basePnl;
 
           if (isWin) {
@@ -784,7 +804,7 @@ window.EVENT_ENGINE = (function () {
               <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
                 <div>🔒 <strong>秘密合約揭曉</strong>：${p.name} 開了 <strong>${dirLbl}・${lev}x 槓桿</strong></div>
                 <div>💰 <strong>開倉保證金</strong>：當前翊幣 ${pct}%（<strong>${fmt(margin)}</strong>）</div>
-                <div>⚖️ <strong>4-4-2 權重結算</strong>：槓桿 <strong>+${levScore}%</strong> ＋ 投票 <strong>+${voteScore}%</strong> ＋ 市場隨機 <strong>+10%</strong>${isGamblerEv ? ' ＋ 🎰賭神 <strong>+15%</strong>' : (isUnluckyEv ? ' ＋ 🌧️衰神 <strong>-10%</strong>' : '')}${archProb36 ? ' ＋ 👑凱旋門 <strong>+10%</strong>' : ''} ＝ 最終勝率 <strong>${finalWinProb}%</strong></div>
+                <div>⚖️ <strong>4-4-2 權重結算</strong>：槓桿 <strong>+${levScore}%</strong> ＋ 投票 <strong>+${voteScore}%</strong> ＋ 市場隨機 <strong>+10%</strong>${isGamblerEv ? ' ＋ 🎰賭神 <strong>+15%</strong>' : (isUnluckyEv ? ' ＋ 🌧️衰神 <strong>-10%</strong>' : '')}${archProb36 ? ' ＋ 👑凱旋門 <strong>+15%</strong>' : ''} ＝ 最終勝率 <strong>${finalWinProb}%</strong></div>
                 <div>📊 <strong>最終開盤走勢</strong>：<strong>${mktLbl}</strong>（系統開盤點數 ${rollPct}%）</div>
                 ${gBonus ? `<div style="color:#facc15;">🎰 <strong>額外賭博加成</strong>：+${fmt(gBonus)}</div>` : ''}
                 <div>💵 <strong>${p.name} 結算後翊幣</strong>：<strong>${fmt(p.cash)}</strong></div>
@@ -966,9 +986,9 @@ window.EVENT_ENGINE = (function () {
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           const r = useCharm ? 0.1 : Math.random();
-          const arch37 = hasPrimeBuff(p.id, 'gamble_luck') ? 0.10 : 0;
+          const arch37 = hasPrimeBuff(p.id, 'gamble_luck') ? 0.15 : 0;
           if (r < Math.min(0.75, (isGamblerEv ? 0.55 : (isUnluckyEv ? 0.30 : 0.40)) + arch37)) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += 3000 + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, 3000 + gBonus);
@@ -1042,8 +1062,8 @@ window.EVENT_ENGINE = (function () {
                 addLog(`🌟 【${tObj.name}】受聖光保護罩庇護，免疫了小男孩核爆！`);
                 return;
               }
-              if (destroyPrimeTile) destroyPrimeTile(tid, p.name, '☢️', '神話【小男孩】核爆');
-              names.push(`${tObj.name}(永久破壞)`);
+              const reallyDestroyed = destroyPrimeTile ? destroyPrimeTile(tid, p.name, '☢️', '神話【小男孩】核爆') : false;
+              names.push(reallyDestroyed ? `${tObj.name}(永久破壞)` : `${tObj.name}(🛡️裝甲碎裂倖免)`);
             });
           }
           SFX.alert();
@@ -1080,7 +1100,7 @@ window.EVENT_ENGINE = (function () {
           const dur = (t.chaliShieldTurns || 0) > 0 ? 1 : 2;
           t.frozenTurns = Math.max(t.frozenTurns || 0, dur);
           SFX.alert();
-          pushBroadcast('🧊', `${p.name} 簽發神話【資產凍結令】！`, `${t.name} 遭凍結 ${dur} 回合：禁收租、禁買地、禁蓋房！`, 'loss');
+          pushBroadcast('🧊', `${p.name} 簽發神話【資產凍結令】！`, `${t.name} 遭凍結 ${dur} 回合：禁收租、禁買地、禁蓋房、禁購物與打工！`, 'loss');
           addLog(`🧊 ${p.name} 對 ${t.name} 簽發資產凍結令（${dur} 回合）！`);
           syncCloud();
           done();
@@ -1157,7 +1177,7 @@ window.EVENT_ENGINE = (function () {
           const sameDirVotes = (dir === 'long') ? upVotes : downVotes;
           const voteScore = totalVotes > 0 ? Math.round((sameDirVotes / totalVotes) * 40) : 20;
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const archProb42 = hasPrimeBuff(p.id, 'gamble_luck') ? 10 : 0;
+          const archProb42 = hasPrimeBuff(p.id, 'gamble_luck') ? 15 : 0;
           const deityProb42 = isGamblerEv ? 15 : (isUnluckyEv ? -10 : 0);
           const finalWinProb = useCharm ? 100 : Math.max(5, Math.min(95, levScore + voteScore + 10 + deityProb42 + archProb42));
 
@@ -1165,7 +1185,7 @@ window.EVENT_ENGINE = (function () {
           const isWin = useCharm ? true : (rollPct < finalWinProb);
           const marketDir = isWin ? (dir === 'long' ? 'up' : 'down') : (dir === 'long' ? 'down' : 'up');
           const deityReasonTag42 = isGamblerEv ? '｜賭神+15%' : (isUnluckyEv ? '｜衰神-10%' : '');
-          const archReasonTag42 = archProb42 ? '｜凱旋門+10%' : '';
+          const archReasonTag42 = archProb42 ? '｜凱旋門+15%' : '';
           const marketReason = useCharm
             ? '🍀 賭神護符控盤 100%'
             : `長線 4-4-2 勝率 ${finalWinProb}%（槓桿+${levScore}%｜投票+${voteScore}%｜隨機+10%${deityReasonTag42}${archReasonTag42}），開盤 ${rollPct}%`;
@@ -1173,7 +1193,7 @@ window.EVENT_ENGINE = (function () {
           const dirLbl = dir === 'long' ? '📈 長線做多' : '📉 長線做空';
           const mktLbl = marketDir === 'up' ? '🐂 多頭慢牛 (+10%)' : '🐻 空頭緩跌 (-10%)';
           const basePnl = Math.max(50, Math.round(margin * 0.10 * lev));
-          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
           const finalAmt = isWin ? (basePnl + gBonus) : basePnl;
 
           if (isWin) {
@@ -1204,7 +1224,7 @@ window.EVENT_ENGINE = (function () {
               </div>
               <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
                 <div>🔒 <strong>秘密合約揭曉</strong>：${p.name} 開了 <strong>${dirLbl}・${lev}x 槓桿</strong>（倉位 ${pct}% = ${fmt(margin)}）</div>
-                <div>⚖️ <strong>4-4-2 穩健權重</strong>：槓桿 <strong>+${levScore}%</strong> ＋ 投票 <strong>+${voteScore}%</strong> ＋ 隨機 <strong>+10%</strong>${isGamblerEv ? ' ＋ 🎰賭神 <strong>+15%</strong>' : (isUnluckyEv ? ' ＋ 🌧️衰神 <strong>-10%</strong>' : '')}${archProb42 ? ' ＋ 👑凱旋門 <strong>+10%</strong>' : ''} ＝ <strong>${finalWinProb}%</strong></div>
+                <div>⚖️ <strong>4-4-2 穩健權重</strong>：槓桿 <strong>+${levScore}%</strong> ＋ 投票 <strong>+${voteScore}%</strong> ＋ 隨機 <strong>+10%</strong>${isGamblerEv ? ' ＋ 🎰賭神 <strong>+15%</strong>' : (isUnluckyEv ? ' ＋ 🌧️衰神 <strong>-10%</strong>' : '')}${archProb42 ? ' ＋ 👑凱旋門 <strong>+15%</strong>' : ''} ＝ <strong>${finalWinProb}%</strong></div>
                 <div>📊 <strong>最終宏觀走勢</strong>：<strong>${mktLbl}</strong>（點數 ${rollPct}%）</div>
                 <div>💵 <strong>${p.name} 結算後翊幣</strong>：<strong>${fmt(p.cash)}</strong></div>
               </div>
@@ -1353,13 +1373,13 @@ window.EVENT_ENGINE = (function () {
             moonProb = dir === 'long' ? Math.max(10, moonProb - 10) : Math.min(90, moonProb + 10);
           }
           if (hasPrimeBuff(p.id, 'gamble_luck')) {
-            moonProb = dir === 'long' ? Math.min(95, moonProb + 10) : Math.max(5, moonProb - 10);
+            moonProb = dir === 'long' ? Math.min(95, moonProb + 15) : Math.max(5, moonProb - 15);
           }
 
           const roll = Number((Math.random() * 100).toFixed(1));
           const isMoon = useCharm ? (dir === 'long') : (roll < moonProb);
           const isWin = (dir === 'long' && isMoon) || (dir === 'short' && !isMoon);
-          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
 
           // 觸發者損益：起飛（做多 +200% / 做空 -120% 穿倉）；歸零（做空 +150% / 做多 -95%）
           let delta = 0;

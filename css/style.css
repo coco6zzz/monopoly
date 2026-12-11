@@ -4848,3 +4848,112 @@ body.device-mobile-landscape.dock-is-collapsed .cam-joystick-wrap {
   font-size: 12px;
   font-weight: 900;
 }
+
+/* =========================================================
+   v13.0.0 🏯 聚富第本島 ＋ ⚒️ 萬界道具工坊 ＋ ⚡ 超頻 EX 道具槽樣式
+   ========================================================= */
+.venue-pick-card.theme-vault {
+  border-color: rgba(245, 158, 11, 0.68);
+  background: linear-gradient(145deg, rgba(127, 29, 29, 0.72), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-vault:hover {
+  border-color: #fde047;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.38);
+}
+.venue-pick-card.theme-workshop {
+  border-color: rgba(6, 182, 212, 0.65);
+  background: linear-gradient(145deg, rgba(14, 116, 144, 0.62), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-workshop:hover {
+  border-color: #fde047;
+  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.38);
+}
+.item-slot.is-overclocked {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.75), inset 0 0 8px rgba(250, 204, 21, 0.35) !important;
+  position: relative;
+}
+.item-slot.is-overclocked::after {
+  content: '⚡EX';
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(14, 116, 144, 0.92);
+  padding: 0 3px;
+  border-radius: 4px;
+  line-height: 1.3;
+}
+
+/* =========================================================
+   v13.2.0 🌐 萬界浮空樞紐（強制三選一：隨機盲抽輪盤卡 ＋ 直通競技場／賭場）
+   ========================================================= */
+.hub-draw-pool {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  width: 100%;
+}
+.hub-draw-card {
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.hub-draw-card .hdc-name {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.hub-draw-card .hdc-sub {
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.hub-draw-card.is-lit {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.22);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
+  transform: scale(1.03);
+}
+.hub-draw-card.is-winner {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.72), rgba(202, 138, 4, 0.55));
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), 0 0 12px rgba(250, 204, 21, 0.75);
+  transform: scale(1.04);
+}
+.hub-draw-status {
+  width: 100%;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(2, 132, 199, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 900;
+}
+.hub-choice-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  margin-top: 2px;
+}
+.hub-direct-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  width: 100%;
+}
+@media (max-width: 440px) {
+  .hub-direct-row {
+    grid-template-columns: 1fr;
+  }
+}

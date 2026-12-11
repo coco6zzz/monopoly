@@ -234,6 +234,11 @@ window.Network = (function () {
     await fb.set(fb.ref(fb.db, `rooms/${roomCode}/arenaActions/${arenaId}/moves/${playerId}`), moveObj);
   }
 
+  async function submitCourtChoice(courtId, playerId, choice) {
+    if (!fb || !isOnline || !roomCode || !courtId) return;
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/courtActions/${courtId}/${playerId}`), choice);
+  }
+
   async function sendBarrage(sender, text) {
     if (!fb || !isOnline || !roomCode) return;
     const bid = `${clientId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -419,7 +424,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyPawnStyle, updateMyReadyState,
-    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage, submitCryptoVote, submitArenaBet, submitArenaMove,
+    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage, submitCryptoVote, submitArenaBet, submitArenaMove, submitCourtChoice,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

@@ -520,6 +520,8 @@ window.Board3D = (function () {
       if (t.templePortal) return `${t.id}:t`;
       if (t.bankPortal) return `${t.id}:b`;
       if (t.arenaPortal) return `${t.id}:a`;
+      if (t.workshopPortal) return `${t.id}:w`;
+      if (t.hubPortal) return `${t.id}:h`;
       return '';
     }).filter(Boolean).join('|');
     if (!force && sig === lastPortalBeaconSig && realmPortalGates.length > 0) return;
@@ -582,6 +584,10 @@ window.Board3D = (function () {
         addPortalTileBeacon(t, 0x10b981, 0xfacc15, '🏦 中央銀行', '#047857');
       } else if (t.arenaPortal) {
         addPortalTileBeacon(t, 0xf97316, 0xef4444, '⚔️ 決鬥競技場', '#b91c1c');
+      } else if (t.workshopPortal) {
+        addPortalTileBeacon(t, 0x06b6d4, 0xfacc15, '⚒️ 道具工坊', '#0e7490');
+      } else if (t.hubPortal) {
+        addPortalTileBeacon(t, 0x38bdf8, 0xfacc15, '🌐 萬界浮空樞紐', '#0369a1');
       }
     });
   }
@@ -1150,6 +1156,95 @@ window.Board3D = (function () {
     arenaRealm.add(arenaSign);
     boardGroup.add(arenaRealm);
 
+    // ========== 正北側：🏯 v13.0.0 聚富第・本島（豪門財閥總部・赤金圓盤＋雙層黃金重簷宮殿＋旋轉巨型金元寶！） ==========
+    const northSouthR = outerR + 3.2;
+    const vaultRealm = new THREE.Group();
+    vaultRealm.position.set(0, 0, -northSouthR);
+    islandCenters.vault_island = { x: 0, z: -northSouthR };
+
+    const vDeckMat = new THREE.MeshStandardMaterial({ color: 0x3b1219, roughness: 0.42, metalness: 0.35 });
+    const vGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.2 });
+    const vRedMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
+    const vGlowMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+    const vBase = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 13.4, 1.3, 40), vDeckMat);
+    vBase.position.y = -0.66; vBase.receiveShadow = true;
+    vaultRealm.add(vBase);
+
+    const vOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.1, 0.34, 12, 48), vGoldMat);
+    vOuterRing.rotation.x = Math.PI / 2; vOuterRing.position.y = 0.04;
+    vaultRealm.add(vOuterRing);
+
+    const vInnerRing = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.16, 10, 36), vGlowMat);
+    vInnerRing.rotation.x = Math.PI / 2; vInnerRing.position.y = 0.06;
+    vaultRealm.add(vInnerRing);
+
+    // 雙層黃金宮殿主樓
+    const vPalace = new THREE.Group();
+    const vpStep = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.65, 5.4), vGoldMat);
+    vpStep.position.y = 0.32; vPalace.add(vpStep);
+    const vpBody1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.3, 4.2), vRedMat);
+    vpBody1.position.y = 1.78; vpBody1.castShadow = true; vPalace.add(vpBody1);
+    const vpRoof1 = new THREE.Mesh(new THREE.ConeGeometry(4.9, 1.25, 4), vGoldMat);
+    vpRoof1.rotation.y = Math.PI / 4; vpRoof1.position.y = 3.55; vPalace.add(vpRoof1);
+    const vpBody2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.5, 2.8), vRedMat);
+    vpBody2.position.y = 4.35; vPalace.add(vpBody2);
+    const vpRoof2 = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.15, 4), vGoldMat);
+    vpRoof2.rotation.y = Math.PI / 4; vpRoof2.position.y = 5.65; vPalace.add(vpRoof2);
+    const vpIngot = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), vGlowMat);
+    vpIngot.scale.set(1.3, 0.78, 0.9); vpIngot.position.y = 7.15; vPalace.add(vpIngot);
+    landmarkAnimItems.push({ mesh: vpIngot, kind: 'spinY', speed: 2.0 });
+    vaultRealm.add(vPalace);
+
+    const vaultIslandSign = makeTextSprite('🏯 聚富第・本島（豪門總部）', '#fef08a', '#991b1b');
+    vaultIslandSign.position.set(0, 9.6, 0);
+    vaultIslandSign.scale.set(10.2, 1.75, 1);
+    vaultRealm.add(vaultIslandSign);
+    boardGroup.add(vaultRealm);
+
+    // ========== 正南側：⚒️ v13.0.0 萬界道具工坊（青鋼鍛造大圓盤＋熾熱熔爐核心＋旋轉黃金齒輪環！） ==========
+    const wsRealm = new THREE.Group();
+    wsRealm.position.set(0, 0, northSouthR);
+    islandCenters.workshop = { x: 0, z: northSouthR };
+
+    const wsDeckMat = new THREE.MeshStandardMaterial({ color: 0x0f2537, roughness: 0.45, metalness: 0.42 });
+    const wsCyanMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const wsCopperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.75, roughness: 0.28 });
+    const wsLavaMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+    const wsBase = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 13.4, 1.3, 40), wsDeckMat);
+    wsBase.position.y = -0.66; wsBase.receiveShadow = true;
+    wsRealm.add(wsBase);
+
+    const wsOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.1, 0.34, 12, 48), wsCyanMat);
+    wsOuterRing.rotation.x = Math.PI / 2; wsOuterRing.position.y = 0.04;
+    wsRealm.add(wsOuterRing);
+
+    const wsGearRing = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.22, 8, 24), wsCopperMat);
+    wsGearRing.rotation.x = Math.PI / 2; wsGearRing.position.y = 0.14;
+    wsRealm.add(wsGearRing);
+    landmarkAnimItems.push({ mesh: wsGearRing, kind: 'spinZ', speed: 0.9 });
+
+    // 中央神話鍛造熔爐＋懸浮能量核
+    const wsForge = new THREE.Group();
+    const wfBase = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.1, 1.2, 12), wsCopperMat);
+    wfBase.position.y = 0.6; wsForge.add(wfBase);
+    const wfBody = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.0, 2.8, 10), wsDeckMat);
+    wfBody.position.y = 2.6; wfBody.castShadow = true; wsForge.add(wfBody);
+    const wfCore = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 16), wsLavaMat);
+    wfCore.position.y = 4.65; wsForge.add(wfCore);
+    landmarkAnimItems.push({ mesh: wfCore, kind: 'pulse', speed: 3.4 });
+    const wfHalo = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.14, 10, 28), wsCyanMat);
+    wfHalo.position.y = 4.65; wfHalo.rotation.x = Math.PI * 0.32; wsForge.add(wfHalo);
+    landmarkAnimItems.push({ mesh: wfHalo, kind: 'spinY', speed: 2.3 });
+    wsRealm.add(wsForge);
+
+    const wsSign = makeTextSprite('⚒️ 萬界道具工坊・鍛造超頻', '#e0f2fe', '#0e7490');
+    wsSign.position.set(0, 9.4, 0);
+    wsSign.scale.set(10.2, 1.75, 1);
+    wsRealm.add(wsSign);
+    boardGroup.add(wsRealm);
+
     // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
     syncPortalBeacons(tiles);
 
@@ -1517,7 +1612,7 @@ window.Board3D = (function () {
       }
       if (tile.isBranch) {
         mesh.position.y = 0.26;
-        const rimCol = tile.realm === 'rich' ? 0xffd700 : 0xff3b30;
+        const rimCol = tile.realm === 'rich' || tile.realm === 'vault_island' ? 0xffd700 : (tile.realm === 'workshop' ? 0x22d3ee : (tile.realm === 'bank' ? 0x10b981 : (tile.realm === 'temple' ? 0x00f0ff : (tile.realm === 'casino' ? 0xa855f7 : 0xff3b30))));
         const glowRim = new THREE.Mesh(
           new THREE.BoxGeometry(tileSize + 0.18, 0.14, tileSize + 0.18),
           new THREE.MeshBasicMaterial({ color: rimCol })
@@ -5687,6 +5782,7 @@ window.Board3D = (function () {
         death_shield: { flash: 'rgba(251,191,36,0.55)',  burst: '🛡️', col: 0xfbbf24, mode: 'beam',      shake: 0 },
         wealth_box:   { flash: 'rgba(236,72,153,0.58)',  burst: '🎁', col: 0xec4899, mode: 'rain',      shake: 0.4 },
         vault_siphon:   { flash: 'rgba(245,158,11,0.62)',  burst: '🧲', col: 0xf59e0b, mode: 'beam',      shake: 0.55 },
+        court_summons:  { flash: 'rgba(220,38,38,0.66)',   burst: '⚖️', col: 0xdc2626, mode: 'beam',      shake: 0.68 },
         any_door:       { flash: 'rgba(236,72,153,0.68)',  burst: '🚪', col: 0xec4899, mode: 'beam',      shake: 0.55 },
         blank_check:    { flash: 'rgba(220,38,38,0.68)',   burst: '🧾', col: 0xdc2626, mode: 'shockwave', shake: 0.65 },
         black_card:     { flash: 'rgba(185,28,28,0.68)',   burst: '💳', col: 0xb91c1c, mode: 'beam',      shake: 0.65 },
@@ -6148,7 +6244,7 @@ window.Board3D = (function () {
     // 螢幕右方向量: (cosA, 0, -sinA), 螢幕前方向量: (-sinA, 0, -cosA)
     const moveX = (-dx * cosA - dy * sinA) * panSpeed;
     const moveZ = (dx * sinA - dy * cosA) * panSpeed;
-    const panLimit = ringRadius + 38.0;
+    const panLimit = ringRadius + 44.0;
     targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + moveX));
     targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + moveZ));
   }
@@ -6250,8 +6346,9 @@ window.Board3D = (function () {
         raycaster.setFromCamera(mouse, camera);
         const pickTargets = tilePickGroup ? [...tileMeshes, ...tilePickGroup.children] : tileMeshes;
         const hits = raycaster.intersectObjects(pickTargets);
-        if (hits.length > 0) {
-          const tid = hits[0].object.userData.tileId;
+        const validHit = hits.find(h => h && h.object && h.object.userData && h.object.userData.tileId != null);
+        if (validHit) {
+          const tid = validHit.object.userData.tileId;
           if (tilePickState.validSet.has(tid)) {
             const cb = tilePickState.onPick;
             stopTilePickMode();
@@ -6734,7 +6831,7 @@ window.Board3D = (function () {
       if (Math.hypot(joyVelX, joyVelZ) <= 0.05) { joyVelX = 0; joyVelZ = 0; }
     }
     if (joyVelX !== 0 || joyVelZ !== 0) {
-      const panLimit = ringRadius + 38.0;
+      const panLimit = ringRadius + 44.0;
       targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + joyVelX * dt));
       targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + joyVelZ * dt));
     }
