@@ -17,6 +17,7 @@ window.Board3D = (function () {
   let sideCount = 9;
   let mainRingCount = 32;
   let ringRadius = 13.4;
+  let arenaCenterPos = { x: 28, z: 28 };
   let tileSize = 3.0;
   let viewerPlayerId = 0;
   let myRadarRing = null;
@@ -1091,6 +1092,7 @@ window.Board3D = (function () {
     const arenaRealm = new THREE.Group();
     const arnX = outerR * 0.78;
     const arnZ = outerR * 0.78;
+    arenaCenterPos = { x: arnX, z: arnZ };
     arenaRealm.position.set(arnX, 0, arnZ);
 
     const arnDeckMat = new THREE.MeshStandardMaterial({ color: 0x26120c, roughness: 0.5, metalness: 0.32 });
@@ -4073,8 +4075,11 @@ window.Board3D = (function () {
     followingPlayerId = playerId;
     userCameraHoldUntil = 0;
     targetGoal.set(obj.position.x, Math.max(0.5, obj.position.y * 0.35 + 0.5), obj.position.z);
-    const stdDist = Math.min(27, Math.max(19, computeFitDist() * 0.80));
-    camGoals = { azimuth: camAzimuth, polar: getDefaultPolar(), dist: stdDist };
+    // 🎥 v12.6.0 保留玩家手動縮放的舒適遠近距離，不再強制拉回預設焦距！
+    const keepDist = (typeof camDist === 'number' && camDist >= 14 && camDist <= 110)
+      ? camDist
+      : Math.min(27, Math.max(19, computeFitDist() * 0.80));
+    camGoals = { azimuth: camAzimuth, polar: camPolar || getDefaultPolar(), dist: keepDist };
   }
 
   function setAutoFollow(enabled) {
@@ -4267,11 +4272,15 @@ window.Board3D = (function () {
       // 更新狀態標籤與 3D 配件
       const statusSprite = obj.userData.statusSprite;
       let statusText = '';
-      if (pl.officeTurns > 0) statusText = '🏫 教務處關禁閉中';
+      if (pl._arenaStand) statusText = '⚔️ 競技場決鬥對峙中';
+      else if (pl.officeTurns > 0) statusText = '🏫 教務處關禁閉中';
       else if (pl.companyTurns > 0) statusText = '🏢 公司加班休息中';
       else if (pl.inJail > 0) statusText = '⛓️ 小黑屋面壁中';
       else if (pl.hugTreeTurns > 0) statusText = '🌳 抱樹冷靜中';
       else if (pl.orangeTurns > 0) statusText = '🍊 舉柑橘罰站中';
+      else if ((pl.legFractureTurns || 0) > 0) statusText = '🤕 腿部骨折中';
+      else if ((pl.internalInjuryTurns || 0) > 0) statusText = '🩹 內傷虛弱中';
+      else if ((pl.wristSprainTurns || 0) > 0) statusText = '🖐️ 手腕挫傷中';
       else if (pl.noPantsTurns > 0) statusText = '🩲 沒穿褲子';
       else if (pl.trashShieldTurns > 0) statusText = '🗑️ 垃圾桶護體';
 
@@ -4295,7 +4304,11 @@ window.Board3D = (function () {
       obj.userData.binMesh.visible = pl.runningTrashCan || pl.trashShieldTurns > 0;
 
       // 位置：關小黑屋時真的站在 3D 小黑屋鐵欄杆裡面！抱樹/舉柑橘時站在發財樹旁
-      if (!obj.userData.isAnimating && pl.officeTurns > 0) {
+      if (!obj.userData.isAnimating && pl._arenaStand) {
+        const ap = getArenaCenterStandPos(pl._arenaStand);
+        obj.position.set(ap.x, ap.y, ap.z);
+        obj.rotation.y = pl._arenaStand === 'west' ? Math.PI / 2 : (pl._arenaStand === 'east' ? -Math.PI / 2 : 0);
+      } else if (!obj.userData.isAnimating && pl.officeTurns > 0) {
         const op = getOfficePos();
         const offX = ((idx % 3) - 1) * 0.75;
         obj.position.set(op.x + offX, 0.35, op.z + 1.8);
@@ -4315,7 +4328,7 @@ window.Board3D = (function () {
         const baseY = (mapTiles[pl.pos] && mapTiles[pl.pos].isBranch) ? 0.42 : 0.16;
         // 統計目前真正站在同一格的存活自由玩家，自動排成整齊 2x2 方陣或環形，絕不疊成一坨！
         const sameTile = players.filter(o =>
-          !o.bankrupt && !(o.officeTurns > 0) && !(o.companyTurns > 0) && !(o.inJail > 0) && !(o.hugTreeTurns > 0) && !(o.orangeTurns > 0) && o.pos === pl.pos
+          !o.bankrupt && !o._arenaStand && !(o.officeTurns > 0) && !(o.companyTurns > 0) && !(o.inJail > 0) && !(o.hugTreeTurns > 0) && !(o.orangeTurns > 0) && o.pos === pl.pos
         );
         const slot = sameTile.findIndex(o => o.id === pl.id);
         const count = sameTile.length;
@@ -4786,6 +4799,7 @@ window.Board3D = (function () {
           }
         },
         done() {
+          obj.visible = true;
           obj.position.copy(end);
           obj.rotation.y = 0;
           setPawnOpacity(obj, 1);
@@ -4840,6 +4854,204 @@ window.Board3D = (function () {
           obj.userData.isAnimating = false;
           const otIdx = mapTiles.findIndex(t => t.type === 'gotojail');
           if (otIdx >= 0) playShockwave(otIdx, 0x3b82f6);
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ⚔️ v12.6.0 羅馬決鬥競技場中央建築旁站位座標（west=發起者｜east=被決鬥者面對面｜ring_i=全場大混戰）
+  function getArenaCenterStandPos(side = 'west') {
+    const cx = arenaCenterPos ? arenaCenterPos.x : 28;
+    const cz = arenaCenterPos ? arenaCenterPos.z : 28;
+    if (side === 'west') return new THREE.Vector3(cx - 5.3, 0.35, cz);
+    if (side === 'east') return new THREE.Vector3(cx + 5.3, 0.35, cz);
+    if (typeof side === 'string' && side.startsWith('ring_')) {
+      const parts = side.split('_');
+      const idx = parseInt(parts[1], 10) || 0;
+      const tot = Math.max(2, parseInt(parts[2], 10) || 4);
+      const ang = (idx / tot) * Math.PI * 2;
+      return new THREE.Vector3(cx + Math.cos(ang) * 5.6, 0.35, cz + Math.sin(ang) * 5.6);
+    }
+    return new THREE.Vector3(cx, 0.35, cz + 5.3);
+  }
+
+  // ⚔️ v12.6.0 傳送至競技場島中央建築旁並面對面對峙（三階段柔和淡出→流光滑行→降落顯形）
+  function animateArenaStand(playerId, side = 'west', focusCam = true) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      obj.visible = true;
+      const start = obj.position.clone();
+      const end = getArenaCenterStandPos(side);
+      const dur = 1.25 * animSpeedMul;
+      const colHex = side === 'west' ? 0xf97316 : 0xef4444;
+      spawnTeleportRing(start.x, start.y, start.z, colHex, true);
+      if (focusCam) {
+        followingPlayerId = null;
+        userCameraHoldUntil = Date.now() + 5000;
+        targetGoal.set(arenaCenterPos.x, 1.4, arenaCenterPos.z);
+        camGoals = { azimuth: camAzimuth, polar: 0.72, dist: 23 };
+      }
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.32) {
+            const p = k / 0.32;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 5.0, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.68) {
+            const p = (k - 0.32) / 0.36;
+            const ease = p * p * (3 - 2 * p);
+            obj.position.set(start.x + (end.x - start.x) * ease, 5.2, start.z + (end.z - start.z) * ease);
+            setPawnOpacity(obj, 0);
+            obj.visible = false;
+          } else {
+            const p = (k - 0.68) / 0.32;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.visible = true;
+            obj.position.set(end.x, end.y + (1 - ease) * 4.8, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
+        },
+        done() {
+          obj.visible = true;
+          obj.position.copy(end);
+          obj.rotation.y = side === 'west' ? Math.PI / 2 : (side === 'east' ? -Math.PI / 2 : 0);
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          spawnTeleportRing(end.x, end.y, end.z, colHex, false);
+          if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 1.0, end.z), colHex, 14);
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 💥 v12.6.0 羅馬競技場中央 3D 武器交鋒衝撞演出（雙方衝鋒對撞→火花爆裂→勝者耀金躍起／敗者重創擊退！）
+  function playArenaClash(challengerId, defenderId, winnerId = null) {
+    return new Promise((resolve) => {
+      const cObj = playerMeshes[challengerId];
+      const dObj = playerMeshes[defenderId];
+      if (!cObj || !dObj) { resolve(); return; }
+      cObj.userData.isAnimating = true;
+      dObj.userData.isAnimating = true;
+      const wPos = getArenaCenterStandPos('west');
+      const ePos = getArenaCenterStandPos('east');
+      const cx = arenaCenterPos.x, cz = arenaCenterPos.z;
+      const cMid = new THREE.Vector3(cx - 1.35, 0.85, cz);
+      const dMid = new THREE.Vector3(cx + 1.35, 0.85, cz);
+      const dur = 1.25 * animSpeedMul;
+      let clashed = false;
+
+      targetGoal.set(cx, 1.4, cz);
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.42) {
+            const p = k / 0.42;
+            const ease = p * p;
+            cObj.position.lerpVectors(wPos, cMid, ease);
+            dObj.position.lerpVectors(ePos, dMid, ease);
+            cObj.position.y = 0.35 + Math.sin(p * Math.PI) * 1.4;
+            dObj.position.y = 0.35 + Math.sin(p * Math.PI) * 1.4;
+          } else {
+            if (!clashed) {
+              clashed = true;
+              shakeCamera(0.85, 0.38);
+              spawnTeleportRing(cx, 0.4, cz, 0xfacc15, true);
+              if (!powerSave) {
+                spawnParticles(new THREE.Vector3(cx, 1.8, cz), 0xf97316, 22);
+                spawnParticles(new THREE.Vector3(cx, 2.0, cz), 0xfacc15, 16);
+              }
+              if (SFX.alert) SFX.alert();
+            }
+            const p = (k - 0.42) / 0.58;
+            const ease = 1 - Math.pow(1 - p, 2);
+            const cEnd = winnerId === defenderId ? new THREE.Vector3(cx - 7.1, 0.35, cz) : wPos;
+            const dEnd = winnerId === challengerId ? new THREE.Vector3(cx + 7.1, 0.35, cz) : ePos;
+            cObj.position.lerpVectors(cMid, cEnd, ease);
+            dObj.position.lerpVectors(dMid, dEnd, ease);
+            if (winnerId === challengerId) {
+              cObj.position.y = 0.35 + Math.sin(p * Math.PI) * 2.0;
+              dObj.rotation.z = Math.sin(p * Math.PI) * 0.65;
+            } else if (winnerId === defenderId) {
+              dObj.position.y = 0.35 + Math.sin(p * Math.PI) * 2.0;
+              cObj.rotation.z = -Math.sin(p * Math.PI) * 0.65;
+            }
+          }
+        },
+        done() {
+          cObj.position.copy(wPos); cObj.rotation.set(0, Math.PI / 2, 0);
+          dObj.position.copy(ePos); dObj.rotation.set(0, -Math.PI / 2, 0);
+          cObj.userData.isAnimating = false;
+          dObj.userData.isAnimating = false;
+          if (winnerId != null) {
+            const winPos = winnerId === challengerId ? wPos : ePos;
+            const losePos = winnerId === challengerId ? ePos : wPos;
+            if (!powerSave) {
+              spawnParticles(new THREE.Vector3(winPos.x, 1.6, winPos.z), 0xfacc15, 16);
+              spawnParticles(new THREE.Vector3(losePos.x, 1.2, losePos.z), 0xef4444, 16);
+            }
+          }
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 🌀 v12.6.1 競技場決鬥結束後，從中央沙坑柔和升空淡化飛返原主圈地塊（解決 pos 未變導致瞬移回主圈的問題！）
+  function animateArenaReturn(playerId, toTileId, focusCam = false) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      obj.visible = true;
+      const start = obj.position.clone();
+      const end = getTileCoords(toTileId || 0);
+      end.y = (mapTiles[toTileId] && mapTiles[toTileId].isBranch) ? 0.42 : 0.16;
+      const dur = 1.15 * animSpeedMul;
+      spawnTeleportRing(start.x, start.y, start.z, 0x38bdf8, true);
+      if (focusCam) {
+        camGoals = null;
+        followingPlayerId = null;
+        targetGoal.set(end.x, 0.5, end.z);
+      }
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.32) {
+            const p = k / 0.32;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 4.8, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.68) {
+            const p = (k - 0.32) / 0.36;
+            const ease = p * p * (3 - 2 * p);
+            obj.position.set(start.x + (end.x - start.x) * ease, 5.1, start.z + (end.z - start.z) * ease);
+            setPawnOpacity(obj, 0);
+            obj.visible = false;
+          } else {
+            const p = (k - 0.68) / 0.32;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.visible = true;
+            obj.position.set(end.x, end.y + (1 - ease) * 4.6, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
+        },
+        done() {
+          obj.visible = true;
+          obj.position.copy(end);
+          obj.rotation.set(0, 0, 0);
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          spawnTeleportRing(end.x, end.y, end.z, 0x38bdf8, false);
           resolve();
         }
       });
@@ -6497,7 +6709,7 @@ window.Board3D = (function () {
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
-    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
+    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
   };

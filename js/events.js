@@ -310,15 +310,16 @@ window.EVENT_ENGINE = (function () {
         return;
       case 21: { // 🎰 v12.2.1 嚕一發？（3 轉輪霓虹拉霸機動畫＋支援 🎰賭神 +15% ／ 🌧️衰神 -10% 機率連動！）
         const isGam21 = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-        const pBig = isGam21 ? 0.50 : (isUnluckyEv ? 0.30 : 0.40);
-        const pMid = isGam21 ? 0.90 : (isUnluckyEv ? 0.65 : 0.75);
+        const hasArch21 = hasPrimeBuff(p.id, 'gamble_luck');
+        const pBig = Math.min(0.65, (isGam21 ? 0.50 : (isUnluckyEv ? 0.30 : 0.40)) + (hasArch21 ? 0.10 : 0));
+        const pMid = Math.min(0.95, (isGam21 ? 0.90 : (isUnluckyEv ? 0.65 : 0.75)) + (hasArch21 ? 0.05 : 0));
         const r = Math.random();
         const outcome = r < pBig ? 'big' : (r < pMid ? 'mid' : 'bad');
         const finalSyms = outcome === 'big' ? ['7️⃣', '7️⃣', '7️⃣'] : (outcome === 'mid' ? ['🎁', '🎁', '🎁'] : ['💣', '💨', '💣']);
 
         const settleLu = () => {
           if (outcome === 'big') {
-            const bonus21 = (isGam21 ? 1000 : 0) + (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0);
+            const bonus21 = (isGam21 ? 1000 : 0) + (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0);
             const amt = 2800 + bonus21;
             p.cash += amt; Board3D.spawnFloatingCash(p.id, amt); SFX.fanfare();
             Board3D.showBanner(`🎰 大吉！爽領 ${fmt(amt)}！`);
@@ -602,9 +603,9 @@ window.EVENT_ENGINE = (function () {
           if (bet <= 0 || p.cash < bet) { addLog(`🎰 ${p.name} 選擇放棄德州撲克。`); done(); return; }
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const win = useCharm || (Math.random() < (isGamblerEv ? 0.70 : (isUnluckyEv ? 0.45 : 0.55)));
+          const win = useCharm || (Math.random() < Math.min(0.85, (isGamblerEv ? 0.70 : (isUnluckyEv ? 0.45 : 0.55)) + (hasPrimeBuff(p.id, 'gamble_luck') ? 0.10 : 0)));
           if (win) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
@@ -641,7 +642,7 @@ window.EVENT_ENGINE = (function () {
           let roll = useCharm ? 6 : Math.min(6, Math.floor(Math.random() * 6) + 1 + (isGamblerEv ? 1 : 0));
           if (!useCharm && !isGamblerEv && isUnluckyEv && Math.random() < 0.60) roll = Math.max(1, roll - 1);
           if (roll === 6) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             const winAmt = bet * 2 + gBonus;
             p.cash += winAmt;
             const it = giveRandomItem(p);
@@ -650,7 +651,7 @@ window.EVENT_ENGINE = (function () {
             pushBroadcast('🎲', `${p.name} 擲出 6 點大暴擊！`, `×3 倍抱走並獲贈【${it.name}】！`, 'gain', winAmt);
             addLog(`🎲 ${p.name} 比大小擲出 6 點，淨賺 ${fmt(winAmt)}＋道具【${it.name}】！`);
           } else if (roll >= 4) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += bet + gBonus;
             SFX.coin();
             Board3D.spawnFloatingCash(p.id, bet + gBonus);
@@ -716,7 +717,7 @@ window.EVENT_ENGINE = (function () {
           const dirLbl = dir === 'long' ? '📈 做多(看漲)' : '📉 做空(看跌)';
           const mktLbl = marketDir === 'up' ? '🚀 暴漲 (+15%)' : '💥 暴跌 (-15%)';
           const basePnl = Math.max(100, Math.round(margin * 0.15 * lev));
-          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
           const finalAmt = isWin ? (basePnl + gBonus) : basePnl;
 
           if (isWin) {
@@ -936,8 +937,9 @@ window.EVENT_ENGINE = (function () {
           if (useCharm) consumeGambleCharm(p);
           const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           const r = useCharm ? 0.1 : Math.random();
-          if (r < (isGamblerEv ? 0.55 : (isUnluckyEv ? 0.30 : 0.40))) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
+          const arch37 = hasPrimeBuff(p.id, 'gamble_luck') ? 0.10 : 0;
+          if (r < Math.min(0.75, (isGamblerEv ? 0.55 : (isUnluckyEv ? 0.30 : 0.40)) + arch37)) {
+            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 1000 : 0);
             p.cash += 3000 + gBonus;
             SFX.fanfare();
             Board3D.spawnFloatingCash(p.id, 3000 + gBonus);
@@ -1139,7 +1141,7 @@ window.EVENT_ENGINE = (function () {
           const dirLbl = dir === 'long' ? '📈 長線做多' : '📉 長線做空';
           const mktLbl = marketDir === 'up' ? '🐂 多頭慢牛 (+10%)' : '🐻 空頭緩跌 (-10%)';
           const basePnl = Math.max(50, Math.round(margin * 0.10 * lev));
-          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
           const finalAmt = isWin ? (basePnl + gBonus) : basePnl;
 
           if (isWin) {
@@ -1322,7 +1324,7 @@ window.EVENT_ENGINE = (function () {
           const roll = Number((Math.random() * 100).toFixed(1));
           const isMoon = useCharm ? (dir === 'long') : (roll < moonProb);
           const isWin = (dir === 'long' && isMoon) || (dir === 'short' && !isMoon);
-          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 500 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
+          const gBonus = isWin ? ((hasPrimeBuff(p.id, 'gamble_luck') ? 600 : 0) + (isGamblerEv ? 1000 : 0)) : 0;
 
           // 觸發者損益：起飛（做多 +200% / 做空 -120% 穿倉）；歸零（做空 +150% / 做多 -95%）
           let delta = 0;

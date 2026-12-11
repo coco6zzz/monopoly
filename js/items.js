@@ -68,7 +68,7 @@ window.ITEM_ENGINE = (function () {
           onClick: () => {
             if (it.id === 'glasses') { consume(); p.halfRentTurns = 3; if (markFreshBuff) markFreshBuff(p, 'halfRentTurns'); Board3D.showBanner('👓 過路費對半砍 3 回合！'); renderHUD(); }
             else if (it.id === 'fingers') { consume(); p.middleFingerShield = true; Board3D.showBanner('🖕 兩根中指護盾啟動！'); renderHUD(); }
-            else if (it.id === 'chali_shield') { consume(); p.chaliShieldTurns = 2; if (markFreshBuff) markFreshBuff(p, 'chaliShieldTurns'); pushBroadcast('🛡️', `${p.name} 啟動【茶哩王盾牌】！`, '2 回合免過路費＋免道具攻擊！', 'gain'); renderHUD(); }
+            else if (it.id === 'chali_shield') { consume(); p.chaliShieldTurns = 2; if (markFreshBuff) markFreshBuff(p, 'chaliShieldTurns'); const healed = (p.legFractureTurns || 0) > 0 || (p.internalInjuryTurns || 0) > 0 || (p.wristSprainTurns || 0) > 0; p.legFractureTurns = 0; p.internalInjuryTurns = 0; p.wristSprainTurns = 0; pushBroadcast('🛡️', `${p.name} 啟動【茶哩王盾牌】！`, `2 回合免過路費＋免道具攻擊${healed ? '，並立即治癒所有角鬥傷勢' : ''}！`, 'gain'); renderHUD(); }
             else if (it.id === 'hotpot') { consume(); p.doubleDiceNext = true; Board3D.showBanner('🍲 臭臭鍋發威！本回合雙倍衝刺！'); renderHUD(); }
             else if (it.id === 'agenda') {
               openModal('📜 國王議程：請立法 3 回合', '<p>選擇一項全場強制生效的法案：</p>', [
@@ -409,6 +409,7 @@ window.ITEM_ENGINE = (function () {
                 const [tid, bs] = myProps[0];
                 consume();
                 bs.rentDoubleTurns = Math.max(bs.rentDoubleTurns || 0, 4);
+                bs.justRentDoubled = true;
                 SFX.fanfare();
                 pushBroadcast('📈', `${p.name} 對【${state.tiles[tid].name}】使用租金翻倍券！`, '接下來 4 回合該地過路費直接 ×2 倍！', 'gain');
                 addLog(`📈 ${p.name} 的 ${state.tiles[tid].name} 過路費翻倍 4 回合！`);
