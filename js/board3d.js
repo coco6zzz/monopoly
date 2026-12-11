@@ -188,7 +188,7 @@ window.Board3D = (function () {
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
     // 橫向涵蓋外環左右巨型天堂與地獄聖殿，縱向涵蓋完整星環與聚富第！
     const halfSpanX = ringRadius + 36.5;
-    const halfSpanZ = ringRadius + 24.5;
+    const halfSpanZ = ringRadius + 42.5;
     const distH = (halfSpanX / Math.tan(hFov / 2)) * (aspect < 0.75 ? 1.08 : 1.04);
     const distV = (halfSpanZ / Math.tan(vFov / 2)) * (aspect < 0.75 ? 1.22 : 1.06);
     return Math.max(36, Math.min(185, Math.max(distH, distV)));

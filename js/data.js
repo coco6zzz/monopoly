@@ -523,7 +523,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 9, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v13.4.0';
+  const APP_VERSION = 'v13.4.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -540,6 +540,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v13.4.1',
+      date: '2026-12-11',
+      title: 'v13.4.1 緊急修復八島建圖 ReferenceError（casinoCenter 未定義）＋ 全景鏡頭完整框住正北／正南新島！',
+      items: [
+        '🚨 修復致命建圖錯誤（ReferenceError: casinoCenter is not defined）：在 buildBranchingMap() 補齊 outerR、casinoCenter 與 casinoTileR 宣告，讓 60 格／40 格／32 格八島星環、聚富第本島、道具工坊與法院傳票 100% 正常啟動並可點擊所有按鈕！',
+        '📷 優化全景鏡頭縱向距離（computeFitDist）：將 halfSpanZ 擴大至 radius + 42.5，確保開局或按「🎯 全景」時正北【🏯 聚富第本島】與正南【⚒️ 道具工坊】完整入鏡！'
+      ]
+    },
     {
       version: 'v13.4.0',
       date: '2026-12-11',
@@ -2349,6 +2358,10 @@ window.GAME_DATA = (function () {
       }
     });
 
+    // 🗺️ v13.4.1 補齊八島星環座標常數（修復 casinoCenter 未定義導致 buildBranchingMap 中斷的致命 Bug！）
+    const outerR = radius + 23.5;
+    const casinoCenter = { x: -outerR * 0.78, z: -outerR * 0.78 };
+    const casinoTileR = 10.6;
     const casinoStartId = primeStartId + primeTiles.length;
     const casinoDefs = [
       { type: 'casino_slot',        casinoIdx: 1, name: '🎰 霓虹拉霸機',     icon: '🎰', desc: '【🎰皇家賭場・自主任選】自由下注（100 翊幣～ALL-IN）：777大獎×4 (8%)｜水果連線×2 (37%)｜退半 (15%)｜賭神中獎率升至 65%！' },
