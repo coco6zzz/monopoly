@@ -503,14 +503,14 @@ window.GAME_DATA = (function () {
     { id: 'nine_tail_fox',    rarity: 'legendary', weight: 6,  turns: 5, isBad: false, name: '九尾幻狐',     icon: '🦊', color: '#fb7185', desc: '【👑傳奇】附身 5 回合：經過或停在對手地產 50% 偷 500 翊幣（每回合限 2 次）；對手踩你地產過路費 +30%；主動打工收益翻倍且冷卻減半！' },
     { id: 'wealth',  rarity: 'legendary', weight: 8,  turns: 5, isBad: false, name: '財神',   icon: '🧧', color: '#ffd700', desc: '附身 5 回合：踩對手地產過路費全免、購買空地直接打 8 折！' },
     { id: 'fortune', rarity: 'epic',      weight: 11, turns: 5, isBad: false, name: '福神',   icon: '🍀', color: '#10b981', desc: '附身 5 回合：每 2 回合結束自動獲贈 1 個隨機道具（其餘回合與滿包改領 +600 翊幣福氣紅包）！' },
-    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 5, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 5 回合：每回合可免費傳送直通【🎰 皇家賭場】（勝率 +20%、輸錢退半、贏再領 +1,000 翊幣）；四大賭博事件勝率 +15% 且勝出 +1,000 翊幣（可與凱旋門 +500 翊幣 疊加）、聚富第轉盤保底 40% 起！' },
+    { id: 'gambler', rarity: 'epic',      weight: 11, turns: 5, isBad: false, name: '賭神',   icon: '🎰', color: '#f59e0b', desc: '附身 5 回合：每回合可免費傳送直通【🎰 皇家賭場】（勝率 +20%、輸錢退半、贏再領 +1,000 翊幣）；四大賭博事件勝率 +15% 且勝出 +1,000 翊幣（可與凱旋門 +600 翊幣 疊加）、聚富第轉盤保底 40% 起！' },
     { id: 'luban',   rarity: 'rare',      weight: 14, turns: 5, isBad: false, name: '魯班神', icon: '🏗️', color: '#3b82f6', desc: '附身 5 回合：蓋房升級費用全面半價（5 折），且買空地時免費直接送 Lv.1 建築！' },
     { id: 'thunder', rarity: 'rare',      weight: 10, turns: 4, isBad: false, name: '戰神雷公', icon: '⚡', color: '#eab308', desc: '附身 4 回合（免香油錢）：踩對手地產過路費減半且 65% 落雷拆該地 1 級房（未劈主圈房時 40% 連鎖永久破壞對方 1 棟蛋黃房）！' },
     { id: 'unlucky', rarity: 'rare',      weight: 13, turns: 4, isBad: true,  name: '衰神',   icon: '🌧️', color: '#6c5ce7', desc: '附身 4 回合（不扣錢・純厄運）：所有正向事件、賭場、賭博／幣圈合約、轉盤、神廟石棺與打工撿道具的觸發或中獎機率全面 -10%，道具商店不刷神話且買地／蓋房／買道具費用 +15%！' },
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v12.9.0';
+  const APP_VERSION = 'v12.9.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -527,6 +527,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v12.9.1',
+      date: '2026-12-11',
+      title: 'v12.9.1 全系統公式・機率・連動深度徹查大修復（修正 12 項機率偏差、加成漏接與狀態鎖漏洞）！',
+      items: [
+        '🎰 全面校準賭場與賭博／幣圈【👑 皇家水晶凱旋門（+10% 勝率／+600）】連動：① 修復拉霸機安慰獎退半區間與事件 #37 幸運輪盤中段區間被凱旋門擠壓縮水的數學 Bug；② 補齊賭場 VIP 大獎台、輪盤幸運 0、骰寶豹子、21 點起手與事件 #12／#35／#36／#42／#43 全部漏接的凱旋門 +10% 勝率，並修正賭場播報 +500→+600！',
+        '📊 修復幣圈合約與 Bingo 兩項重大機率／顯示錯誤：① 修復事件 #36／#42 帶【🌧️ 衰神 -10%】時結算介面竟誤印「🎰 賭神 +15%」的反轉 Bug，改為精準顯示賭神／衰神／凱旋門分項；② 修復事件 #12【Bingo 答對了】原 2–12 均勻亂數導致猜雙數多出 9% 偏差與衰神點數矛盾，改為嚴格 50/50 奇偶並補齊全場播報！',
+        '🔗 修復 4 項跨系統連動與狀態鎖漏洞：① 神話卡【💳 財富轉移黑卡】改為實際選定替死鬼後才扣卡，杜絕 20 秒選目標超時「白吃神話卡又得自己付全額過路費」；② startTurn() 補齊重置銀行／競技場／商店／傳送 4 組場域鎖防回合倒數卡死；③ 遠古神廟 1 點【紀元神龕】移出稀有魯班神、對齊史詩以上好神池，並為 5 點【眾神大洗牌】補上當回合防提前扣回保護；④ 同步校正圖鑑雷公 65%/40%、移除舊版路過補給站與重複天氣列！'
+      ]
+    },
     {
       version: 'v12.9.0',
       date: '2026-12-11',

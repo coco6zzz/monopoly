@@ -1570,7 +1570,7 @@ window.Game = (function () {
           if (vaultLow > 0) throw new Error(`聚富第賭神保底失效：出現 ${vaultLow} 次低於 40%`);
           if (parseFloat(pGam) < 62 || parseFloat(pGam) > 74) throw new Error(`賭神龍虎鬥勝率異常: ${pGam}%`);
           const stackBonus = (hasPrimeBuff(p0.id, 'gamble_luck') ? 600 : 0) + ((getPlayerDeity(p0.id)?.type === 'gambler') ? 1000 : 0);
-          if (stackBonus !== 1600) throw new Error(`賭神+凱旋門疊加應為 1,500 翊幣，實得 ${stackBonus} 翊幣`);
+          if (stackBonus !== 1600) throw new Error(`賭神+凱旋門疊加應為 1,600 翊幣，實得 ${stackBonus} 翊幣`);
           return `龍虎鬥正常 ${pNorm}% → 賭神 ${pGam}%｜聚富第 2,000 次全 ≥40%｜雙重疊加 +${stackBonus} 翊幣`;
         });
 
@@ -3102,6 +3102,10 @@ window.Game = (function () {
     turnEnding = false;
     inCasinoFlow = false;
     inTempleFlow = false;
+    inBankFlow = false;
+    inArenaFlow = false;
+    inShopFlow = false;
+    isTeleporting = false;
     inShopFlow = false;
     inBankFlow = false;
     inArenaFlow = false;
@@ -3930,6 +3934,9 @@ window.Game = (function () {
     // 檢查爆氣英文考卷陷阱
     if (p.pendingExam && !p.isAI && !devBotEnabled) {
       p.pendingExam = false;
+    p._mythicRentAsked = false;
+    p._defenseRentAsked = false;
+    p._deityCheckedThisLand = false;
       triggerEnglishExam(p, () => checkTurnSkips(p));
       return;
     } else if (p.pendingExam && (p.isAI || devBotEnabled)) {
@@ -5487,7 +5494,7 @@ window.Game = (function () {
         SFX.fanfare();
         const bonusParts = [];
         if (gamblerBonus) bonusParts.push('🎰賭神+1,000 翊幣');
-        if (archBonus) bonusParts.push('👑凱旋門+500 翊幣');
+        if (archBonus) bonusParts.push('👑凱旋門+600 翊幣');
         const gTxt = bonusParts.length ? `（含${bonusParts.join('、')}）` : '';
         pushBroadcast(icon, `${p.name} 在【${tableName}】押 ${fmt(bet)} 大獲全勝！`, `${extraMsg} 淨賺 +${fmt(totalGain)}${gTxt}！`, 'gain', totalGain);
         addLog(`${icon} ${p.name} 在賭場【${tableName}】押 ${fmt(bet)} 獲勝，淨賺 +${fmt(totalGain)}${gTxt}！`);
@@ -5603,7 +5610,7 @@ window.Game = (function () {
           const r = Math.random();
           const pJack = Math.min(0.25, (hasGambler ? 0.16 : (hasUnlucky ? 0.04 : 0.08)) + (hasArchLuck ? 0.04 : 0));
           const pWin = Math.min(0.85, (hasGambler ? 0.65 : (hasUnlucky ? 0.35 : 0.45)) + (hasArchLuck ? 0.10 : 0));
-          const pHalf = hasGambler ? 0.80 : (hasUnlucky ? 0.50 : 0.60);
+          const pHalf = Math.min(0.95, pWin + 0.15);
           let outcome = 'lose', finalSyms = ['🍒', '🍋', '🔔'];
           if (r < pJack) { outcome = 'jackpot'; finalSyms = ['7️⃣', '7️⃣', '7️⃣']; }
           else if (r < pWin) { outcome = 'win'; const s = syms[1 + Math.floor(Math.random() * 3)]; finalSyms = [s, s, s]; }
@@ -5686,6 +5693,7 @@ window.Game = (function () {
           const draw = () => Math.min(11, Math.floor(Math.random() * 10) + 2);
           let pSum = draw() + draw();
           if (hasGambler && pSum < 15) pSum = Math.min(21, pSum + 4);
+          else if (hasArchLuck && pSum < 14) pSum = Math.min(21, pSum + 2);
           if (pSum > 21) pSum = 21;
           const finishBJ = (finalP) => {
             let dSum = draw() + draw();
@@ -5744,7 +5752,7 @@ window.Game = (function () {
           const r = Math.random();
           let win = false, landDeg = 58, resultColor = 'red';
           if (pick === 'zero') {
-            win = r < (hasGambler ? 0.24 : (hasUnlucky ? 0.06 : 0.12));
+            win = r < Math.min(0.32, (hasGambler ? 0.24 : (hasUnlucky ? 0.06 : 0.12)) + (hasArchLuck ? 0.05 : 0));
             resultColor = win ? 'zero' : 'black';
           } else {
             win = r < Math.min(0.85, (hasGambler ? 0.68 : (hasUnlucky ? 0.38 : 0.48)) + (hasArchLuck ? 0.10 : 0));
@@ -5777,7 +5785,7 @@ window.Game = (function () {
         btns.push({ text: '🚶 離開', cls: 'btn-outline', onClick: returnFromCasino });
         const html = `<div class="casino-stage">${gPill}
           <div class="casino-wheel-wrap"><div class="casino-wheel-ptr"></div><div id="cr-disc" class="casino-wheel-disc roulette"><div class="casino-wheel-hub">🎡</div></div></div>
-          <div id="cr-st" class="casino-status-msg">押紅/黑勝率 ${hasGambler ? '68%' : (hasUnlucky ? '38%' : '48%')} (×2)｜幸運 0 (×5)</div>
+          <div id="cr-st" class="casino-status-msg">押紅/黑勝率 ${Math.min(85, (hasGambler ? 68 : (hasUnlucky ? 38 : 48)) + (hasArchLuck ? 10 : 0))}% (×2)｜幸運 0 (×5)</div>
           ${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}
         </div>`;
         openTimedModal('🎡 歐式紅黑輪盤（皇家賭場）', html, btns, 25, returnFromCasino);
@@ -5792,7 +5800,7 @@ window.Game = (function () {
           if (!bet || bet < minBet || bet > p.cash) { Board3D.showBanner(`⚠️ 請輸入 ${fmt(minBet)} ～ ${fmt(p.cash)} 的有效下注金額！`); return; }
           const r = Math.random();
           let win = false;
-          if (pick === 'triple') win = r < (hasGambler ? 0.28 : (hasUnlucky ? 0.08 : 0.14));
+          if (pick === 'triple') win = r < Math.min(0.36, (hasGambler ? 0.28 : (hasUnlucky ? 0.08 : 0.14)) + (hasArchLuck ? 0.05 : 0));
           else win = r < Math.min(0.85, (hasGambler ? 0.68 : (hasUnlucky ? 0.38 : 0.48)) + (hasArchLuck ? 0.10 : 0));
           let dice = [2, 3, 4];
           if (pick === 'triple' && win) { const v = Math.floor(Math.random() * 6) + 1; dice = [v, v, v]; }
@@ -5832,7 +5840,7 @@ window.Game = (function () {
         btns.push({ text: '🚶 離開', cls: 'btn-outline', onClick: returnFromCasino });
         const html = `<div class="casino-stage">${gPill}
           <div class="sicbo-dice-row"><div id="sb-0" class="sicbo-die">?</div><div id="sb-1" class="sicbo-die">?</div><div id="sb-2" class="sicbo-die">?</div></div>
-          <div id="sb-st" class="casino-status-msg">猜大小勝率 ${hasGambler ? '68%' : (hasUnlucky ? '38%' : '48%')} (×2)｜豹子 (×4)</div>
+          <div id="sb-st" class="casino-status-msg">猜大小勝率 ${Math.min(85, (hasGambler ? 68 : (hasUnlucky ? 38 : 48)) + (hasArchLuck ? 10 : 0))}% (×2)｜豹子 (×4)</div>
           ${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}
         </div>`;
         openTimedModal('🎲 皇冠骰寶台（皇家賭場）', html, btns, 25, returnFromCasino);
@@ -5903,9 +5911,9 @@ window.Game = (function () {
       const spinVIP = (fee) => {
         if (!fee || fee < minVipBet || fee > p.cash) { Board3D.showBanner(`⚠️ VIP 台最低下注 ${fmt(minVipBet)}！`); return; }
         const r = Math.random();
-        const pCashCut = hasUnlucky ? 0.21 : 0.25;
-        const pItemCut = hasUnlucky ? 0.42 : 0.50;
-        const failCut = hasGambler ? 0.85 : (hasUnlucky ? 0.55 : 0.65);
+        const pCashCut = Math.min(0.35, (hasUnlucky ? 0.21 : 0.25) + (hasArchLuck ? 0.04 : 0));
+        const pItemCut = Math.min(0.60, (hasUnlucky ? 0.42 : 0.50) + (hasArchLuck ? 0.04 : 0));
+        const failCut = Math.min(0.95, (hasGambler ? 0.85 : (hasUnlucky ? 0.55 : 0.65)) + (hasArchLuck ? 0.10 : 0));
         let prize = 'fail', landDeg = 315;
         if (r < pCashCut) { prize = 'cash'; landDeg = 45; }
         else if (r < pItemCut) { prize = 'items'; landDeg = 135; }
@@ -6072,7 +6080,7 @@ window.Game = (function () {
             const pickEpoch = Math.random() < 0.50 ? 'yibi_duck_god' : 'asura_god';
             attachDeityWithRules(p, pickEpoch, { source: '紀元神龕', stealIfOwned: true, forceOverride: true, isSummoned: true });
           } else {
-            const goodPool = ['wealth', 'fortune', 'gambler', 'luban', 'underworld_judge', 'nine_tail_fox'];
+            const goodPool = ['fortune', 'gambler', 'wealth', 'underworld_judge', 'nine_tail_fox', 'golden_emperor', 'chrono_goddess'];
             const pickG = goodPool[Math.floor(Math.random() * goodPool.length)];
             attachDeityWithRules(p, pickG, { source: '紀元神龕賜福', isSummoned: true });
           }
@@ -6228,6 +6236,7 @@ window.Game = (function () {
             if (idx < holders.length && Math.random() < 0.65) {
               d.ownerId = holders[idx].id;
               d.turns = d.permanent ? 999 : Math.max(2, d.turns || 3);
+              d.justAttached = (holders[idx].id === p.id);
               if (d.type === 'yibi_duck_god' || d.type === 'asura_god') {
                 triggerEpochDeityEffect(holders[idx], d, 'attach');
               }
@@ -8986,9 +8995,9 @@ window.Game = (function () {
             cls: 'btn-gold',
             onClick: () => {
               const others = state.players.filter(o => o.id !== p.id && o.id !== owner.id && !o.bankrupt);
-              const idx = p.items.indexOf('black_card');
-              if (idx !== -1) p.items.splice(idx, 1);
               if (others.length === 0) {
+                const idx = p.items.indexOf('black_card');
+                if (idx !== -1) p.items.splice(idx, 1);
                 const backPen = Math.round(rent * 0.5);
                 owner.cash -= backPen;
                 addToVault(backPen, true);
@@ -9007,6 +9016,8 @@ window.Game = (function () {
                   text: `🎯 指定 ${o.name} (現 ${fmt(o.cash)})`,
                   cls: 'btn-danger',
                   onClick: () => {
+                    const idx = p.items.indexOf('black_card');
+                    if (idx !== -1) p.items.splice(idx, 1);
                     let finalPay = rent;
                     let shieldNote = '';
                     if (o.chaliShieldTurns > 0 || consumeDeathShield(o)) {
@@ -11431,7 +11442,7 @@ window.Game = (function () {
               • <strong>第一步｜付租 7 層折減／增傷（依序連乘）</strong>：<code>收租 × 🥂雲端米其林(×0.75) × 🌟帝國王座(×0.85) × 👓對半眼鏡(×0.5) × 👼天使之翼(×0.5) × 🩸惡魔印記(×1.30) × 🩹內傷虛弱(×1.30) × 👹修羅神單數反噬(×1.50)</code>。<br>
               • <strong>第二步｜防禦結算嚴格優先順序</strong>：<br>
               &nbsp;&nbsp;<strong>① 零消耗被動免疫／反殺</strong>：👹修羅神雙數霸體（免單＋100%拆1級房／無房40%炸蛋黃房）→ ☀️黃金天帝（免單）→ ⚖️審判冥王（資產低於地主時免單並反罰地主 50% 進聚富第）→ 🧧財神（免單）→ 🛡️茶哩王盾牌 → 🗑️垃圾桶護體 → 👨‍👦乾爹 → 🛡️聖光反饋盾（免單反領 +1,000 翊幣）→ 🥊宗聖反殺盾（地主倒賠全額）→ 🖕兩根中指（免單並拆 1 級房；無房可拆反罰地主 1,200 翊幣）。<br>
-              &nbsp;&nbsp;<strong>② ⚡戰神雷公</strong>：過路費再 <strong>×0.5</strong>，且 50% 落雷拆 1 級主圈房（未拆主圈房時 30% 連鎖永久破壞對方 1 棟蛋黃房）。<br>
+              &nbsp;&nbsp;<strong>② ⚡戰神雷公</strong>：過路費再 <strong>×0.5</strong>，且 65% 落雷拆 1 級主圈房（未拆主圈房時 40% 連鎖永久破壞對方 1 棟蛋黃房；免收香油錢）。<br>
               &nbsp;&nbsp;<strong>③ 🔴神話道具即時觸發</strong>：空白支票（原價買斷，受聖光罩阻擋）或 財富轉移黑卡（指定他人全額買單）。<br>
               &nbsp;&nbsp;<strong>④ 🛡️主動消耗防禦</strong>：免費通行證 或 免死金牌（當下自由選用）。<br>
               &nbsp;&nbsp;<strong>⑤ 🙇求饒盾</strong>：過路費打 <strong>3 折</strong>。<br>
@@ -11493,14 +11504,13 @@ window.Game = (function () {
             <div class="enc-card-body" style="line-height:1.6;">
               • <strong>移動步數完整公式（依序結算）</strong>：<code>max(1, 骰點(單/雙/三骰) × (🍲三媽臭臭鍋?2:1) + 🚽廁所通暢(+3) + 👻幽靈(±1) + 🦆鴨鴨之神雙數回(-2) + 🤕腿部骨折(-2)) + 👼天使之翼(+2) + 🚀星際雙子塔(+2)</code>（逆向世界線、限單骰或 🤕腿部骨折強制單骰；⏳時空女神擲骰後可自由微調 ±2 步）。<br>
               • <strong>移動與落地嚴格順序</strong>：<br>
-              &nbsp;&nbsp;<strong>① 沿途經過</strong>：🚧路障停步 → 💣地雷 → 🍌香蕉皮 → 🍞扁麵包 → 💩黃金翔 → 🦊九尾偷錢（每回限2次）→ 🔥業火燒對手（每回限2次）→ 🎁路過補給站 35% 摸道具（每回限1次）。<br>
+              &nbsp;&nbsp;<strong>① 沿途經過</strong>：🚧路障停步 → 💣地雷 → 🍌香蕉皮 → 🍞扁麵包 → 💩黃金翔 → 🦊九尾偷錢（每回限2次）→ 🔥業火燒對手（每回限2次；🛍️道具商店改為停下進店選購）。<br>
               &nbsp;&nbsp;<strong>② 最終落點神明優先序（嚴格一人一神）</strong>：<strong>🦆鴨鴨之神欺善怕惡</strong>（遇好神驅除回主圈；遇惡神或修羅神立即逃跑並捲走 8% 翊幣）＞ <strong>👹修羅神煞氣</strong>（不可被吉神彈開）＞ 壞神免疫期（2回）擋惡神 ＞ 吉神護駕抵銷惡神 ＞ 吉神雙遇自選替換。<strong>💠紀元神明附身當下立刻依當下大回合單／雙數觸發效果！</strong><br>
               &nbsp;&nbsp;<strong>③ 特殊區域入口（嚴格先跑異界・完成返原格繼續買地／收租！）</strong>：👼😈天堂／地獄必進門 → 🎰皇家賭場 → 🏛️遠古神廟 → 🏦中央銀行 → ⚔️決鬥競技場 → 👑蛋黃 VIP 閘口（結束返回或略過後，自動以單一旗標接續原格買地／蓋房／收租）。<br>
               &nbsp;&nbsp;<strong>④ 原地結算</strong>：事件／補給／扣稅／聚富第／買地／收租。<br>
               &nbsp;&nbsp;<strong>⑤ 回合末結算</strong>：返主圈 → 🎡鴻運道具轉盤 → ⏱️時間暫停／🔥豹子連發 → 業火／蛋黃房股息／神明回合效果 → 🛡️全場破產安全掃描 → ✅真人確認鍵 → 換人／新大回合。<br>
               • <strong>🛡️ 攻擊與拆房免疫優先級</strong>：🛡️茶哩王盾牌／🗑️垃圾桶護體（全道具隨機攻擊免疫）＞ 🌟天堂聖光保護罩（免疫徵收、貼條查封、理髮卷、鐵拳、雷公與小男孩拆房）＞ ⏳時空女神（免疫小黑屋／教務處／地雷／香蕉皮）＞ 👼天使之翼（免疫路障／地雷／香蕉皮）＞ 🕊️蛋黃鴿躺平（1回免疫路障／香蕉皮）。<br>
               • <strong>🎬 全場循序演出與 3D 傳送規則</strong>：所有事件與多目標效果皆採「先移鏡目標 → 逐一播報與動畫 → 留白閱讀再換下一個」循序演出，不並行亂閃；14 處傳送與位移皆為中速度三階段動畫（升空淡化 → 流光滑行 → 降下顯形）。<br>
-              • <strong>🌦️ 6 大世界線與 3D 天氣對照</strong>：全系統 14 處傳送與位移皆採中速度三階段動畫（原地升空淡化 → 高空平滑運鏡 → 目標格降下顯形），消除畫面跳閃並保持多角色同格整齊站位。<br>
               • <strong>🌦️ 6 大世界線與 3D 天氣對照</strong>：🌐正常（☀️晴朗）｜🔄逆向（☀️晴朗・逆時針單骰）｜🏗️都更（☀️晴朗・蓋房 7 折）｜💸雙倍通膨（🪙金幣雨・過路費 ×2／薪水 ×1.5）｜🎉全民免稅（🪙金幣雨・免扣稅＋每大回領 +400 翊幣）｜🚩共產主義（⛈️暴風雨・過路費全充公進聚富第）。3D 天氣為氛圍演出，所有數值皆以對應世界線與事件為準。
             </div>
           </div>
