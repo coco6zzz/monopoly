@@ -8653,10 +8653,16 @@ window.Game = (function () {
     openVenueTileChooser({
       realm: 'vault_island',
       themeCls: 'theme-vault',
-      title: '🏯 聚富第・本島（豪門財閥總部）',
+      title: '🏯 聚富第・本島（島主：翊比丫丫）',
       boardTitle: '🏯 聚富第本島：請直接點擊島上發光 3D 殿堂',
-      boardSub: '點擊正北浮空本島任一發光殿堂立刻飛往領獎，或點「展開選擇面板」',
-      headerHtml: `<div style="font-size:12.5px;font-weight:900;color:#fde047;">🏯 當前聚富第獎池：${fmt(vAmtNow)}｜自由挑選 1 座豪門殿堂！</div>`,
+      boardSub: '點擊正北浮空皇宮任一發光殿堂立刻飛往領獎，或點「展開選擇面板」',
+      headerHtml: `<div class="lord-welcome-banner">
+        ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="聚富第島主・翊比丫丫">` : ''}
+        <div class="lord-welcome-text">
+          <div class="lord-welcome-name">👑 聚富第島主・翊比丫丫 親自迎賓</div>
+          <div class="lord-welcome-quote">「歡迎蒞臨本島帝王總部！金庫現有 <strong style="color:#fde047;">${fmt(vAmtNow)}</strong>，4 座豪門殿堂隨你挑選！」</div>
+        </div>
+      </div>`,
       tiles: vaultTiles,
       colorHex: 0xfacc15,
       renderCard: (t) => vaultCardMeta[t.type] || { badge: '豪門特權', desc: t.desc || '', warn: false },

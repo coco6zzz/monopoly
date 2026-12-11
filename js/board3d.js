@@ -1156,49 +1156,301 @@ window.Board3D = (function () {
     arenaRealm.add(arenaSign);
     boardGroup.add(arenaRealm);
 
-    // ========== 正北側：🏯 v13.0.0 聚富第・本島（豪門財閥總部・赤金圓盤＋雙層黃金重簷宮殿＋旋轉巨型金元寶！） ==========
+    // ========== 正北側：🏯 v13.5.0 聚富第・本島（帝王級白玉鎏金三層皇宮 ＋ 👑 聚富第島主・翊比丫丫 3D 專屬模型！） ==========
     const northSouthR = outerR + 3.2;
     const vaultRealm = new THREE.Group();
     vaultRealm.position.set(0, 0, -northSouthR);
     islandCenters.vault_island = { x: 0, z: -northSouthR };
 
-    const vDeckMat = new THREE.MeshStandardMaterial({ color: 0x3b1219, roughness: 0.42, metalness: 0.35 });
-    const vGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.2 });
-    const vRedMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
-    const vGlowMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+    const vDeckMat    = new THREE.MeshStandardMaterial({ color: 0x3b1219, roughness: 0.38, metalness: 0.35 });
+    const vIvoryMat   = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.28, metalness: 0.08 });
+    const vMarbleMat  = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.30, metalness: 0.12 });
+    const vGoldMat    = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.88, roughness: 0.15 });
+    const vGoldRich   = new THREE.MeshStandardMaterial({ color: 0xe6a817, metalness: 0.78, roughness: 0.22 });
+    const vRedMat     = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.42, metalness: 0.12 });
+    const vCarpetMat  = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.62 });
+    const vWinGlowMat = new THREE.MeshStandardMaterial({ color: 0xfff3b0, emissive: 0xffb703, emissiveIntensity: 1.05 });
+    const vGlowMat    = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+    const vGemMat     = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9, metalness: 0.4, roughness: 0.1 });
 
-    const vBase = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 13.4, 1.3, 40), vDeckMat);
-    vBase.position.y = -0.66; vBase.receiveShadow = true;
+    // 1. 雙層島嶼基盤 ＋ 鎏金雙環聚財法陣 ＋ 8 根外圍黃金華表燈柱
+    const vBase = new THREE.Mesh(new THREE.CylinderGeometry(15.6, 13.8, 1.35, 48), vDeckMat);
+    vBase.position.y = -0.68; vBase.receiveShadow = true;
     vaultRealm.add(vBase);
 
-    const vOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.1, 0.34, 12, 48), vGoldMat);
-    vOuterRing.rotation.x = Math.PI / 2; vOuterRing.position.y = 0.04;
+    const vUpperTrim = new THREE.Mesh(new THREE.CylinderGeometry(14.8, 15.1, 0.24, 48), vMarbleMat);
+    vUpperTrim.position.y = 0.08; vUpperTrim.receiveShadow = true;
+    vaultRealm.add(vUpperTrim);
+
+    const vOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.55, 0.38, 12, 56), vGoldMat);
+    vOuterRing.rotation.x = Math.PI / 2; vOuterRing.position.y = 0.08;
     vaultRealm.add(vOuterRing);
 
-    const vInnerRing = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.16, 10, 36), vGlowMat);
-    vInnerRing.rotation.x = Math.PI / 2; vInnerRing.position.y = 0.06;
+    const vInnerRing = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.20, 10, 44), vGlowMat);
+    vInnerRing.rotation.x = Math.PI / 2; vInnerRing.position.y = 0.22;
     vaultRealm.add(vInnerRing);
+    landmarkAnimItems.push({ mesh: vInnerRing, kind: 'spinZ', speed: 0.45 });
 
-    // 雙層黃金宮殿主樓
+    // 島緣 8 根黃金宮燈華表柱（避開 4 格殿堂角位）
+    for (let li = 0; li < 8; li++) {
+      const la = (li / 8) * Math.PI * 2;
+      const lx = Math.cos(la) * 14.3;
+      const lz = Math.sin(la) * 14.3;
+      const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 2.2, 10), vGoldMat);
+      lPost.position.set(lx, 1.15, lz); vaultRealm.add(lPost);
+      const lOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), vGlowMat);
+      lOrb.position.set(lx, 2.52, lz); vaultRealm.add(lOrb);
+      landmarkAnimItems.push({ mesh: lOrb, kind: 'spinY', speed: 1.9 });
+    }
+
+    // 2. 四角金光聚寶盆聖火塔（圍繞皇宮四方位）
+    [[-6.4, -4.6], [6.4, -4.6], [-6.6, 3.2], [6.6, 3.2]].forEach(([bx, bz]) => {
+      const bGrp = new THREE.Group();
+      bGrp.position.set(bx, 0.2, bz);
+      const bPed = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.1, 0.9, 12), vIvoryMat);
+      bPed.position.y = 0.45; bGrp.add(bPed);
+      const bBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.72, 0.65, 16), vGoldMat);
+      bBowl.position.y = 1.2; bGrp.add(bBowl);
+      const bCoinPile = new THREE.Mesh(new THREE.SphereGeometry(0.82, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), vGlowMat);
+      bCoinPile.position.y = 1.48; bGrp.add(bCoinPile);
+      const bFlame = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), vWinGlowMat);
+      bFlame.position.y = 2.35; bGrp.add(bFlame);
+      landmarkAnimItems.push({ mesh: bFlame, kind: 'spinY', speed: 2.5 });
+      vaultRealm.add(bGrp);
+    });
+
+    // 3. 超豪華【三層白玉鎏金帝王主殿】（略向北收於 z = -1.8，前方鋪開巨型紅毯迎賓大道與島主高台！）
     const vPalace = new THREE.Group();
-    const vpStep = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.65, 5.4), vGoldMat);
-    vpStep.position.y = 0.32; vPalace.add(vpStep);
-    const vpBody1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.3, 4.2), vRedMat);
-    vpBody1.position.y = 1.78; vpBody1.castShadow = true; vPalace.add(vpBody1);
-    const vpRoof1 = new THREE.Mesh(new THREE.ConeGeometry(4.9, 1.25, 4), vGoldMat);
-    vpRoof1.rotation.y = Math.PI / 4; vpRoof1.position.y = 3.55; vPalace.add(vpRoof1);
-    const vpBody2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.5, 2.8), vRedMat);
-    vpBody2.position.y = 4.35; vPalace.add(vpBody2);
-    const vpRoof2 = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.15, 4), vGoldMat);
-    vpRoof2.rotation.y = Math.PI / 4; vpRoof2.position.y = 5.65; vPalace.add(vpRoof2);
-    const vpIngot = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), vGlowMat);
-    vpIngot.scale.set(1.3, 0.78, 0.9); vpIngot.position.y = 7.15; vPalace.add(vpIngot);
-    landmarkAnimItems.push({ mesh: vpIngot, kind: 'spinY', speed: 2.0 });
+    vPalace.position.set(0, 0.18, -1.8);
+
+    // 寬闊雙層白玉鎏金階梯基座
+    const vpBaseGold = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.34, 7.6), vGoldMat);
+    vpBaseGold.position.y = 0.17; vPalace.add(vpBaseGold);
+    const vpBaseIvory = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.56, 7.0), vIvoryMat);
+    vpBaseIvory.position.y = 0.62; vpBaseIvory.receiveShadow = true; vPalace.add(vpBaseIvory);
+
+    // 正面紅毯帝王御道（直通前方島主高台！）
+    const vpCarpet = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.62, 7.2), vCarpetMat);
+    vpCarpet.position.set(0, 0.34, 4.4); vPalace.add(vpCarpet);
+    [-1.42, 1.42].forEach(rx => {
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.66, 7.2), vGoldMat);
+      trim.position.set(rx, 0.35, 4.4); vPalace.add(trim);
+    });
+
+    // 一樓：白玉主殿 ＋ 8 根黃金羅馬巨柱 ＋ 拱形黃金巨門 ＋ 四面發光琉璃窗
+    const vpF1 = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.85, 4.8), vIvoryMat);
+    vpF1.position.y = 2.32; vpF1.castShadow = true; vPalace.add(vpF1);
+    const vpF1Trim = new THREE.Mesh(new THREE.BoxGeometry(7.36, 0.24, 4.96), vRedMat);
+    vpF1Trim.position.y = 1.02; vPalace.add(vpF1Trim);
+
+    [-3.15, -2.25, -1.35, -0.78, 0.78, 1.35, 2.25, 3.15].forEach(px => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 2.9, 14), vGoldMat);
+      col.position.set(px, 2.35, 2.55); col.castShadow = true; vPalace.add(col);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.20, 0.56), vGoldRich);
+      cap.position.set(px, 3.82, 2.55); vPalace.add(cap);
+    });
+    const vpGate = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.25, 0.32), vGoldRich);
+    vpGate.position.set(0, 2.02, 2.35); vPalace.add(vpGate);
+    const vpGateGlow = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.88, 0.36), vWinGlowMat);
+    vpGateGlow.position.set(0, 1.98, 2.37); vPalace.add(vpGateGlow);
+
+    [-2.7, -1.8, 1.8, 2.7].forEach(wx => {
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.15, 0.12), vWinGlowMat);
+      w1.position.set(wx, 2.35, 2.42); vPalace.add(w1);
+      const w1b = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.15, 0.12), vWinGlowMat);
+      w1b.position.set(wx, 2.35, -2.42); vPalace.add(w1b);
+    });
+
+    // 左右雙座【黃金圓頂聚寶翼樓】
+    [-4.45, 4.45].forEach(wx => {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.25, 3.6), vIvoryMat);
+      wing.position.set(wx, 2.02, -0.15); wing.castShadow = true; vPalace.add(wing);
+      const wEave = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.22, 3.92), vGoldMat);
+      wEave.position.set(wx, 3.22, -0.15); vPalace.add(wEave);
+      const wDome = new THREE.Mesh(new THREE.SphereGeometry(1.18, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), vGoldMat);
+      wDome.position.set(wx, 3.30, -0.15); vPalace.add(wDome);
+      const wSpire = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), vGlowMat);
+      wSpire.position.set(wx, 4.78, -0.15); vPalace.add(wSpire);
+      landmarkAnimItems.push({ mesh: wSpire, kind: 'spinY', speed: 2.2 });
+      const wWin = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.95, 0.12), vWinGlowMat);
+      wWin.position.set(wx, 2.1, 1.66); vPalace.add(wWin);
+    });
+
+    // 二樓：重簷金頂帝王閣
+    const vpEave1 = new THREE.Mesh(new THREE.BoxGeometry(8.1, 0.34, 5.6), vGoldMat);
+    vpEave1.position.y = 3.92; vPalace.add(vpEave1);
+    const vpF2 = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2.05, 3.8), vIvoryMat);
+    vpF2.position.y = 5.10; vpF2.castShadow = true; vPalace.add(vpF2);
+    [-1.7, -0.58, 0.58, 1.7].forEach(wx => {
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.12), vWinGlowMat);
+      w2.position.set(wx, 5.12, 1.92); vPalace.add(w2);
+    });
+    const vpEave2 = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.30, 4.5), vGoldMat);
+    vpEave2.position.y = 6.26; vPalace.add(vpEave2);
+
+    // 三樓：赤金寶塔圓廳 ＋ 巨型黃金大穹頂
+    const vpF3 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.45, 2.9), vRedMat);
+    vpF3.position.y = 7.12; vpF3.castShadow = true; vPalace.add(vpF3);
+    const vpEave3 = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.26, 3.5), vGoldMat);
+    vpEave3.position.y = 7.95; vPalace.add(vpEave3);
+    const vpDome = new THREE.Mesh(new THREE.SphereGeometry(2.35, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), vGoldMat);
+    vpDome.position.y = 8.02; vpDome.castShadow = true; vPalace.add(vpDome);
+
+    // 屋頂地標：巨型旋轉純金皇冠 ＋ 懸浮藍寶鑽心 ＋ 環繞旋轉金元寶星環！
+    const vpCrownGrp = new THREE.Group();
+    vpCrownGrp.position.y = 10.65;
+    const crownBand = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.12, 0.95, 10, 1, true), vGoldMat);
+    vpCrownGrp.add(crownBand);
+    for (let ci = 0; ci < 8; ci++) {
+      const ca = (ci / 8) * Math.PI * 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 4), vGoldMat);
+      tip.position.set(Math.cos(ca) * 1.32, 0.72, Math.sin(ca) * 1.32);
+      vpCrownGrp.add(tip);
+    }
+    const crownCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.88, 0), vGemMat);
+    crownCore.position.y = 0.45;
+    vpCrownGrp.add(crownCore);
+    // 6 顆環繞旋轉立體金元寶
+    for (let ii = 0; ii < 6; ii++) {
+      const ia = (ii / 6) * Math.PI * 2;
+      const ingot = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), vGlowMat);
+      ingot.scale.set(1.35, 0.72, 0.88);
+      ingot.position.set(Math.cos(ia) * 2.85, 0.15, Math.sin(ia) * 2.85);
+      vpCrownGrp.add(ingot);
+    }
+    landmarkAnimItems.push({ mesh: vpCrownGrp, kind: 'spinY', speed: 1.35 });
+    vPalace.add(vpCrownGrp);
     vaultRealm.add(vPalace);
 
-    const vaultIslandSign = makeTextSprite('🏯 聚富第・本島（豪門總部）', '#fef08a', '#991b1b');
-    vaultIslandSign.position.set(0, 9.6, 0);
-    vaultIslandSign.scale.set(10.2, 1.75, 1);
+    // 4. 👑 全新 3D 角色模型：【聚富第島主・翊比丫丫】（坐鎮紅毯前方黃金高台，立體臉部直接貼上真人照片！）
+    const lordGroup = new THREE.Group();
+    lordGroup.position.set(0, 0.22, 5.45);
+
+    // 島主專屬黃金圓形王座高台 ＋ 旋轉金色光環
+    const lordDais = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 2.35, 0.68, 28), vGoldMat);
+    lordDais.position.y = 0.34; lordDais.receiveShadow = true; lordGroup.add(lordDais);
+    const lordCarpetTop = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.72, 0.08, 28), vCarpetMat);
+    lordCarpetTop.position.y = 0.70; lordGroup.add(lordCarpetTop);
+    const lordHaloRing = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.10, 8, 36), vGlowMat);
+    lordHaloRing.rotation.x = Math.PI / 2; lordHaloRing.position.y = 0.14; lordGroup.add(lordHaloRing);
+    landmarkAnimItems.push({ mesh: lordHaloRing, kind: 'spinZ', speed: 1.1 });
+
+    // 島主立體角色本體（高約 4.4 單位，比例醒目、遠近皆霸氣！）
+    const lordBody = new THREE.Group();
+    lordBody.position.y = 0.74;
+
+    const lordSuitMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.22 });
+    const lordWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32 });
+    const lordSkinMat = new THREE.MeshStandardMaterial({ color: 0xf7d2b4, roughness: 0.48 });
+    const lordHairMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65 });
+
+    // 雙腿＋金靴
+    [-0.36, 0.36].forEach(lx => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.92, 12), lordSuitMat);
+      leg.position.set(lx, 0.46, 0); leg.castShadow = true; lordBody.add(leg);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.62), vGoldRich);
+      boot.position.set(lx, 0.14, 0.08); lordBody.add(boot);
+    });
+
+    // 白金帝王禮服軀幹＋金腰帶＋紅金披風
+    const lTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, 1.48, 16), lordWhiteMat);
+    lTorso.position.y = 1.62; lTorso.castShadow = true; lordBody.add(lTorso);
+    const lLapel = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.18, 0.16), vRedMat);
+    lLapel.position.set(0, 1.68, 0.68); lordBody.add(lLapel);
+    const lBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.81, 0.83, 0.22, 16), vGoldMat);
+    lBelt.position.y = 1.05; lordBody.add(lBelt);
+    // 雙肩黃金肩甲
+    [-0.82, 0.82].forEach(sx => {
+      const paul = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), vGoldMat);
+      paul.position.set(sx, 2.28, 0); lordBody.add(paul);
+    });
+    // 背後飄逸紅金帝王披風
+    const lCape = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 1.38, 2.15, 14, 1, true, Math.PI * 0.65, Math.PI * 0.70), vRedMat);
+    lCape.material.side = THREE.DoubleSide;
+    lCape.position.set(0, 1.28, -0.18); lordBody.add(lCape);
+
+    // 左右手臂：右手持發光黃金權杖、左手托巨型金元寶！
+    const lArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 1.05, 10), lordWhiteMat);
+    lArmL.position.set(-0.95, 1.72, 0.16); lArmL.rotation.z = 0.42; lArmL.rotation.x = -0.35; lordBody.add(lArmL);
+    const lHandL = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 10), lordSkinMat);
+    lHandL.position.set(-1.18, 1.32, 0.42); lordBody.add(lHandL);
+    const lHandIngot = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), vGlowMat);
+    lHandIngot.scale.set(1.3, 0.72, 0.85); lHandIngot.position.set(-1.18, 1.65, 0.48); lordBody.add(lHandIngot);
+    landmarkAnimItems.push({ mesh: lHandIngot, kind: 'spinY', speed: 2.4 });
+
+    const lArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 1.05, 10), lordWhiteMat);
+    lArmR.position.set(0.95, 1.78, 0.22); lArmR.rotation.z = -0.35; lArmR.rotation.x = -0.45; lordBody.add(lArmR);
+    const lHandR = new THREE.Mesh(new THREE.SphereGeometry(0.20, 10, 10), lordSkinMat);
+    lHandR.position.set(1.16, 1.48, 0.56); lordBody.add(lHandR);
+
+    // 發光黃金島主權杖
+    const scepterStaff = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.2, 10), vGoldMat);
+    scepterStaff.position.set(1.22, 1.62, 0.62); lordBody.add(scepterStaff);
+    const scepterOrb = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), vGemMat);
+    scepterOrb.position.set(1.22, 3.38, 0.62); lordBody.add(scepterOrb);
+    const scepterRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 8, 22), vGlowMat);
+    scepterRing.position.set(1.22, 3.38, 0.62); lordBody.add(scepterRing);
+    landmarkAnimItems.push({ mesh: scepterOrb, kind: 'spinY', speed: 2.8 });
+    landmarkAnimItems.push({ mesh: scepterRing, kind: 'spinZ', speed: 2.2 });
+
+    // 頭部：3D 圓頭＋後方黑髮罩＋正面高解析圓形真人照片臉龐（永遠清晰面向視角！）＋頭頂純金王冠
+    const lHead = new THREE.Mesh(new THREE.SphereGeometry(0.86, 20, 18), lordHairMat);
+    lHead.position.set(0, 3.16, 0); lHead.castShadow = true; lordBody.add(lHead);
+
+    // 將島主真人照片畫進圓形鎏金邊框 CanvasTexture，貼於臉龐 Sprite（高對比不模糊、絕無白方框！）
+    const lordFaceCanvas = document.createElement('canvas');
+    lordFaceCanvas.width = 256; lordFaceCanvas.height = 256;
+    const lfCtx = lordFaceCanvas.getContext('2d');
+    const drawLordFace = (imgObj) => {
+      lfCtx.clearRect(0, 0, 256, 256);
+      lfCtx.save();
+      lfCtx.beginPath(); lfCtx.arc(128, 128, 114, 0, Math.PI * 2); lfCtx.closePath(); lfCtx.clip();
+      if (imgObj) {
+        lfCtx.drawImage(imgObj, 0, 0, 256, 256);
+      } else {
+        lfCtx.fillStyle = '#fde68a'; lfCtx.fillRect(0, 0, 256, 256);
+      }
+      lfCtx.restore();
+      lfCtx.beginPath(); lfCtx.arc(128, 128, 116, 0, Math.PI * 2);
+      lfCtx.lineWidth = 12; lfCtx.strokeStyle = '#ffd700'; lfCtx.stroke();
+      lfCtx.beginPath(); lfCtx.arc(128, 128, 122, 0, Math.PI * 2);
+      lfCtx.lineWidth = 4; lfCtx.strokeStyle = '#dc2626'; lfCtx.stroke();
+    };
+    drawLordFace(null);
+    const lordFaceTex = new THREE.CanvasTexture(lordFaceCanvas);
+    if (window.GAME_DATA && GAME_DATA.ISLAND_LORD_YIBI_FACE) {
+      const yImg = new Image();
+      yImg.onload = () => { drawLordFace(yImg); lordFaceTex.needsUpdate = true; };
+      yImg.src = GAME_DATA.ISLAND_LORD_YIBI_FACE;
+    }
+    const lordFaceSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lordFaceTex, transparent: true }));
+    lordFaceSprite.position.set(0, 3.18, 0.25);
+    lordFaceSprite.scale.set(2.05, 2.05, 1);
+    lordBody.add(lordFaceSprite);
+
+    // 島主頭頂純金皇冠
+    const lCrown = new THREE.Group();
+    lCrown.position.set(0, 4.22, 0);
+    const lcRing = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.50, 0.42, 8), vGoldMat);
+    lCrown.add(lcRing);
+    const lcRuby = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), vRedMat);
+    lcRuby.position.set(0, 0.05, 0.54); lCrown.add(lcRuby);
+    landmarkAnimItems.push({ mesh: lCrown, kind: 'bob', baseY: 4.22, amp: 0.08, speed: 2.4 });
+    lordBody.add(lCrown);
+
+    lordGroup.add(lordBody);
+
+    // 島主專屬鎏金名牌
+    const lordNameSign = makeTextSprite('👑 聚富第島主・翊比丫丫', '#fef08a', '#991b1b');
+    lordNameSign.position.set(0, 6.25, 0);
+    lordNameSign.scale.set(6.8, 1.32, 1);
+    lordGroup.add(lordNameSign);
+
+    vaultRealm.add(lordGroup);
+
+    const vaultIslandSign = makeTextSprite('🏯 聚富第・本島（帝王豪門總部）', '#fef08a', '#991b1b');
+    vaultIslandSign.position.set(0, 13.8, -1.8);
+    vaultIslandSign.scale.set(11.6, 1.95, 1);
     vaultRealm.add(vaultIslandSign);
     boardGroup.add(vaultRealm);
 

@@ -4957,3 +4957,44 @@ body.device-mobile-landscape.dock-is-collapsed .cam-joystick-wrap {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   v13.5.0 👑 聚富第島主・翊比丫丫 迎賓橫幅樣式
+   ========================================================= */
+.lord-welcome-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(153, 27, 27, 0.85), rgba(120, 53, 15, 0.82));
+  border: 1.5px solid rgba(250, 204, 21, 0.78);
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.28);
+  text-align: left;
+}
+.lord-avatar-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid #ffd700;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
+  flex-shrink: 0;
+}
+.lord-welcome-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.lord-welcome-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde047;
+}
+.lord-welcome-quote {
+  font-size: 11.5px;
+  color: #fef3c7;
+  line-height: 1.35;
+}
