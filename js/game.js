@@ -384,20 +384,33 @@ window.Game = (function () {
         return;
       }
       const cloudList = res.items || [];
+      const myAuthUid = Network.getAuthUid ? Network.getAuthUid() : null;
+      const authErrMsg = Network.getAuthError ? Network.getAuthError() : '';
+      const authBadgeTxt = myAuthUid
+        ? '🔒 本人防刪保護已啟用'
+        : `⚠️ ${authErrMsg || '匿名登入未啟用（暫無法上傳上雲）'}`;
+
       const statusHtml = res.cloudOk
-        ? `<div class="status-pill ok" style="margin-bottom:8px;font-size:12px;">✅ 雲端共享頭像庫已連線（全體玩家即時共通・雲端共 ${res.cloudCount} 張${res.localOnlyCount > 0 ? `｜尚有 ${res.localOnlyCount} 張僅存本機` : ''}）</div>`
+        ? `<div class="status-pill ${myAuthUid ? 'ok' : 'warn'}" style="margin-bottom:8px;font-size:12px;line-height:1.45;">✅ 雲端共享頭像庫已連線（雲端共 ${res.cloudCount} 張${res.localOnlyCount > 0 ? `｜尚有 ${res.localOnlyCount} 張僅存本機` : ''}）<br>${authBadgeTxt}</div>`
         : `<div class="status-pill warn" style="margin-bottom:8px;font-size:12px;line-height:1.45;">⚠️ 目前僅顯示本機頭像（尚未互通至其他人）：${res.cloudError || '請發布最新 database.rules.json'}</div>`;
 
-      let html = statusHtml + `<p style="margin-top:0;font-size:12px;color:var(--text-sub);">所有玩家上傳到「☁️ 雲端共通」的自訂頭像都會即時同步給全體玩家選用！</p>`;
+      let html = statusHtml + `<p style="margin-top:0;font-size:12px;color:var(--text-sub);">所有玩家都能自由套用雲端頭像；為防止惡意刪圖，<strong>僅原上傳者本人可刪除自己上傳的雲端照片</strong>！</p>`;
       if (cloudList.length > 0) {
         html += `<div style="font-size:12px;font-weight:900;margin-bottom:4px;">🖼️ 玩家自訂頭像紀錄（${cloudList.length} 張）</div>
-          <div class="avatar-lib-grid">${cloudList.map((item, idx) => `
-            <div class="avatar-lib-item" data-lib-idx="${idx}" style="border-color:${item.inCloud ? 'rgba(56,189,248,0.65)' : 'rgba(245,158,11,0.65)'};">
-              <button class="avatar-lib-del" data-del-idx="${idx}" title="刪除此頭像">✕</button>
-              <img src="${item.url}" alt="avatar" />
-              <span>${item.uploader || '玩家'}</span>
-              <span style="font-size:9.5px;font-weight:800;color:${item.inCloud ? '#38bdf8' : '#fbbf24'};">${item.inCloud ? '☁️ 雲端共通' : '📱 僅存本機'}</span>
-            </div>`).join('')}</div>`;
+          <div class="avatar-lib-grid">${cloudList.map((item, idx) => {
+            const isMineCloud = Boolean(item.inCloud && myAuthUid && item.ownerUid && item.ownerUid === myAuthUid);
+            const canDelete = Boolean(item.localOnly || isMineCloud);
+            const tagTxt = item.localOnly ? '📱 僅存本機' : (isMineCloud ? '☁️ 我的雲端' : '🔒 雲端保護');
+            const tagCol = item.localOnly ? '#fbbf24' : (isMineCloud ? '#38bdf8' : '#34d399');
+            const borderCol = item.localOnly ? 'rgba(245,158,11,0.65)' : (isMineCloud ? 'rgba(56,189,248,0.75)' : 'rgba(52,211,153,0.55)');
+            return `
+              <div class="avatar-lib-item" data-lib-idx="${idx}" style="border-color:${borderCol};">
+                ${canDelete ? `<button class="avatar-lib-del" data-del-idx="${idx}" title="${item.localOnly ? '刪除本機頭像' : '刪除自己上傳的雲端頭像'}">✕</button>` : ''}
+                <img src="${item.url}" alt="avatar" />
+                <span>${item.uploader || '玩家'}</span>
+                <span style="font-size:9.5px;font-weight:800;color:${tagCol};">${tagTxt}</span>
+              </div>`;
+          }).join('')}</div>`;
       } else {
         html += `<div class="list-card" style="text-align:center;">目前雲端頭像庫還沒有玩家上傳紀錄，點下方按鈕搶先上傳第一張吧！</div>`;
       }
@@ -419,9 +432,9 @@ window.Game = (function () {
             if (onPick) onPick(url);
             const sv = await Network.saveAvatarToLibrary(url, uploader);
             if (sv && sv.cloudSaved) {
-              Board3D.showBanner('✅ 已上傳並同步至雲端共享頭像庫，全體玩家皆可直接選用！');
+              Board3D.showBanner('✅ 已上傳並同步至雲端共享頭像庫（已綁定本人防刪保護）！');
             } else {
-              Board3D.showBanner(`⚠️ 已套用本機頭像，但雲端同步失敗：${(sv && sv.reason) || '請於 Firebase 發布最新 database.rules.json'}`);
+              Board3D.showBanner(`⚠️ 已套用本機頭像，但雲端同步失敗：${(sv && sv.reason) || '請於 Firebase 發布最新規則並啟用匿名登入'}`);
             }
             const refreshed = await Network.fetchAvatarLibraryDetailed();
             renderAvatarLibContent(refreshed);
@@ -439,7 +452,7 @@ window.Game = (function () {
             if (syncRes.uploaded > 0) {
               Board3D.showBanner(`✅ 已成功補傳 ${syncRes.uploaded} 張本機頭像至雲端共享庫！`);
             } else {
-              Board3D.showBanner(`⚠️ 補傳失敗：${syncRes.reason || '請檢查 Firebase 規則'}`);
+              Board3D.showBanner(`⚠️ 補傳失敗：${syncRes.reason || '請檢查 Firebase 規則與匿名登入'}`);
             }
             const refreshed = await Network.fetchAvatarLibraryDetailed();
             renderAvatarLibContent(refreshed);
@@ -449,10 +462,6 @@ window.Game = (function () {
       modalBtns.push({ text: '關閉', cls: 'btn-outline', onClick: stopAvatarLibListener });
 
       openModal('🖼️ 線上共享頭像庫', html, modalBtns, true);
-      if ($('btn-modal-close')) {
-        const origClose = $('btn-modal-close').onclick;
-        $('btn-modal-close').onclick = () => { stopAvatarLibListener(); if (origClose) origClose(); else closeModal(); };
-      }
 
       $('modal-body').querySelectorAll('[data-del-idx]').forEach(btn => {
         btn.onclick = async (e) => {
@@ -460,8 +469,12 @@ window.Game = (function () {
           SFX.click();
           const item = cloudList[parseInt(btn.dataset.delIdx, 10)];
           if (!item) return;
-          await Network.deleteAvatarFromLibrary(item.key, item.url);
-          Board3D.showBanner('🗑️ 已從頭像庫刪除照片！');
+          const delRes = await Network.deleteAvatarFromLibrary(item.key, item.url);
+          if (delRes && delRes.ok === false) {
+            Board3D.showBanner(`🔒 ${delRes.reason || '僅限原上傳者本人可刪除此雲端頭像！'}`);
+          } else {
+            Board3D.showBanner('🗑️ 已刪除該頭像！');
+          }
           const refreshed = await Network.fetchAvatarLibraryDetailed();
           renderAvatarLibContent(refreshed);
         };
@@ -471,7 +484,6 @@ window.Game = (function () {
           const item = cloudList[parseInt(el.dataset.libIdx, 10)];
           if (item && onPick) onPick(item.url);
           SFX.click();
-          stopAvatarLibListener();
           closeModal();
           Board3D.showBanner('✅ 已套用所選頭像！');
         };
@@ -481,7 +493,6 @@ window.Game = (function () {
           const url = GAME_DATA.DEFAULT_AVATARS[parseInt(el.dataset.defIdx, 10)];
           if (url && onPick) onPick(url);
           SFX.click();
-          stopAvatarLibListener();
           closeModal();
         };
       });
@@ -1070,6 +1081,10 @@ window.Game = (function () {
           <div class="dev-grid">
             <button class="btn btn-xs btn-primary" id="dev-test-3d-drops">💣 生成 5 種 3D 陷阱</button>
             <button class="btn btn-xs btn-outline" id="dev-clear-3d-drops">🧹 清除場上陷阱</button>
+            <button class="btn btn-xs btn-gold" id="dev-oc-items">⚡ 一鍵超頻背包道具(EX)</button>
+            <button class="btn btn-xs btn-gold" id="dev-give-resonance">👑 一鍵套2棟蛋黃測共鳴</button>
+            <button class="btn btn-xs btn-primary" id="dev-give-armor">🛡️ 套保險庫＋重置裝甲</button>
+            <button class="btn btn-xs btn-success" id="dev-revive-prime">✨ 復活已毀蛋黃房</button>
           </div>
         </div>
       </div>
@@ -1334,6 +1349,15 @@ window.Game = (function () {
     };
     $('dev-clear-3d-drops').onclick = () => {
       const clearMap = (m, fn) => { Object.keys(m || {}).forEach(k => fn && fn(parseInt(k, 10), false)); };
+      clearMap(state.droppedBreads, Board3D.setDroppedBread);
+      clearMap(state.droppedPoops, Board3D.setDroppedPoop);
+      clearMap(state.droppedBananas, Board3D.setBananaPeel);
+      clearMap(state.landmines, Board3D.setLandmine);
+      clearMap(state.roadblocks, Board3D.setRoadblock);
+      state.droppedBreads = {}; state.droppedPoops = {}; state.droppedBananas = {}; state.landmines = {}; state.roadblocks = {};
+      pushBroadcast('🧹', '已清空所有場上地板陷阱', '', 'info');
+      renderHUD(); syncCloud();
+    };
     $('dev-oc-items').onclick = () => {
       const t = getTarget();
       if (!t.overclockedItems) t.overclockedItems = {};
@@ -1381,15 +1405,6 @@ window.Game = (function () {
         Board3D.refreshTile(pt.id, null, null, '', 0);
       });
       pushBroadcast('✨', '開發者重鑄蛋黃區', dead.length > 0 ? `已復活 ${dead.length} 棟遭破壞的蛋黃奇觀！` : '場上目前沒有遭破壞的蛋黃房', 'gain');
-      renderHUD(); syncCloud();
-    };
-      clearMap(state.droppedBreads, Board3D.setDroppedBread);
-      clearMap(state.droppedPoops, Board3D.setDroppedPoop);
-      clearMap(state.droppedBananas, Board3D.setBananaPeel);
-      clearMap(state.landmines, Board3D.setLandmine);
-      clearMap(state.roadblocks, Board3D.setRoadblock);
-      state.droppedBreads = {}; state.droppedPoops = {}; state.droppedBananas = {}; state.landmines = {}; state.roadblocks = {};
-      pushBroadcast('🧹', '已清空所有場上地板陷阱', '', 'info');
       renderHUD(); syncCloud();
     };
 
@@ -1747,7 +1762,7 @@ window.Game = (function () {
         });
 
         // 3. 🏗️ 蓋房費用疊加（紫禁別院75折 × 魯班神5折 = 37.5% vs 衰神+15%）
-        assertBuff('🏗️ 蓋房折扣疊加（紫禁別院75折 × 魯班神5折 vs 衰神+15%）', () => {
+        assertBuff('🏗️ 蓋房折扣疊加（紫禁別院5折 × 魯班神5折 vs 衰神+15%）', () => {
           clearAllPrimes();
           setDeity(p0.id, null);
           state.kingLaw = null; state.worldline = 'normal';
@@ -2822,6 +2837,7 @@ window.Game = (function () {
   function closeModal() {
     modalSessionId++;
     clearModalTimer();
+    stopAvatarLibListener();
     $('modal-overlay').classList.add('hidden');
     syncJoystickUI();
   }
@@ -3230,6 +3246,17 @@ window.Game = (function () {
     devBotEnabled = false;
     isBusy = false;
     turnEnding = false;
+    inCasinoFlow = false;
+    inTempleFlow = false;
+    inBankFlow = false;
+    inArenaFlow = false;
+    inVaultIslandFlow = false;
+    inWorkshopFlow = false;
+    inLordArrivalFlow = false;
+    inShopFlow = false;
+    isTeleporting = false;
+    courtRemoteModalOpen = false;
+    if (Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(false);
     SFX.ensureBgmStarted();
     SFX.fanfare();
     let src = lobbyPlayers;
@@ -3359,13 +3386,7 @@ window.Game = (function () {
     courtRemoteModalOpen = false;
     inShopFlow = false;
     isTeleporting = false;
-    inShopFlow = false;
-    inBankFlow = false;
-    inArenaFlow = false;
-    inVaultIslandFlow = false;
-    inWorkshopFlow = false;
-    inLordArrivalFlow = false;
-    isTeleporting = false;
+    if (Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(false);
     activeCryptoVoteCb = null;
     activeArenaActionsCb = null;
     lastShownArenaPhaseKey = '';
@@ -4008,6 +4029,7 @@ window.Game = (function () {
     clearAllGameTimers();
     isBusy = false;
     turnEnding = false;
+    if (state.round < 10 && !state.islandLordArrived && Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(false);
 
     // 檢查淘汰制勝利
     const alive = state.players.filter(p => !p.bankrupt);
@@ -11854,10 +11876,10 @@ window.Game = (function () {
     resetTurnActionRecap();
 
     const prevIdx = state.turnIndex;
-    state.turnIndex = (state.turnIndex + 1) % state.players.length;
+    const nextTurnIdx = (state.turnIndex + 1) % state.players.length;
 
-    // 3. 進入新一大回合
-    if (state.turnIndex <= prevIdx) {
+    // 3. 進入新一大回合（維持 turnIndex 為 prevIdx 直到全服／第 10 回合島主降臨彩蛋完全結算，杜絕線上模式玩家 1 搶跑覆寫紅包！）
+    if (nextTurnIdx <= prevIdx) {
       state.round++;
       if ((state.bankRateCutTurns || 0) > 0) state.bankRateCutTurns--;
       state.players.forEach(pl => { if (pl) pl.bankBondCapUsed = 0; });
@@ -12016,7 +12038,7 @@ window.Game = (function () {
         recordTurnToHistory(null, turnActionRecap, null, `🌐 第 ${state.round} 大回合・全服事件`);
         resetTurnActionRecap();
       }
-      // 👑 v13.8.0 第 10 大回合開始彩蛋：恭迎聚富第島主・翊比丫丫盛大降臨 ＋ 翊比丫丫紅包全場瓜分（全體觸發完畢才開始玩家 1 操作！）
+      // 👑 v13.8.1 第 10 大回合開始彩蛋：恭迎聚富第島主・翊比丫丫盛大降臨 ＋ 翊比丫丫紅包全場瓜分（全體觸發完畢後才正式切給玩家 1 操作！）
       if (state.round >= 10 && !state.islandLordArrived) {
         await triggerIslandLordArrivalEgg(false);
         if (!state || state.finished || mySession !== gameSessionId) {
@@ -12026,6 +12048,7 @@ window.Game = (function () {
       }
     }
 
+    state.turnIndex = nextTurnIdx;
     syncCloud();
     renderHUD();
     const sId = gameSessionId;
@@ -15007,7 +15030,7 @@ window.Game = (function () {
         </div>
       `;
 
-      const inActiveGame = Boolean(state && !state.finished && $('game-screen') && !$('game-screen').classList.contains('hidden'));
+      const inActiveGame = Boolean(state && !state.finished && $('game-hud') && !$('game-hud').classList.contains('hidden'));
       const footerBtns = [
         { text: '📜 規則速查', cls: 'btn-gold', onClick: () => openRulesModal('basics') },
         { text: '📖 圖鑑 (44事件/40道具)', cls: 'btn-primary', onClick: openEncyclopedia },

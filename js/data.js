@@ -523,7 +523,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 9, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v13.8.0';
+  const APP_VERSION = 'v13.8.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -544,6 +544,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v13.8.1',
+      date: '2026-12-11',
+      title: 'v13.8.1 🔒 雲端頭像防刪保護（方案2：綁定本人 UID）＋ 徹底修復島主第 1 回合誤現身＆全部 6 項系統 Bug！',
+      items: [
+        '🔒 實裝雲端共享頭像庫防惡意刪除【方案 2（綁定 Firebase auth.uid）】：上傳自動寫入 ownerUid，Firebase 規則層鎖死僅原上傳者本人可刪除（他人連 F12 也無法覆蓋或刪除！）；頭像庫介面明確區分【☁️ 我的雲端（可刪）】與【🔒 雲端保護（他人／舊圖不可刪）】！',
+        '👑 徹底根治【聚富第島主第 1 回合就出現】問題：buildBoard() 強制歸零 islandLordVisible 並加裝世代令牌（lordArrivalGen）取消跨局殘留動畫，returnToLobby()／startGame()／startTurn() 全面強制鎖定第 1–9 回合島主隱藏，保證僅於第 10 回合降臨！',
+        '🛠️ 一次修復 6 項深層 Bug：① 修正遊戲中【⚙️ 設定面板】誤檢查 game-screen（應為 game-hud）導致「🏁 立即結算／🏠 返回大廳」消失；② 補齊開發者控制台分頁 2 缺少的 4 顆按鈕並修復「🧹 清除場上陷阱」點擊報錯崩潰；③ 修正線上多人模式第 10 回合島主彩蛋太早切換 turnIndex 導致玩家 1 搶跑覆寫紅包的競態問題；④ closeModal() 統一清理頭像庫即時監聽器杜絕閉包堆疊；⑤ 修正 dev-real-buffs「紫禁別院5折」測試標籤！'
+      ]
+    },
     {
       version: 'v13.8.0',
       date: '2026-12-11',

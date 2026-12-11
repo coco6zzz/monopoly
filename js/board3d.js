@@ -19,7 +19,7 @@ window.Board3D = (function () {
   let ringRadius = 13.4;
   let arenaCenterPos = { x: 28, z: 28 };
   let islandCenters = {};
-  let islandLordActorGroup = null, islandLordWaitSign = null, islandLordVisible = false;
+  let islandLordActorGroup = null, islandLordWaitSign = null, islandLordVisible = false, lordArrivalGen = 0;
   let tileSize = 3.0;
   let viewerPlayerId = 0;
   let myRadarRing = null;
@@ -624,6 +624,8 @@ window.Board3D = (function () {
     landmarkAnimItems = [];
     islandLordActorGroup = null;
     islandLordWaitSign = null;
+    islandLordVisible = false;
+    lordArrivalGen++;
 
     const perSide = sideCount - 1;
     const totalSpan = sideCount * tileSize;
@@ -7193,23 +7195,26 @@ window.Board3D = (function () {
     boardGroup.add(tilePickGroup);
   }
 
-  // 👑 v13.8.0 切換聚富第島主・翊比丫丫 3D 模型顯隱狀態（第 10 回合降臨彩蛋！）
+  // 👑 v13.8.1 切換聚富第島主・翊比丫丫 3D 模型顯隱狀態（徹底防第 1 回合誤顯示＋取消殘留降臨動畫！）
   function setIslandLordVisible(visible) {
     islandLordVisible = Boolean(visible);
+    if (!islandLordVisible) lordArrivalGen++;
     if (islandLordActorGroup) {
       islandLordActorGroup.visible = islandLordVisible;
       islandLordActorGroup.position.set(0, 0, 0);
       islandLordActorGroup.scale.set(1, 1, 1);
       islandLordActorGroup.rotation.set(0, 0, 0);
+      islandLordActorGroup.children.forEach(ch => { ch.visible = islandLordVisible; });
     }
     if (islandLordWaitSign) {
       islandLordWaitSign.visible = !islandLordVisible;
     }
   }
 
-  // 👑 v13.8.0 恭迎聚富第島主・翊比丫丫 3D 從天降臨 ＋ 全螢幕紅包雨華麗演出！
+  // 👑 v13.8.1 恭迎聚富第島主・翊比丫丫 3D 從天降臨 ＋ 全螢幕紅包雨華麗演出（含世代令牌防跨局殘留！）
   function playIslandLordArrivalAnim(faceUrl, totalPool = 1000) {
     return new Promise((resolve) => {
+      const myGen = ++lordArrivalGen;
       islandLordVisible = true;
       if (islandLordWaitSign) islandLordWaitSign.visible = false;
 
@@ -7267,6 +7272,7 @@ window.Board3D = (function () {
       // 3. 3D 島主自高空盤旋降落至紅毯王座
       if (islandLordActorGroup) {
         islandLordActorGroup.visible = true;
+        islandLordActorGroup.children.forEach(ch => { ch.visible = true; });
         islandLordActorGroup.position.set(0, 22, 0);
         islandLordActorGroup.scale.set(0.25, 0.25, 0.25);
         islandLordActorGroup.rotation.set(0, Math.PI * 2, 0);
@@ -7277,6 +7283,7 @@ window.Board3D = (function () {
         t: 0,
         dur: descendDur,
         update(k) {
+          if (myGen !== lordArrivalGen) return;
           const ease = 1 - Math.pow(1 - k, 3);
           if (islandLordActorGroup) {
             islandLordActorGroup.position.y = 22 * (1 - ease);
@@ -7293,6 +7300,7 @@ window.Board3D = (function () {
         done() {
           boardGroup.remove(skyBeam);
           boardGroup.remove(waveRing);
+          if (myGen !== lordArrivalGen) return;
           if (islandLordActorGroup) {
             islandLordActorGroup.position.set(0, 0, 0);
             islandLordActorGroup.scale.set(1, 1, 1);

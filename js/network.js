@@ -32,10 +32,11 @@ window.Network = (function () {
   }
 
   let initPromise = null;
+  let authError = '';
 
   async function init() {
     clientId = getOrCreateClientId();
-    if (fb) return { ok: true, uid: clientId, authUid };
+    if (fb) return { ok: true, uid: clientId, authUid, authError };
     if (initPromise) return initPromise;
     if (!window.isFirebaseConfigured()) {
       return { ok: false, reason: '尚未填入 js/config.js 的 Firebase 金鑰，目前可使用單機／同機模式。' };
@@ -52,17 +53,27 @@ window.Network = (function () {
         const db = dbMod.getDatabase(app);
 
         try {
-          const cred = await authMod.signInAnonymously(auth);
-          authUid = cred && cred.user ? cred.user.uid : null;
+          if (auth.currentUser && auth.currentUser.uid) {
+            authUid = auth.currentUser.uid;
+            authError = '';
+          } else {
+            const cred = await authMod.signInAnonymously(auth);
+            authUid = cred && cred.user ? cred.user.uid : null;
+            authError = authUid ? '' : '匿名登入未取得 UID';
+          }
         } catch (authErr) {
-          console.warn('Anonymous auth warning (avatarLibrary still works if public read/write rules published):', authErr);
+          console.warn('Anonymous auth failed:', authErr);
+          const code = (authErr && authErr.code) || '';
+          authError = code.includes('operation-not-allowed') || code.includes('admin-restricted-operation')
+            ? '請至 Firebase Console → Authentication → Sign-in method 啟用「匿名（Anonymous）」登入！'
+            : ((authErr && authErr.message) || 'Firebase 匿名登入失敗');
         }
         fb = {
           auth, db,
           ref: dbMod.ref, set: dbMod.set, get: dbMod.get, update: dbMod.update,
           onValue: dbMod.onValue, onDisconnect: dbMod.onDisconnect, push: dbMod.push
         };
-        return { ok: true, uid: clientId, authUid };
+        return { ok: true, uid: clientId, authUid, authError };
       } catch (err) {
         console.error('Firebase init failed:', err);
         return { ok: false, reason: 'Firebase 連線失敗：' + (err.message || err) };
@@ -314,13 +325,21 @@ window.Network = (function () {
         localStorage.setItem('monopoly_avatar_lib', JSON.stringify(localList.slice(0, 30)));
       }
     } catch (e) {}
-    // 2. 自動初始化並雲端同步至 Firebase 共享頭像庫（全體玩家皆可直接選用！）
+    // 2. 自動初始化並雲端同步至 Firebase 共享頭像庫（綁定 ownerUid，僅限上傳者本人可刪除！）
     const ready = await ensureFirebaseReady();
     if (!ready || !fb) return { ok: true, cloudSaved: false, reason: 'Firebase 尚未連線' };
+    if (!authUid) {
+      return {
+        ok: true,
+        cloudSaved: false,
+        reason: authError || 'Firebase 匿名登入未啟用（請到 Firebase Console → Authentication → 啟用 Anonymous 匿名登入）'
+      };
+    }
     try {
       await fb.push(fb.ref(fb.db, 'avatarLibrary'), {
         url: dataUrl,
         uploader: cleanUploader,
+        ownerUid: authUid,
         ts: Date.now()
       });
       return { ok: true, cloudSaved: true };
@@ -331,32 +350,26 @@ window.Network = (function () {
   }
 
   async function deleteAvatarFromLibrary(key, url) {
-    // 1. 移除本機備份
+    // 1. 若為雲端頭像，嚴格透過 Firebase 驗證 ownerUid === auth.uid 刪除
+    if (key) {
+      await ensureFirebaseReady();
+      if (!fb || !authUid) {
+        return { ok: false, cloudDeleted: false, reason: authError || '未登入無法刪除雲端頭像' };
+      }
+      try {
+        await fb.set(fb.ref(fb.db, `avatarLibrary/${key}`), null);
+      } catch (e) {
+        console.warn('deleteAvatarFromLibrary failed:', e);
+        return { ok: false, cloudDeleted: false, reason: '僅限原上傳者本人可刪除此雲端頭像！' };
+      }
+    }
+    // 2. 移除本機備份
     try {
       const localList = JSON.parse(localStorage.getItem('monopoly_avatar_lib') || '[]');
       const filtered = localList.filter(x => x && x.url !== url);
       localStorage.setItem('monopoly_avatar_lib', JSON.stringify(filtered));
     } catch (e) {}
-    // 2. 移除 Firebase 雲端節點
-    await ensureFirebaseReady();
-    if (!fb) return;
-    try {
-      if (key) {
-        await fb.set(fb.ref(fb.db, `avatarLibrary/${key}`), null);
-      } else if (url) {
-        const snap = await fb.get(fb.ref(fb.db, 'avatarLibrary'));
-        if (snap.exists()) {
-          const entries = Object.entries(snap.val() || {});
-          for (const [k, v] of entries) {
-            if (v && v.url === url) {
-              await fb.set(fb.ref(fb.db, `avatarLibrary/${k}`), null);
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('deleteAvatarFromLibrary failed:', e);
-    }
+    return { ok: true, cloudDeleted: Boolean(key) };
   }
 
   function mergeCloudAndLocalAvatars(cloudEntries) {
@@ -415,6 +428,9 @@ window.Network = (function () {
     if (!res.cloudOk || !fb) {
       return { uploaded: 0, reason: res.cloudError || 'Firebase 尚未連線' };
     }
+    if (!authUid) {
+      return { uploaded: 0, reason: authError || '請先至 Firebase Console → Authentication 啟用「匿名（Anonymous）」登入' };
+    }
     const localItems = res.items.filter(x => x.localOnly && x.url);
     let uploaded = 0;
     for (const item of localItems) {
@@ -422,6 +438,7 @@ window.Network = (function () {
         await fb.push(fb.ref(fb.db, 'avatarLibrary'), {
           url: item.url,
           uploader: (item.uploader || defaultUploader || '玩家').slice(0, 10),
+          ownerUid: authUid,
           ts: item.ts || Date.now()
         });
         uploaded++;
@@ -515,6 +532,8 @@ window.Network = (function () {
     isOnline() { return isOnline; },
     isHost() { return isHost; },
     getUid() { return clientId; },
+    getAuthUid() { return authUid; },
+    getAuthError() { return authError; },
     getRoomCode() { return roomCode; }
   };
 })();

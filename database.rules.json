@@ -5,8 +5,8 @@
     "avatarLibrary": {
       ".read": true,
       "$avatarId": {
-        ".write": true,
-        ".validate": "newData.hasChildren(['url', 'uploader', 'ts']) && newData.child('url').isString() && newData.child('url').val().length <= 250000"
+        ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('ownerUid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['url', 'uploader', 'ts', 'ownerUid']) && newData.child('url').isString() && newData.child('url').val().length <= 250000 && newData.child('ownerUid').val() === auth.uid"
       }
     },
     "rooms": {
