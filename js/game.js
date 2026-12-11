@@ -1502,6 +1502,13 @@ window.Game = (function () {
         emitFx: async () => {},
         endTurn: noop,
         restoreTurnSnapshot: () => true,
+        triggerCourtSummons: (actor, target, isEx = false) => {
+          if (!actor || !target || target.bankrupt) return;
+          const pct = isEx ? 0.25 : 0.15;
+          const fine = Math.round(Math.max(0, target.cash) * pct);
+          target.cash -= fine;
+          actor.cash += fine;
+        },
         openTilePicker: (opts) => { if (opts && Array.isArray(opts.validTileIds) && opts.validTileIds.length > 0 && opts.onPick) opts.onPick(opts.validTileIds[0]); }
       };
     };
@@ -2387,7 +2394,11 @@ window.Game = (function () {
     if ((p.gambleCharm || 0) > 0) { p.gambleCharm--; return true; }
     if (Array.isArray(p.items)) {
       const idx = p.items.indexOf('gamble_charm');
-      if (idx !== -1) { p.items.splice(idx, 1); return true; }
+      if (idx !== -1) {
+        p.items.splice(idx, 1);
+        if (decrementOverclock(p, 'gamble_charm')) p.gambleCharm = (p.gambleCharm || 0) + 1;
+        return true;
+      }
     }
     return false;
   }
@@ -2399,7 +2410,11 @@ window.Game = (function () {
     if ((p.deathShield || 0) > 0) { p.deathShield--; return true; }
     if (Array.isArray(p.items)) {
       const idx = p.items.indexOf('death_shield');
-      if (idx !== -1) { p.items.splice(idx, 1); return true; }
+      if (idx !== -1) {
+        p.items.splice(idx, 1);
+        if (decrementOverclock(p, 'death_shield')) p.deathShield = (p.deathShield || 0) + 1;
+        return true;
+      }
     }
     return false;
   }
@@ -2445,7 +2460,11 @@ window.Game = (function () {
     if ((p[buffKey] || 0) > 0) { p[buffKey]--; return true; }
     if (Array.isArray(p.items)) {
       const idx = p.items.indexOf(itemId);
-      if (idx !== -1) { p.items.splice(idx, 1); return true; }
+      if (idx !== -1) {
+        p.items.splice(idx, 1);
+        if (decrementOverclock(p, itemId)) p[buffKey] = (p[buffKey] || 0) + 1;
+        return true;
+      }
     }
     return false;
   }
@@ -3312,6 +3331,15 @@ window.Game = (function () {
     SFX.ensureBgmStarted();
     SFX.fanfare();
     enterGameScreen();
+    const savedWl = GAME_DATA.WORLDLINES.find(w => w.id === state.worldline);
+    if (isFinalLap() || state.isFrenzy) {
+      if (Board3D.setWeather) Board3D.setWeather('gold');
+      if (SFX.setBgmTempo) SFX.setBgmTempo(195);
+    } else if (savedWl && savedWl.weather && Board3D.setWeather) {
+      Board3D.setWeather(savedWl.weather);
+    }
+    if (Board3D.updateVaultCounter) Board3D.updateVaultCounter(state.vault || 1000);
+    if ($('hud-frenzy')) $('hud-frenzy').classList.toggle('hidden', !(state.isFrenzy || isFinalLap()));
     renderHUD();
     Board3D.showBanner(`💾 已恢復上次單機對局（第 ${state.round} 回合）！`);
     setTimeout(() => {
@@ -6003,34 +6031,48 @@ window.Game = (function () {
     if (alive.length === 0) return;
     state.lordDecreeLastRound = state.round;
     if (SFX.lordArrival) SFX.lordArrival(); else SFX.fanfare();
-    const roll = Math.floor(Math.random() * 3);
+    const sorted = [...alive].sort((a, b) => b.cash - a.cash);
+    const canRichGive = alive.length >= 2 && sorted[0] && sorted[0].cash >= 800;
+    let roll = Math.floor(Math.random() * 3);
+    if (roll === 0 && !canRichGive) roll = 2;
 
-    if (roll === 0 && alive.length >= 2) {
-      const sorted = [...alive].sort((a, b) => b.cash - a.cash);
+    let decreeTitle = '';
+    const cashDeltas = [];
+    if (roll === 0) {
       const rich = sorted[0];
       const others = sorted.slice(1);
-      const totalGive = Math.max(600, Math.round(Math.max(0, rich.cash) * 0.08));
-      const each = Math.max(100, Math.round(totalGive / others.length));
-      rich.cash -= each * others.length;
-      Board3D.spawnFloatingCash(rich.id, -(each * others.length));
-      others.forEach(o => { o.cash += each; Board3D.spawnFloatingCash(o.id, each); });
+      const totalGive = Math.min(rich.cash - 100, Math.max(600, Math.round(rich.cash * 0.08)));
+      const each = Math.max(100, Math.floor(totalGive / others.length));
+      const actualPaid = each * others.length;
+      rich.cash -= actualPaid;
+      Board3D.spawnFloatingCash(rich.id, -actualPaid);
+      cashDeltas.push({ playerId: rich.id, delta: -actualPaid });
+      others.forEach(o => { o.cash += each; Board3D.spawnFloatingCash(o.id, each); cashDeltas.push({ playerId: o.id, delta: each }); });
       const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'epic' || x.rarity === 'legendary') && x.id !== 'bread' && x.id !== 'stinky_poop');
       const gift = hiPool.length > 0 ? hiPool[Math.floor(Math.random() * hiPool.length)] : null;
       if (gift) addItemToPlayer(rich, gift.id);
+      decreeTitle = `👑 島主治世敕令：點名首富 ${rich.name} 撒紅包（其餘每人 +${fmt(each)}）！`;
       pushBroadcast('👑', `島主翊比丫丫治世敕令：首富撒紅包！`, `點名首富 ${rich.name} 分給其餘每人 +${fmt(each)}，島主回贈首富【${gift ? gift.name : '史詩卡'}】！`, 'event');
       addLog(`👑 【島主治世敕令】點名首富 ${rich.name} 發紅包（其餘每人 +${fmt(each)}），島主回贈首富【${gift ? gift.name : '史詩卡'}】！`);
     } else if (roll === 1) {
       state.worldline = 'tax_holiday';
       if (Board3D.setWeather) Board3D.setWeather('gold');
-      alive.forEach(o => { o.cash += 600; Board3D.spawnFloatingCash(o.id, 600); });
+      alive.forEach(o => { o.cash += 600; Board3D.spawnFloatingCash(o.id, 600); cashDeltas.push({ playerId: o.id, delta: 600 }); });
+      decreeTitle = '👑 島主治世敕令：全民免稅狂歡（全員 +600 翊幣）！';
       pushBroadcast('👑', '島主翊比丫丫治世敕令：全民免稅狂歡！', '世界線立刻切換為【🎉 全民免稅狂歡】並加發全員 +600 翊幣紅包！', 'gain', 600);
       addLog('👑 【島主治世敕令】全場切換為【🎉 全民免稅狂歡】並發放全體存活玩家 +600 翊幣！');
     } else {
       addToVault(2500, false);
       const lucky = alive[Math.floor(Math.random() * alive.length)];
       lucky.freePassShield = (lucky.freePassShield || 0) + 1;
+      decreeTitle = `👑 島主治世敕令：聚富第加碼 +2,500、賜 ${lucky.name} 免費通行盾！`;
       pushBroadcast('👑', '島主翊比丫丫治世敕令：金庫大加碼！', `島主注入 +2,500 翊幣進聚富第（現共 ${fmt(state.vault)}），並賜予 ${lucky.name}【🎫 免費通行盾 ×1】！`, 'gain', 2500);
       addLog(`👑 【島主治世敕令】聚富第加碼 +2,500 翊幣，幸運兒 ${lucky.name} 獲贈【🎫 免費通行盾】！`);
+    }
+    emitActionLive({ type: 'island_lord_decree', title: decreeTitle, cashDeltas });
+    if (!isDevPreview && turnActionRecap.length > 0) {
+      recordTurnToHistory(null, turnActionRecap, null, `👑 第 ${state.round} 回合・島主治世敕令`);
+      resetTurnActionRecap();
     }
     if (isDevPreview) { renderHUD(); syncCloud(); }
   }
@@ -6118,7 +6160,8 @@ window.Game = (function () {
         { text: '🎲 改比單骰大小', cls: 'btn-primary', close: false, onClick: playDice },
         { text: '⬅️ 先不單挑', cls: 'btn-outline', close: false, onClick: () => { if (onBackToVaultPanel) onBackToVaultPanel(); } }
       ],
-      true
+      true,
+      () => { if (onBackToVaultPanel) onBackToVaultPanel(); }
     );
   }
 
@@ -9513,11 +9556,19 @@ window.Game = (function () {
           Board3D.spawnFloatingCash(p.id, -800);
           const isTrap = ['roadblock', 'landmine', 'banana_peel'].includes(slot.id);
           if (isTrap) {
-            if (p.items.length < 4) p.items.push(slot.id);
             p._extraItemQuotaThisTurn = (p._extraItemQuotaThisTurn || 0) + 1;
-            SFX.fanfare();
-            pushBroadcast('⚡', `${p.name} 超頻強化陷阱【${slot.def.name}】！`, '直接追加 1 張同款陷阱，且本回合主動道具使用上限 +1！', 'gain', -800);
-            addLog(`⚡ ${p.name} 在道具工坊超頻【${slot.def.name}】，再獲 1 張並增加本回主動上限 +1！`);
+            if (p.items.length < 4) {
+              p.items.push(slot.id);
+              SFX.fanfare();
+              pushBroadcast('⚡', `${p.name} 超頻強化陷阱【${slot.def.name}】！`, '直接追加 1 張同款陷阱，且本回合主動道具使用上限 +1！', 'gain', -800);
+              addLog(`⚡ ${p.name} 在道具工坊超頻【${slot.def.name}】，再獲 1 張並增加本回主動上限 +1！`);
+            } else {
+              if (!p.overclockedItems) p.overclockedItems = {};
+              p.overclockedItems[slot.id] = (p.overclockedItems[slot.id] || 0) + 1;
+              SFX.fanfare();
+              pushBroadcast('⚡', `${p.name} 打造【⚡超頻 EX・${slot.def.name}】！`, '背包已滿故注入 EX 核心：施放時立即自動補回 1 張同款陷阱，且本回主動上限 +1！', 'gain', -800);
+              addLog(`⚡ ${p.name} 在道具工坊超頻【${slot.def.name}】（滿包注入 EX：施放後立即返還 1 張並 +1 上限）！`);
+            }
           } else {
             if (!p.overclockedItems) p.overclockedItems = {};
             p.overclockedItems[slot.id] = (p.overclockedItems[slot.id] || 0) + 1;
@@ -12644,11 +12695,14 @@ window.Game = (function () {
       }
     };
 
-    // 📈🏆 v14.0.0 記錄最終總資產快照、寫入生涯戰績牆並清除單機暫存檔
-    recordNetWorthSnapshot('終局');
-    if (window.GAME_EXTRAS) {
-      if (!Network.isOnline()) GAME_EXTRAS.clearLocalGame();
-      GAME_EXTRAS.recordMatchResult(scored, { rounds: state.round || 1, boardSize: (state.opts && state.opts.boardSize) || 32 });
+    // 📈🏆 v14.0.1 記錄最終總資產快照、寫入生涯戰績牆並清除單機暫存檔（加 _statsRecorded 防重入鎖！）
+    if (!state._statsRecorded) {
+      state._statsRecorded = true;
+      recordNetWorthSnapshot('終局');
+      if (window.GAME_EXTRAS) {
+        if (!Network.isOnline()) GAME_EXTRAS.clearLocalGame();
+        GAME_EXTRAS.recordMatchResult(scored, { rounds: state.round || 1, boardSize: (state.opts && state.opts.boardSize) || 32 });
+      }
     }
     const nwLegendHtml = state.players.map(pl => `<span class="nw-legend-item"><span class="nw-legend-dot" style="background:${pl.color};"></span>${pl.name}</span>`).join('');
     const nwChartHtml = (Array.isArray(state.netWorthHistory) && state.netWorthHistory.length >= 2)
@@ -14635,6 +14689,15 @@ window.Game = (function () {
                       await new Promise(r => setTimeout(r, 380));
                     }
                   }
+                } else if (a.type === 'island_lord_decree') {
+                  if (SFX.lordArrival) SFX.lordArrival(); else SFX.fanfare();
+                  Board3D.showBanner(a.title || '👑 聚富第島主・翊比丫丫頒布治世敕令！');
+                  if (Array.isArray(a.cashDeltas)) {
+                    a.cashDeltas.forEach(d => {
+                      if (d && d.playerId != null && d.delta) Board3D.spawnFloatingCash(d.playerId, d.delta);
+                    });
+                  }
+                  rebuildAll3DState();
                   if (tpPl) tpPl.pos = savedTp;
                   rebuildAll3DState();
                 } else if (a.type === 'swap_teleport') {
@@ -15619,8 +15682,8 @@ window.Game = (function () {
           if ($('drawer-overlay') && !$('drawer-overlay').classList.contains('hidden')) { $('drawer-overlay').classList.add('hidden'); syncJoystickUI(); return true; }
           if ($('chat-panel') && !$('chat-panel').classList.contains('hidden')) { $('chat-panel').classList.add('hidden'); return true; }
           if ($('minimap-panel') && !$('minimap-panel').classList.contains('hidden')) { $('minimap-panel').classList.add('hidden'); return true; }
-          if ($('modal-overlay') && !$('modal-overlay').classList.contains('hidden') && $('btn-modal-close') && $('btn-modal-close').style.display !== 'none') {
-            closeModal();
+          if ($('modal-overlay') && !$('modal-overlay').classList.contains('hidden') && $('btn-modal-close') && !$('btn-modal-close').classList.contains('hidden')) {
+            $('btn-modal-close').click();
             return true;
           }
           return false;

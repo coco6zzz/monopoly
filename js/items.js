@@ -104,17 +104,23 @@ window.ITEM_ENGINE = (function () {
                 renderLabel: (tid, idx) => `+${idx + 1}格 (#${tid} ${state.tiles[tid].name})`,
                 onPick: (tid) => {
                   consume();
+                  if (isOverclocked && p.items.length < 4) {
+                    p.items.push(it.id);
+                    p._extraItemQuotaThisTurn = (p._extraItemQuotaThisTurn || 0) + 1;
+                  }
+                  const exTrapNote = isOverclocked ? '（⚡超頻EX：立即補回 1 張同款陷阱且本回上限 +1！）' : '';
                   if (it.id === 'roadblock') {
                     state.roadblocks[tid] = { ownerId: p.id };
                     Board3D.setRoadblock(tid, true);
-                    pushBroadcast('🚧', `${p.name} 擺放【三角錐路障】`, `設置於 #${tid} ${state.tiles[tid].name}，下位對手撞上即停步！`, 'event', null, false, '撞上路障強制停在該格（不擋施放者）');
-                    addLog(`🚧 ${p.name} 在 #${tid} ${state.tiles[tid].name} 擺下了 3D 三角錐路障！`);
+                    pushBroadcast('🚧', `${p.name} 擺放【${exTag}三角錐路障】`, `設置於 #${tid} ${state.tiles[tid].name}，下位對手撞上即停步！${exTrapNote}`, 'event', null, false, '撞上路障強制停在該格（不擋施放者）');
+                    addLog(`🚧 ${p.name} 在 #${tid} ${state.tiles[tid].name} 擺下了 3D 三角錐路障！${exTrapNote}`);
                   } else {
                     state.landmines[tid] = { ownerId: p.id };
                     Board3D.setLandmine(tid, true);
-                    pushBroadcast('💣', `${p.name} 埋設【實體地雷】`, `埋藏於 #${tid} ${state.tiles[tid].name}，下位對手踩中即炸飛！`, 'event', null, false, '踩中罰 1,200 翊幣進聚富第並關小黑屋（不炸自己）');
-                    addLog(`💣 ${p.name} 在 #${tid} ${state.tiles[tid].name} 埋下了 3D 實體地雷！`);
+                    pushBroadcast('💣', `${p.name} 埋設【${exTag}實體地雷】`, `埋藏於 #${tid} ${state.tiles[tid].name}，下位對手踩中即炸飛！${exTrapNote}`, 'event', null, false, '踩中罰 1,200 翊幣進聚富第並關小黑屋（不炸自己）');
+                    addLog(`💣 ${p.name} 在 #${tid} ${state.tiles[tid].name} 埋下了 3D 實體地雷！${exTrapNote}`);
                   }
+                  renderHUD();
                   syncCloud();
                 }
               });
@@ -530,12 +536,17 @@ window.ITEM_ENGINE = (function () {
                   renderLabel: (tid, idx) => `+${idx + 1}格 (#${tid} ${state.tiles[tid].name})`,
                   onPick: (tid) => {
                     consume();
+                    if (isOverclocked && p.items.length < 4) {
+                      p.items.push(it.id);
+                      p._extraItemQuotaThisTurn = (p._extraItemQuotaThisTurn || 0) + 1;
+                    }
+                    const exBpNote = isOverclocked ? '（⚡超頻EX：立即補回 1 張香蕉皮且本回上限 +1！）' : '';
                     if (!state.droppedBananas) state.droppedBananas = {};
                     state.droppedBananas[tid] = { ownerId: p.id };
                     Board3D.setBananaPeel(tid, true);
                     SFX.click();
                     const tName = state.tiles[tid] ? state.tiles[tid].name : `#${tid}`;
-                    pushBroadcast('🍌', `${p.name} 偷偷丟下【滑溜香蕉皮】！`, `已在【${tName}】設下 3D 香蕉皮陷阱，下個路過對手將滑倒衝刺！`, 'event');
+                    pushBroadcast('🍌', `${p.name} 偷偷丟下【${exTag}滑溜香蕉皮】！`, `已在【${tName}】設下 3D 香蕉皮陷阱，下個路過對手將滑倒衝刺！${exBpNote}`, 'event');
                     addLog(`🍌 ${p.name} 在 ${tName} 放下了滑溜香蕉皮！`);
                     syncCloud();
                   }

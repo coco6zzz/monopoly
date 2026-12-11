@@ -19,7 +19,7 @@ window.Board3D = (function () {
   let ringRadius = 13.4;
   let arenaCenterPos = { x: 28, z: 28 };
   let islandCenters = {};
-  let islandLordActorGroup = null, islandLordWaitSign = null, islandLordVisible = false, lordArrivalGen = 0;
+  let islandLordActorGroup = null, islandLordWaitSign = null, islandLordVisible = false, lordArrivalGen = 0, boardBuildGen = 0;
   let tileSize = 3.0;
   let viewerPlayerId = 0;
   let myRadarRing = null;
@@ -626,6 +626,7 @@ window.Board3D = (function () {
     islandLordWaitSign = null;
     islandLordVisible = false;
     lordArrivalGen++;
+    boardBuildGen++;
 
     const perSide = sideCount - 1;
     const totalSpan = sideCount * tileSize;
@@ -4439,7 +4440,7 @@ window.Board3D = (function () {
         ring.scale.set(s, s, 1);
         ring.material.opacity = 1 - k;
       },
-      done() { boardGroup.remove(ring); }
+      done() { boardGroup.remove(ring); if (ring.geometry) ring.geometry.dispose(); if (ring.material) ring.material.dispose(); }
     });
     spawnParticles(new THREE.Vector3(obj.position.x, obj.position.y + 1.2, obj.position.z), 0xffd700, 14);
   }
@@ -5489,15 +5490,13 @@ window.Board3D = (function () {
       boardGroup.remove(podiumGroup);
       podiumGroup = null;
     }
-    if (dice1) dice1.visible = false;
-    if (dice2) dice2.visible = false;
+    [dice1, dice2, dice3, neonDice].forEach(m => { if (m) m.visible = false; });
   }
 
   function playVictoryCeremony(rankedPlayers) {
     return new Promise((resolve) => {
       clearVictoryPodium();
-      if (dice1) dice1.visible = false;
-      if (dice2) dice2.visible = false;
+      [dice1, dice2, dice3, neonDice].forEach(m => { if (m) m.visible = false; });
 
       podiumGroup = new THREE.Group();
       // 放在中央發財樹正前方（緊鄰發財樹）
@@ -5896,7 +5895,7 @@ window.Board3D = (function () {
         beam.rotation.y += 0.15;
         beam.material.opacity = 0.65 * (1 - k);
       },
-      done() { boardGroup.remove(beam); }
+      done() { boardGroup.remove(beam); if (beam.geometry) beam.geometry.dispose(); if (beam.material) beam.material.dispose(); }
     });
   }
 
@@ -5907,12 +5906,25 @@ window.Board3D = (function () {
     if (!p1 || !p2) return;
     const scaled = amount >= 3000 ? 8 : (amount >= 1500 ? 6 : (amount >= 600 ? 5 : 3));
     const count = powerSave ? Math.min(3, scaled) : scaled;
+    const myBuildGen = boardBuildGen;
     const coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
     const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.82, roughness: 0.18 });
     let finished = 0;
+    let disposed = false;
+    const disposeCoinAssets = () => {
+      if (disposed) return;
+      disposed = true;
+      try { coinGeo.dispose(); } catch (_) {}
+      try { coinMat.dispose(); } catch (_) {}
+    };
 
     for (let i = 0; i < count; i++) {
       setTimeout(() => {
+        if (myBuildGen !== boardBuildGen || !boardGroup) {
+          finished++;
+          if (finished >= count) disposeCoinAssets();
+          return;
+        }
         const coin = new THREE.Mesh(coinGeo, coinMat);
         coin.rotation.x = Math.PI / 2;
         coin.position.set(p1.x, 0.9, p1.z);
@@ -5930,12 +5942,11 @@ window.Board3D = (function () {
             coin.rotation.y += 0.22;
           },
           done() {
-            boardGroup.remove(coin);
+            if (boardGroup) boardGroup.remove(coin);
             finished++;
-            if (finished === count) {
-              if (!powerSave) spawnParticles(new THREE.Vector3(p2.x, 1.1, p2.z), 0xffd700, 10);
-              coinGeo.dispose();
-              coinMat.dispose();
+            if (finished >= count) {
+              if (myBuildGen === boardBuildGen && !powerSave) spawnParticles(new THREE.Vector3(p2.x, 1.1, p2.z), 0xffd700, 10);
+              disposeCoinAssets();
             }
           }
         });
@@ -7279,11 +7290,34 @@ window.Board3D = (function () {
       }
 
       const descendDur = Math.max(0.95, 1.55 * animSpeedMul);
-      runningAnimations.push({
+      let cleanedUp = false;
+      const cleanupArrivalVfx = (withImpactFx = true) => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        if (boardGroup) {
+          boardGroup.remove(skyBeam);
+          boardGroup.remove(waveRing);
+        }
+        try { skyBeam.geometry.dispose(); skyBeam.material.dispose(); } catch (_) {}
+        try { waveRing.geometry.dispose(); waveRing.material.dispose(); } catch (_) {}
+        if (myGen === lordArrivalGen && islandLordActorGroup) {
+          islandLordActorGroup.visible = true;
+          islandLordActorGroup.children.forEach(ch => { ch.visible = true; });
+          islandLordActorGroup.position.set(0, 0, 0);
+          islandLordActorGroup.scale.set(1, 1, 1);
+          islandLordActorGroup.rotation.set(0, 0, 0);
+          if (withImpactFx) {
+            shakeCamera(0.55, 0.28);
+            spawnParticles(new THREE.Vector3(daisWorld.x, 1.8, daisWorld.z), 0xfde047, 28);
+          }
+        }
+      };
+
+      const animEntry = {
         t: 0,
         dur: descendDur,
         update(k) {
-          if (myGen !== lordArrivalGen) return;
+          if (myGen !== lordArrivalGen || cleanedUp) return;
           const ease = 1 - Math.pow(1 - k, 3);
           if (islandLordActorGroup) {
             islandLordActorGroup.position.y = 22 * (1 - ease);
@@ -7297,22 +7331,17 @@ window.Board3D = (function () {
           waveRing.scale.set(ws, ws, 1);
           waveRing.material.opacity = 0.95 * (1 - k);
         },
-        done() {
-          boardGroup.remove(skyBeam);
-          boardGroup.remove(waveRing);
-          if (myGen !== lordArrivalGen) return;
-          if (islandLordActorGroup) {
-            islandLordActorGroup.position.set(0, 0, 0);
-            islandLordActorGroup.scale.set(1, 1, 1);
-            islandLordActorGroup.rotation.set(0, 0, 0);
-          }
-          shakeCamera(0.55, 0.28);
-          spawnParticles(new THREE.Vector3(daisWorld.x, 1.8, daisWorld.z), 0xfde047, 28);
-        }
-      });
+        done() { cleanupArrivalVfx(true); }
+      };
+      runningAnimations.push(animEntry);
 
       const totalMs = Math.round(3100 * Math.max(0.65, animSpeedMul));
-      setTimeout(() => resolve(), totalMs);
+      setTimeout(() => {
+        const idxA = runningAnimations.indexOf(animEntry);
+        if (idxA !== -1) runningAnimations.splice(idxA, 1);
+        cleanupArrivalVfx(false);
+        resolve();
+      }, totalMs);
     });
   }
 
