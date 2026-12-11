@@ -523,7 +523,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 9, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v13.4.1';
+  const APP_VERSION = 'v13.4.2';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -540,6 +540,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v13.4.2',
+      date: '2026-12-11',
+      title: 'v13.4.2 徹底清除舊傳送門殘留變數（修復 jCasino ReferenceError）＋ 全 9 支 JS 靜態作用域零錯誤驗證！',
+      items: [
+        '🚨 徹底移除 buildBranchingMap() 內殘留的舊版獨立傳送門程式碼（base[jCasino].casinoPortal 與 jTemple.templePortal，並清理不再使用的 primeGateMainIds 佔位），完全解決 ReferenceError: jCasino is not defined 導致 initApp() 中斷、按鈕點不動與 3D 八島模型無法顯示的問題！',
+        '🎯 還原西北賭場島地塊半徑（casinoTileR = 11.4）與對稱精準座標，並同步校準聚富第本島【💎 黃金奇蹟重鑄殿（2,200 翊幣）】與工坊拉桿【🛡️ 聖光保險庫減免 75%】描述，通過全 9 支 JS 詞法＋未定義變數靜態掃描 0 錯誤！'
+      ]
+    },
     {
       version: 'v13.4.1',
       date: '2026-12-11',
@@ -2310,15 +2319,6 @@ window.GAME_DATA = (function () {
       { type: 'prime_buff', buffType: 'tax_free',   rentPerTurn: 450, name: '🛡️ 聖光財富保險庫', price: 3000, icon: '🛡️', tier: 'prime', desc: '【👑蛋黃奇觀・估值 3,000】全稅金格免疫、負面事件罰款減免 75%、每回合領 +800 翊幣（受共鳴 +30%），且名下每棟蛋黃房皆獲 1 層「防破壞裝甲」（首次遭炸僅碎甲不毀）！' }
     ];
 
-    // 4 處主圈「👑 黃金蛋黃區」紅金快線閘口（四方位均勻分布，避開起點與天使/惡魔門）
-    const primeGateMainIds = [
-      pickSafePortalMainId(Math.floor(N * 0.14)),
-      pickSafePortalMainId(Math.floor(N * 0.38)),
-      pickSafePortalMainId(Math.floor(N * 0.68)),
-      pickSafePortalMainId(Math.floor(N * 0.89))
-    ];
-    const primeEntryIndices = [0, 3, 5, 8]; // 對應 10 格蛋黃區內圈的四個接駁點
-
     const primeTiles = primeDefs.map((def, i) => {
       // 五角輪廓微弧排列（與手繪紅線五角星內圈一致！）
       const ang = -Math.PI * 0.5 + (i / primeDefs.length) * Math.PI * 2;
@@ -2327,7 +2327,6 @@ window.GAME_DATA = (function () {
       const tid = primeStartId + i;
       const nextTid = primeStartId + ((i + 1) % primeDefs.length);
       const prevTid = primeStartId + ((i - 1 + primeDefs.length) % primeDefs.length);
-      const exitSlot = primeEntryIndices.indexOf(i);
       return {
         ...def,
         id: tid,
@@ -2339,12 +2338,11 @@ window.GAME_DATA = (function () {
         rotY: Number((-ang + Math.PI / 2).toFixed(3)),
         next: [nextTid],
         prev: [prevTid],
-        primeExitTo: exitSlot >= 0 ? primeGateMainIds[exitSlot] : null
+        primeExitTo: null
       };
     });
 
-    // 🌐 v13.1.1 方案 1 預設萬界浮空樞紐門（32/40格 2 座、60格 3 座）
-    primeTiles.forEach(pt => { pt.primeExitTo = null; });
+    // 🌐 v13.4.2 方案 1 預設萬界浮空樞紐門（32/40格 2 座、60格 3 座；全主圈僅 4–5 座門！）
     const initHubSeeds = N >= 50
       ? [Math.floor(N * 0.18), Math.floor(N * 0.52), Math.floor(N * 0.84)]
       : [Math.floor(N * 0.25), Math.floor(N * 0.75)];
@@ -2358,10 +2356,10 @@ window.GAME_DATA = (function () {
       }
     });
 
-    // 🗺️ v13.4.1 補齊八島星環座標常數（修復 casinoCenter 未定義導致 buildBranchingMap 中斷的致命 Bug！）
-    const outerR = radius + 23.5;
-    const casinoCenter = { x: -outerR * 0.78, z: -outerR * 0.78 };
-    const casinoTileR = 10.6;
+    // ========== 🎰 西北側：皇家不夜城賭場（6 格環狀賭城島） ==========
+    const outerR = outerOffset;
+    const casinoCenter = { x: Number((-outerOffset * 0.78).toFixed(2)), z: Number((-outerOffset * 0.78).toFixed(2)) };
+    const casinoTileR = 11.4;
     const casinoStartId = primeStartId + primeTiles.length;
     const casinoDefs = [
       { type: 'casino_slot',        casinoIdx: 1, name: '🎰 霓虹拉霸機',     icon: '🎰', desc: '【🎰皇家賭場・自主任選】自由下注（100 翊幣～ALL-IN）：777大獎×4 (8%)｜水果連線×2 (37%)｜退半 (15%)｜賭神中獎率升至 65%！' },
@@ -2390,12 +2388,7 @@ window.GAME_DATA = (function () {
         prev: [prevTid]
       };
     });
-    base[jCasino].casinoPortal = {
-      realm: 'casino',
-      name: '🎰 皇家不夜城賭場',
-      desc: '自選進入西北浮空賭城！進場後改擲 1 顆單骰（1–6點）降落 6 座專屬賭台押注；賭神附身可直接傳送進場並享勝率 +20% 與輸錢退半！',
-      tileIds: casinoTiles.map(t => t.id)
-    };
+
 
 
     // ========== 🏛️ v11.0.0 東北側：遠古神廟浮空神殿島（6 格環狀神殿・擲單骰 1–6 點觸發專屬神明事件！） ==========
@@ -2429,13 +2422,7 @@ window.GAME_DATA = (function () {
         prev: [prevTid]
       };
     });
-    const jTemple = pickSafePortalMainId(Math.floor(N * 0.15) || 5);
-    base[jTemple].templePortal = {
-      realm: 'temple',
-      name: '🏛️ 遠古神廟',
-      desc: '自選進入東北浮空遠古神廟！進場彈出霓虹藍單骰（1–6點）降落 6 座神殿祭壇觸發紀元與神明事件！',
-      tileIds: templeTiles.map(t => t.id)
-    };
+
 
 
     // ========== 🏦 v12.0.0 西南側：皇家中央銀行・金融特區（與賭場同規模 6 格環狀金融島！） ==========
@@ -2499,7 +2486,7 @@ window.GAME_DATA = (function () {
       { type: 'vault_jackpot', vaultIdx: 1, name: '🎡 豪門金庫開箱', icon: '🎡', desc: '【🏯聚富第本島・自主任選】二選一：① 穩健 20%–60% 黃金轉盤（賭神保底 40%／護符鎖 60%）；② 🔥 豪賭金庫鑰匙擲單骰：4–6 點抱走 80% 獎池（保底 +3,000），1–3 點保底 20%（保底 +500）！' },
       { type: 'vault_auction', vaultIdx: 2, name: '🔨 全球黑市拍賣會', icon: '🔨', desc: '【🏯聚富第本島・自主任選】立刻釋出 1 棟未歸屬蛋黃增益房（或無主最高價傳奇地產＋免費贈 Lv.1 建築），5 折起標發起全場 10 秒競標（無標的改領 +2,500 紅利）！' },
       { type: 'vault_merger',  vaultIdx: 3, name: '👑 財閥霸道併購廳', icon: '👑', desc: '【🏯聚富第本島・自主任選】二選一：① 以地皮原價 1.0×（免建築費）強行併購任 1 位對手 Lv.2 以下無罩地產；② 財閥派息收割：全場對手各上貢 8% 現金（最低 600）＋你名下每棟建築額外領 +400 翊幣！' },
-      { type: 'vault_wonder',  vaultIdx: 4, name: '💎 黃金奇蹟重鑄殿', icon: '💎', desc: '【🏯聚富第本島・自主任選】二選一：① 免費升名下 1 塊主圈地 +1 級並套 3 回「過路費 ×2 ＋ 🌟聖光罩」（全滿領 +3,500）；② 特惠 1,500 翊幣從 2 棟蛋黃房（含復活已毀房！）中親手二選一永久持有！' }
+      { type: 'vault_wonder',  vaultIdx: 4, name: '💎 黃金奇蹟重鑄殿', icon: '💎', desc: '【🏯聚富第本島・自主任選】二選一：① 免費升名下 1 塊主圈地 +1 級並套 3 回「過路費 ×2 ＋ 🌟聖光罩」（全滿領 +3,500）；② 特惠 2,200 翊幣（75 折）從 2 棟蛋黃奇觀房（含復活已毀房！）中親手二選一永久持有！' }
     ];
     const vaultIslandTiles = vaultDefs.map((def, i) => {
       const ang = -Math.PI * 0.75 + (i / vaultDefs.length) * Math.PI * 2;
@@ -2522,7 +2509,7 @@ window.GAME_DATA = (function () {
     const wsDefs = [
       { type: 'ws_forge',      wsIdx: 1, name: '🔥 神話鍛造熔爐', icon: '🔥', desc: '【⚒️道具工坊・自主任選】丟 2 張道具：70% 鍛出👑傳說／30% 爆出🔴神話（3 選 1 帶走）；若帶【💩臭烘烘的翔】可直接煉金銷毀並白賺 1 張史詩以上卡 ＋ 1,000 翊幣！' },
       { type: 'ws_overclock',  wsIdx: 2, name: '⚡ 道具超頻魔改台', icon: '⚡', desc: '【⚒️道具工坊・自主任選】花 800 翊幣為背包內 1 張道具注入超頻 EX 核心：護盾回合／層數翻倍、攻擊掠奪與法院傳票威力暴增、陷阱卡直接變 2 張且本回主動上限 +1！' },
-      { type: 'ws_lever',      wsIdx: 3, name: '🎰 瘋狂工匠拉桿', icon: '🎰', desc: '【⚒️道具工坊・自主任選】免費拉 1 次（可再花 1,000 加碼第 2 次・支援賭神／凱旋門／衰神機率與聖光保險庫減半罰款）：35% 史詩/傳說 3 選 1｜25% 1 道具+1,500｜20% 全能急救包｜12% 🔴神話試作品｜8% 小爆扣 500 送地雷！' },
+      { type: 'ws_lever',      wsIdx: 3, name: '🎰 瘋狂工匠拉桿', icon: '🎰', desc: '【⚒️道具工坊・自主任選】免費拉 1 次（可再花 1,000 加碼第 2 次・支援賭神／凱旋門／衰神機率與聖光保險庫減免 75% 罰款）：35% 史詩/傳說 3 選 1｜25% 1 道具+1,500｜20% 全能急救包｜12% 🔴神話試作品｜8% 小爆扣 500 送地雷！' },
       { type: 'ws_pawn_clone', wsIdx: 4, name: '♻️ 全額典當＆鏡像', icon: '♻️', desc: '【⚒️道具工坊・自主任選】二選一：① 85% 高價典當換現金（EX 超頻卡另補 +400，防低買高賣套利）；② 花 1,200 複製 1 張非神話道具並使本回合主動道具上限額外 +1！' }
     ];
     const workshopTiles = wsDefs.map((def, i) => {
