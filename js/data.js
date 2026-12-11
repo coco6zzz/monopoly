@@ -510,7 +510,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v12.5.0';
+  const APP_VERSION = 'v12.5.3';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -527,6 +527,34 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v12.5.3',
+      date: '2026-12-11',
+      title: 'v12.5.3 手機端字卡、按鈕列與瀏海安全區（Safe-Area）擁擠排版全面優化！',
+      items: [
+        '📱 修復 iPhone 動態島／狀態列遮擋大廳頂部：為 .screen-overlay 補上 env(safe-area-inset-top) 頂部安全留白，版本徽章與遊戲主標題不再被手機時間與瀏海蓋住！',
+        '🎛️ 告別手機豎屏按鈕折行擠壓：將「遊玩裝置介面（手機豎屏／手機橫屏／PC 電腦）」、「參賽玩家操作列（頭像庫／+ 真人／+ AI）」與「一鍵玩法（2×2 網格）」改為自適應多層舒展排版，所有按鈕皆維持單行清晰、不折字！',
+        '🃏 優化手機端彈窗、圖鑑卡片與地契卡內距：窄螢幕下圖鑑自動切為寬敞單欄字卡，並放大狀態標籤與彈窗按鈕觸控間距！'
+      ]
+    },
+    {
+      version: 'v12.5.2',
+      date: '2026-12-11',
+      title: 'v12.5.2 全面語法・動畫・字卡精細打磨：3D 地塊長字卡防溢出、頭頂狀態字卡貼圖防洩漏、抽卡字卡自適應與連發骰子世代鎖！',
+      items: [
+        '🪧 3D 地塊與抽卡字卡優化：makeTileTexture() 補齊名稱與價格膠囊的 maxWidth 水平防溢出保護（長名稱如遠古神廟／中央銀行／決鬥競技場再也不超出白框），並將抽卡字卡（.draw-card-3d）改為彈性高度與自動斷行，完整容納 18 字長事件卡名！',
+        '🧠 3D 頭頂狀態字卡效能強化：syncPlayers() 頭頂紅色狀態字卡新增文字快取比對與舊 CanvasTexture 自動釋放，大幅降低手機端長時間對局記憶體佔用！',
+        '🎲 動畫細節打磨：3D 物理彈跳骰子新增世代編號鎖（diceRollGen），防止連發或時間暫停快速連擲時舊計時器誤隱形新骰子；同步對齊教務處落地高度與小黑屋提示文案！'
+      ]
+    },
+    {
+      version: 'v12.5.1',
+      date: '2026-12-11',
+      title: 'v12.5.1 緊急修復圖鑑【🗺️ 地塊/異界】分頁點擊無反應（Can\'t find variable: sampleMap）！',
+      items: [
+        '📖 修復開啟【📖 圖鑑 → 🗺️ 地塊/異界】分頁時因變數名稱誤寫（mapRef 與 sampleMap 不一致）導致拋出 Can\'t find variable: sampleMap 無法展開的問題，大廳與對局中皆可順暢瀏覽全部特殊地塊與六大浮空外島詳情！'
+      ]
+    },
     {
       version: 'v12.5.0',
       date: '2026-12-11',

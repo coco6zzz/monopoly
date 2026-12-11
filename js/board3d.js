@@ -372,14 +372,15 @@ window.Board3D = (function () {
       const mid = Math.ceil(name.length / 2);
       const l1 = name.slice(0, mid);
       const l2 = name.slice(mid);
-      const fs = Math.max(l1.length, l2.length) >= 5 ? 64 : 74;
+      const maxLineLen = Math.max(l1.length, l2.length);
+      const fs = maxLineLen >= 7 ? 52 : (maxLineLen >= 5 ? 62 : 74);
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.fillText(l1, 256, hasRichBand ? 136 : 106);
-      ctx.fillText(l2, 256, hasRichBand ? 202 : 178);
+      ctx.fillText(l1, 256, hasRichBand ? 136 : 106, 424);
+      ctx.fillText(l2, 256, hasRichBand ? 202 : 178, 424);
     } else {
       const fs = name.length <= 3 ? 88 : 76;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.fillText(name, 256, 140);
+      ctx.fillText(name, 256, 140, 424);
     }
 
     // 若有地主，印上高對比亮底深字地主條
@@ -428,7 +429,7 @@ window.Board3D = (function () {
     const label = tile.price > 0
       ? `${tierPrefix}${tile.price.toLocaleString()} 翊幣`
       : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : (tile.type === 'jail' ? '⛓️ 小黑屋' : '⚡ 特殊格')));
-    ctx.fillText(label, 256, 448);
+    ctx.fillText(label, 256, 448, 420);
 
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
@@ -4275,11 +4276,18 @@ window.Board3D = (function () {
       else if (pl.trashShieldTurns > 0) statusText = '🗑️ 垃圾桶護體';
 
       if (statusText) {
-        const spNew = makeTextSprite(statusText, '#fff', '#d63031');
-        statusSprite.material.map = spNew.material.map;
-        statusSprite.material.needsUpdate = true;
+        if (obj.userData._lastStatusText !== statusText) {
+          obj.userData._lastStatusText = statusText;
+          const oldMap = statusSprite.material.map;
+          const spNew = makeTextSprite(statusText, '#fff', '#d63031');
+          statusSprite.material.map = spNew.material.map;
+          statusSprite.material.needsUpdate = true;
+          if (oldMap) oldMap.dispose();
+          if (spNew.material) spNew.material.dispose();
+        }
         statusSprite.visible = true;
       } else {
+        obj.userData._lastStatusText = '';
         statusSprite.visible = false;
       }
 
@@ -4746,8 +4754,10 @@ window.Board3D = (function () {
       const obj = playerMeshes[playerId];
       if (!obj) { resolve(); return; }
       obj.userData.isAnimating = true;
+      obj.visible = true;
       const start = obj.position.clone();
       const end = getOfficePos();
+      end.y = 0.35;
       end.z += 1.8;
       const dur = 1.2 * animSpeedMul;
       spawnTeleportRing(start.x, start.y, start.z, 0xf97316, true);
@@ -5095,8 +5105,10 @@ window.Board3D = (function () {
   }
 
   // 🎲 在 3D 棋盤中央上方拋出真實物理彈跳 3D 骰子（0 閒置效能耗損，擲完自動收起！）
+  let diceRollGen = 0;
   function launch3DBouncingDice(values = [1], isNeon = false, durSec = 0.85) {
     if (!boardGroup || powerSave) return;
+    const myDiceGen = ++diceRollGen;
     const meshes = isNeon ? [neonDice] : [dice1, dice2, dice3];
     [dice1, dice2, dice3, neonDice].forEach(m => { if (m) m.visible = false; });
 
@@ -5163,7 +5175,7 @@ window.Board3D = (function () {
           dm.position.set(landX, 0.86, landZ);
           dm.rotation.copy(targetEuler);
           spawnParticles(new THREE.Vector3(landX, 1.0, landZ), isNeon ? 0x00f0ff : 0xffd700, 8);
-          setTimeout(() => { dm.visible = false; }, Math.round(920 * animSpeedMul));
+          setTimeout(() => { if (myDiceGen === diceRollGen) dm.visible = false; }, Math.round(920 * animSpeedMul));
         }
       });
     }
@@ -5556,7 +5568,7 @@ window.Board3D = (function () {
       shakeCamera(0.45, 0.25);
     } else if (fxType === 'jail') {
       spawn2DFlash('rgba(231,76,60,0.6)');
-      spawn2DCenterEmblem('🚨', label || '強制加班！送進小黑屋！', 'linear-gradient(135deg,#ff5e5e,#c0392b)');
+      spawn2DCenterEmblem('⛓️', label || '送進小黑屋面壁思過！', 'linear-gradient(135deg,#ff5e5e,#c0392b)');
       spawn2DBurst('⛓️', 8);
     } else if (fxType === 'portal') {
       playBeam(fromTile, 0x9b59b6);

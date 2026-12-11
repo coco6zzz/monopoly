@@ -10173,7 +10173,8 @@ window.Game = (function () {
       }
 
       // tab === 'mechanics' (蛋黃增益房 + 聚富第黃金轉盤 + 天堂地獄 + 經濟規則機率總覽)
-      const primeTiles = (state && state.tiles ? state.tiles : GAME_DATA.buildBranchingMap(60)).filter(t => t.type === 'prime_buff');
+      const sampleMap = (state && Array.isArray(state.tiles) && state.tiles.length > 0) ? state.tiles : GAME_DATA.buildBranchingMap(60);
+      const primeTiles = sampleMap.filter(t => t.type === 'prime_buff');
       const primeCards = primeTiles.map((pt, idx) => {
         const perT = pt.rentPerTurn || 350;
         const c3 = perT * 3;
@@ -10191,7 +10192,7 @@ window.Game = (function () {
           </div>`;
       }).join('');
 
-      const mapRef = (state && state.tiles ? state.tiles : GAME_DATA.buildBranchingMap(60));
+      const mapRef = sampleMap;
       const richTilesEnc = mapRef.filter(t => t.realm === 'rich');
       const hellTilesEnc = mapRef.filter(t => t.realm === 'hell');
       const casinoTilesEnc = mapRef.filter(t => t.realm === 'casino');
