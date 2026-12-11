@@ -12691,14 +12691,248 @@ window.Game = (function () {
   }
 
   // ========== 收藏卡片式豪華圖鑑（事件 / 道具 / 三大神明 + 即時搜尋） ==========
+  // ========== 📜 v13.7.0 全新獨立【規則速查中心】：8 大細分分類卡片盒，點哪個看哪個免長頁滑動！ ==========
+  function openRulesModal(initialTab = 'basics') {
+    let curTab = initialTab || 'basics';
+    const ruleTabs = [
+      { id: 'basics',       label: '🎯 勝負＆經濟' },
+      { id: 'hub',          label: '🌐 樞紐＆天地' },
+      { id: 'ns_islands',   label: '🏯 本島＆工坊' },
+      { id: 'prime',        label: '👑 蛋黃＆共鳴' },
+      { id: 'casino_bank',  label: '🎰 賭場＆銀行' },
+      { id: 'arena_temple', label: '⚔️ 競技＆神廟' },
+      { id: 'deities_odds', label: '🧧 神明＆機率' },
+      { id: 'combat_ui',    label: '🛡️ 防禦＆操作' }
+    ];
+
+    const renderCards = (t) => {
+      if (t === 'basics') {
+        return `
+          <div class="rules-card accent-gold">
+            <div class="rules-card-head"><span>🏆 勝利條件 ＆ 終局瘋狂</span><span class="rules-card-tag">核心規則</span></div>
+            <div class="rules-card-body"><ul>
+              <li>支援<strong>回合總資產制</strong>（自訂 5–200 回或快選 15／20／30 回）或<strong>經典淘汰制</strong>。</li>
+              <li><strong>總資產估值</strong> ＝ 現金 ＋ 主圈地皮與建築（每級 50%）＋ 未毀蛋黃奇觀（每棟 <strong>3,000</strong>、抵押計 1,500）。</li>
+              <li>倒數最後 3 回合開啟<strong>🔥 終局瘋狂</strong>：全場過路費與發薪日皆再 <strong>×1.5 倍</strong>！</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-emerald">
+            <div class="rules-card-head"><span>💰 動態發薪日 ＆ 買地蓋房</span><span class="rules-card-tag">Lv.3 硬上限</span></div>
+            <div class="rules-card-body"><ul>
+              <li><strong>依地圖配薪</strong>：32 格 <strong>+2,500／踩點 +3,800</strong>｜40 格 <strong>+3,000／+4,500</strong>｜60 格 <strong>+3,800／+5,500</strong>（落後首富逾 40% 再領 +1,500）。</li>
+              <li>單塊主圈地產皆可直升 <strong>Lv.3 滿級奇觀</strong>（不限同色街區、建成 Lv.3 必送 1 隨機道具）。</li>
+              <li>空地與蛋黃房皆可於「📋 面板 → 🏠 地產」<strong>抵押換 50%</strong>（贖回付 60%），抵押期間停租／增益暫停。</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-cyan">
+            <div class="rules-card-head"><span>📈 經濟追趕 ＆ 週期排程</span><span class="rules-card-tag">防滾雪球</span></div>
+            <div class="rules-card-body"><ul>
+              <li><strong>📉 逆風救濟</strong>：第 2 回起總資產低於全場平均 65% 自動領 <strong>900–1,500 翊幣</strong>。</li>
+              <li><strong>💼 主動打工</strong>：現領 <strong>1,200–1,600</strong>（停地產 +400，15% 撿道具；當回骰子 -1［保底 1 顆］，冷卻 2 回）。</li>
+              <li><strong>週期排程</strong>：每 3 回全服事件＆世界線突變｜每 4 回傳送門移位｜每 5 回富人分配（首富繳 10% 無上限）；<strong>第 5 回聚富第大加碼 +2,000</strong>！</li>
+            </ul></div>
+          </div>`;
+      }
+      if (t === 'hub') {
+        return `
+          <div class="rules-card accent-cyan">
+            <div class="rules-card-head"><span>🌐 萬界浮空樞紐（清盤門控）</span><span class="rules-card-tag">強制三選一</span></div>
+            <div class="rules-card-body"><ul>
+              <li>32／40 格全圖僅 <strong>4 座門</strong>（👼1＋😈1＋<strong>🌐樞紐 2</strong>）、60 格僅 <strong>5 座門</strong>（🌐3），把 85%–90% 主圈土地留給買地蓋房！</li>
+              <li>踩中萬界樞紐<strong>強制擇一觸發（不可略過）</strong>：① <strong>🎲 隨機盲抽秘境</strong>（銀行／神廟／道具工坊／蛋黃 VIP）｜② <strong>⚔️ 直接進決鬥競技場</strong>｜③ <strong>🎰 直接進皇家賭場</strong>。</li>
+              <li>所有外島結算完畢皆會<strong>平滑飛返原主圈格</strong>，照常繼續買空地、蓋房或收租！</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-gold">
+            <div class="rules-card-head"><span>👼 天使・富豪聖域（西島 5 格）</span><span class="rules-card-tag">落點 100% 必進</span></div>
+            <div class="rules-card-body"><ul>
+              <li>✨<strong>聖光之翼</strong>（2 回 +2 步／免陷阱／付租 5 折）｜🏛️<strong>奇蹟神殿</strong>（免費升 1 級＋3 回聖光罩）。</li>
+              <li>⚖️<strong>聖諭抉擇</strong>（領聖光反饋盾 OR 付 2,200 拿隨機蛋黃奇觀）｜👑<strong>地主光環</strong>（3 回 +35% 租＋打工必送卡）｜🌈<strong>彩虹任意門</strong>（+1,200 自選飛主圈任意格）。</li>
+              <li><strong>永久稱號 👼聖光眷顧者</strong>：扣稅格永久打 <strong>8 折</strong>（踏足天地雙域額外獲 <strong>⚖️發薪 +500</strong>）。</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-red">
+            <div class="rules-card-head"><span>😈 惡魔・地獄熔岩域（東島 5 格）</span><span class="rules-card-tag">高風險高回報</span></div>
+            <div class="rules-card-body"><ul>
+              <li>📜<strong>血之契約</strong>（拿 +4,500＋2 卡背 3 回惡魔印 OR 付 1,000 脫身）｜🔥<strong>業火光環</strong>（路過燒對手 800、回合末自損 500）。</li>
+              <li>⛓️<strong>深淵連坐</strong>（與首富同進小黑屋 1 回）｜🌋<strong>等價交換</strong>（自拆 1 級換火球炸敵房或蛋黃房）｜🎲<strong>混沌輪盤</strong>（全場亂鬥）。</li>
+              <li><strong>永久稱號 😈煉獄不死鳥</strong>：小黑屋交保金永久半價（500→250／法院傳票 1,000→500）。</li>
+            </ul></div>
+          </div>`;
+      }
+      if (t === 'ns_islands') {
+        return `
+          <div class="rules-card accent-gold">
+            <div class="rules-card-head"><span>🏯 正北：聚富第・本島（帝王皇宮）</span><span class="rules-card-tag">島主：翊比丫丫</span></div>
+            <div class="rules-card-body"><ul>
+              <li>踩中主圈角位<strong>✨ 聚富第</strong>直接飛上正北帝王皇宮，由<strong>👑 聚富第島主・翊比丫丫</strong>親自接待，自選 4 座豪門殿堂（3 回個人冷卻，冷卻中領 +800 茶水費）：</li>
+              <li><strong>🎡 豪門開箱</strong>：穩健 20%–60% 轉盤 OR 🔥 豪賭鑰匙（4–6 點抱走 <strong>80% 保底 +3,000</strong>）。</li>
+              <li><strong>🔨 黑市拍賣</strong>：5 折起標（線上 6 折直購）蛋黃奇觀或無主傳奇地（附贈 Lv.1 屋）。</li>
+              <li><strong>👑 霸道併購</strong>：地皮原價 1× 免建築費強買敵地 OR 全場收割 8%＋自家每棟房 +400。</li>
+              <li><strong>💎 奇蹟重鑄</strong>：免費升 1 級＋3 回雙租聖光罩 OR <strong>2,200 復活／2 選 1 蛋黃奇觀</strong>！</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-cyan">
+            <div class="rules-card-head"><span>⚒️ 正南：萬界道具工坊（4 工作台）</span><span class="rules-card-tag">神裝鍛造＆超頻</span></div>
+            <div class="rules-card-body"><ul>
+              <li>經由<strong>🌐 萬界樞紐</strong>盲抽進入，可面板或點擊 3D 工作台自選 1 項：</li>
+              <li><strong>🔥 神話熔爐</strong>：2 合 1 <strong>70% 傳說／30% 神話（3 選 1）</strong>；背包有【💩 臭烘烘的翔】可直接煉金毀翔白賺史詩+卡與 +1,000！</li>
+              <li><strong>⚡ 超頻魔改台</strong>：花 800 將任 1 張非神話道具升為 <strong>⚡EX 版</strong>（全 34 張各有雙倍／強化效果，背包亮藍金 EX 標記）。</li>
+              <li><strong>🎰 瘋狂工匠拉桿</strong>：免費首拉（可花 1,000 加碼第 2 拉）最高 12% 直抽🔴神話試作品與急救包。</li>
+              <li><strong>♻️ 高價典當＆複製</strong>：85% 變現（EX 另補 +400）OR 花 1,200 複製非神話卡並使本回主動上限 +1。</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-red">
+            <div class="rules-card-head"><span>⚖️ 第 40 張傳說道具【法院傳票】</span><span class="rules-card-tag">律政強制互動</span></div>
+            <div class="rules-card-body"><ul>
+              <li>指定任 1 位對手提告（茶哩盾／垃圾桶護體可擋；被告免死金牌可撤銷），支援單機／線上 18 秒即時二選一：</li>
+              <li><strong>① 💰 庭外和解</strong>：立刻支付<strong>當前現金 15%（無金額上限・超頻 EX 為 25%）</strong>直接進原告口袋。</li>
+              <li><strong>② ⛓️ 硬扛拒繳</strong>：押進小黑屋 2 回（交保加倍至 1,000；⏳時空女神免牢）＋查封最高價主圈地 2 回（EX 3 回；🌟核心王座免封），原告領 +1,000 勝訴補償！</li>
+            </ul></div>
+          </div>`;
+      }
+      if (t === 'prime') {
+        return `
+          <div class="rules-card accent-gold">
+            <div class="rules-card-head"><span>👑 純稀缺制 ＆ 👑 蛋黃財閥共鳴</span><span class="rules-card-tag">估值 3,000</span></div>
+            <div class="rules-card-body"><ul>
+              <li>已取消第 5 回合全場白送，10 棟蛋黃奇觀僅能從<strong>樞紐 VIP（3,000／護符 2,200 開 2 選 1）、本島黑市／重鑄殿、天使聖諭（2,200）或事件 #31（1,500）</strong>爭奪。</li>
+              <li><strong>👑 蛋黃財閥共鳴（持有 ≥2 棟未抵押未毀）</strong>：所有蛋黃房每回現金收益再 <strong>+30%</strong>，且購買主圈空地全面再打 <strong>85 折</strong>！</li>
+              <li><strong>🛡️ 防破壞裝甲</strong>：持有【🛡️ 聖光財富保險庫】時，名下每棟蛋黃房皆享 1 層裝甲（首遭炸毀僅碎甲不毀）。</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-cyan">
+            <div class="rules-card-head"><span>💎 10 棟蛋黃奇觀核心效果速覽</span><span class="rules-card-tag">流派核心</span></div>
+            <div class="rules-card-body"><ul>
+              <li><strong>💎帝寶</strong> 收租 +45%＋每次再抽 +400｜<strong>👑交易所</strong> 每回 +1,000＋每塊地 +200</li>
+              <li><strong>🏯紫禁別院</strong> 蓋房 5 折＋升級附 2 回聖光罩｜<strong>🎰凱旋門</strong> 每回 +600／勝率 +15%／贏 +1,200／輸退 25%</li>
+              <li><strong>🚀雙子塔</strong> 擲骰後自選原步數或 +3 步＋每回 +600｜<strong>🥂米其林</strong> 付租 -45%＋每 3 回補免費通行盾</li>
+              <li><strong>🏦儲備庫</strong> 過起點 +3,000＋抽金庫 10%｜<strong>🌟核心王座</strong> 收租 +30%／付租 -30%／免角鬥傷與查封</li>
+              <li><strong>🎁研發中心</strong> 每回 +500／每 2 回贈史詩+卡／主動上限 +1｜<strong>🛡️保險庫</strong> 免稅／事件罰款減 75%／每回 +800／防爆裝甲</li>
+            </ul></div>
+          </div>`;
+      }
+      if (t === 'casino_bank') {
+        return `
+          <div class="rules-card accent-gold">
+            <div class="rules-card-head"><span>🎰 西北：皇家不夜城賭場（6 賭台）</span><span class="rules-card-tag">自由押注～ALL-IN</span></div>
+            <div class="rules-card-body"><ul>
+              <li>進場免擲骰，自主挑選 6 座賭台（1–5 號台 100～ALL-IN；6 號 VIP 台 1,000～ALL-IN，輸金 50% 入聚富第）：</li>
+              <li><strong>1 拉霸</strong> 777 ×4｜<strong>2 21點</strong> 黑傑克 ×2.5｜<strong>3 輪盤</strong> 紅黑 ×2／幸運 0 ×5｜<strong>4 骰寶</strong> 大小 ×2／豹子 ×4｜<strong>5 龍虎</strong> 和局退本送道具｜<strong>6 VIP 輪</strong> 頭獎 ×3／雙道具／分金庫。</li>
+              <li><strong>🎰賭神＋👑凱旋門雙疊</strong>：勝率 <strong>+35%</strong>、輸錢退 <strong>65% 本金</strong>、贏錢額外領 <strong>+2,200 翊幣</strong>！</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-emerald">
+            <div class="rules-card-head"><span>🏦 西南：皇家中央銀行（6 櫃台）</span><span class="rules-card-tag">自主任選金融服務</span></div>
+            <div class="rules-card-body"><ul>
+              <li><strong>1 信用融資</strong>：立即領 +3,000，3 回合後自動扣還 3,600（同時限 1 筆）。</li>
+              <li><strong>2 高利定存</strong>：鎖存 1,500／3,000 滿 3 回合返還 <strong>135%</strong>。</li>
+              <li><strong>3 皇家保險</strong>：800 為最高價地套 4 回合🌟聖光保護罩（免拆／免封／免徵）。</li>
+              <li><strong>4 法拍撿漏</strong>：7 折搶買抵押地或無主高價地｜<strong>5 黃金債券</strong>：1,000 持 3 回分潤全場過路費與扣稅 10%。</li>
+              <li><strong>6 央行利率</strong>：降息（全場 2 回蓋房 ×0.8＋領 1,000）或升息（富豪現金 &gt; 6,000 各徵 8%）。</li>
+            </ul></div>
+          </div>`;
+      }
+      if (t === 'arena_temple') {
+        return `
+          <div class="rules-card accent-red">
+            <div class="rules-card-head"><span>⚔️ 東南：羅馬決鬥競技場（6 擂台）</span><span class="rules-card-tag">不輸錢地・真受傷</span></div>
+            <div class="rules-card-body"><ul>
+              <li>雙方傳送至中央沙坑對峙！<strong>先由全場觀眾押注</strong>（上限 4,000・贏領 1.5×／輸剩 0.5×，亦可觀戰），再雙方秘密三招（重擊＞突刺＞格擋＞重擊，克制 +3 戰力）或猜拳！</li>
+              <li><strong>5 種敗者真實傷勢</strong>：🤕腿部骨折 2 回（單骰且步數 -2）｜💫腦震盪（跳過 1 回＋碎盾）｜🩹內傷 2 回（收租 ×0.5、付租 +30%）｜🖐️手腕挫傷 2 回（禁道具打工）｜🏚️建築震塌 1 級。</li>
+              <li>勝者立即<strong>治癒全傷並獲免費通行盾／宗聖盾／三骰</strong>（👼天堂／🛡️茶哩盾亦可治癒全傷）。</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-cyan">
+            <div class="rules-card-head"><span>🏛️ 東北：遠古神廟（霓虹藍單骰 6 祭壇）</span><span class="rules-card-tag">紀元雙神聖地</span></div>
+            <div class="rules-card-body"><ul>
+              <li><strong>1 紀元神龕</strong>：供奉 max(1,500, 20%) 有 <strong>50% 直請／跨場強搶紀元雙神</strong>（另 50% 賜史詩+好神）。</li>
+              <li><strong>2 祈願池</strong>：3 選 1 正面好神｜<strong>3 神力共鳴</strong>：好神 +2 回（鴨鴨／修羅立發技能）、惡神淨化 +1,000。</li>
+              <li><strong>4 移形換神陣</strong>：強制奪取或互換對手神明｜<strong>5 眾神大洗牌</strong>：全場重洗或穩領 1,800＋道具＋2 回免惡神。</li>
+              <li><strong>6 遠古封印禁地</strong>：60% 領 3,500＋傳說/神話卡｜40% 驚動惡神 4 回合。</li>
+            </ul></div>
+          </div>`;
+      }
+      if (t === 'deities_odds') {
+        return `
+          <div class="rules-card accent-cyan">
+            <div class="rules-card-head"><span>🧧 神明系統 3.0（13 位・嚴格一人一神）</span><span class="rules-card-tag">權重總和 100%</span></div>
+            <div class="rules-card-body"><ul>
+              <li><strong>💠 紀元雙神（各 3%＝6%）</strong>：🦆<strong>鴨鴨之神</strong>（永久∞：單數回送三骰、雙數回步數 -2 但移動完領 5%；欺善驅好神、怕惡捲走 8% 逃跑）；👹<strong>修羅神</strong>（6 回：單數血祭 -10% 禁買地打工、雙數搶全場 600／免租／收租 ×1.5／必拆敵房）。</li>
+              <li><strong>🔴 神話（各 5%＝10%）</strong>：☀️<strong>黃金天帝</strong>（買地 5 折・免租免稅・領地產 8%）、⏳<strong>時空命運女神</strong>（擲骰微調 ±2 步・免牢免雷）。</li>
+              <li><strong>👑 傳奇（23%）</strong> 審判冥王／九尾幻狐／財神｜<strong>💜 史詩（22%）</strong> 福神／賭神｜<strong>💎 稀有＆惡神（39%）</strong> 魯班／雷公／衰神／窮神。</li>
+            </ul></div>
+          </div>
+          <div class="rules-card accent-gold">
+            <div class="rules-card-head"><span>🎯 分階機率真相表 ＆ 🛍️ 道具商店</span><span class="rules-card-tag">高階看得到抽得到</span></div>
+            <div class="rules-card-body"><ul>
+              <li><strong>🎒 隨機道具池（38 種）</strong>：⚪普 22%｜💎稀 28%｜💜史 28%｜👑傳 <strong>17.5%</strong>｜<strong>🔴神話 4.5%</strong>。</li>
+              <li><strong>🎴 隨機事件池（44 張）</strong>：⚪普 32%｜💎稀 36%｜💜史 18%｜👑傳 <strong>9.5%</strong>｜<strong>🔴神話 4.5%</strong>。</li>
+              <li><strong>🛍️ 道具商店</strong>：停下進店 4 格貨架限購 1 件（第 4 格 <strong>10% 神話／賭神 18%</strong>），滿 4 格可 30% 以舊換新；每回合限主動使用 2 張道具（持有🎁研發中心 +1 變 3 張）。</li>
+            </ul></div>
+          </div>`;
+      }
+      return `
+        <div class="rules-card accent-emerald">
+          <div class="rules-card-head"><span>🛡️ 過路費防禦優先序（絕不浪費卡）</span><span class="rules-card-tag">嚴格 1 → 6</span></div>
+          <div class="rules-card-body"><ul>
+            <li><strong>① 零消耗被動免疫／反殺</strong>：修羅雙數霸體 → 黃金天帝 → 審判冥王 → 財神 → 茶哩盾 → 垃圾桶護體 → 乾爹 → 反饋盾 → 反殺盾 → 兩根中指。</li>
+            <li><strong>② ⚡ 戰神雷公</strong>：過路費減半並 65% 落雷拆房。</li>
+            <li><strong>③ 🔴 神話卡</strong>（空白支票／黑卡）→ <strong>④ 主動盾</strong>（免費通行／免死金牌）→ <strong>⑤ 求饒盾 3 折</strong> → <strong>⑥ 實際扣款</strong>。</li>
+          </ul></div>
+        </div>
+        <div class="rules-card accent-gold">
+          <div class="rules-card-head"><span>⛓️ 禁閉規則 ＆ 👻 破產幽靈復仇</span><span class="rules-card-tag">出局也能玩</span></div>
+          <div class="rules-card-body"><ul>
+            <li><strong>小黑屋</strong>：擲豹子越獄或繳 500 交保（😈地獄半價 250；法院傳票加倍至 1,000）；<strong>強制加班</strong>於血汗公司跳過 1 回；<strong>教務處</strong>禁交保。</li>
+            <li><strong>👻 幽靈復仇</strong>：破產玩家每 2 大回合可對任一存活者施放 <strong>拖後腿 (-1步)</strong>、<strong>神助攻 (+1步)</strong> 或 <strong>吹冷風 (吸 300 進聚富第)</strong>！</li>
+          </ul></div>
+        </div>
+        <div class="rules-card accent-cyan">
+          <div class="rules-card-head"><span>🕹️ 3D 棋盤操作 ＆ 閱讀節奏</span><span class="rules-card-tag">PC／手機皆流暢</span></div>
+          <div class="rules-card-body"><ul>
+            <li>拖曳旋轉視角、雙指／滾輪縮放、左下視角搖桿平移；點擊任意 3D 地塊可查地契、陷阱與裝甲狀態。</li>
+            <li>真人回合結算完畢會整理收支清單並由執行者親手按「✅ 確認」才換人；AI 回合保留 3 秒閱讀。</li>
+            <li>詳細單卡機率與數學公式可點下方按鈕一鍵切換至<strong>「📖 雙層多分類圖鑑」</strong>查看！</li>
+          </ul></div>
+        </div>`;
+    };
+
+    const drawRules = () => {
+      const navHtml = ruleTabs.map(rt => `<button type="button" class="rules-nav-btn ${curTab === rt.id ? 'active' : ''}" data-rmtab="${rt.id}">${rt.label}</button>`).join('');
+      const html = `
+        <div class="rules-modal-wrap">
+          <div class="rules-modal-nav">${navHtml}</div>
+          <div class="rules-cards-grid">${renderCards(curTab)}</div>
+        </div>`;
+      openModal(`📜 萬界規則速查中心（${GAME_DATA.APP_VERSION}）`, html, [
+        { text: '📖 切換至多分類圖鑑', cls: 'btn-primary', onClick: openEncyclopedia },
+        { text: '✅ 關閉規則', cls: 'btn-gold' }
+      ], true);
+      const body = $('modal-body');
+      if (body) {
+        body.querySelectorAll('[data-rmtab]').forEach(btn => {
+          btn.onclick = () => { SFX.click(); curTab = btn.dataset.rmtab; drawRules(); };
+        });
+      }
+    };
+    drawRules();
+  }
+
+  // ========== 📖 v13.7.0 雙層多分類完整圖鑑與機率表（6 主分頁 × 細分膠囊，免無止境下滑！） ==========
   function openEncyclopedia() {
     let tab = 'items';
+    let itemCat = 'all';
+    let eventCat = 'all';
+    let deitySub = 'top';
+    let islandSub = 'vault_island';
+    let boardSub = 'prime';
+    let formulaSub = 'econ';
     let rarityFilter = 'all';
-    let sortMode = 'rarity'; // 'rarity' | 'order'
+    let sortMode = 'rarity';
     let keyword = '';
     const rarityRank = { epoch: -2, mythic: -1, legendary: 0, epic: 1, rare: 2, common: 3 };
 
-    // 🎯 v13.4.0 直接讀取單一真相表（ITEM_TIER_PROBS / EVENT_TIER_PROBS），與實際抽卡 100% 一致！
     const itemPool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread' && it.id !== 'stinky_poop');
     const itemTierProbs = GAME_DATA.ITEM_TIER_PROBS || { common: 22, rare: 28, epic: 28, legendary: 17.5, mythic: 4.5 };
     const eventTierProbs = GAME_DATA.EVENT_TIER_PROBS || { common: 32, rare: 36, epic: 18, legendary: 9.5, mythic: 4.5 };
@@ -12731,26 +12965,111 @@ window.Game = (function () {
       }).join(' ｜ ');
     };
 
+    const ITEM_CATS = {
+      attack:  new Set(['zhewei_fist', 'haircut', 'iphone6', 'curry_bat', 'shop_seal', 'force_buy', 'credit_card', 'water_meter', 'court_summons', 'fingers']),
+      defense: new Set(['glasses', 'chali_shield', 'free_pass', 'death_shield', 'gamble_charm']),
+      move:    new Set(['scooter', 'hotpot', 'remote_dice', 'magnet', 'swap_pos', 'triple_dice']),
+      economy: new Set(['agenda', 'rent_double', 'free_build', 'double_salary', 'wealth_box', 'vault_siphon', 'fate_shuffle']),
+      trap:    new Set(['pigeon', 'exam', 'bread', 'roadblock', 'landmine', 'banana_peel', 'stinky_poop']),
+      mythic:  new Set(['any_door', 'blank_check', 'black_card', 'time_hourglass', 'golden_plot'])
+    };
+    const EVENT_CATS = {
+      gamble:  new Set([12, 21, 34, 35, 36, 37, 42, 43, 44]),
+      buff:    new Set([1, 3, 8, 11, 13, 16, 19, 22, 27, 29, 31, 32]),
+      harm:    new Set([2, 5, 7, 9, 15, 17, 20, 23, 24, 25, 26, 28, 30, 33]),
+      social:  new Set([4, 6, 10, 14, 18]),
+      mythic:  new Set([38, 39, 40, 41])
+    };
+
+    const sampleMap = GAME_DATA.buildBranchingMap(32);
+
+    const buildSubTabsHtml = () => {
+      if (tab === 'items') {
+        const opts = [
+          { id: 'all',     label: '✨ 全部' },
+          { id: 'attack',  label: '⚔️ 攻防拆遷' },
+          { id: 'defense', label: '🛡️ 護盾反制' },
+          { id: 'move',    label: '🚀 位移控步' },
+          { id: 'economy', label: '💰 經濟增益' },
+          { id: 'trap',    label: '💣 陷阱干擾' },
+          { id: 'mythic',  label: '🔴 神話霸權' }
+        ];
+        return `<div class="enc-subtabs">${opts.map(o => `<button class="enc-subtab ${itemCat === o.id ? 'active' : ''}" data-sub="${o.id}">${o.label}</button>`).join('')}</div>`;
+      }
+      if (tab === 'events') {
+        const opts = [
+          { id: 'all',    label: '✨ 全部' },
+          { id: 'gamble', label: '📈 幣圈／賭博' },
+          { id: 'buff',   label: '🎁 財富／增益' },
+          { id: 'harm',   label: '😈 陷害／禁閉' },
+          { id: 'social', label: '🌍 全場互動' },
+          { id: 'mythic', label: '🔴 神話事件' }
+        ];
+        return `<div class="enc-subtabs">${opts.map(o => `<button class="enc-subtab ${eventCat === o.id ? 'active' : ''}" data-sub="${o.id}">${o.label}</button>`).join('')}</div>`;
+      }
+      if (tab === 'deities') {
+        const opts = [
+          { id: 'top',   label: '💠 紀元＆神話神 (4)' },
+          { id: 'good',  label: '🧧 傳奇＆史詩好神 (5)' },
+          { id: 'other', label: '😈 稀有＆惡神 (4)' },
+          { id: 'wl',    label: '🌦️ 6 大世界線 (6)' }
+        ];
+        return `<div class="enc-subtabs">${opts.map(o => `<button class="enc-subtab ${deitySub === o.id ? 'active' : ''}" data-sub="${o.id}">${o.label}</button>`).join('')}</div>`;
+      }
+      if (tab === 'islands') {
+        const opts = [
+          { id: 'vault_island', label: '🏯 聚富第本島' },
+          { id: 'workshop',     label: '⚒️ 道具工坊' },
+          { id: 'casino',       label: '🎰 皇家賭場' },
+          { id: 'bank',         label: '🏦 中央銀行' },
+          { id: 'temple',       label: '🏛️ 遠古神廟' },
+          { id: 'arena',        label: '⚔️ 決鬥競技場' },
+          { id: 'rich',         label: '👼 天使聖域' },
+          { id: 'hell',         label: '😈 地獄熔岩' }
+        ];
+        return `<div class="enc-subtabs">${opts.map(o => `<button class="enc-subtab ${islandSub === o.id ? 'active' : ''}" data-sub="${o.id}">${o.label}</button>`).join('')}</div>`;
+      }
+      if (tab === 'board') {
+        const opts = [
+          { id: 'prime',   label: '👑 10 棟蛋黃奇觀' },
+          { id: 'special', label: '🗺️ 主圈特殊地塊 (8)' },
+          { id: 'drops',   label: '📦 地板掉落物 (5)' }
+        ];
+        return `<div class="enc-subtabs">${opts.map(o => `<button class="enc-subtab ${boardSub === o.id ? 'active' : ''}" data-sub="${o.id}">${o.label}</button>`).join('')}</div>`;
+      }
+      if (tab === 'formulas') {
+        const opts = [
+          { id: 'econ',   label: '💰 租金＆經濟 (1-4)' },
+          { id: 'gamble', label: '🎰 賭場＆幣圈 (5)' },
+          { id: 'order',  label: '🎲 執行序＆紀元神 (6-7)' },
+          { id: 'island', label: '🏝️ 八島＆機率真相表 (8-10)' }
+        ];
+        return `<div class="enc-subtabs">${opts.map(o => `<button class="enc-subtab ${formulaSub === o.id ? 'active' : ''}" data-sub="${o.id}">${o.label}</button>`).join('')}</div>`;
+      }
+      return '';
+    };
+
     const buildGridHtml = () => {
       const kw = keyword.trim().toLowerCase();
       const matchRarity = (r) => rarityFilter === 'all' || (r || 'common') === rarityFilter;
 
       if (tab === 'items') {
-        let list = GAME_DATA.ITEMS.filter(it =>
-          matchRarity(it.rarity) && (!kw || it.name.toLowerCase().includes(kw) || it.desc.toLowerCase().includes(kw) || it.type.toLowerCase().includes(kw))
-        );
+        let list = GAME_DATA.ITEMS.filter(it => {
+          if (itemCat !== 'all' && !(ITEM_CATS[itemCat] && ITEM_CATS[itemCat].has(it.id))) return false;
+          if (!matchRarity(it.rarity)) return false;
+          return !kw || it.name.toLowerCase().includes(kw) || it.desc.toLowerCase().includes(kw) || it.type.toLowerCase().includes(kw);
+        });
         if (sortMode === 'rarity') {
-          list = [...list].sort((a, b) => {
-            const rd = (rarityRank[a.rarity] ?? 9) - (rarityRank[b.rarity] ?? 9);
-            return rd !== 0 ? rd : a.type.localeCompare(b.type, 'zh-Hant');
-          });
+          list = [...list].sort((a, b) => ((rarityRank[a.rarity] ?? 9) - (rarityRank[b.rarity] ?? 9)) || a.type.localeCompare(b.type, 'zh-Hant'));
         } else {
           list = [...list].sort((a, b) => a.type.localeCompare(b.type, 'zh-Hant') || ((rarityRank[a.rarity] ?? 9) - (rarityRank[b.rarity] ?? 9)));
         }
-        const summary = `<div class="enc-summary-bar" style="grid-column:1/-1;">📊 隨機道具池機率（共 ${itemPool.length} 種可抽；扁麵包／翔為事件地板專屬）：${calcTierBreakdown(itemPool, itemTierProbs)}</div>`;
+        const summary = `<div class="enc-summary-bar" style="grid-column:1/-1;">📊 隨機道具池機率（共 ${itemPool.length} 種可抽；扁麵包／翔為地板專屬）：${calcTierBreakdown(itemPool, itemTierProbs)}</div>`;
         const cards = list.map(it => {
           const isDropOnly = (it.id === 'bread' || it.id === 'stinky_poop');
           const probStr = isDropOnly ? '地板事件專屬' : `抽中率 ${fmtPct(calcCardProb(itemPool, itemTierProbs, it.rarity))}`;
+          const ocHint = (GAME_DATA.OVERCLOCK_HINTS && GAME_DATA.OVERCLOCK_HINTS[it.id]) ? GAME_DATA.OVERCLOCK_HINTS[it.id] : '';
+          const ocHtml = ocHint ? `<div style="margin-top:5px;padding:3px 7px;border-radius:6px;background:rgba(14,116,144,0.28);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-size:11px;font-weight:800;">⚡ 超頻 EX 效果：${ocHint}</div>` : '';
           return `
             <div class="enc-card r-${it.rarity || 'common'}">
               <div class="enc-card-head">
@@ -12760,22 +13079,24 @@ window.Game = (function () {
                   <span class="enc-card-badge">${it.type}</span> ${makeRarityBadge(it.rarity)}<span class="enc-prob-badge">${probStr}</span>
                 </div>
               </div>
-              <div class="enc-card-body">${it.desc}</div>
+              <div class="enc-card-body">${it.desc}${ocHtml}</div>
             </div>`;
         }).join('');
-        return summary + (cards || '<p style="color:#94a3b8;">找不到符合的道具。</p>');
+        return summary + (cards || '<p style="color:#94a3b8;grid-column:1/-1;text-align:center;">此分類下找不到符合條件的道具。</p>');
       }
 
       if (tab === 'events') {
-        let list = GAME_DATA.EVENTS.filter(e =>
-          matchRarity(e.rarity) && (!kw || e.name.toLowerCase().includes(kw) || e.desc.toLowerCase().includes(kw) || String(e.id) === kw)
-        );
+        let list = GAME_DATA.EVENTS.filter(e => {
+          if (eventCat !== 'all' && !(EVENT_CATS[eventCat] && EVENT_CATS[eventCat].has(e.id))) return false;
+          if (!matchRarity(e.rarity)) return false;
+          return !kw || e.name.toLowerCase().includes(kw) || e.desc.toLowerCase().includes(kw) || String(e.id) === kw;
+        });
         if (sortMode === 'rarity') {
           list = [...list].sort((a, b) => ((rarityRank[a.rarity] ?? 9) - (rarityRank[b.rarity] ?? 9)) || (a.id - b.id));
         } else {
           list = [...list].sort((a, b) => a.id - b.id);
         }
-        const summary = `<div class="enc-summary-bar" style="grid-column:1/-1;">📊 踩事件格 100% 必定觸發命運／賭博事件卡｜總計 ${GAME_DATA.EVENTS.length} 張：${calcTierBreakdown(GAME_DATA.EVENTS, eventTierProbs)}</div>`;
+        const summary = `<div class="enc-summary-bar" style="grid-column:1/-1;">📊 踩事件格 100% 觸發（總計 ${GAME_DATA.EVENTS.length} 張）：${calcTierBreakdown(GAME_DATA.EVENTS, eventTierProbs)}</div>`;
         const cards = list.map(e => {
           const prob = calcCardProb(GAME_DATA.EVENTS, eventTierProbs, e.rarity);
           return `
@@ -12790,12 +13111,36 @@ window.Game = (function () {
               <div class="enc-card-body">${e.desc}</div>
             </div>`;
         }).join('');
-        return summary + (cards || '<p style="color:#94a3b8;">找不到符合的事件卡。</p>');
+        return summary + (cards || '<p style="color:#94a3b8;grid-column:1/-1;text-align:center;">此分類下找不到符合條件的事件。</p>');
       }
 
       if (tab === 'deities') {
-        const dList = [...GAME_DATA.DEITIES].sort((a, b) => (rarityRank[a.rarity] ?? 9) - (rarityRank[b.rarity] ?? 9));
-        const deityCards = dList.map(d => {
+        if (deitySub === 'wl') {
+          const specialWlCnt = GAME_DATA.WORLDLINES.filter(w => w.id !== 'normal').length || 5;
+          const wlCards = GAME_DATA.WORLDLINES.map(w => {
+            const probTxt = w.id === 'normal' ? '開局預設' : `洗牌袋輪轉 ${fmtPct(100 / specialWlCnt)}`;
+            return `
+              <div class="enc-card r-${w.id === 'normal' ? 'common' : 'epic'}">
+                <div class="enc-card-head">
+                  <div class="enc-card-icon">🌀</div>
+                  <div>
+                    <div class="enc-card-title">${w.name}</div>
+                    <span class="enc-card-badge">世界線法則</span> <span class="enc-prob-badge">${probTxt}</span>
+                  </div>
+                </div>
+                <div class="enc-card-body">${w.desc}</div>
+              </div>`;
+          }).join('');
+          return `<div class="enc-summary-bar" style="grid-column:1/-1;">🌦️ 每 3 大回合世界線突變洗牌輪轉（絕不連續重複），附帶對應 3D 晴朗／金幣雨／暴風雨天氣！</div>` + wlCards;
+        }
+        const dFiltered = [...GAME_DATA.DEITIES]
+          .filter(d => {
+            if (deitySub === 'top') return d.rarity === 'epoch' || d.rarity === 'mythic';
+            if (deitySub === 'good') return d.rarity === 'legendary' || d.rarity === 'epic';
+            return d.rarity === 'rare' || d.rarity === 'common';
+          })
+          .sort((a, b) => (rarityRank[a.rarity] ?? 9) - (rarityRank[b.rarity] ?? 9));
+        const deityCards = dFiltered.map(d => {
           const w = typeof d.weight === 'number' ? d.weight : getRarityMeta(d.rarity).weight;
           const prob = (w / deityTotalW) * 100;
           return `
@@ -12810,408 +13155,215 @@ window.Game = (function () {
               <div class="enc-card-body">${d.desc}</div>
             </div>`;
         }).join('');
+        return `<div class="enc-summary-bar" style="grid-column:1/-1;">🧧 神明總權重 100%（32/40格同時 2 位、60格 3 位，嚴格一人一神；💠紀元 6%｜🔴神話 10%｜👑傳奇 23%｜💜史詩 22%｜💎稀有與惡神 39%）</div>` + deityCards;
+      }
 
-        const specialWlCnt = GAME_DATA.WORLDLINES.filter(w => w.id !== 'normal').length || 5;
-        const wlCards = GAME_DATA.WORLDLINES.map(w => {
-          const probTxt = w.id === 'normal' ? '開局預設' : `洗牌袋輪轉 ${fmtPct(100 / specialWlCnt)}`;
-          return `
-            <div class="enc-card r-${w.id === 'normal' ? 'common' : 'epic'}">
+      if (tab === 'islands') {
+        const metaMap = {
+          vault_island: {
+            banner: '🏯 <strong>正北【聚富第・本島（帝王白玉皇宮・4 殿堂）】</strong>：踩中主圈聚富第格直通（0 額外佔地），由<strong>👑 聚富第島主・翊比丫丫</strong>坐鎮接待！領獎後進入 3 回個人冷卻（冷卻中領 +800 茶水費）。',
+            border: '#f59e0b', bg: 'rgba(245,158,11,0.16)', cls: 'r-legendary', badge: (t) => `🏯 聚富第本島・#${t.vaultIdx}`, prob: '自主任選'
+          },
+          workshop: {
+            banner: '⚒️ <strong>正南【萬界道具工坊（4 工作台）】</strong>：經由【🌐 萬界浮空樞紐】隨機抽秘境進入（面板或點 3D 工作台），完成後返原格繼續買地／收租！',
+            border: '#06b6d4', bg: 'rgba(6,182,212,0.16)', cls: 'r-epic', badge: (t) => `⚒️ 道具工坊・#${t.wsIdx}`, prob: '自主任選'
+          },
+          casino: {
+            banner: '🎰 <strong>西北【皇家不夜城賭場（6 賭台）】</strong>：經由【🌐 萬界浮空樞紐】直通進入（賭神附身每回免費直通），支援 100～ALL-IN 自由押注，輸金 50% 入聚富第！',
+            border: '#a855f7', bg: 'rgba(168,85,247,0.16)', cls: 'r-epic', badge: (t) => `🎰 皇家賭場・#${t.casinoIdx}`, prob: '自主任選'
+          },
+          bank: {
+            banner: '🏦 <strong>西南【皇家中央銀行（6 櫃台）】</strong>：經由【🌐 萬界浮空樞紐】隨機抽秘境進入，支援信貸、135% 定存、聖光保險、7 折法拍、黃金債券與央行升降息！',
+            border: '#10b981', bg: 'rgba(16,185,129,0.16)', cls: 'r-epic', badge: (t) => `🏦 中央銀行・#${t.bankIdx}`, prob: '自主任選'
+          },
+          temple: {
+            banner: '🏛️ <strong>東北【遠古神廟（6 祭壇）】</strong>：經由【🌐 萬界浮空樞紐】隨機抽秘境進入，擲霓虹藍單骰（1–6 點各 16.7%）降落神殿祭壇，最高 50% 直請紀元雙神！',
+            border: '#00f0ff', bg: 'rgba(0,240,255,0.14)', cls: 'r-epoch', badge: (t) => `🏛️ 遠古神廟・${t.templeIdx}點`, prob: '機率 16.7%'
+          },
+          arena: {
+            banner: '⚔️ <strong>東南【羅馬決鬥競技場（6 擂台）】</strong>：經由【🌐 萬界浮空樞紐】直通進入，雙方中央對峙＋觀眾先押注（上限 4,000・賠率 50%），敗者真實受傷、不輸錢不奪地！',
+            border: '#f97316', bg: 'rgba(249,115,22,0.16)', cls: 'r-legendary', badge: (t) => `⚔️ 決鬥競技場・${t.arenaIdx}點`, prob: '機率 16.7%'
+          },
+          rich: {
+            banner: '👼 <strong>西側【天使・富豪聖域（5 格）】</strong>：踩中主圈👼天堂門 100% 必進（每格 20.0%），首進獲得永久稱號【👼 聖光眷顧者（扣稅 8 折）】！',
+            border: '#facc15', bg: 'rgba(250,204,21,0.14)', cls: 'r-epic', badge: (_, i) => `👼 天使聖域 #${i + 1}`, prob: '觸發 20.0%'
+          },
+          hell: {
+            banner: '😈 <strong>東側【惡魔・地獄熔岩域（5 格）】</strong>：踩中主圈😈地獄門 100% 必進（每格 20.0%），首進獲得永久稱號【😈 煉獄不死鳥（交保半價）】！',
+            border: '#ef4444', bg: 'rgba(239,68,68,0.14)', cls: 'r-mythic', badge: (_, i) => `😈 地獄熔岩 #${i + 1}`, prob: '觸發 20.0%'
+          }
+        };
+        const m = metaMap[islandSub] || metaMap.vault_island;
+        const lordBanner = (islandSub === 'vault_island' && GAME_DATA.ISLAND_LORD_YIBI_FACE)
+          ? `<div class="lord-welcome-banner" style="grid-column:1/-1;"><img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="翊比丫丫"><div class="lord-welcome-text"><div class="lord-welcome-name">👑 聚富第島主・翊比丫丫（本島專屬 3D 坐鎮人物）</div><div class="lord-welcome-quote">三層白玉鎏金帝王皇宮之主！每次踩入聚富第格都會飛往正北本島，自由挑選以下 4 座豪門殿堂！</div></div></div>`
+          : '';
+        const list = sampleMap.filter(t => t.realm === islandSub);
+        const cards = list.map((t, i) => `
+          <div class="enc-card ${m.cls}" style="border-color:${m.border};">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">${t.icon}</div>
+              <div>
+                <div class="enc-card-title">${t.name}</div>
+                <span class="enc-card-badge">${m.badge(t, i)}</span> <span class="enc-prob-badge">${m.prob}</span>
+              </div>
+            </div>
+            <div class="enc-card-body">${t.desc}</div>
+          </div>`).join('');
+        return `<div class="enc-summary-bar" style="grid-column:1/-1;background:${m.bg};border-color:${m.border};">${m.banner}</div>${lordBanner}${cards}`;
+      }
+
+      if (tab === 'board') {
+        if (boardSub === 'drops') {
+          const drops = GAME_DATA.GROUND_DROPS || [];
+          const dCards = drops.map(d => `
+            <div class="enc-card r-${d.rarity || 'common'}">
               <div class="enc-card-head">
-                <div class="enc-card-icon">🌀</div>
+                <div class="enc-card-icon">${d.icon}</div>
                 <div>
-                  <div class="enc-card-title">${w.name}</div>
-                  <span class="enc-card-badge">每 3 回合輪轉</span><span class="enc-prob-badge">${probTxt}</span>
+                  <div class="enc-card-title">${d.name}</div>
+                  <span class="enc-card-badge">3D 地板物件</span> ${makeRarityBadge(d.rarity)}<span class="enc-prob-badge">${d.trigger}</span>
                 </div>
               </div>
-              <div class="enc-card-body">${w.desc}</div>
-            </div>`;
-        }).join('');
-
-        return `<div class="enc-summary-bar" style="grid-column:1/-1;">🧧 共 13 位神明（權重 100%）：嚴格「最終落點」附身（神話／雷公／惡神 4 回、傳奇／史詩／魯班 5 回、👹修羅神 6 回、🦆鴨鴨之神永久∞；壞神離開後 2 回合免疫）｜💠 紀元雙神附身當下即依大回合單／雙數觸發｜🌀 世界線每 3 回合採「不重複洗牌袋」輪轉 5 大特殊世界線！</div>` + deityCards + wlCards;
-      }
-
-      if (tab === 'drops') {
-        const dropList = (GAME_DATA.GROUND_DROPS || []).filter(dr =>
-          !kw ||
-          dr.name.toLowerCase().includes(kw) ||
-          dr.category.toLowerCase().includes(kw) ||
-          dr.source.toLowerCase().includes(kw) ||
-          dr.effect.toLowerCase().includes(kw) ||
-          dr.immunity.toLowerCase().includes(kw)
-        );
-        const summary = `<div class="enc-summary-bar" style="grid-column:1/-1;flex-direction:column;gap:4px;background:rgba(245,158,11,0.14);border-color:#f59e0b;">
-          <div>📦 <strong>棋盤地塊 3D 實體掉落物與陷阱（共 ${(GAME_DATA.GROUND_DROPS || []).length} 種）</strong>：皆會以實體 3D 模型出現在主圈地塊上，玩家走動經過或停下即觸發（可隨時於【📋 面板 → 📡 場上】查看目前所有掉落物座標並一鍵定位）！</div>
-          <div style="font-size:11.5px;color:var(--text-sub);">⚡ <strong>同格沿途觸發判定順序</strong>：🍞 扁麵包 → 💩 臭烘烘的翔 → 🍌 滑溜香蕉皮 → 🚧 三角錐路障（中斷移動）→ 💣 實體地雷（中斷移動）。</div>
-        </div>`;
-        const cards = dropList.map(dr => `
-          <div class="enc-card r-${dr.rarity || 'common'}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">${dr.icon}</div>
-              <div>
-                <div class="enc-card-title">${dr.name}</div>
-                <span class="enc-card-badge">${dr.category}</span>
+              <div class="enc-card-body"><strong>來源：</strong>${d.source}<br><strong>效果：</strong>${d.desc}</div>
+            </div>`).join('');
+          return `<div class="enc-summary-bar" style="grid-column:1/-1;">📦 全場 5 種 3D 實體地板物件，點擊 3D 棋盤地塊或「📋 面板 → 📡 場上」皆可即時查看位置！</div>` + dCards;
+        }
+        if (boardSub === 'special') {
+          const specialTileGuide = [
+            { icon: '💰', title: '發薪日（起點・#0）', badge: '經過／停下皆觸發', rarity: 'legendary', body: '• <strong>動態配薪</strong>：32 格 <strong>+2,500／踩點 +3,800</strong>｜40 格 <strong>+3,000／+4,500</strong>｜60 格 <strong>+3,800／+5,500</strong>。<br>• 乘算通膨/終局 ×1.5、國王雙薪 ×2、雙倍發薪券 ×2，再加 🏦儲備庫 (+3,000＋金庫 10%)、⚖️雙域稱號 (+500)、落後逾 40% (+1,500)。' },
+            { icon: '🛍️', title: '道具商店／黑市／雜貨鋪', badge: '停下進店・限購 1 件', rarity: 'epic', body: '• 隨機 <strong>4 格不重複貨架</strong>（第 4 格含 75 折特惠或 <strong>10% 限量神話／賭神 18%</strong>），可花 300 換貨 1 次，消費 50% 入聚富第。<br>• 基準價：普 700｜稀 1,200｜史 1,900｜傳 3,000｜神 5,200；滿 4 格可 30% 以舊換新。' },
+            { icon: '🎴', title: '命運／機會／賭桌／奇遇格', badge: '停下 100% 觸發', rarity: 'rare', body: '• 停下 100% 抽 1 張事件卡（全 44 張：🔴神話 4.5%｜👑傳說 9.5%｜💜史詩 18%｜💎稀有 36%｜⚪普通 32%）。' },
+            { icon: '🏯', title: '✨ 聚富第 → 正北【🏯 聚富第・本島】', badge: '島主翊比丫丫・4 殿堂', rarity: 'legendary', body: '• 停下直接飛往正北帝王皇宮自選 4 座豪門殿堂（豪門開箱／黑市拍賣／財閥併購／奇蹟重鑄），3 回個人冷卻，冷卻中領 <strong>+800 翊幣</strong>。' },
+            { icon: '💸', title: '扣稅格（智商稅 10%／奢侈稅 12%）', badge: '停下觸發・無上限', rarity: 'common', body: '• 智商稅 <code>max(800, 現金×10%)</code>、奢侈稅 <code>max(600, 現金×12%)</code>（70% 入金庫）。免疫順序：免稅世界線 → 黃金天帝 → 聖光保險庫 → 天使稱號 8 折 → 免死金牌。' },
+            { icon: '⛓️', title: '小黑屋 ／ 🚨 強制加班 ／ 🏫 教務處', badge: '禁閉與探監規則', rarity: 'common', body: '• 小黑屋交保 <strong>500</strong>（地獄稱號 250；法院傳票加倍至 1,000）或擲豹子越獄；強制加班入血汗公司跳過 1 回；教務處無法交保（⏳時空女神免疫）。' },
+            { icon: '🌀', title: '4 座交通傳送門（公車／卡車／任意門／高鐵）', badge: '可買收租＋雙門瞬移', rarity: 'rare', body: '• 空地價 2,000；對手踩中依持有門數收 <strong>250 / 500 / 1,000 / 2,000</strong>；停自家門且持 ≥2 座可免費瞬移至另一座自家門！' },
+            { icon: '🌐', title: '動態區域傳送門・萬界浮空樞紐', badge: '每 4 回移位・清盤門控', rarity: 'mythic', body: '• 32／40 格僅 <strong>4 座門</strong>（👼1＋😈1＋🌐2）、60 格僅 <strong>5 座門</strong>（🌐3）。踩中萬界樞紐<strong>強制三選一</strong>（盲抽秘境／直通決鬥場／直通賭場），結束皆返原格繼續買地！' }
+          ];
+          return `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(56,189,248,0.16);border-color:#38bdf8;">🗺️ <strong>主圈 8 大特殊地塊與動態傳送門觸發條件一覽</strong></div>` + specialTileGuide.map(st => `
+            <div class="enc-card r-${st.rarity}">
+              <div class="enc-card-head">
+                <div class="enc-card-icon">${st.icon}</div>
+                <div><div class="enc-card-title">${st.title}</div><span class="enc-card-badge">${st.badge}</span></div>
               </div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.58;">
-              <div><strong>🎨 3D 外觀</strong>：${dr.visual}</div>
-              <div><strong>📍 生成來源</strong>：${dr.source}</div>
-              <div><strong>⚡ 觸發條件</strong>：${dr.trigger}</div>
-              <div><strong>💥 具體作用</strong>：${dr.effect}</div>
-              <div style="color:#7dd3fc;"><strong>🛡️ 免疫與規避</strong>：${dr.immunity}</div>
-            </div>
-          </div>`).join('');
-        return summary + (cards || '<p style="color:#94a3b8;">找不到符合的掉落物。</p>');
-      }
-
-      // tab === 'mechanics' (蛋黃增益房 + 聚富第黃金轉盤 + 天堂地獄 + 經濟規則機率總覽)
-      const sampleMap = (state && Array.isArray(state.tiles) && state.tiles.length > 0) ? state.tiles : GAME_DATA.buildBranchingMap(60);
-      const primeTiles = sampleMap.filter(t => t.type === 'prime_buff');
-      const primeCards = primeTiles.map((pt, idx) => {
-        const perT = pt.rentPerTurn || 350;
-        const c3 = perT * 3;
-        const c5 = Math.round(perT * 5 * 0.9);
-        return `
+              <div class="enc-card-body" style="line-height:1.52;">${st.body}</div>
+            </div>`).join('');
+        }
+        // boardSub === 'prime'
+        const primeTiles = sampleMap.filter(t => t.type === 'prime_buff');
+        const primeCards = primeTiles.map((pt, i) => `
           <div class="enc-card r-legendary">
             <div class="enc-card-head">
               <div class="enc-card-icon">${pt.icon}</div>
               <div>
                 <div class="enc-card-title">${pt.name}</div>
-                <span class="enc-card-badge">蛋黃增益房 #${idx + 1}</span><span class="enc-prob-badge">滿池抽中 10.0%</span>
+                <span class="enc-card-badge">蛋黃奇觀 #${i + 1}</span> <span class="enc-prob-badge">估值 3,000</span>
               </div>
             </div>
-            <div class="enc-card-body">${pt.desc}<br><small style="color:var(--gold-1);font-weight:800;">永久持有（估值 3,000 翊幣・可抵押 +1,500 翊幣／贖回 1,800 翊幣・持有 ≥2 棟觸發👑財閥共鳴）</small></div>
-          </div>`;
-      }).join('');
+            <div class="enc-card-body">${pt.desc}<br><small style="color:var(--gold-1);font-weight:800;">永久持有（抵押 +1,500／贖回 1,800・持有 ≥2 棟啟動👑財閥共鳴）</small></div>
+          </div>`).join('');
+        return `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(245,158,11,0.16);border-color:#f59e0b;flex-direction:column;gap:4px;">
+          <div>👑 <strong>純稀缺蛋黃奇觀（10 棟・估值 3,000）</strong>：取消第 5 回合白送（改金庫 +2,000），透過樞紐 VIP（2 選 1）、本島黑市／重鑄殿、天使聖諭或事件 #31 爭奪！</div>
+          <div>✨ <strong>👑 蛋黃財閥共鳴（持有 ≥2 棟）</strong>：所有蛋黃每回現金收益 <strong>+30%</strong> ＋ 買主圈空地再打 <strong>85 折</strong>；持有【🛡️ 保險庫】時每棟皆獲 1 層防破壞裝甲！</div>
+        </div>` + primeCards;
+      }
 
-      const mapRef = sampleMap;
-      const richTilesEnc = mapRef.filter(t => t.realm === 'rich');
-      const hellTilesEnc = mapRef.filter(t => t.realm === 'hell');
-      const casinoTilesEnc = mapRef.filter(t => t.realm === 'casino');
-      const casinoCards = casinoTilesEnc.map((ct) => `
-        <div class="enc-card r-epic">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${ct.icon}</div>
-            <div>
-              <div class="enc-card-title">${ct.name}</div>
-              <span class="enc-card-badge">🎰 皇家賭場・#${ct.casinoIdx}</span><span class="enc-prob-badge">自主任選</span>
-            </div>
-          </div>
-          <div class="enc-card-body">${ct.desc}</div>
-        </div>`).join('');
-      const richCards = richTilesEnc.map((rt, idx) => `
-        <div class="enc-card r-epic">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${rt.icon}</div>
-            <div>
-              <div class="enc-card-title">${rt.name}</div>
-              <span class="enc-card-badge">👼 天使富豪聖域 #${idx + 1}</span><span class="enc-prob-badge">觸發 20.0%</span>
-            </div>
-          </div>
-          <div class="enc-card-body">${rt.desc}</div>
-        </div>`).join('');
-
-      const hellCards = hellTilesEnc.map((ht, idx) => `
-        <div class="enc-card r-mythic">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${ht.icon}</div>
-            <div>
-              <div class="enc-card-title">${ht.name}</div>
-              <span class="enc-card-badge">😈 惡魔地獄熔岩域 #${idx + 1}</span><span class="enc-prob-badge">觸發 20.0%</span>
-            </div>
-          </div>
-          <div class="enc-card-body">${ht.desc}</div>
-        </div>`).join('');
-
-      const specialTileGuide = [
-        {
-          icon: '💰', title: '發薪日（起點・#0）', badge: '經過／停下皆觸發', rarity: 'legendary',
-          body: '• <strong>動態配薪基準</strong>：32 格經過 <strong>+2,500</strong>（踩點 <strong>+3,800</strong>）｜40 格經過 <strong>+3,000</strong>（踩點 <strong>+4,500</strong>）｜60 格經過 <strong>+3,800</strong>（踩點 <strong>+5,500 翊幣</strong>）。<br>• <strong>加成與防刷</strong>：乘算通膨/終局 ×1.5、國王雙薪 ×2、雙倍發薪券 ×2，再加 🏦中央儲備庫 +1,500、⚖️雙域稱號 +500、落後首富逾 40% 補助 +1,500 翊幣。逆向倒退跨越起點會記「起點負債」，下次正向經過時抵銷不重複領薪。'
-        },
-        {
-          icon: '🛍️', title: '道具商店／黑市／雜貨鋪', badge: '停下進店選購・限購 1 件', rarity: 'epic',
-          body: '• <strong>停下進店（路過不觸發）</strong>：隨機上架 <strong>4 格不重複精選貨架</strong>（第 4 格含 75 折特惠或 10% 限量神話；賭神 18%、新手模式／衰神不刷神話），每次最多買 <strong>1 件</strong>、可花 <strong>300 翊幣換貨 1 次</strong>（消費 50% 進聚富第）。<br>• <strong>5 品階基準定價</strong>：普通 <strong>700</strong>｜稀有 <strong>1,200</strong>｜史詩 <strong>1,900</strong>｜傳說 <strong>3,000</strong>｜神話 <strong>5,200 翊幣</strong>（支援通膨/免稅與天帝/財神/衰神折加減）。<br>• <strong>滿 4 格以舊換新</strong>：背包滿時點選舊道具可折抵其基準價 <strong>30%</strong> 換購（💩臭烘烘的翔不可替換；🧊凍結期間禁購）。'
-        },
-        {
-          icon: '🎴', title: '命運／機會／賭桌／奇遇格', badge: '停下 100% 觸發', rarity: 'rare',
-          body: '• <strong>停下觸發</strong>：<strong>100%</strong> 抽取 1 張隨機事件卡（全 44 張事件，採分階機率（🔴神話 4.5%｜👑傳說 9.5%｜💜史詩 18%｜💎稀有 36%｜⚪普通 32%）、幣圈四大合約與高回報賭博事件）。<br>• <strong>經過</strong>：無效果。'
-        },
-        {
-          icon: '🏯', title: '✨ 聚富第 → 正北【🏯 聚富第・本島】', badge: '停下直通豪門總部（4 殿堂）', rarity: 'legendary',
-          body: '• <strong>停下觸發（0 額外佔地）</strong>：直接飛往正北浮空【🏯 聚富第・本島】，自由挑選 1 座殿堂（面板或點 3D 建築）：<strong>🎡 豪門金庫開箱</strong>（穩健 20%–60% 轉盤 OR 🔥 豪賭鑰匙 4–6 點抱走 80% 保底 +3,000）｜<strong>🔨 全球黑市拍賣會</strong>（5 折起標蛋黃房／無主傳奇地附 Lv.1 屋，線上版為 6 折特權直購）｜<strong>👑 財閥霸道併購廳</strong>（原價 1× 免建築費強買敵地 OR 全場收割 8%＋每棟房 +400）｜<strong>💎 黃金奇蹟重鑄殿</strong>（免費升 1 級＋3 回雙租聖光罩 OR 2,200 復活／2 選 1 蛋黃房）。<br>• <strong>個人冷卻防刷</strong>：領獎後進入 <strong>3 回合冷卻</strong>，冷卻中改領 <strong>+800 翊幣</strong>豪門茶水費；金庫餘額恆保底 1,000 翊幣。'
-        },
-        {
-          icon: '💸', title: '扣稅格（智商稅 10%／奢侈稅 12%）', badge: '停下觸發・無上限', rarity: 'common',
-          body: '• <strong>停下觸發</strong>：智商稅繳 <code>max(800, 翊幣×10%)</code>、奢侈稅繳 <code>max(600, 翊幣×12%)</code>（<strong>全額無上限</strong>，70% 匯入聚富第）。<br>• <strong>免疫與折扣優先級</strong>：🎉免稅世界線 → ☀️黃金天帝 → 🛡️聖光保險庫（全免）→ 👼天使稱號（8 折）→ 🛡️免死金牌（可選抵擋）。'
-        },
-        {
-          icon: '⛓️', title: '小黑屋 ／ 🚨 強制加班 ／ 🏫 教務處', badge: '禁閉與探監規則', rarity: 'common',
-          body: '• <strong>小黑屋（#8）</strong>：路過或停下純屬探監平安無事；被關入後鎖定道具／打工／交易，須擲出豹子越獄或繳 <strong>500 翊幣 交保</strong>（😈地獄稱號半價 250 翊幣）。<br>• <strong>強制加班（#24）</strong>：停下不進小黑屋，改進入<strong>【🏢 血汗公司大樓】加班休息 1 回合</strong>（下回合跳過行動；⏳時空女神／🛡️免死金牌可擋）。<br>• <strong>教務處</strong>：由上課被抓事件觸發，禁閉期間無法交保且鎖定擲骰／道具／打工（⏳時空女神免疫）。'
-        },
-        {
-          icon: '🌀', title: '4 座交通傳送門（公車／卡車／任意門／高鐵）', badge: '可買收租＋雙門瞬移', rarity: 'rare',
-          body: '• <strong>停下空地</strong>：可以 <strong>2,000 翊幣</strong> 購買（適用天帝 5 折／財神 8 折／衰神 +15%）。<br>• <strong>對手踩中收租</strong>：依地主持有門數收取 <strong>250 翊幣 / 500 翊幣 / 1,000 翊幣 / 2,000 翊幣</strong>（可疊加所有收租倍率）。<br>• <strong>自家雙門瞬移</strong>：停在自家傳送門且持有 ≥ 2 座時，可免費瞬移至另一座自家傳送門！'
-        },
-        {
-          icon: '🌐', title: '動態區域傳送門・萬界浮空樞紐（每 4 大回合移位）', badge: '清盤門控・不搶買地空間', rarity: 'mythic',
-          body: '• <strong>極簡清盤門控（還原 85%–90% 主圈買地空間）</strong>：32／40 格全圖僅配置 <strong>4 座門</strong>（👼天堂 1 ＋ 😈地獄 1 ＋ <strong>🌐萬界浮空樞紐 2</strong>）；60 格僅配置 <strong>5 座門</strong>（👼天堂 1 ＋ 😈地獄 1 ＋ <strong>🌐萬界浮空樞紐 3</strong>），開局隨機分佈並<strong>每 4 大回合空間移位刷新</strong>（可於「📋 面板 → 📡 場上」一鍵定位）。<br>• <strong>觸發順序（嚴格先異界 → 返原格繼續買地／收租）</strong>：<strong>① 👼😈 天堂／地獄必進門</strong>（100% 必進外島觸發 1 格後返原格）→ <strong>② 🌐 萬界浮空樞紐（強制三選一・不可略過）</strong>：踩中必選其一——① <strong>🎲 隨機盲抽浮空秘境</strong>（均等抽出 🏦中央銀行／🏛️遠古神廟／⚒️道具工坊／👑蛋黃 VIP）｜② <strong>⚔️ 直接進決鬥競技場</strong>｜③ <strong>🎰 直接進皇家賭場</strong>（結束返回原格後仍可正常買空地／蓋房／收租）。'
-        }
-      ];
-      const specialTileCards = specialTileGuide.map(st => `
-        <div class="enc-card r-${st.rarity}">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${st.icon}</div>
-            <div>
-              <div class="enc-card-title">${st.title}</div>
-              <span class="enc-card-badge">${st.badge}</span>
-            </div>
-          </div>
-          <div class="enc-card-body" style="line-height:1.55;">${st.body}</div>
-        </div>`).join('');
-
-      const sysHtml = `
-        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(56,189,248,0.16);border-color:#38bdf8;">🗺️ <strong>主圈特殊地塊 ＆ 動態區域傳送門（完整觸發條件一覽）</strong></div>` + specialTileCards + `
-        <div class="enc-summary-bar" style="grid-column:1/-1;flex-direction:column;gap:5px;">
-          <div>🏯 <strong>第 5 回合【聚富第大加碼】＆ 蛋黃純稀缺制</strong>：已取消第 5 回合全場白送，改為聚富第獎池大加碼 <strong>+2,000 翊幣</strong>！10 棟蛋黃奇觀須靠萬界樞紐／本島／天使／事件爭奪，持有 <strong>≥2 棟</strong>即自動啟動<strong>【👑 蛋黃財閥共鳴】</strong>（所有蛋黃每回收益 <strong>+30%</strong> ＋ 買空地全面 <strong>85 折</strong>）！</div>
-          <div>👑 <strong>黃金蛋黃區 VIP（奇觀 2 選 1・估值 3,000）</strong>：透過主圈【🌐 萬界浮空樞紐】抽中【👑 黃金蛋黃 VIP】付 <strong>3,000 翊幣</strong>（🍀賭神護符 <strong>2,200 翊幣</strong>），開出 <strong>2 棟蛋黃奇觀親手二選一永久歸屬</strong>（可抵押 +1,500／贖回 1,800；持有🛡️保險庫時名下蛋黃房各享 1 層防破壞裝甲）！</div>
-          <div>🎡 <strong>聚富第本島・豪門金庫穩健轉盤機率</strong>：👑60% (<strong>10%</strong>) ｜ 💎50% (<strong>15%</strong>) ｜ 💰40% (<strong>25%</strong>) ｜ 🪙30% (<strong>30%</strong>) ｜ 🧧20% (<strong>20%</strong>)（領完低於 1,000 翊幣 自動補底；🍀賭神護符鎖定 60%）</div>
-          <div>🎲 <strong>高點數／豹子・行動後鴻運轉盤</strong>：雙骰≥10點／三骰≥14點／豹子於行動結束觸發：🎒1道具 (<strong>20%</strong>) ｜ 💎1,200 翊幣 (<strong>20%</strong>) ｜ 💰800 翊幣 (<strong>25%</strong>) ｜ 🏯雙贏+450 翊幣 (<strong>20%</strong>) ｜ 🍃350 翊幣 (<strong>15%</strong>)</div>
-          <div>👼😈 <strong>天堂／地獄必進門（各 5 格・均等 20.0%）</strong>：落點 <strong>100%</strong> 必進隨機觸發外島 1 格並獲得<strong>永久領域稱號被動</strong>——👼聖光眷顧者（扣稅 8 折）／😈煉獄不死鳥（交保半價 250 翊幣）／⚖️神魔雙域行者（發薪日 +500 翊幣）！</div>
-          <div>💰 <strong>經濟追趕 & 互動補給</strong>：📉逆風救濟（總資產低於平均 65% 自動領 900 翊幣–1,500 翊幣）｜💼主動打工（冷卻 2 回領 1,200–1,600 翊幣＋停地產 +400，當回骰子 -1，15% 撿道具）｜🏛️每 5 回合富人分配（首富完整 10% 無上限，半數進金庫、半數分給最窮 2 人）｜🛍️停靠道具商店精選購卡（可 30% 以舊換新）｜每 3 回合全服公共事件！</div>
-        </div>
-        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(250,204,21,0.14);border-color:#facc15;">👼 <strong>天使・富豪聖域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + richCards + `
-        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(239,68,68,0.14);border-color:#ef4444;">😈 <strong>惡魔・地獄熔岩域（5 格・落點必進、每格 20.0% 機率）</strong></div>` + hellCards + `
-        <div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(245,158,11,0.14);border-color:#f59e0b;">👑 <strong>黃金蛋黃區・10 棟永久增益房（滿池各 10.0% 機率・可抵押・遭破壞本局失效）</strong></div>`;
-      if (tab === 'formulas') {
-        const cardStyle = 'grid-column:1/-1;';
+      // tab === 'formulas' (Split into 4 focused sub-categories!)
+      const cardStyle = 'grid-column:1/-1;';
+      if (formulaSub === 'econ') {
         return `
           <div class="enc-card r-legendary" style="${cardStyle}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">🏠</div>
-              <div><div class="enc-card-title">1. 過路費計算公式（全額無上限乘法連乘）</div><span class="enc-card-badge">calcRent()</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>停租歸零條件</strong>：地產已抵押／遭查封／地主破產／抱樹／無褲／資產凍結／全場休戰 → <strong>0 翊幣</strong>。<br>
-              • <strong>主圈地產基準</strong>：<code>地價 × (🌟黃金地段 ? 3 : 1) × 等級係數</code><br>
-              &nbsp;&nbsp;├ ⚪普通地段：Lv.0 <strong>25%</strong>｜Lv.1 <strong>65%</strong>｜Lv.2 <strong>120%</strong>｜Lv.3 <strong>200%</strong><br>
-              &nbsp;&nbsp;├ 💎高級地段：Lv.0 <strong>30%</strong>｜Lv.1 <strong>75%</strong>｜Lv.2 <strong>140%</strong>｜Lv.3 <strong>230%</strong><br>
-              &nbsp;&nbsp;└ 👑傳奇地王：Lv.0 <strong>35%</strong>｜Lv.1 <strong>85%</strong>｜Lv.2 <strong>160%</strong>｜Lv.3 <strong>260%</strong><br>
-              • <strong>交通傳送門基準</strong>：依地主持有門數 → 1門 <strong>250 翊幣</strong>｜2門 <strong>500 翊幣</strong>｜3門 <strong>1,000 翊幣</strong>｜4門 <strong>2,000 翊幣</strong>。<br>
-              • <strong>收租倍率 10 層依序連乘（無上限・已移除難達成的同色壟斷加成）</strong>：雙倍通膨世界線 <strong>×2</strong> → 最後 3 回合終局衝刺 <strong>×1.5</strong> → 租金翻倍券 <strong>×2</strong> → 💎信義帝寶 <strong>×1.45 (+400管理費)</strong> → 🦊九尾幻狐 <strong>×1.30</strong> → 👹修羅神(雙數回) <strong>×1.50</strong> → 👑聖光光環 <strong>×1.35</strong> → 😈魔界狂熱 <strong>×1.50</strong> → 🌟帝國王座 <strong>×1.30</strong> → 👑國王議程 <strong>×2</strong>（若地主身上有 <strong>🩹內傷虛弱</strong> 則最終收租減半 <strong>×0.5</strong>）。
+            <div class="enc-card-head"><div class="enc-card-icon">🏠</div><div><div class="enc-card-title">1. 過路費計算公式（全額無上限乘法連乘）</div><span class="enc-card-badge">calcRent()</span></div></div>
+            <div class="enc-card-body" style="line-height:1.58;">
+              • <strong>主圈地產基礎倍率</strong>：⚪普通 25%/65%/120%/200%｜💎高級 30%/75%/140%/230%｜👑傳奇 35%/85%/160%/260%｜🌟黃金地段 基礎 ×3。<br>
+              • <strong>10 層連乘</strong>：通膨 ×2 → 終局 ×1.5 → 租金翻倍券 ×2 → 國王翻倍 ×2 → 魔界狂熱 ×1.5 → 💎信義帝寶 <strong>×1.45 (+400管理費)</strong> → 🌟帝國王座 <strong>×1.30</strong> → 🦊九尾幻狐 ×1.30 → 👑聖光光環 ×1.35 → 👹修羅雙數 ×1.50（地主內傷 ×0.5）。
             </div>
           </div>
-
-          <div class="enc-card r-mythic" style="${cardStyle}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">🛡️</div>
-              <div><div class="enc-card-title">2. 付租減免公式 ＆ 防禦觸發優先級（嚴格 1 → 6）</div><span class="enc-card-badge">零消耗優先・絕不浪費卡</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>第一步｜付租 7 層折減／增傷（依序連乘）</strong>：<code>收租 × 🥂雲端米其林(×0.55) × 🌟帝國王座(×0.70) × 👓對半眼鏡(×0.5) × 👼天使之翼(×0.5) × 🩸惡魔印記(×1.30) × 🩹內傷虛弱(×1.30) × 👹修羅神單數反噬(×1.50)</code>。<br>
-              • <strong>第二步｜防禦結算嚴格優先順序</strong>：<br>
-              &nbsp;&nbsp;<strong>① 零消耗被動免疫／反殺</strong>：👹修羅神雙數霸體（免單＋100%拆1級房／無房40%炸蛋黃房）→ ☀️黃金天帝（免單）→ ⚖️審判冥王（資產低於地主時免單並反罰地主 50% 進聚富第）→ 🧧財神（免單）→ 🛡️茶哩王盾牌 → 🗑️垃圾桶護體 → 👨‍👦乾爹 → 🛡️聖光反饋盾（免單反領 +1,000 翊幣）→ 🥊宗聖反殺盾（地主倒賠全額）→ 🖕兩根中指（免單並拆 1 級房；無房可拆反罰地主 1,200 翊幣）。<br>
-              &nbsp;&nbsp;<strong>② ⚡戰神雷公</strong>：過路費再 <strong>×0.5</strong>，且 65% 落雷拆 1 級主圈房（未拆主圈房時 40% 連鎖永久破壞對方 1 棟蛋黃房；免收香油錢）。<br>
-              &nbsp;&nbsp;<strong>③ 🔴神話道具即時觸發</strong>：空白支票（原價買斷，受聖光罩阻擋）或 財富轉移黑卡（指定他人全額買單）。<br>
-              &nbsp;&nbsp;<strong>④ 🛡️主動消耗防禦</strong>：免費通行證 或 免死金牌（當下自由選用）。<br>
-              &nbsp;&nbsp;<strong>⑤ 🙇求饒盾</strong>：過路費打 <strong>3 折</strong>。<br>
-              &nbsp;&nbsp;<strong>⑥ 💸 實際扣款</strong>：共產主義世界線下全額充公進聚富第；否則歸地主（地主有乾爹時 30% 上貢給乾爹），若扣成負數立即觸發變現自救／破產。
-            </div>
-          </div>
-
           <div class="enc-card r-epic" style="${cardStyle}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">🏗️</div>
-              <div><div class="enc-card-title">3. 買地、蓋房、抵押 ＆ 總資產估值公式</div><span class="enc-card-badge">Lv.3 硬上限</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>買空地禁令與折扣優先級</strong>：🧊資產凍結／👹修羅神單數反噬（禁止買空地）＞ ☀️黃金天帝 <strong>5 折</strong> ＞ 🧧財神 <strong>8 折</strong> ＞ 🌧️衰神 <strong>+15%</strong>（以上再疊加 <strong>👑蛋黃財閥共鳴 ≥2 棟再打 85 折</strong>）；🏗️魯班神買主圈空地免費直贈 Lv.1 建築。<br>
-              • <strong>蓋房升級基準（單塊地即可直升 Lv.3 傳奇奇觀・不限同色街區）</strong>：普通 40%/60%/85%｜高級 45%/65%/90%｜傳奇 50%/75%/100%（每次踩回限升 1 級；大廳可開「🔨 8 秒拍賣」與「🏢 1.5 倍強制收購」）。<br>
-              • <strong>蓋房 5 層折扣連乘</strong>：<code>基準 × 國王半價(×0.5) × 都更世界線(×0.7) × 🏦央行降息(×0.8) × 🏯紫禁別院(×0.50＋升級附2回聖光罩) × (🏗️魯班神×0.5 或 🌧️衰神×1.15)</code>。<br>
-              • <strong>🛍️ 道具商店售價與優先級</strong>：<code>🧊凍結禁購</code> ＞ <code>基準價(700/1,200/1,900/3,000/5,200) × (🔥特惠0.75) × (通膨1.30 / 免稅0.90) × (☀️天帝0.70 / 🧧財神0.85 / 🌧️衰神1.15)</code>；限購 1 件、300 翊幣換貨 1 次（每回合限主動使用 2 張道具；持有🎁研發中心永久 +1 變 3 張）、滿包 30% 以舊換新、50% 進聚富第。<br>
-              • <strong>抵押／贖回／拆房</strong>：空地或蛋黃房（原值 3,000 翊幣）抵押得 <strong>50%</strong>（蛋黃 +1,500／贖回 1,800）、贖回付 <strong>60%</strong>（抵押期間停租／蛋黃增益暫停）；拆主圈房 1 級回收原價 <strong>25%</strong>。<br>
-              • <strong>總資產公式（getNetWorth）</strong>：<code>翊幣 + Σ未抵押主圈(原價 + 等級×原價×50%) + Σ已抵押主圈(原價×50%) + Σ未毀蛋黃房(3,000 翊幣，抵押計 1,500 翊幣)</code>。
+            <div class="enc-card-head"><div class="enc-card-icon">🛡️</div><div><div class="enc-card-title">2. 付租減免公式 ＆ 防禦觸發優先級（嚴格 1 → 6）</div><span class="enc-card-badge">零消耗優先</span></div></div>
+            <div class="enc-card-body" style="line-height:1.58;">
+              • <strong>付租折扣</strong>：<code>calcRent() × 🥂米其林(×0.55) × 🌟王座(×0.70) × 👓眼鏡(×0.5) × 👼天使翼(×0.5) × 🩸惡魔印(×1.30) × 🩹內傷(×1.30)</code>。<br>
+              • <strong>優先序</strong>：① 零消耗被動免疫（修羅雙數 → 黃金天帝 → 審判冥王 → 財神 → 茶哩盾 → 垃圾桶 → 乾爹 → 反饋盾 → 反殺盾 → 兩根中指）→ ② ⚡雷公減半拆房 → ③ 🔴神話卡（空白支票／黑卡）→ ④ 免費通行／免死金牌 → ⑤ 求饒盾 3 折 → ⑥ 扣款。
             </div>
           </div>
-
-          <div class="enc-card r-rare" style="${cardStyle}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">💰</div>
-              <div><div class="enc-card-title">4. 發薪日、扣稅格、聚富第 ＆ 經濟追趕排程</div><span class="enc-card-badge">全系統無金額上限</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>動態發薪日公式</strong>：<code>基準(32格 2,500/3,800｜40格 3,000/4,500｜60格 3,800/5,500) × (通膨或終局 ? 1.5 : 1) × (國王雙薪 ? 2 : 1) × (雙倍發薪券 ? 2 : 1) + 🏦中央儲備庫(3,000+金庫10%) + ⚖️雙域稱號(500) + 落後首富逾40%(1,500)</code>。<br>
-              • <strong>扣稅格優先級</strong>：① 🎉免稅世界線 → ② ☀️黃金天帝 → ③ 🛡️聖光保險庫（全免）→ ④ 👼天使稱號（打 <strong>8 折</strong>）→ ⑤ 🛡️免死金牌 → ⑥ <code>max(格價, 翊幣×10%/12%)</code> 全額無上限扣款（70% 入聚富第）。<br>
-              • <strong>聚富第金庫與本島</strong>：一般罰款／買蛋黃房 <strong>70%</strong> 入池、賭場輸金 <strong>50%</strong> 入池；踩中直通正北【🏯 聚富第本島（4 殿堂）】，領獎後進入 3 回合個人冷卻（冷卻中改領 +800 翊幣茶水費），金庫餘額恆保底 <strong>1,000 翊幣</strong>。<br>
-              • <strong>經濟追趕與打工</strong>：📉逆風救濟（第 2 回起總資產低於平均 65% 自動領 900 翊幣–1,500 翊幣）｜💼主動打工（1,200–1,600 翊幣，停地產 +400 翊幣，使用後<strong>當回合骰子數 -1</strong>［保底 1 顆，有三骰卡則變 2 顆］；🦊九尾翻倍且冷卻 2→1 回；15% 撿道具，👑聖光光環 100% 必送；禁閉／加班／凍結／惡魔印記／手腕挫傷／修羅單數反噬禁工）。<br>
-              • <strong>大回合排程</strong>：每 <strong>3 回</strong>全服事件＆世界線突變｜每 <strong>4 回</strong>動態傳送門移位｜每 <strong>5 回</strong>富人分配（首富繳完整 10% 無上限，半進金庫、半分最窮 2 人）｜<strong>第 5 回</strong>聚富第金庫大加碼 +2,000 翊幣（蛋黃純稀缺制）！
-            </div>
-          </div>
-
           <div class="enc-card r-legendary" style="${cardStyle}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">📈</div>
-              <div><div class="enc-card-title">5. 賭場、四大賭博 ＆ 四大幣圈合約完整公式</div><span class="enc-card-badge">全場互動・雙重疊加</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>🎰 皇家賭場自主選台與自由下注規則</strong>：進場免擲骰，可從面板或關閉面板直接點擊 3D 島上 6 座賭台；1–5 號賭台支援 <strong>100 翊幣 ～ 全額 ALL-IN</strong> 自由輸入／拉桿押注；6 點 VIP 大獎台支援 <strong>1,000 翊幣 ～ ALL-IN</strong>（頭獎為下注額 <strong>×3</strong>、聚富第保底 <strong>×1.5</strong>、輸金 50% 進聚富第）。<br>
-              • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、賭博事件勝率 <strong>+15%</strong>、賭場輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+1,000 翊幣</strong>）＋ 👑凱旋門（勝率 <strong>+15%</strong>、贏 <strong>+1,200 翊幣</strong>、每回 +600、賭場輸退 25%）＝ 雙疊 <strong>+35% 勝率／+2,200 翊幣／輸退 65%</strong>；🌧️衰神附身則全遊戲 100% 正向事件（含 #12/#21/#34/#35/#36/#37/#42/#43）／全 6 座賭台（VIP 等比例縮減）／鴻運與聚富第轉盤／神廟試煉與石棺／打工撿道具機率全面 <strong>-10%</strong>（不扣錢）。<br>
-              • <strong>📈 #36 幣圈高倍合約（👑傳說・4-4-2 權重）</strong>：<br>
-                &nbsp;&nbsp;├ <strong>勝率</strong> ＝ <code>槓桿分(5x:32% / 6x:26% / 7x:20% / 8x:14% / 9x:8% / 10x:4%) + 投票分(同向票比例×40%) + 市場隨機(+10%) + 🎰賭神(+15%)</code>（5%–95%；🍀護符 100%）。<br>
-                &nbsp;&nbsp;└ <strong>損益</strong> ＝ <code>倉位(翊幣 10%–100%) × 15% × 槓桿(5–10x)</code>（7x 以上看錯穿倉）。<br>
-              • <strong>📊 #42 幣圈低倍長線合約（💎稀有・穩健 4-4-2）</strong>：2x–4x 槓桿分 <code>38% / 34% / 30%</code> ＋ 投票 40% ＋ 隨機 10%（賭神 +15%），損益 ＝ <code>倉位 × 10% × 槓桿</code>（不穿倉）。<br>
-              • <strong>🐶 #43 土狗幣合約（💜史詩・FOMO 站隊）</strong>：起飛率 ＝ <code>25% + 50% × (喊單票數/總票數)</code>（賭神方向 ±15%）；起飛 <code>做多+200% / 做空-120%穿倉</code>（喊單跟投 500 翊幣 賺 +750 翊幣），歸零 <code>做空+150% / 做多-95%</code>（砸盤各分 +400 翊幣）。<br>
-              • <strong>🦁 #44 貔貅盤（💜史詩・心理博弈）</strong>：莊家花 800 翊幣 設局（或良心領 +800 翊幣）；全場檢舉 <strong>&gt; 50%</strong> → 抄家罰莊家 1,500 翊幣＋小黑屋 1 回（檢舉者各 +500 翊幣），檢舉 <strong>≤ 50%</strong> → 上車者各被割 <strong>完整 15% 翊幣（最低 600 翊幣・無上限）</strong>進莊家口袋。
+            <div class="enc-card-head"><div class="enc-card-icon">🏗️</div><div><div class="enc-card-title">3. 買地、蓋房、商店、抵押 ＆ 總資產估值公式</div><span class="enc-card-badge">Lv.3 硬上限</span></div></div>
+            <div class="enc-card-body" style="line-height:1.58;">
+              • <strong>買空地優先級</strong>：🧊凍結／👹修羅單數禁買 ＞ ☀️天帝 5 折 ＞ 🧧財神 8 折 ＞ 🌧️衰神 +15%，再疊 <strong>👑財閥共鳴 ≥2 棟 85 折</strong>（🏗️魯班送 Lv.1）。<br>
+              • <strong>蓋房 5 層連乘</strong>：<code>基準 × 國王半價(×0.5) × 都更(×0.7) × 央行降息(×0.8) × 🏯紫禁別院(×0.50＋升級附2回聖光罩) × (魯班×0.5 / 衰神×1.15)</code>。<br>
+              • <strong>總資產</strong>：<code>現金 + Σ未抵押主圈(原價 + 等級×原價×50%) + Σ已抵押主圈(50%) + Σ未毀蛋黃奇觀(3,000，抵押計 1,500)</code>。
             </div>
           </div>
-
-          <div class="enc-card r-common" style="${cardStyle}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">🎲</div>
-              <div><div class="enc-card-title">6. 步數、落地順序、免疫與神明優先級 ＆ 世界線／天氣對照</div><span class="enc-card-badge">嚴格執行序</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>移動步數完整公式（依序結算）</strong>：<code>max(1, 骰點(單/雙/三骰) × (🍲三媽臭臭鍋?2:1) + 🚽廁所通暢(+3) + 👻幽靈(±1) + 🦆鴨鴨之神雙數回(-2) + 🤕腿部骨折(-2)) + 👼天使之翼(+2) + 🚀星際雙子塔(自選0/+3步)</code>（逆向世界線、限單骰或 🤕腿部骨折強制單骰；⏳時空女神擲骰後可自由微調 ±2 步）。<br>
-              • <strong>移動與落地嚴格順序</strong>：<br>
-              &nbsp;&nbsp;<strong>① 沿途經過</strong>：🚧路障停步 → 💣地雷 → 🍌香蕉皮 → 🍞扁麵包 → 💩黃金翔 → 🦊九尾偷錢（每回限2次）→ 🔥業火燒對手（每回限2次；🛍️道具商店改為停下進店選購）。<br>
-              &nbsp;&nbsp;<strong>② 最終落點神明優先序（嚴格一人一神）</strong>：<strong>🦆鴨鴨之神欺善怕惡</strong>（遇好神驅除回主圈；遇惡神或修羅神立即逃跑並捲走 8% 翊幣）＞ <strong>👹修羅神煞氣</strong>（不可被吉神彈開）＞ 壞神免疫期（2回）擋惡神 ＞ 吉神護駕抵銷惡神 ＞ 吉神雙遇自選替換。<strong>💠紀元神明附身當下立刻依當下大回合單／雙數觸發效果！</strong><br>
-              &nbsp;&nbsp;<strong>③ 特殊區域入口（嚴格先跑異界・完成返原格繼續買地／收租！）</strong>：👼😈天堂／地獄必進門 → 🌐萬界浮空樞紐（<strong>強制三選一・不可略過</strong>：🎲隨機盲抽銀行／神廟／工坊／蛋黃VIP，或自選直通 ⚔️決鬥場／🎰賭場；完成返回後自動接續原格買地／蓋房／收租）。<br>
-              &nbsp;&nbsp;<strong>④ 原地結算</strong>：事件／補給／扣稅／聚富第／買地／收租。<br>
-              &nbsp;&nbsp;<strong>⑤ 回合末結算</strong>：返主圈 → 🎡鴻運道具轉盤 → ⏱️時間暫停／🔥豹子連發 → 業火／蛋黃房股息／神明回合效果 → 🛡️全場破產安全掃描 → ✅真人確認鍵 → 換人／新大回合。<br>
-              • <strong>🛡️ 攻擊與拆房免疫優先級</strong>：🛡️茶哩王盾牌／🗑️垃圾桶護體（全道具隨機攻擊免疫）＞ 🌟天堂聖光保護罩（免疫徵收、貼條查封、理髮卷、鐵拳、雷公與小男孩拆房）＞ ⏳時空女神（免疫小黑屋／教務處／地雷／香蕉皮）＞ 👼天使之翼（免疫路障／地雷／香蕉皮）＞ 🕊️蛋黃鴿躺平（1回免疫路障／香蕉皮）。<br>
-              • <strong>🎬 全場循序演出與 3D 傳送規則</strong>：所有事件與多目標效果皆採「先移鏡目標 → 逐一播報與動畫 → 留白閱讀再換下一個」循序演出，不並行亂閃；全系統所有傳送與位移（含八島星環進出與返程）皆為中速度三階段動畫（升空淡化 → 流光滑行 → 降下顯形）。<br>
-              • <strong>🌦️ 6 大世界線與 3D 天氣對照</strong>：🌐正常（☀️晴朗）｜🔄逆向（☀️晴朗・逆時針單骰）｜🏗️都更（☀️晴朗・蓋房 7 折）｜💸雙倍通膨（🪙金幣雨・過路費 ×2／薪水 ×1.5）｜🎉全民免稅（🪙金幣雨・免扣稅＋每大回領 +400 翊幣）｜🚩共產主義（⛈️暴風雨・過路費全充公進聚富第）。3D 天氣為氛圍演出，所有數值皆以對應世界線與事件為準。
-            </div>
-          </div>
-
-          <div class="enc-card r-epoch" style="${cardStyle}">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">💠</div>
-              <div><div class="enc-card-title">7. 紀元品階雙神（霓虹藍）＆ 遠古神廟完整公式與優先級</div><span class="enc-card-badge">附身當下依單雙回合立刻觸發</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>🦆 翊幣翊幣鴨鴨之神（永久∞・權重 3%）</strong>：單數大回合獲贈 <strong>【🎲狂飆三骰卡】×1</strong>；雙數大回合擲骰後步數 <strong>-2（保底 1 步）</strong>，移動結束領取 <strong>當前翊幣 × 5%（無上限）</strong>。<strong>欺善怕惡最高優先</strong>：遇好神將其驅除至主圈隨機格；遇惡神或修羅神立即嚇跑脫離並捲走 <strong>8% 當前翊幣</strong>（70% 進聚富第）。<br>
-              • <strong>👹 修羅神（持續 6 回合・權重 3%）</strong>：具紀元煞氣（不可被吉神彈開且會嚇跑鴨鴨）。<strong>單數回合（負面・修羅反噬）</strong>：血祭扣 <strong>10% 當前翊幣（最低 800 翊幣・無上限）</strong>、付租 <strong>+50%</strong>、禁止打工與買空地；<strong>雙數回合（正面・修羅霸體）</strong>：向全場每位對手各掠奪 <strong>600 翊幣</strong>、免付過路費、自地收租 <strong>×1.50</strong>、踩敵地 <strong>100% 拆 1 級房</strong>（無房 40% 永久炸毀對方 1 棟蛋黃房，受聖光罩阻擋）。<br>
-              • <strong>🏛️ 遠古神廟（東北浮空 6 格・每 4 回合入口移位）</strong>：進場擲霓虹藍單骰（1–6 點，各 16.7%）→ 1點紀元神龕（付 max(1,500, 20%) 50% 直請/強搶紀元雙神）｜2點祈願池（3選1好神）｜3點共鳴祭壇（好神+2回／鴨鴨立發三骰+5%／修羅立發掠奪／惡神淨化+1,000）｜4點移形換神陣（強搶/互換神明）｜5點眾神大洗牌（洗牌或穩領 1,800+道具+2回免惡神）｜6點遠古封印禁地（60% 領 3,500+傳說/神話道具，40% 惡神附身 4 回合；受衰神 -10% 影響）。
-            </div>
-          </div>
-
-          <div class="enc-card r-epic" style="${cardStyle}border-color:#10b981;">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">🏦</div>
-              <div><div class="enc-card-title">8. 皇家中央銀行（西南6格）＆ 羅馬決鬥競技場（東南6格）公式與優先級</div><span class="enc-card-badge">八島星環・萬界樞紐直通・不混買地</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>🏦 皇家中央銀行（西南島・進場自主挑選 6 座金融櫃台，支援面板或點擊 3D 地塊）</strong>：<br>
-                &nbsp;&nbsp;├ <strong>1點 信用融資</strong>：立即領 <strong>+3,000 翊幣</strong>，3 回合後自動扣還 <strong>3,600 翊幣</strong>（同時限背 1 筆，到期觸發破產檢查）。<br>
-                &nbsp;&nbsp;├ <strong>2點 高利定存</strong>：鎖定 1,500／3,000 翊幣存 3 回合，到期返還 <strong>135%</strong>（+525／+1,050 淨利）。<br>
-                &nbsp;&nbsp;├ <strong>3點 皇家保險</strong>：付 800 翊幣為最高價地產／蛋黃房套 <strong>4 回合聖光保護罩</strong>（免拆／免查封／免徵收；無房領 +1,200）。<br>
-                &nbsp;&nbsp;├ <strong>4點 法拍撿漏</strong>：<strong>原價 7 折</strong>買下抵押地或無主高價地（🧊凍結禁買；原抵押地主獲半數法拍款補償；無標的領 +1,500）。<br>
-                &nbsp;&nbsp;├ <strong>5點 黃金債券</strong>：付 1,000 翊幣持 3 回合，場上任何玩家繳過路費或扣稅自動分潤 <strong>10%</strong>（每大回上限 2,000 翊幣）。<br>
-                &nbsp;&nbsp;└ <strong>6點 央行利率</strong>：降息（全場 2 回合蓋房費再 <strong>×0.80</strong>＋領 1,000）或升息（現金 &gt; 6,000 對手各徵 <strong>8% 金融稅</strong>，半進金庫半進自己口袋）。<br>
-              • <strong>⚔️ 羅馬決鬥競技場（東南島｜不輸錢不奪地・面對面互動出招＋真實受傷＋場外觀眾先押注！）</strong>：<br>
-                &nbsp;&nbsp;├ <strong>嚴格演出順序</strong>：① 發起者飛至島中央西側 → 擲單骰決定模式並點名對手 → ② 被決鬥者飛至正對面東側 → ③ <strong>全體場外觀眾先押注或選僅觀戰</strong>（上限 <strong>4,000 翊幣</strong>・賠率 <strong>50%</strong>：贏領回 <strong>1.5×</strong> 淨賺 +50%，輸剩 <strong>0.5×</strong> 僅損 -50%，平手退本）→ ④ <strong>雙方秘密出招</strong>（⚔️重擊克⚡突刺、🛡️格擋克⚔️重擊、⚡突刺克🛡️格擋，克制 <strong>+3 戰力</strong>，或 ✊✌️🖐️猜拳）→ ⑤ 3D 沙坑交鋒結算！<br>
-                &nbsp;&nbsp;├ <strong>1點 破甲三招對決</strong>：敗者<strong>【🤕 腿部骨折 2 回】</strong>（限單骰＋步數 -2）；勝者全傷治癒＋🎫免費通行盾 ×1。<br>
-                &nbsp;&nbsp;├ <strong>2點 極速猜拳生死擂</strong>：敗者<strong>【💫 腦震盪暈厥】</strong>（跳過下 1 回＋震碎非永久護盾）；勝者全傷治癒＋🥊宗聖反殺盾。<br>
-                &nbsp;&nbsp;├ <strong>3點 重擊戰技死鬥</strong>：敗者<strong>【🩹 內傷虛弱 2 回】</strong>（收租減半 ×0.5、付租 +30%）；勝者全傷治癒＋🎲狂飆三骰 +1 回。<br>
-                &nbsp;&nbsp;├ <strong>4點 閃電繳械對決</strong>：敗者<strong>【🖐️ 手腕挫傷 2 回】</strong>（禁主動道具與打工）；勝者全傷治癒＋🎫免費通行盾 ×1。<br>
-                &nbsp;&nbsp;├ <strong>5點 討伐首富角鬥賽</strong>：鎖定首富對決，敗者<strong>【🏚️ 建築震塌 1 級】</strong>（無房轉內傷 2 回）；勝者全傷治癒＋🎫免費通行盾 ×1。<br>
-                &nbsp;&nbsp;└ <strong>6點 全場角鬥大混戰</strong>：全員圍繞中央競技場拼戰力，最高者獲榮耀護盾、墊底者承受<strong>【🩹 內傷虛弱 2 回】</strong>（👼天使聖域／🛡️茶哩盾／競技勝出皆可治癒全傷）。
-            </div>
-          </div>
-
-          <div class="enc-card r-legendary" style="${cardStyle}border-color:#06b6d4;">
-            <div class="enc-card-head">
-              <div class="enc-card-icon">🏯</div>
-              <div><div class="enc-card-title">9. 八島星環新領地：正北【🏯 聚富第本島】＆ 正南【⚒️ 萬界道具工坊】＆ 【⚖️ 法院傳票】</div><span class="enc-card-badge">自主選格・高收益高爽感</span></div>
-            </div>
-            <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>🏯 聚富第・本島（正北 4 殿堂｜綁定主圈聚富第格・3 回個人冷卻，冷卻中領 +800 茶水費）</strong>：<br>
-                &nbsp;&nbsp;├ <strong>🎡 豪門金庫開箱</strong>：穩健 20%–60% 轉盤 OR <strong>🔥 豪賭鑰匙</strong>（4–6 點抱走 <strong>80% 保底 +3,000</strong>、1–3 點保底 20%）。<br>
-                &nbsp;&nbsp;├ <strong>🔨 全球黑市拍賣會</strong>：釋出蛋黃房或無主高價地（附贈 Lv.1 屋），單機 <strong>5 折起標</strong> 10 秒競標、線上為進島者專屬 <strong>6 折特權直購</strong>（無標的領 +2,500）。<br>
-                &nbsp;&nbsp;├ <strong>👑 財閥霸道併購廳</strong>：地皮原價 <strong>1.0×（免建築費）</strong>吞併 Lv.2 以下無罩敵地 OR <strong>財閥收割</strong>（全場對手各上貢 8% 最低 600＋自家每棟房 +400）。<br>
-                &nbsp;&nbsp;└ <strong>💎 黃金奇蹟重鑄殿</strong>：免費升 1 級＋3 回「過路費 ×2 ＋ 🌟聖光罩」（全滿領 +3,500）OR <strong>2,200 翊幣</strong>蛋黃房 2 選 1（含復活已毀房！）。<br>
-              • <strong>⚒️ 萬界道具工坊（正南 4 工作台｜動態傳送門進場・完成回原格繼續買地）</strong>：<br>
-                &nbsp;&nbsp;├ <strong>🔥 神話鍛造熔爐</strong>：2 合 1 <strong>70% 傳說／30% 神話（3 選 1）</strong>；背包有【💩 臭烘烘的翔】可直接煉金銷毀白賺史詩+卡與 +1,000！<br>
-                &nbsp;&nbsp;├ <strong>⚡ 道具超頻魔改台</strong>：花 800 注入 <strong>⚡EX 核心</strong>（護盾／三骰／眼鏡翻倍、鐵拳／盜刷／盲盒／傳票威力暴增、陷阱直接追加 1 張＋本回主動上限 +1）。<br>
-                &nbsp;&nbsp;├ <strong>🎰 瘋狂工匠拉桿</strong>：免費拉 1 次（可花 1,000 再拉 1 次・支援賭神／凱旋門／衰神機率偏移）→ 35% 史詩/傳說 3 選 1｜25% 道具+1,500｜20% 全能急救包｜12% 🔴神話試作品｜8% 小爆扣 500（🛡️聖光保險庫減免 75% 為 125）送地雷。<br>
-                &nbsp;&nbsp;└ <strong>♻️ 全額典當＆鏡像</strong>：<strong>85% 高價典當</strong>換現金（EX 卡另補 +400，防低買高賣套利） OR 花 1,200 複製 1 張非神話卡並使本回主動上限 +1。<br>
-              • <strong>⚖️ 第 40 種道具【法院傳票（👑 傳說・3,000）】</strong>：指定對手提告（茶哩盾／垃圾桶護體擋下；被告免死金牌可撤銷），被告二選一：<strong>① 庭外和解</strong>支付<strong>當前現金 15%（移除 1,800 門檻・無上限；超頻 EX 為 25%）</strong>直進原告口袋；<strong>② 硬扛拒繳</strong>關小黑屋 2 回（交保加倍至 1,000）＋最高價主圈地查封 2 回（超頻 3 回），原告領 +1,000 勝訴補償！
+          <div class="enc-card r-rare" style="${cardStyle}">
+            <div class="enc-card-head"><div class="enc-card-icon">💰</div><div><div class="enc-card-title">4. 發薪日、扣稅格 ＆ 經濟追趕排程</div><span class="enc-card-badge">無金額上限</span></div></div>
+            <div class="enc-card-body" style="line-height:1.58;">
+              • <strong>發薪日</strong>：<code>基準(32格 2,500/3,800｜40格 3,000/4,500｜60格 3,800/5,500) × (通膨/終局 1.5) × (國王雙薪 2) × (雙薪券 2) + 🏦儲備庫(3,000+金庫10%) + ⚖️雙域(500) + 落後補助(1,500)</code>。<br>
+              • <strong>扣稅優先級</strong>：🎉免稅世界 → ☀️黃金天帝 → 🛡️聖光保險庫（全免）→ 👼天使稱號 8 折 → 🛡️免死金牌 → <code>max(格價, 10%/12%)</code>。
             </div>
           </div>`;
       }
-
-      const templeCards = sampleMap.filter(t => t.realm === 'temple').map(tt => `
-        <div class="enc-card r-epoch">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${tt.icon}</div>
-            <div>
-              <div class="enc-card-title">${tt.name}</div>
-              <span class="enc-card-badge">🏛️ 遠古神廟・${tt.templeIdx}點</span> <span class="enc-prob-badge">進場機率 16.7%</span>
+      if (formulaSub === 'gamble') {
+        return `
+          <div class="enc-card r-legendary" style="${cardStyle}">
+            <div class="enc-card-head"><div class="enc-card-icon">📈</div><div><div class="enc-card-title">5. 皇家賭場、四大賭博 ＆ 四大幣圈合約完整公式</div><span class="enc-card-badge">全場互動・雙重疊加</span></div></div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>🎰 賭博雙重疊加</strong>：🎰賭神（賭場勝率 +20%、賭博事件 +15%、賭場輸退 50%、聚富第轉盤 40%–60%、贏 +1,000）＋ 👑凱旋門（勝率 +15%、贏 +1,200、每回 +600、賭場輸退 25%）＝ <strong>+35% 勝率／+2,200 獎金／輸退 65% 本金</strong>；🌧️衰神則全遊戲正向事件與賭台勝率 <strong>-10%</strong>。<br>
+              • <strong>📈 #36 幣圈高倍合約（👑傳說・4-4-2 權重）</strong>：勝率 ＝ <code>槓桿分(5x:32%～10x:4%) + 同向投票比例×40% + 市場隨機 10% + 賭神/凱旋門</code>（5%–95%；🍀護符 100%）；損益 ＝ <code>倉位 × 15% × 槓桿</code>（7x 以上看錯穿倉）。<br>
+              • <strong>📊 #42 低倍長線合約（💎稀有）</strong>：2x–4x 槓桿分 38%/34%/30% ＋ 投票 40% ＋ 隨機 10%，損益 ＝ <code>倉位 × 10% × 槓桿</code>（不穿倉）。<br>
+              • <strong>🐶 #43 土狗幣合約（💜史詩）</strong>：起飛率 ＝ <code>25% + 50% × 喊單票比</code>；起飛 <code>多+200% / 空-120%</code>（跟投 500 賺 +750），歸零 <code>空+150% / 多-95%</code>（砸盤各領 +400）。<br>
+              • <strong>🦁 #44 貔貅盤（💜史詩）</strong>：檢舉 &gt; 50% 抄家罰莊家 1,500＋小黑屋（檢舉者各 +500）；否則上車者各被割 <strong>15% 現金（最低 600・無上限）</strong>。
+            </div>
+          </div>`;
+      }
+      if (formulaSub === 'order') {
+        return `
+          <div class="enc-card r-common" style="${cardStyle}">
+            <div class="enc-card-head"><div class="enc-card-icon">🎲</div><div><div class="enc-card-title">6. 步數、落地執行序、免疫優先級 ＆ 世界線對照</div><span class="enc-card-badge">嚴格執行序</span></div></div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>步數公式</strong>：<code>max(1, 骰點 × (臭臭鍋?2:1) + 廁所(+3) + 幽靈(±1) + 鴨鴨雙數(-2) + 骨折(-2)) + 天使翼(+2) + 🚀雙子塔(自選0/+3)</code>（⏳時空女神可再微調 ±2 步）。<br>
+              • <strong>落地執行序</strong>：① 沿途陷阱／歐兜賣嚇錢／九尾偷錢／業火 → ② 最終落點神明（鴨鴨欺善怕惡 ＞ 修羅煞氣 ＞ 壞神免疫 ＞ 吉神護駕）→ ③ 天堂／地獄門 → 🌐萬界樞紐（強制三選一）→ ④ 返回原格買地／收租 → ⑤ 回合末轉盤／分紅／確認鍵。<br>
+              • <strong>免疫優先序</strong>：🛡️茶哩盾／垃圾桶 ＞ 🌟聖光保護罩 ＞ ⏳時空女神（免牢免雷）＞ 👼天使翼 ＞ 🕊️蛋黃鴿。
             </div>
           </div>
-          <div class="enc-card-body">${tt.desc}</div>
-        </div>`).join('');
-
-      const bankCards = sampleMap.filter(t => t.realm === 'bank').map(bt => `
-        <div class="enc-card r-epic" style="border-color:#10b981;">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${bt.icon}</div>
-            <div>
-              <div class="enc-card-title">${bt.name}</div>
-              <span class="enc-card-badge">🏦 中央銀行・#${bt.bankIdx}</span> <span class="enc-prob-badge">自主任選</span>
+          <div class="enc-card r-epoch" style="${cardStyle}">
+            <div class="enc-card-head"><div class="enc-card-icon">💠</div><div><div class="enc-card-title">7. 紀元雙神（霓虹藍）＆ 遠古神廟完整公式</div><span class="enc-card-badge">附身當下依單雙回立即觸發</span></div></div>
+            <div class="enc-card-body" style="line-height:1.6;">
+              • <strong>🦆 翊幣翊幣鴨鴨之神（永久∞・3%）</strong>：單數回贈【狂飆三骰卡】×1；雙數回步數 -2（保底 1）且移動完領 <strong>5% 現金（無上限）</strong>。欺善驅好神；遇惡神或修羅嚇跑並捲走 <strong>8% 現金</strong>。<br>
+              • <strong>👹 修羅神（6 回・3%）</strong>：單數回血祭扣 10%（最低 800）、付租 +50%、禁打工買地；雙數回掠奪全場每人 600、免租、收租 ×1.5、踩敵地必拆 1 級房（無房 40% 炸蛋黃房）。<br>
+              • <strong>🏛️ 遠古神廟（6 祭壇各 16.7%）</strong>：1點紀元神龕(50%請紀元神)｜2點祈願池(3選1好神)｜3點共鳴祭壇｜4點移形換神｜5點眾神洗牌｜6點封印禁地(60%大獎/40%惡神)。
             </div>
+          </div>`;
+      }
+      // formulaSub === 'island' (Cards 8, 9, 10)
+      return `
+        <div class="enc-card r-epic" style="${cardStyle}border-color:#10b981;">
+          <div class="enc-card-head"><div class="enc-card-icon">🏦</div><div><div class="enc-card-title">8. 皇家中央銀行（6 櫃台）＆ 羅馬決鬥競技場（6 擂台）</div><span class="enc-card-badge">八島星環</span></div></div>
+          <div class="enc-card-body" style="line-height:1.58;">
+            • <strong>🏦 中央銀行</strong>：融資 +3,000（3 回還 3,600）｜135% 3 回定存｜800 購 4 回聖光保險｜7 折法拍｜1,000 黃金債券（分潤過路費與稅 10%，每回上限 2,000）｜升降息。<br>
+            • <strong>⚔️ 決鬥競技場</strong>：觀眾先押注（上限 4,000・贏 1.5×／輸 0.5×）→ 雙方秘密三招／猜拳 → 敗者真實傷勢（骨折／暈厥／內傷／挫傷／建築震塌），勝者全傷治癒並獲護盾。
           </div>
-          <div class="enc-card-body">${bt.desc}</div>
-        </div>`).join('');
-
-      const arenaCards = sampleMap.filter(t => t.realm === 'arena').map(at => `
-        <div class="enc-card r-legendary" style="border-color:#f97316;">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${at.icon}</div>
-            <div>
-              <div class="enc-card-title">${at.name}</div>
-              <span class="enc-card-badge">⚔️ 決鬥競技場・${at.arenaIdx}點</span> <span class="enc-prob-badge">進場機率 16.7%</span>
-            </div>
+        </div>
+        <div class="enc-card r-legendary" style="${cardStyle}border-color:#06b6d4;">
+          <div class="enc-card-head"><div class="enc-card-icon">🏯</div><div><div class="enc-card-title">9. 正北【🏯 聚富第本島】＆ 正南【⚒️ 道具工坊】＆ 【⚖️ 法院傳票】</div><span class="enc-card-badge">島主：翊比丫丫</span></div></div>
+          <div class="enc-card-body" style="line-height:1.58;">
+            • <strong>🏯 聚富第本島（3 回冷卻・冷卻中領 +800）</strong>：豪門開箱（轉盤 vs 80% 豪賭保底 +3,000）｜黑市 5 折拍賣（線上 6 折直購）｜原價 1× 併購或全場收割 8%＋每房 +400｜免費升＋雙租聖光罩或 2,200 復活／2 選 1 蛋黃奇觀。<br>
+            • <strong>⚒️ 道具工坊（樞紐盲抽進入）</strong>：2 合 1 熔爐（70% 傳說／30% 神話 3 選 1，可煉金毀翔）｜800 超頻 EX（全 34 張）｜免費工匠拉桿（12% 抽神話）｜85% 典當（EX 補 +400）或 1,200 複製（主動上限 +1）。<br>
+            • <strong>⚖️ 法院傳票（👑 3,000）</strong>：被告二選一——① 付現金 <strong>15%（無上限・EX 25%）</strong>和解；② 進小黑屋 2 回（交保 1,000；⏳時空女神免牢）＋封最高地 2 回（EX 3 回；🌟王座免封），原告領 +1,000。
           </div>
-          <div class="enc-card-body">${at.desc}</div>
-        </div>`).join('');
-
-      const vaultIslandCards = sampleMap.filter(t => t.realm === 'vault_island').map(vt => `
-        <div class="enc-card r-legendary" style="border-color:#f59e0b;">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${vt.icon}</div>
-            <div>
-              <div class="enc-card-title">${vt.name}</div>
-              <span class="enc-card-badge">🏯 聚富第本島・#${vt.vaultIdx}</span> <span class="enc-prob-badge">自主任選</span>
-            </div>
+        </div>
+        <div class="enc-card r-mythic" style="${cardStyle}border-color:#facc15;">
+          <div class="enc-card-head"><div class="enc-card-icon">🎯</div><div><div class="enc-card-title">10. 全品階分階機率單一真相表 ＆ 👑 財閥共鳴／防破壞裝甲</div><span class="enc-card-badge">與實際抽卡 100% 同步</span></div></div>
+          <div class="enc-card-body" style="line-height:1.58;">
+            • <strong>🎒 道具池（38 種）</strong>：⚪普 22%｜💎稀 28%｜💜史 28%｜👑傳 <strong>17.5%</strong>｜<strong>🔴神話 4.5%</strong>。<br>
+            • <strong>🎴 事件池（44 張）</strong>：⚪普 32%｜💎稀 36%｜💜史 18%｜👑傳 <strong>9.5%</strong>｜<strong>🔴神話 4.5%</strong>。<br>
+            • <strong>🛍️ 商店＆研發中心</strong>：商店第 4 格神話 <strong>10%（賭神 18%）</strong>；🎁研發中心每 2 回產卡：史詩 55%／傳說 33%／神話 12%。<br>
+            • <strong>👑 財閥共鳴（≥2 棟）</strong>：蛋黃每回收益 <strong>+30%</strong> ＋ 買空地 <strong>85 折</strong>；<strong>🛡️ 聖光保險庫</strong> 賜予名下蛋黃房 1 層防破壞裝甲（首炸碎甲不毀）並減免 75% 負面罰款。
           </div>
-          <div class="enc-card-body">${vt.desc}</div>
-        </div>`).join('');
-
-      const workshopCards = sampleMap.filter(t => t.realm === 'workshop').map(wt => `
-        <div class="enc-card r-epic" style="border-color:#06b6d4;">
-          <div class="enc-card-head">
-            <div class="enc-card-icon">${wt.icon}</div>
-            <div>
-              <div class="enc-card-title">${wt.name}</div>
-              <span class="enc-card-badge">⚒️ 道具工坊・#${wt.wsIdx}</span> <span class="enc-prob-badge">自主任選</span>
-            </div>
-          </div>
-          <div class="enc-card-body">${wt.desc}</div>
-        </div>`).join('');
-
-      return sysHtml + primeCards
-        + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(245,158,11,0.16);border-color:#f59e0b;">🏯 <strong>聚富第・本島・正北豪門總部（4 座 3D 殿堂・踩中主圈聚富第格直通・自主任選）</strong></div>` + vaultIslandCards
-        + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(6,182,212,0.16);border-color:#06b6d4;">⚒️ <strong>萬界道具工坊・正南鍛造島（4 座 3D 工作台・神話熔爐／超頻 EX／工匠拉桿／全額典當複製）</strong></div>` + workshopCards
-        + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(168,85,247,0.16);border-color:#a855f7;">🎰 <strong>皇家不夜城賭場・西北島（6 座 3D 賭台・進場自主任選面板或點擊 3D 地塊）</strong></div>` + casinoCards
-        + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(0,240,255,0.14);border-color:#00f0ff;">🏛️ <strong>遠古神廟・東北島（6 座 3D 祭壇・進場擲霓虹藍神骰 1–6 點）</strong></div>` + templeCards
-        + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(16,185,129,0.16);border-color:#10b981;">🏦 <strong>皇家中央銀行・西南金融特區（6 座 3D 金融櫃台・自主任選面板或點擊 3D 地塊）</strong></div>` + bankCards
-        + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(249,115,22,0.16);border-color:#f97316;">⚔️ <strong>羅馬決鬥競技場・東南戰場（6 座 3D 擂台・面對面對峙＋觀眾押注＋真實受傷）</strong></div>` + arenaCards;
+        </div>`;
     };
 
     const render = () => {
       const rOpts = [
         { id: 'all', label: '✨ 全部' },
-        { id: 'epoch', label: '💠 紀元' },
         { id: 'mythic', label: '🔴 神話' },
         { id: 'legendary', label: '👑 傳說' },
         { id: 'epic', label: '💜 史詩' },
@@ -13224,11 +13376,12 @@ window.Game = (function () {
           <div class="enc-tabs">
             <button class="enc-tab ${tab === 'items' ? 'active' : ''}" id="enc-it">🎒 道具 (${GAME_DATA.ITEMS.length})</button>
             <button class="enc-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 事件 (${GAME_DATA.EVENTS.length})</button>
-            <button class="enc-tab ${tab === 'drops' ? 'active' : ''}" id="enc-dr">📦 掉落物 (${(GAME_DATA.GROUND_DROPS || []).length})</button>
-            <button class="enc-tab ${tab === 'deities' ? 'active' : ''}" id="enc-de">🧧 神明/世界線</button>
-            <button class="enc-tab ${tab === 'mechanics' ? 'active' : ''}" id="enc-me">🗺️ 地塊/異界</button>
-            <button class="enc-tab ${tab === 'formulas' ? 'active' : ''}" id="enc-fm">📐 公式/優先級</button>
+            <button class="enc-tab ${tab === 'deities' ? 'active' : ''}" id="enc-de">🧧 神明/世界</button>
+            <button class="enc-tab ${tab === 'islands' ? 'active' : ''}" id="enc-is">🏝️ 八島特區</button>
+            <button class="enc-tab ${tab === 'board' ? 'active' : ''}" id="enc-bd">👑 蛋黃/地塊</button>
+            <button class="enc-tab ${tab === 'formulas' ? 'active' : ''}" id="enc-fm">📐 公式/機率</button>
           </div>
+          ${buildSubTabsHtml()}
           ${showFilters ? `
           <div class="enc-rarity-bar">
             ${rOpts.map(o => `<button class="enc-rfilter ${rarityFilter === o.id ? 'active' : ''}" data-rf="${o.id}">${o.label}</button>`).join('')}
@@ -13236,18 +13389,34 @@ window.Game = (function () {
           <div class="enc-sort-row">
             <span style="font-size:11.5px;font-weight:800;color:var(--text-sub);">排序：</span>
             <button class="btn btn-xs ${sortMode === 'rarity' ? 'btn-gold' : 'btn-outline'}" id="enc-sort-rarity">👑 依稀有度</button>
-            <button class="btn btn-xs ${sortMode === 'order' ? 'btn-gold' : 'btn-outline'}" id="enc-sort-order">${tab === 'events' ? '🔢 依編號 #1–44' : '📂 依功能分類'}</button>
+            <button class="btn btn-xs ${sortMode === 'order' ? 'btn-gold' : 'btn-outline'}" id="enc-sort-order">${tab === 'events' ? '🔢 依編號' : '📂 依類型'}</button>
             <input id="enc-search" class="enc-search" style="flex:1;min-width:130px;margin:0;" placeholder="🔍 搜尋名稱、編號或效果..." value="${keyword}" />
           </div>` : ''}
         </div>
-        <div id="enc-grid" class="enc-grid">${buildGridHtml()}</div>`;
-      openModal(`📖 萬界完整圖鑑與機率表（${GAME_DATA.APP_VERSION}）`, html, [{ text: '關閉圖鑑', cls: 'btn-gold' }], true);
+        <div id="enc-grid" class="enc-grid enc-grid-compact">${buildGridHtml()}</div>`;
+      openModal(`📖 萬界完整圖鑑與機率表（${GAME_DATA.APP_VERSION}）`, html, [
+        { text: '📜 切換至規則速查', cls: 'btn-primary', onClick: () => openRulesModal('basics') },
+        { text: '✅ 關閉圖鑑', cls: 'btn-gold' }
+      ], true);
       $('enc-it').onclick = () => { SFX.click(); tab = 'items'; render(); };
       $('enc-ev').onclick = () => { SFX.click(); tab = 'events'; render(); };
-      $('enc-dr').onclick = () => { SFX.click(); tab = 'drops'; render(); };
       $('enc-de').onclick = () => { SFX.click(); tab = 'deities'; render(); };
-      $('enc-me').onclick = () => { SFX.click(); tab = 'mechanics'; render(); };
+      $('enc-is').onclick = () => { SFX.click(); tab = 'islands'; render(); };
+      $('enc-bd').onclick = () => { SFX.click(); tab = 'board'; render(); };
       $('enc-fm').onclick = () => { SFX.click(); tab = 'formulas'; render(); };
+      document.querySelectorAll('.enc-subtab').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          const s = btn.dataset.sub;
+          if (tab === 'items') itemCat = s;
+          else if (tab === 'events') eventCat = s;
+          else if (tab === 'deities') deitySub = s;
+          else if (tab === 'islands') islandSub = s;
+          else if (tab === 'board') boardSub = s;
+          else if (tab === 'formulas') formulaSub = s;
+          render();
+        };
+      });
       if (showFilters) {
         document.querySelectorAll('.enc-rfilter').forEach(btn => {
           btn.onclick = () => { SFX.click(); rarityFilter = btn.dataset.rf; render(); };
@@ -13981,16 +14150,13 @@ window.Game = (function () {
     if ($('btn-rules-jump')) {
       $('btn-rules-jump').onclick = () => {
         SFX.click();
-        const sec = $('lobby-rules-section');
-        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        openRulesModal('basics');
       };
     }
-    document.querySelectorAll('#lobby-rules-tabs .rules-tab').forEach(btn => {
+    document.querySelectorAll('#lobby-rules-shortcuts [data-open-rule]').forEach(btn => {
       btn.onclick = () => {
         SFX.click();
-        const target = btn.dataset.rtab;
-        document.querySelectorAll('#lobby-rules-tabs .rules-tab').forEach(b => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('#lobby-rules-section .rules-pane').forEach(p => p.classList.toggle('active', p.dataset.rp === target));
+        openRulesModal(btn.dataset.openRule || 'basics');
       };
     });
     $('btn-map-editor').onclick = openMapEditor;
@@ -14536,6 +14702,15 @@ window.Game = (function () {
           </div>
 
           <div class="settings-group">
+            <div class="settings-group-title"><span>🔤 介面字體與縮放比例</span><span>${currentUiScale}%</span></div>
+            <div class="seg-btn-row">
+              <button type="button" class="seg-btn" id="sp-scale-down">➖ 縮小介面</button>
+              <button type="button" class="seg-btn" id="sp-scale-reset">↺ 重置 100%</button>
+              <button type="button" class="seg-btn" id="sp-scale-up">➕ 放大介面</button>
+            </div>
+          </div>
+
+          <div class="settings-group">
             <div class="settings-group-title"><span>🔧 快捷開關（點擊不關閉面板）</span></div>
             <div class="settings-quick-grid">
               <button type="button" class="settings-quick-btn ${isDark ? 'is-on' : ''}" id="sp-toggle-theme">${isDark ? '🌙 深色主題：開' : '☀️ 淺色主題：開'}</button>
@@ -14547,13 +14722,19 @@ window.Game = (function () {
         </div>
       `;
 
-      openModal(`⚙️ 設定面板（${GAME_DATA.APP_VERSION}）`, html, [
+      const inActiveGame = Boolean(state && !state.finished && $('game-screen') && !$('game-screen').classList.contains('hidden'));
+      const footerBtns = [
+        { text: '📜 規則速查', cls: 'btn-gold', onClick: () => openRulesModal('basics') },
         { text: '📖 圖鑑 (44事件/40道具)', cls: 'btn-primary', onClick: openEncyclopedia },
-        { text: '📢 更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
-        { text: '🏁 立即結算', cls: 'btn-gold', onClick: () => finishGame() },
-        { text: '🏠 返回大廳', cls: 'btn-danger', onClick: () => returnToLobby(true) },
-        { text: '✅ 完成關閉', cls: 'btn-outline' }
-      ], true);
+        { text: '📢 更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) }
+      ];
+      if (inActiveGame) {
+        footerBtns.push({ text: '🏁 立即結算', cls: 'btn-gold', onClick: () => finishGame() });
+        footerBtns.push({ text: '🏠 返回大廳', cls: 'btn-danger', onClick: () => returnToLobby(true) });
+      }
+      footerBtns.push({ text: '✅ 完成關閉', cls: 'btn-outline' });
+
+      openModal(`⚙️ ${inActiveGame ? '遊戲設定面板' : '大廳系統設定'}（${GAME_DATA.APP_VERSION}）`, html, footerBtns, true);
 
       const body = $('modal-body');
       if (!body) return;
@@ -14665,9 +14846,13 @@ window.Game = (function () {
         setDockCollapsed(!dockCollapsed, true);
         openMoreSettingsModal();
       };
+      if ($('sp-scale-down')) $('sp-scale-down').onclick = () => { SFX.click(); applyUiScale(currentUiScale - 10); openMoreSettingsModal(); };
+      if ($('sp-scale-reset')) $('sp-scale-reset').onclick = () => { SFX.click(); applyUiScale(100); openMoreSettingsModal(); };
+      if ($('sp-scale-up')) $('sp-scale-up').onclick = () => { SFX.click(); applyUiScale(currentUiScale + 10); openMoreSettingsModal(); };
     };
 
     $('btn-more').onclick = openMoreSettingsModal;
+    if ($('btn-settings-lobby')) $('btn-settings-lobby').onclick = () => { SFX.click(); openMoreSettingsModal(); };
     initJoystickAndDockControls();
 
     $('btn-modal-close').onclick = closeModal;

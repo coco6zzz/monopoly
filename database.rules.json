@@ -4,17 +4,15 @@
     ".write": false,
     "avatarLibrary": {
       ".read": true,
-      ".write": "newData.val() == null || (newData.hasChildren(['url', 'uploader', 'ts']) && newData.child('url').isString() && newData.child('url').val().length <= 200000)"
+      "$avatarId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['url', 'uploader', 'ts']) && newData.child('url').isString() && newData.child('url').val().length <= 250000"
+      }
     },
     "rooms": {
       "$roomCode": {
-        ".read": "auth != null",
-        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || data.child('members').child(auth.uid).exists())",
-        "members": {
-          "$uid": {
-            ".write": "auth != null && (auth.uid === $uid || root.child('rooms').child($roomCode).child('hostUid').val() === auth.uid)"
-          }
-        }
+        ".read": true,
+        ".write": true
       }
     }
   }
