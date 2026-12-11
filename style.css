@@ -105,7 +105,8 @@ html, body {
 /* ========== Lobby ========== */
 .screen-overlay {
   position: fixed; inset: 0; z-index: 40;
-  overflow-y: auto; padding: 20px 12px 36px;
+  overflow-y: auto;
+  padding: calc(max(14px, env(safe-area-inset-top)) + 10px) 12px calc(max(24px, env(safe-area-inset-bottom)) + 24px);
   background: radial-gradient(circle at 20% 10%, #fff4d2 0%, #f1e3c0 45%, #e5cfa0 100%);
   display: flex; justify-content: center; align-items: flex-start;
 }
@@ -200,7 +201,7 @@ html.dark-theme .screen-overlay, body.dark-theme .screen-overlay {
 #game-hud {
   position: fixed; inset: 0; z-index: 15; pointer-events: none;
 }
-#game-hud button, #game-hud .clickable, #game-hud .player-dock, #game-hud .wealth-popover, #game-hud .barrage-menu, #game-hud #cam-orbit-pad {
+#game-hud button, #game-hud .clickable, #game-hud .player-dock, #game-hud .wealth-popover, #game-hud .barrage-menu, #game-hud #cam-orbit-pad, #game-hud #cam-joystick-wrap {
   pointer-events: auto;
 }
 
@@ -531,7 +532,7 @@ html.dark-theme .badge-ver, body.dark-theme .badge-ver {
   position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%);
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   pointer-events: none; z-index: 28;
-  animation: fxCardPop 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: fxCardPop 2.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .fx-emblem {
   width: 108px; height: 108px; border-radius: 26px;
@@ -743,17 +744,17 @@ html.ui-scale-130 #game-hud, html.ui-scale-130 #modal-overlay, html.ui-scale-130
   pointer-events: none;
 }
 .draw-card-3d {
-  width: 170px; height: 230px; border-radius: 20px;
+  width: 192px; max-width: 84vw; min-height: 230px; height: auto; border-radius: 20px;
   background: linear-gradient(145deg, #ffd766, #d98e1e);
   border: 4px solid #fff6dc;
   box-shadow: 0 0 42px rgba(247, 201, 87, 0.85);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  color: #241302; text-align: center; padding: 12px;
+  color: #241302; text-align: center; padding: 14px 12px;
   animation: drawFlipReveal 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .draw-card-icon { font-size: 64px; }
 .draw-card-icon svg { width: 74px; height: 74px; }
-.draw-card-title { font-size: 16px; font-weight: 900; }
+.draw-card-title { font-size: 15.5px; font-weight: 900; line-height: 1.32; word-break: break-word; }
 .draw-card-sub {
   padding: 5px 16px; border-radius: 999px;
   background: rgba(16, 25, 48, 0.92); color: #ffe58f;
@@ -4114,4 +4115,845 @@ body.device-mobile-portrait .item-slots .item-slot {
 .casino-bet-slider:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* =========================================================
+   v12.5.3 📱 手機端字卡、按鈕列與 Safe-Area 擁擠排版全面優化
+   ========================================================= */
+@media (max-width: 600px) {
+  .lobby-card {
+    padding: 14px 12px;
+    gap: 12px;
+  }
+  .lobby-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .lobby-title {
+    font-size: 19px;
+    line-height: 1.32;
+    letter-spacing: 0.3px;
+  }
+  .lobby-sub {
+    font-size: 11.5px;
+    margin-top: 4px;
+  }
+  /* 頂部功能按鈕改為整齊 4 欄網格、單行不折字（手機端縮放固定 100%，隱藏多餘縮放鈕） */
+  .lobby-top-actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  .lobby-top-actions .scale-ctrl-group {
+    display: none !important;
+  }
+  .lobby-top-actions .btn {
+    padding: 7px 4px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    justify-content: center;
+    text-align: center;
+  }
+
+  /* 遊玩裝置介面：標籤獨立成行，下方 3 顆按鈕等寬單行舒展不折行 */
+  .device-selector-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px;
+  }
+  .device-sel-label {
+    font-size: 12.5px;
+  }
+  .device-tabs {
+    width: 100%;
+    min-width: 0;
+    gap: 7px;
+  }
+  .device-tab {
+    padding: 8px 4px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* 連線模式切換按鈕單行清晰 */
+  .mode-tabs {
+    gap: 8px;
+  }
+  .mode-tab {
+    padding: 10px 6px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  /* 參賽玩家標題列：標題與操作鈕分層排列，告別直排擠壓 */
+  #local-players-panel .panel-title-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  #local-players-panel .panel-title-row > .inline-row {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 7px;
+    width: 100%;
+  }
+  #local-players-panel .panel-title-row .btn {
+    padding: 7px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    justify-content: center;
+  }
+  .player-setup-list {
+    max-height: 290px;
+    gap: 8px;
+  }
+  .player-setup-row {
+    padding: 7px 8px;
+    gap: 6px;
+  }
+  .player-setup-row input[type="text"] {
+    min-width: 64px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .player-setup-row .pawn-style-select {
+    padding: 5px 4px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .tag-type {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 3px 7px;
+  }
+
+  /* 一鍵玩法改為標題置頂＋2×2 寬敞卡片網格 */
+  .preset-mode-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    padding: 10px;
+  }
+  .preset-label {
+    grid-column: 1 / -1;
+    margin-bottom: 1px;
+    font-size: 12.5px;
+  }
+  .preset-btn {
+    width: 100%;
+    padding: 8px 8px !important;
+    font-size: 12px !important;
+    white-space: nowrap;
+    justify-content: center;
+  }
+
+  /* 通用彈窗、圖鑑卡片與地契卡在手機窄螢幕的舒適間距 */
+  .modal-card {
+    width: 95vw;
+    max-height: 88dvh;
+  }
+  .modal-header {
+    padding: 11px 13px;
+  }
+  .modal-header h3 {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .modal-body, .drawer-body {
+    padding: 12px 13px;
+    font-size: 13px;
+  }
+  .modal-footer {
+    padding: 9px 12px;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .modal-footer .btn {
+    flex: 1 1 auto;
+    min-width: 110px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
+  .enc-tabs {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .enc-tab {
+    padding: 7px 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .enc-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .enc-card-head {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .enc-card-body {
+    padding: 10px 12px;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+  .deed-banner {
+    padding: 12px;
+    gap: 10px;
+  }
+  .deed-banner-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 28px;
+  }
+  .deed-banner-title {
+    font-size: 16.5px;
+  }
+  .wealth-status-tags {
+    gap: 4px;
+    margin-top: 5px;
+  }
+  .w-tag {
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+}
+
+/* =========================================================
+   v12.6.0 ⚔️ 羅馬決鬥競技場：面對面對峙、觀眾押注與三招角鬥面板
+   ========================================================= */
+.arena-vs-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(154, 52, 18, 0.45), rgba(30, 41, 59, 0.85), rgba(185, 28, 28, 0.45));
+  border: 1.5px solid rgba(249, 115, 22, 0.7);
+}
+.arena-fighter-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.arena-fighter-card img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid #facc15;
+  background: #fff;
+}
+.arena-fighter-role {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.3);
+  color: #fed7aa;
+}
+.arena-fighter-name {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.arena-vs-badge {
+  font-size: 20px;
+  font-weight: 900;
+  color: #fde047;
+  text-shadow: 0 0 12px rgba(249, 115, 22, 0.85);
+  flex-shrink: 0;
+}
+.arena-injury-pill {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+}
+.arena-odds-pill {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.5);
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* =========================================================
+   v12.7.0 📜 可點擊道具欄上方通知欄 ＋ 📌 效果簡述 ＋ 回合時間軸結算樣式
+   ========================================================= */
+#game-hud .news-ticker {
+  pointer-events: auto !important;
+  cursor: pointer;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(780px, 100%);
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+#game-hud .news-ticker:hover {
+  border-color: #fef08a !important;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.6), 0 0 18px rgba(250, 204, 21, 0.55) !important;
+}
+#game-hud .news-ticker:active {
+  transform: scale(0.985);
+}
+.news-ticker-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.news-ticker-pill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .news-ticker-pill {
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+}
+
+.bc-brief {
+  margin-top: 4px;
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+body.device-mobile-portrait .bc-brief,
+body.device-mobile-landscape .bc-brief {
+  font-size: 10.5px;
+  padding: 2px 6px;
+}
+
+.recap-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.82));
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  font-size: 12px;
+  font-weight: 800;
+}
+.recap-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-size: 10.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.recap-brief-tag {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+  background: rgba(14, 116, 144, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 2px 7px;
+  border-radius: 6px;
+  display: inline-block;
+  line-height: 1.35;
+}
+.turn-history-card {
+  margin-bottom: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+}
+.turn-history-card.is-live {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.08);
+}
+.turn-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.25);
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fde047;
+}
+.blog-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.blog-tab {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1.5px solid var(--glass-border);
+  background: var(--panel-item);
+  color: var(--text-main);
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.blog-tab.active {
+  background: linear-gradient(135deg, #facc15, #d97706);
+  color: #1e1b08;
+  border-color: transparent;
+}
+
+/* =========================================================
+   v12.8.0 🎰 賭場 ＆ 🏦 中央銀行「自主選擇面板」6 格卡片網格樣式
+   ========================================================= */
+.venue-pick-hint {
+  font-size: 12px;
+  font-weight: 800;
+  color: #cbd5e1;
+  text-align: center;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+.venue-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .venue-pick-grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+}
+.venue-pick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(250, 204, 21, 0.42);
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.13s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.venue-pick-card:hover {
+  transform: translateY(-1px);
+  border-color: #fde047;
+  background: rgba(30, 41, 59, 0.94);
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.25);
+}
+.venue-pick-card:active {
+  transform: scale(0.985);
+}
+.venue-pick-card.theme-casino {
+  border-color: rgba(168, 85, 247, 0.6);
+  background: linear-gradient(145deg, rgba(46, 16, 101, 0.72), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-casino:hover {
+  border-color: #facc15;
+  box-shadow: 0 4px 16px rgba(168, 85, 247, 0.35);
+}
+.venue-pick-card.theme-bank {
+  border-color: rgba(16, 185, 129, 0.58);
+  background: linear-gradient(145deg, rgba(6, 78, 59, 0.65), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-bank:hover {
+  border-color: #fde047;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+}
+.venue-pick-card.is-warn {
+  opacity: 0.72;
+  border-style: dashed;
+}
+.vpc-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.vpc-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+}
+.vpc-badge {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  white-space: nowrap;
+}
+.vpc-badge.warn {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fecaca;
+}
+.vpc-desc {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+
+/* =========================================================
+   v12.9.0 🕹️ 視角平移虛擬輪盤搖桿 ＋ 🃏 個人面板卡片式自由抽拉 ＋ 🎚️ 靈敏度設定
+   ========================================================= */
+.cam-joystick-wrap {
+  position: fixed;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 178px);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition: bottom 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, transform 0.2s ease;
+}
+.cam-joystick-wrap.side-left { left: 12px; right: auto; }
+.cam-joystick-wrap.side-right { right: 56px; left: auto; }
+body.dock-is-collapsed .cam-joystick-wrap {
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px);
+}
+body.device-mobile-landscape .cam-joystick-wrap {
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 102px);
+}
+body.device-mobile-landscape.dock-is-collapsed .cam-joystick-wrap {
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 74px);
+}
+.cam-joystick-wrap.modal-muted {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.cam-joystick-base {
+  position: relative;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.56), rgba(15, 23, 42, 0.84));
+  border: 2px solid rgba(250, 204, 21, 0.52);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 0 14px rgba(56, 189, 248, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+.cam-joystick-base.is-active {
+  border-color: #fde047;
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.58), inset 0 0 18px rgba(56, 189, 248, 0.36);
+}
+.joy-dir {
+  position: absolute;
+  font-size: 9px;
+  color: rgba(226, 232, 240, 0.48);
+  pointer-events: none;
+  line-height: 1;
+}
+.joy-n { top: 5px; left: 50%; transform: translateX(-50%); }
+.joy-s { bottom: 5px; left: 50%; transform: translateX(-50%); }
+.joy-w { left: 6px; top: 50%; transform: translateY(-50%); }
+.joy-e { right: 6px; top: 50%; transform: translateY(-50%); }
+.cam-joystick-knob {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  pointer-events: none;
+  will-change: transform;
+  transition: transform 0.14s ease-out;
+}
+.cam-joystick-base.is-active .cam-joystick-knob {
+  transition: none;
+}
+.cam-joystick-lbl {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(15, 23, 42, 0.78);
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  pointer-events: none;
+}
+
+/* 🃏 個人面板卡片式自由抽拉（Bottom Sheet） */
+.player-dock {
+  transition: padding 0.22s ease, gap 0.22s ease, transform 0.16s ease;
+}
+.dock-pull-handle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 2px 0 4px;
+  margin-top: -3px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dock-pull-pill {
+  width: 44px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.72);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.35);
+}
+.dock-pull-label {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: var(--text-sub);
+  letter-spacing: 0.3px;
+}
+.dock-mini-bar {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dock-mini-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.dock-mini-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--gold-1);
+  background: #fff;
+  flex-shrink: 0;
+}
+.dock-mini-cash {
+  font-size: 12.5px !important;
+  padding: 2px 8px !important;
+  white-space: nowrap;
+}
+.dock-mini-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.dock-mini-items {
+  padding: 5px 8px !important;
+  font-size: 11.5px !important;
+  white-space: nowrap;
+}
+.dock-mini-roll {
+  padding: 6px 12px !important;
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+  white-space: nowrap;
+}
+
+/* 收合態：隱藏完整標題與 4 格道具欄，只保留極簡精準操作條，大幅釋放 3D 棋盤視野！ */
+.player-dock.is-collapsed {
+  padding: 5px 10px 7px !important;
+  gap: 3px !important;
+}
+.player-dock.is-collapsed .dock-header,
+.player-dock.is-collapsed .dock-controls {
+  display: none !important;
+}
+.player-dock.is-collapsed .dock-mini-bar {
+  display: flex !important;
+}
+
+/* 🎚️ 設定面板靈敏度滑桿列 */
+.sens-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.sens-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: #facc15;
+  cursor: pointer;
+}
+.sens-val-pill {
+  min-width: 48px;
+  text-align: center;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+/* =========================================================
+   v13.0.0 🏯 聚富第本島 ＋ ⚒️ 萬界道具工坊 ＋ ⚡ 超頻 EX 道具槽樣式
+   ========================================================= */
+.venue-pick-card.theme-vault {
+  border-color: rgba(245, 158, 11, 0.68);
+  background: linear-gradient(145deg, rgba(127, 29, 29, 0.72), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-vault:hover {
+  border-color: #fde047;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.38);
+}
+.venue-pick-card.theme-workshop {
+  border-color: rgba(6, 182, 212, 0.65);
+  background: linear-gradient(145deg, rgba(14, 116, 144, 0.62), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-workshop:hover {
+  border-color: #fde047;
+  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.38);
+}
+.item-slot.is-overclocked {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.75), inset 0 0 8px rgba(250, 204, 21, 0.35) !important;
+  position: relative;
+}
+.item-slot.is-overclocked::after {
+  content: '⚡EX';
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  color: #fde047;
+  background: rgba(14, 116, 144, 0.92);
+  padding: 0 3px;
+  border-radius: 4px;
+  line-height: 1.3;
+}
+
+/* =========================================================
+   v13.2.0 🌐 萬界浮空樞紐（強制三選一：隨機盲抽輪盤卡 ＋ 直通競技場／賭場）
+   ========================================================= */
+.hub-draw-pool {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  width: 100%;
+}
+.hub-draw-card {
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.hub-draw-card .hdc-name {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffffff;
+}
+.hub-draw-card .hdc-sub {
+  font-size: 10.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.hub-draw-card.is-lit {
+  border-color: #fde047;
+  background: rgba(250, 204, 21, 0.22);
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.55);
+  transform: scale(1.03);
+}
+.hub-draw-card.is-winner {
+  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.72), rgba(202, 138, 4, 0.55));
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.85), 0 0 12px rgba(250, 204, 21, 0.75);
+  transform: scale(1.04);
+}
+.hub-draw-status {
+  width: 100%;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(2, 132, 199, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+  font-size: 12px;
+  font-weight: 900;
+}
+.hub-choice-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+  margin-top: 2px;
+}
+.hub-direct-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  width: 100%;
+}
+@media (max-width: 440px) {
+  .hub-direct-row {
+    grid-template-columns: 1fr;
+  }
 }

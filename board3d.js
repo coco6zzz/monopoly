@@ -17,6 +17,8 @@ window.Board3D = (function () {
   let sideCount = 9;
   let mainRingCount = 32;
   let ringRadius = 13.4;
+  let arenaCenterPos = { x: 28, z: 28 };
+  let islandCenters = {};
   let tileSize = 3.0;
   let viewerPlayerId = 0;
   let myRadarRing = null;
@@ -49,6 +51,10 @@ window.Board3D = (function () {
   let camTarget = new THREE.Vector3(0, 0, 0);
   let targetGoal = new THREE.Vector3(0, 0, 0);
   let camGoals = null;
+  let camPanSens = Math.max(0.4, Math.min(2.2, parseFloat(localStorage.getItem('monopoly_cam_pan_sens') || '1.0') || 1.0));
+  let camRotSens = Math.max(0.5, Math.min(2.0, parseFloat(localStorage.getItem('monopoly_cam_rot_sens') || '1.0') || 1.0));
+  let joyInputX = 0, joyInputY = 0;
+  let joyVelX = 0, joyVelZ = 0;
   let lowPitch = false;
   let cameraMode = 'fixed'; // 'fixed' (鎖定繞轉/跟隨) | 'free' (自由滑動平移)
   let userControllingCam = false;
@@ -372,14 +378,15 @@ window.Board3D = (function () {
       const mid = Math.ceil(name.length / 2);
       const l1 = name.slice(0, mid);
       const l2 = name.slice(mid);
-      const fs = Math.max(l1.length, l2.length) >= 5 ? 64 : 74;
+      const maxLineLen = Math.max(l1.length, l2.length);
+      const fs = maxLineLen >= 7 ? 52 : (maxLineLen >= 5 ? 62 : 74);
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.fillText(l1, 256, hasRichBand ? 136 : 106);
-      ctx.fillText(l2, 256, hasRichBand ? 202 : 178);
+      ctx.fillText(l1, 256, hasRichBand ? 136 : 106, 424);
+      ctx.fillText(l2, 256, hasRichBand ? 202 : 178, 424);
     } else {
       const fs = name.length <= 3 ? 88 : 76;
       ctx.font = `900 ${fs}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
-      ctx.fillText(name, 256, 140);
+      ctx.fillText(name, 256, 140, 424);
     }
 
     // 若有地主，印上高對比亮底深字地主條
@@ -428,7 +435,7 @@ window.Board3D = (function () {
     const label = tile.price > 0
       ? `${tierPrefix}${tile.price.toLocaleString()} 翊幣`
       : (tile.type === 'vault' ? '✨ 超級獎池' : (tile.type === 'go' ? '💰 起點發薪' : (tile.type === 'jail' ? '⛓️ 小黑屋' : '⚡ 特殊格')));
-    ctx.fillText(label, 256, 448);
+    ctx.fillText(label, 256, 448, 420);
 
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
@@ -502,8 +509,23 @@ window.Board3D = (function () {
   }
 
   // 🌀 v9.8.0 動態重建主圈所有區域傳送門 3D 光環與招牌（支援開局隨機與每 4 回合移位刷新！）
-  function syncPortalBeacons(tiles) {
+  let lastPortalBeaconSig = '';
+  function syncPortalBeacons(tiles, force = false) {
     if (!boardGroup || !Array.isArray(tiles)) return;
+    const sig = tiles.map(t => {
+      if (!t) return '';
+      if (t.realmPortal) return `${t.id}:r:${t.realmPortal.realm}`;
+      if (t.primePortal) return `${t.id}:p`;
+      if (t.casinoPortal) return `${t.id}:c`;
+      if (t.templePortal) return `${t.id}:t`;
+      if (t.bankPortal) return `${t.id}:b`;
+      if (t.arenaPortal) return `${t.id}:a`;
+      if (t.workshopPortal) return `${t.id}:w`;
+      if (t.hubPortal) return `${t.id}:h`;
+      return '';
+    }).filter(Boolean).join('|');
+    if (!force && sig === lastPortalBeaconSig && realmPortalGates.length > 0) return;
+    lastPortalBeaconSig = sig;
     while (realmPortalGates.length > 0) {
       const oldG = realmPortalGates.pop();
       if (oldG && oldG.parent) oldG.parent.remove(oldG);
@@ -562,6 +584,10 @@ window.Board3D = (function () {
         addPortalTileBeacon(t, 0x10b981, 0xfacc15, '🏦 中央銀行', '#047857');
       } else if (t.arenaPortal) {
         addPortalTileBeacon(t, 0xf97316, 0xef4444, '⚔️ 決鬥競技場', '#b91c1c');
+      } else if (t.workshopPortal) {
+        addPortalTileBeacon(t, 0x06b6d4, 0xfacc15, '⚒️ 道具工坊', '#0e7490');
+      } else if (t.hubPortal) {
+        addPortalTileBeacon(t, 0x38bdf8, 0xfacc15, '🌐 萬界浮空樞紐', '#0369a1');
       }
     });
   }
@@ -582,7 +608,7 @@ window.Board3D = (function () {
     runningAnimations = [];
     active2DFxCount = 0;
     angelSunHalo = null; hellEmbers = []; mansionGoldSparks = []; hellLavaLight = null;
-    realmPortalGates = []; bridgePulses = [];
+    realmPortalGates = []; bridgePulses = []; lastPortalBeaconSig = '';
     tileRefreshCache = {};
     houseStateCache = {};
     lastBillboardText = '';
@@ -922,6 +948,7 @@ window.Board3D = (function () {
     const casinoRealm = new THREE.Group();
     const casX = -outerR * 0.78;
     const casZ = -outerR * 0.78;
+    islandCenters.casino = { x: casX, z: casZ };
     casinoRealm.position.set(casX, 0, casZ);
 
     const casDeckMat = new THREE.MeshStandardMaterial({ color: 0x1e1136, roughness: 0.42, metalness: 0.35 });
@@ -974,6 +1001,7 @@ window.Board3D = (function () {
     const templeRealm = new THREE.Group();
     const temX = outerR * 0.78;
     const temZ = -outerR * 0.78;
+    islandCenters.temple = { x: temX, z: temZ };
     templeRealm.position.set(temX, 0, temZ);
 
     const temDeckMat = new THREE.MeshStandardMaterial({ color: 0x0b2239, roughness: 0.45, metalness: 0.35 });
@@ -1028,6 +1056,7 @@ window.Board3D = (function () {
     const bankRealm = new THREE.Group();
     const bnkX = -outerR * 0.78;
     const bnkZ = outerR * 0.78;
+    islandCenters.bank = { x: bnkX, z: bnkZ };
     bankRealm.position.set(bnkX, 0, bnkZ);
 
     const bnkDeckMat = new THREE.MeshStandardMaterial({ color: 0x0a2e25, roughness: 0.42, metalness: 0.3 });
@@ -1077,6 +1106,10 @@ window.Board3D = (function () {
     const arenaRealm = new THREE.Group();
     const arnX = outerR * 0.78;
     const arnZ = outerR * 0.78;
+    arenaCenterPos = { x: arnX, z: arnZ };
+    islandCenters.arena = { x: arnX, z: arnZ };
+    islandCenters.rich = { x: -outerR, z: 0 };
+    islandCenters.hell = { x: outerR, z: 0 };
     arenaRealm.position.set(arnX, 0, arnZ);
 
     const arnDeckMat = new THREE.MeshStandardMaterial({ color: 0x26120c, roughness: 0.5, metalness: 0.32 });
@@ -1122,6 +1155,95 @@ window.Board3D = (function () {
     arenaSign.scale.set(9.4, 1.7, 1);
     arenaRealm.add(arenaSign);
     boardGroup.add(arenaRealm);
+
+    // ========== 正北側：🏯 v13.0.0 聚富第・本島（豪門財閥總部・赤金圓盤＋雙層黃金重簷宮殿＋旋轉巨型金元寶！） ==========
+    const northSouthR = outerR + 3.2;
+    const vaultRealm = new THREE.Group();
+    vaultRealm.position.set(0, 0, -northSouthR);
+    islandCenters.vault_island = { x: 0, z: -northSouthR };
+
+    const vDeckMat = new THREE.MeshStandardMaterial({ color: 0x3b1219, roughness: 0.42, metalness: 0.35 });
+    const vGoldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.2 });
+    const vRedMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
+    const vGlowMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+    const vBase = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 13.4, 1.3, 40), vDeckMat);
+    vBase.position.y = -0.66; vBase.receiveShadow = true;
+    vaultRealm.add(vBase);
+
+    const vOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.1, 0.34, 12, 48), vGoldMat);
+    vOuterRing.rotation.x = Math.PI / 2; vOuterRing.position.y = 0.04;
+    vaultRealm.add(vOuterRing);
+
+    const vInnerRing = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.16, 10, 36), vGlowMat);
+    vInnerRing.rotation.x = Math.PI / 2; vInnerRing.position.y = 0.06;
+    vaultRealm.add(vInnerRing);
+
+    // 雙層黃金宮殿主樓
+    const vPalace = new THREE.Group();
+    const vpStep = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.65, 5.4), vGoldMat);
+    vpStep.position.y = 0.32; vPalace.add(vpStep);
+    const vpBody1 = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.3, 4.2), vRedMat);
+    vpBody1.position.y = 1.78; vpBody1.castShadow = true; vPalace.add(vpBody1);
+    const vpRoof1 = new THREE.Mesh(new THREE.ConeGeometry(4.9, 1.25, 4), vGoldMat);
+    vpRoof1.rotation.y = Math.PI / 4; vpRoof1.position.y = 3.55; vPalace.add(vpRoof1);
+    const vpBody2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.5, 2.8), vRedMat);
+    vpBody2.position.y = 4.35; vPalace.add(vpBody2);
+    const vpRoof2 = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.15, 4), vGoldMat);
+    vpRoof2.rotation.y = Math.PI / 4; vpRoof2.position.y = 5.65; vPalace.add(vpRoof2);
+    const vpIngot = new THREE.Mesh(new THREE.OctahedronGeometry(1.15, 0), vGlowMat);
+    vpIngot.scale.set(1.3, 0.78, 0.9); vpIngot.position.y = 7.15; vPalace.add(vpIngot);
+    landmarkAnimItems.push({ mesh: vpIngot, kind: 'spinY', speed: 2.0 });
+    vaultRealm.add(vPalace);
+
+    const vaultIslandSign = makeTextSprite('🏯 聚富第・本島（豪門總部）', '#fef08a', '#991b1b');
+    vaultIslandSign.position.set(0, 9.6, 0);
+    vaultIslandSign.scale.set(10.2, 1.75, 1);
+    vaultRealm.add(vaultIslandSign);
+    boardGroup.add(vaultRealm);
+
+    // ========== 正南側：⚒️ v13.0.0 萬界道具工坊（青鋼鍛造大圓盤＋熾熱熔爐核心＋旋轉黃金齒輪環！） ==========
+    const wsRealm = new THREE.Group();
+    wsRealm.position.set(0, 0, northSouthR);
+    islandCenters.workshop = { x: 0, z: northSouthR };
+
+    const wsDeckMat = new THREE.MeshStandardMaterial({ color: 0x0f2537, roughness: 0.45, metalness: 0.42 });
+    const wsCyanMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const wsCopperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.75, roughness: 0.28 });
+    const wsLavaMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+    const wsBase = new THREE.Mesh(new THREE.CylinderGeometry(15.2, 13.4, 1.3, 40), wsDeckMat);
+    wsBase.position.y = -0.66; wsBase.receiveShadow = true;
+    wsRealm.add(wsBase);
+
+    const wsOuterRing = new THREE.Mesh(new THREE.TorusGeometry(15.1, 0.34, 12, 48), wsCyanMat);
+    wsOuterRing.rotation.x = Math.PI / 2; wsOuterRing.position.y = 0.04;
+    wsRealm.add(wsOuterRing);
+
+    const wsGearRing = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.22, 8, 24), wsCopperMat);
+    wsGearRing.rotation.x = Math.PI / 2; wsGearRing.position.y = 0.14;
+    wsRealm.add(wsGearRing);
+    landmarkAnimItems.push({ mesh: wsGearRing, kind: 'spinZ', speed: 0.9 });
+
+    // 中央神話鍛造熔爐＋懸浮能量核
+    const wsForge = new THREE.Group();
+    const wfBase = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.1, 1.2, 12), wsCopperMat);
+    wfBase.position.y = 0.6; wsForge.add(wfBase);
+    const wfBody = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.0, 2.8, 10), wsDeckMat);
+    wfBody.position.y = 2.6; wfBody.castShadow = true; wsForge.add(wfBody);
+    const wfCore = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 16), wsLavaMat);
+    wfCore.position.y = 4.65; wsForge.add(wfCore);
+    landmarkAnimItems.push({ mesh: wfCore, kind: 'pulse', speed: 3.4 });
+    const wfHalo = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.14, 10, 28), wsCyanMat);
+    wfHalo.position.y = 4.65; wfHalo.rotation.x = Math.PI * 0.32; wsForge.add(wfHalo);
+    landmarkAnimItems.push({ mesh: wfHalo, kind: 'spinY', speed: 2.3 });
+    wsRealm.add(wsForge);
+
+    const wsSign = makeTextSprite('⚒️ 萬界道具工坊・鍛造超頻', '#e0f2fe', '#0e7490');
+    wsSign.position.set(0, 9.4, 0);
+    wsSign.scale.set(10.2, 1.75, 1);
+    wsRealm.add(wsSign);
+    boardGroup.add(wsRealm);
 
     // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
     syncPortalBeacons(tiles);
@@ -1490,7 +1612,7 @@ window.Board3D = (function () {
       }
       if (tile.isBranch) {
         mesh.position.y = 0.26;
-        const rimCol = tile.realm === 'rich' ? 0xffd700 : 0xff3b30;
+        const rimCol = tile.realm === 'rich' || tile.realm === 'vault_island' ? 0xffd700 : (tile.realm === 'workshop' ? 0x22d3ee : (tile.realm === 'bank' ? 0x10b981 : (tile.realm === 'temple' ? 0x00f0ff : (tile.realm === 'casino' ? 0xa855f7 : 0xff3b30))));
         const glowRim = new THREE.Mesh(
           new THREE.BoxGeometry(tileSize + 0.18, 0.14, tileSize + 0.18),
           new THREE.MeshBasicMaterial({ color: rimCol })
@@ -2255,7 +2377,13 @@ window.Board3D = (function () {
     boardGroup.add(g);
   }
 
-  // 第 24 格（或 40 格第 30 格，強制加班）斜角更後方：血汗加班摩天大樓
+  function getCompanyPos() {
+    const idx = Math.max(0, mapTiles.findIndex(t => t.type === 'gotojail'));
+    const corner = getTileCoords(idx);
+    return new THREE.Vector3(corner.x + 2.65, 0.35, corner.z - 2.65);
+  }
+
+  // 第 24 格（或 40 格第 30 格，強制加班）斜角更後方：🏢 血汗加班公司摩天大樓
   function buildOvertimeTower() {
     const idx = Math.max(0, mapTiles.findIndex(t => t.type === 'gotojail'));
     const corner = getTileCoords(idx);
@@ -2287,7 +2415,7 @@ window.Board3D = (function () {
     beacon.position.y = 5.15; g.add(beacon);
     landmarkAnimItems.push({ mesh: beacon, kind: 'pulse', speed: 6.0 });
 
-    const sp = makeTextSprite('🚨 強制加班 🚨', '#ffffff', '#c0392b');
+    const sp = makeTextSprite('🏢 血汗公司・強制加班 🏢', '#fef08a', '#1e3a8a');
     sp.position.set(0, 6.0, 0); sp.scale.set(3.5, 0.98, 1); g.add(sp);
 
     boardGroup.add(g);
@@ -4053,8 +4181,11 @@ window.Board3D = (function () {
     followingPlayerId = playerId;
     userCameraHoldUntil = 0;
     targetGoal.set(obj.position.x, Math.max(0.5, obj.position.y * 0.35 + 0.5), obj.position.z);
-    const stdDist = Math.min(27, Math.max(19, computeFitDist() * 0.80));
-    camGoals = { azimuth: camAzimuth, polar: getDefaultPolar(), dist: stdDist };
+    // 🎥 v12.6.0 保留玩家手動縮放的舒適遠近距離，不再強制拉回預設焦距！
+    const keepDist = (typeof camDist === 'number' && camDist >= 14 && camDist <= 110)
+      ? camDist
+      : Math.min(27, Math.max(19, computeFitDist() * 0.80));
+    camGoals = { azimuth: camAzimuth, polar: camPolar || getDefaultPolar(), dist: keepDist };
   }
 
   function setAutoFollow(enabled) {
@@ -4247,19 +4378,31 @@ window.Board3D = (function () {
       // 更新狀態標籤與 3D 配件
       const statusSprite = obj.userData.statusSprite;
       let statusText = '';
-      if (pl.officeTurns > 0) statusText = '🏫 教務處關禁閉中';
+      if (pl._arenaStand) statusText = '⚔️ 競技場決鬥對峙中';
+      else if (pl.officeTurns > 0) statusText = '🏫 教務處關禁閉中';
+      else if (pl.companyTurns > 0) statusText = '🏢 公司加班休息中';
       else if (pl.inJail > 0) statusText = '⛓️ 小黑屋面壁中';
       else if (pl.hugTreeTurns > 0) statusText = '🌳 抱樹冷靜中';
       else if (pl.orangeTurns > 0) statusText = '🍊 舉柑橘罰站中';
+      else if ((pl.legFractureTurns || 0) > 0) statusText = '🤕 腿部骨折中';
+      else if ((pl.internalInjuryTurns || 0) > 0) statusText = '🩹 內傷虛弱中';
+      else if ((pl.wristSprainTurns || 0) > 0) statusText = '🖐️ 手腕挫傷中';
       else if (pl.noPantsTurns > 0) statusText = '🩲 沒穿褲子';
       else if (pl.trashShieldTurns > 0) statusText = '🗑️ 垃圾桶護體';
 
       if (statusText) {
-        const spNew = makeTextSprite(statusText, '#fff', '#d63031');
-        statusSprite.material.map = spNew.material.map;
-        statusSprite.material.needsUpdate = true;
+        if (obj.userData._lastStatusText !== statusText) {
+          obj.userData._lastStatusText = statusText;
+          const oldMap = statusSprite.material.map;
+          const spNew = makeTextSprite(statusText, '#fff', '#d63031');
+          statusSprite.material.map = spNew.material.map;
+          statusSprite.material.needsUpdate = true;
+          if (oldMap) oldMap.dispose();
+          if (spNew.material) spNew.material.dispose();
+        }
         statusSprite.visible = true;
       } else {
+        obj.userData._lastStatusText = '';
         statusSprite.visible = false;
       }
 
@@ -4267,10 +4410,18 @@ window.Board3D = (function () {
       obj.userData.binMesh.visible = pl.runningTrashCan || pl.trashShieldTurns > 0;
 
       // 位置：關小黑屋時真的站在 3D 小黑屋鐵欄杆裡面！抱樹/舉柑橘時站在發財樹旁
-      if (!obj.userData.isAnimating && pl.officeTurns > 0) {
+      if (!obj.userData.isAnimating && pl._arenaStand) {
+        const ap = getArenaCenterStandPos(pl._arenaStand);
+        obj.position.set(ap.x, ap.y, ap.z);
+        obj.rotation.y = pl._arenaStand === 'west' ? Math.PI / 2 : (pl._arenaStand === 'east' ? -Math.PI / 2 : 0);
+      } else if (!obj.userData.isAnimating && pl.officeTurns > 0) {
         const op = getOfficePos();
         const offX = ((idx % 3) - 1) * 0.75;
         obj.position.set(op.x + offX, 0.35, op.z + 1.8);
+      } else if (!obj.userData.isAnimating && pl.companyTurns > 0) {
+        const cop = getCompanyPos();
+        const offX = ((idx % 3) - 1) * 0.65;
+        obj.position.set(cop.x + offX, 0.35, cop.z);
       } else if (!obj.userData.isAnimating && pl.inJail > 0) {
         const cp = getJailCellPos();
         const offX = ((idx % 3) - 1) * 0.55;
@@ -4283,7 +4434,7 @@ window.Board3D = (function () {
         const baseY = (mapTiles[pl.pos] && mapTiles[pl.pos].isBranch) ? 0.42 : 0.16;
         // 統計目前真正站在同一格的存活自由玩家，自動排成整齊 2x2 方陣或環形，絕不疊成一坨！
         const sameTile = players.filter(o =>
-          !o.bankrupt && !(o.officeTurns > 0) && !(o.inJail > 0) && !(o.hugTreeTurns > 0) && !(o.orangeTurns > 0) && o.pos === pl.pos
+          !o.bankrupt && !o._arenaStand && !(o.officeTurns > 0) && !(o.companyTurns > 0) && !(o.inJail > 0) && !(o.hugTreeTurns > 0) && !(o.orangeTurns > 0) && o.pos === pl.pos
         );
         const slot = sameTile.findIndex(o => o.id === pl.id);
         const count = sameTile.length;
@@ -4692,7 +4843,7 @@ window.Board3D = (function () {
   function playDrawCardAnim(kind, iconHtml, title) {
     return new Promise((resolve) => {
       const layer = document.getElementById('fx-layer');
-      const durHold = Math.round(1350 * animSpeedMul);
+      const durHold = Math.round(1750 * animSpeedMul);
       if (SFX.shuffle) SFX.shuffle();
       let wrap = null;
       if (layer) {
@@ -4722,8 +4873,10 @@ window.Board3D = (function () {
       const obj = playerMeshes[playerId];
       if (!obj) { resolve(); return; }
       obj.userData.isAnimating = true;
+      obj.visible = true;
       const start = obj.position.clone();
       const end = getOfficePos();
+      end.y = 0.35;
       end.z += 1.8;
       const dur = 1.2 * animSpeedMul;
       spawnTeleportRing(start.x, start.y, start.z, 0xf97316, true);
@@ -4752,6 +4905,7 @@ window.Board3D = (function () {
           }
         },
         done() {
+          obj.visible = true;
           obj.position.copy(end);
           obj.rotation.y = 0;
           setPawnOpacity(obj, 1);
@@ -4763,6 +4917,253 @@ window.Board3D = (function () {
   }
 
   // 優化版「抱真實 3D 垃圾桶繞主圈狂奔一圈」動畫（鏡頭全程跟隨，清楚看見狂奔整圈！）
+  // 🏢 v12.3.0 飛進 3D 血汗公司大樓強制加班動畫（柔和升空淡化 → 降落顯形，不進小黑屋！）
+  function animateEnterCompany(playerId) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      obj.visible = true;
+      const start = obj.position.clone();
+      const end = getCompanyPos();
+      const dur = 1.2 * animSpeedMul;
+      spawnTeleportRing(start.x, start.y, start.z, 0x3b82f6, true);
+      if (shouldAutoFollow()) targetGoal.set(end.x * 0.5, 0.5, end.z * 0.5);
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.35) {
+            const p = k / 0.35;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 4.6, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.65) {
+            const p = (k - 0.35) / 0.30;
+            obj.position.set(start.x + (end.x - start.x) * p, 4.9, start.z + (end.z - start.z) * p);
+            setPawnOpacity(obj, 0);
+            obj.visible = false;
+          } else {
+            const p = (k - 0.65) / 0.35;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.visible = true;
+            obj.position.set(end.x, 0.35 + (1 - ease) * 4.6, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
+        },
+        done() {
+          obj.visible = true;
+          obj.position.copy(end);
+          obj.rotation.y = 0;
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          const otIdx = mapTiles.findIndex(t => t.type === 'gotojail');
+          if (otIdx >= 0) playShockwave(otIdx, 0x3b82f6);
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ⚔️ v12.6.0 羅馬決鬥競技場中央建築旁站位座標（west=發起者｜east=被決鬥者面對面｜ring_i=全場大混戰）
+  function getArenaCenterStandPos(side = 'west') {
+    const cx = arenaCenterPos ? arenaCenterPos.x : 28;
+    const cz = arenaCenterPos ? arenaCenterPos.z : 28;
+    if (side === 'west') return new THREE.Vector3(cx - 5.3, 0.35, cz);
+    if (side === 'east') return new THREE.Vector3(cx + 5.3, 0.35, cz);
+    if (typeof side === 'string' && side.startsWith('ring_')) {
+      const parts = side.split('_');
+      const idx = parseInt(parts[1], 10) || 0;
+      const tot = Math.max(2, parseInt(parts[2], 10) || 4);
+      const ang = (idx / tot) * Math.PI * 2;
+      return new THREE.Vector3(cx + Math.cos(ang) * 5.6, 0.35, cz + Math.sin(ang) * 5.6);
+    }
+    return new THREE.Vector3(cx, 0.35, cz + 5.3);
+  }
+
+  // ⚔️ v12.6.0 傳送至競技場島中央建築旁並面對面對峙（三階段柔和淡出→流光滑行→降落顯形）
+  function animateArenaStand(playerId, side = 'west', focusCam = true) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      obj.visible = true;
+      const start = obj.position.clone();
+      const end = getArenaCenterStandPos(side);
+      const dur = 1.25 * animSpeedMul;
+      const colHex = side === 'west' ? 0xf97316 : 0xef4444;
+      spawnTeleportRing(start.x, start.y, start.z, colHex, true);
+      if (focusCam) {
+        followingPlayerId = null;
+        userCameraHoldUntil = Date.now() + 5000;
+        targetGoal.set(arenaCenterPos.x, 1.4, arenaCenterPos.z);
+        camGoals = { azimuth: camAzimuth, polar: 0.72, dist: 23 };
+      }
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.32) {
+            const p = k / 0.32;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 5.0, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.68) {
+            const p = (k - 0.32) / 0.36;
+            const ease = p * p * (3 - 2 * p);
+            obj.position.set(start.x + (end.x - start.x) * ease, 5.2, start.z + (end.z - start.z) * ease);
+            setPawnOpacity(obj, 0);
+            obj.visible = false;
+          } else {
+            const p = (k - 0.68) / 0.32;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.visible = true;
+            obj.position.set(end.x, end.y + (1 - ease) * 4.8, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
+        },
+        done() {
+          obj.visible = true;
+          obj.position.copy(end);
+          obj.rotation.y = side === 'west' ? Math.PI / 2 : (side === 'east' ? -Math.PI / 2 : 0);
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          spawnTeleportRing(end.x, end.y, end.z, colHex, false);
+          if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 1.0, end.z), colHex, 14);
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 💥 v12.6.0 羅馬競技場中央 3D 武器交鋒衝撞演出（雙方衝鋒對撞→火花爆裂→勝者耀金躍起／敗者重創擊退！）
+  function playArenaClash(challengerId, defenderId, winnerId = null) {
+    return new Promise((resolve) => {
+      const cObj = playerMeshes[challengerId];
+      const dObj = playerMeshes[defenderId];
+      if (!cObj || !dObj) { resolve(); return; }
+      cObj.userData.isAnimating = true;
+      dObj.userData.isAnimating = true;
+      const wPos = getArenaCenterStandPos('west');
+      const ePos = getArenaCenterStandPos('east');
+      const cx = arenaCenterPos.x, cz = arenaCenterPos.z;
+      const cMid = new THREE.Vector3(cx - 1.35, 0.85, cz);
+      const dMid = new THREE.Vector3(cx + 1.35, 0.85, cz);
+      const dur = 1.25 * animSpeedMul;
+      let clashed = false;
+
+      targetGoal.set(cx, 1.4, cz);
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.42) {
+            const p = k / 0.42;
+            const ease = p * p;
+            cObj.position.lerpVectors(wPos, cMid, ease);
+            dObj.position.lerpVectors(ePos, dMid, ease);
+            cObj.position.y = 0.35 + Math.sin(p * Math.PI) * 1.4;
+            dObj.position.y = 0.35 + Math.sin(p * Math.PI) * 1.4;
+          } else {
+            if (!clashed) {
+              clashed = true;
+              shakeCamera(0.85, 0.38);
+              spawnTeleportRing(cx, 0.4, cz, 0xfacc15, true);
+              if (!powerSave) {
+                spawnParticles(new THREE.Vector3(cx, 1.8, cz), 0xf97316, 22);
+                spawnParticles(new THREE.Vector3(cx, 2.0, cz), 0xfacc15, 16);
+              }
+              if (SFX.alert) SFX.alert();
+            }
+            const p = (k - 0.42) / 0.58;
+            const ease = 1 - Math.pow(1 - p, 2);
+            const cEnd = winnerId === defenderId ? new THREE.Vector3(cx - 7.1, 0.35, cz) : wPos;
+            const dEnd = winnerId === challengerId ? new THREE.Vector3(cx + 7.1, 0.35, cz) : ePos;
+            cObj.position.lerpVectors(cMid, cEnd, ease);
+            dObj.position.lerpVectors(dMid, dEnd, ease);
+            if (winnerId === challengerId) {
+              cObj.position.y = 0.35 + Math.sin(p * Math.PI) * 2.0;
+              dObj.rotation.z = Math.sin(p * Math.PI) * 0.65;
+            } else if (winnerId === defenderId) {
+              dObj.position.y = 0.35 + Math.sin(p * Math.PI) * 2.0;
+              cObj.rotation.z = -Math.sin(p * Math.PI) * 0.65;
+            }
+          }
+        },
+        done() {
+          cObj.position.copy(wPos); cObj.rotation.set(0, Math.PI / 2, 0);
+          dObj.position.copy(ePos); dObj.rotation.set(0, -Math.PI / 2, 0);
+          cObj.userData.isAnimating = false;
+          dObj.userData.isAnimating = false;
+          if (winnerId != null) {
+            const winPos = winnerId === challengerId ? wPos : ePos;
+            const losePos = winnerId === challengerId ? ePos : wPos;
+            if (!powerSave) {
+              spawnParticles(new THREE.Vector3(winPos.x, 1.6, winPos.z), 0xfacc15, 16);
+              spawnParticles(new THREE.Vector3(losePos.x, 1.2, losePos.z), 0xef4444, 16);
+            }
+          }
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 🌀 v12.6.1 競技場決鬥結束後，從中央沙坑柔和升空淡化飛返原主圈地塊（解決 pos 未變導致瞬移回主圈的問題！）
+  function animateArenaReturn(playerId, toTileId, focusCam = false) {
+    return new Promise((resolve) => {
+      const obj = playerMeshes[playerId];
+      if (!obj) { resolve(); return; }
+      obj.userData.isAnimating = true;
+      obj.visible = true;
+      const start = obj.position.clone();
+      const end = getTileCoords(toTileId || 0);
+      end.y = (mapTiles[toTileId] && mapTiles[toTileId].isBranch) ? 0.42 : 0.16;
+      const dur = 1.15 * animSpeedMul;
+      spawnTeleportRing(start.x, start.y, start.z, 0x38bdf8, true);
+      if (focusCam) {
+        camGoals = null;
+        followingPlayerId = null;
+        targetGoal.set(end.x, 0.5, end.z);
+      }
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          if (k < 0.32) {
+            const p = k / 0.32;
+            obj.visible = true;
+            obj.position.set(start.x, start.y + p * 4.8, start.z);
+            obj.rotation.y = p * Math.PI * 2;
+            setPawnOpacity(obj, 1 - p);
+          } else if (k < 0.68) {
+            const p = (k - 0.32) / 0.36;
+            const ease = p * p * (3 - 2 * p);
+            obj.position.set(start.x + (end.x - start.x) * ease, 5.1, start.z + (end.z - start.z) * ease);
+            setPawnOpacity(obj, 0);
+            obj.visible = false;
+          } else {
+            const p = (k - 0.68) / 0.32;
+            const ease = 1 - Math.pow(1 - p, 2);
+            obj.visible = true;
+            obj.position.set(end.x, end.y + (1 - ease) * 4.6, end.z);
+            obj.rotation.y = (1 - ease) * Math.PI * 2;
+            setPawnOpacity(obj, ease);
+          }
+        },
+        done() {
+          obj.visible = true;
+          obj.position.copy(end);
+          obj.rotation.set(0, 0, 0);
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          spawnTeleportRing(end.x, end.y, end.z, 0x38bdf8, false);
+          resolve();
+        }
+      });
+    });
+  }
+
   function animateTrashRun(playerId, startPos, mainRingCount) {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
@@ -5022,8 +5423,10 @@ window.Board3D = (function () {
   }
 
   // 🎲 在 3D 棋盤中央上方拋出真實物理彈跳 3D 骰子（0 閒置效能耗損，擲完自動收起！）
+  let diceRollGen = 0;
   function launch3DBouncingDice(values = [1], isNeon = false, durSec = 0.85) {
     if (!boardGroup || powerSave) return;
+    const myDiceGen = ++diceRollGen;
     const meshes = isNeon ? [neonDice] : [dice1, dice2, dice3];
     [dice1, dice2, dice3, neonDice].forEach(m => { if (m) m.visible = false; });
 
@@ -5090,7 +5493,7 @@ window.Board3D = (function () {
           dm.position.set(landX, 0.86, landZ);
           dm.rotation.copy(targetEuler);
           spawnParticles(new THREE.Vector3(landX, 1.0, landZ), isNeon ? 0x00f0ff : 0xffd700, 8);
-          setTimeout(() => { dm.visible = false; }, Math.round(920 * animSpeedMul));
+          setTimeout(() => { if (myDiceGen === diceRollGen) dm.visible = false; }, Math.round(920 * animSpeedMul));
         }
       });
     }
@@ -5379,6 +5782,7 @@ window.Board3D = (function () {
         death_shield: { flash: 'rgba(251,191,36,0.55)',  burst: '🛡️', col: 0xfbbf24, mode: 'beam',      shake: 0 },
         wealth_box:   { flash: 'rgba(236,72,153,0.58)',  burst: '🎁', col: 0xec4899, mode: 'rain',      shake: 0.4 },
         vault_siphon:   { flash: 'rgba(245,158,11,0.62)',  burst: '🧲', col: 0xf59e0b, mode: 'beam',      shake: 0.55 },
+        court_summons:  { flash: 'rgba(220,38,38,0.66)',   burst: '⚖️', col: 0xdc2626, mode: 'beam',      shake: 0.68 },
         any_door:       { flash: 'rgba(236,72,153,0.68)',  burst: '🚪', col: 0xec4899, mode: 'beam',      shake: 0.55 },
         blank_check:    { flash: 'rgba(220,38,38,0.68)',   burst: '🧾', col: 0xdc2626, mode: 'shockwave', shake: 0.65 },
         black_card:     { flash: 'rgba(185,28,28,0.68)',   burst: '💳', col: 0xb91c1c, mode: 'beam',      shake: 0.65 },
@@ -5399,7 +5803,7 @@ window.Board3D = (function () {
       const pos = getTileCoords(tileId);
       spawnParticles(new THREE.Vector3(pos.x, 1.3, pos.z), st.col, 18);
 
-      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1250 * animSpeedMul));
+      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1750 * animSpeedMul));
     });
   }
 
@@ -5468,7 +5872,7 @@ window.Board3D = (function () {
       const pos = getTileCoords(tileId);
       spawnParticles(new THREE.Vector3(pos.x, 1.4, pos.z), st.col, 20);
 
-      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1350 * animSpeedMul));
+      setTimeout(() => { active2DFxCount = Math.max(0, active2DFxCount - 1); resolve(); }, Math.round(1850 * animSpeedMul));
     });
   }
 
@@ -5478,9 +5882,12 @@ window.Board3D = (function () {
       spawn2DRain('💰', 24);
       spawn2DCenterEmblem('🏯', label || '✨ 聚富第大爆發！');
       playBeam(fromTile, 0xffd700);
+    } else if (fxType === 'company') {
+      spawn2DCenterEmblem('🏢', label || '強制加班！進公司休息 1 回合！', 'linear-gradient(135deg,#2563eb,#1e3a8a)');
+      shakeCamera(0.45, 0.25);
     } else if (fxType === 'jail') {
       spawn2DFlash('rgba(231,76,60,0.6)');
-      spawn2DCenterEmblem('🚨', label || '強制加班！送進小黑屋！', 'linear-gradient(135deg,#ff5e5e,#c0392b)');
+      spawn2DCenterEmblem('⛓️', label || '送進小黑屋面壁思過！', 'linear-gradient(135deg,#ff5e5e,#c0392b)');
       spawn2DBurst('⛓️', 8);
     } else if (fxType === 'portal') {
       playBeam(fromTile, 0x9b59b6);
@@ -5797,14 +6204,47 @@ window.Board3D = (function () {
   }
 
   // ========== 自由滑動平移 / 固定 360° 軌道攝影機控制 ==========
+  function setPanSensitivity(val) {
+    const n = parseFloat(val);
+    if (!Number.isFinite(n)) return camPanSens;
+    camPanSens = Math.max(0.4, Math.min(2.2, Math.round(n * 10) / 10));
+    localStorage.setItem('monopoly_cam_pan_sens', String(camPanSens));
+    return camPanSens;
+  }
+  function getPanSensitivity() { return camPanSens; }
+
+  function setRotSensitivity(val) {
+    const n = parseFloat(val);
+    if (!Number.isFinite(n)) return camRotSens;
+    camRotSens = Math.max(0.5, Math.min(2.0, Math.round(n * 10) / 10));
+    localStorage.setItem('monopoly_cam_rot_sens', String(camRotSens));
+    return camRotSens;
+  }
+  function getRotSensitivity() { return camRotSens; }
+
+  // 🕹️ v12.9.0 虛擬輪盤搖桿輸入（nx: 左負右正, ny: 上負下正，對應地面 X/Z 平移軸）
+  function setJoystickPan(nx, ny) {
+    joyInputX = Math.max(-1, Math.min(1, Number(nx) || 0));
+    joyInputY = Math.max(-1, Math.min(1, Number(ny) || 0));
+    if (Math.hypot(joyInputX, joyInputY) > 0.12) {
+      camGoals = null;
+      followingPlayerId = null;
+      followActiveTurn = false;
+      userControllingCam = true;
+      userCameraHoldUntil = Date.now() + 8000;
+    } else if (!joyInputX && !joyInputY) {
+      userControllingCam = false;
+    }
+  }
+
   function panByScreenDelta(dx, dy) {
-    const panSpeed = camDist * 0.0018;
+    const panSpeed = camDist * 0.0018 * camPanSens;
     const sinA = Math.sin(camAzimuth);
     const cosA = Math.cos(camAzimuth);
     // 螢幕右方向量: (cosA, 0, -sinA), 螢幕前方向量: (-sinA, 0, -cosA)
     const moveX = (-dx * cosA - dy * sinA) * panSpeed;
     const moveZ = (dx * sinA - dy * cosA) * panSpeed;
-    const panLimit = ringRadius + 20.0;
+    const panLimit = ringRadius + 44.0;
     targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + moveX));
     targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + moveZ));
   }
@@ -5881,8 +6321,8 @@ window.Board3D = (function () {
       if (dragAction === 'pan') {
         panByScreenDelta(dx, dy);
       } else {
-        camAzimuth -= dx * 0.007;
-        camPolar = Math.max(0.32, Math.min(1.32, camPolar - dy * 0.006));
+        camAzimuth -= dx * 0.007 * camRotSens;
+        camPolar = Math.max(0.32, Math.min(1.32, camPolar - dy * 0.006 * camRotSens));
       }
       lastX = x; lastY = y;
     }
@@ -5904,9 +6344,11 @@ window.Board3D = (function () {
           -((cy - rect.top) / rect.height) * 2 + 1
         );
         raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObjects(tileMeshes);
-        if (hits.length > 0) {
-          const tid = hits[0].object.userData.tileId;
+        const pickTargets = tilePickGroup ? [...tileMeshes, ...tilePickGroup.children] : tileMeshes;
+        const hits = raycaster.intersectObjects(pickTargets);
+        const validHit = hits.find(h => h && h.object && h.object.userData && h.object.userData.tileId != null);
+        if (validHit) {
+          const tid = validHit.object.userData.tileId;
           if (tilePickState.validSet.has(tid)) {
             const cb = tilePickState.onPick;
             stopTilePickMode();
@@ -5924,18 +6366,26 @@ window.Board3D = (function () {
       camGoals = null;
       userCameraHoldUntil = Date.now() + 8000;
       const maxD = Math.max(68, computeFitDist() * 1.35);
-      camDist = Math.max(10, Math.min(maxD, camDist + e.deltaY * 0.025));
+      camDist = Math.max(10, Math.min(maxD, camDist + e.deltaY * 0.025 * camRotSens));
     }, { passive: true });
 
     let wasPinching = false;
+    let twoFingerMode = null; // null | 'zoom' | 'pan'
+    let pinchAccum = 0;
+    let panAccum = 0;
 
     canvas.addEventListener('touchstart', e => {
       if (e.touches.length === 1 && !wasPinching) {
         onDown(e.touches[0].clientX, e.touches[0].clientY, false);
       } else if (e.touches.length >= 2) {
         wasPinching = true;
+        twoFingerMode = null;
+        pinchAccum = 0;
+        panAccum = 0;
         clearTileLongPress();
         camGoals = null;
+        followingPlayerId = null;
+        followActiveTurn = false;
         userControllingCam = true;
         userCameraHoldUntil = Date.now() + 8000;
         dragging = false;
@@ -5957,20 +6407,32 @@ window.Board3D = (function () {
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        const maxD = Math.max(68, computeFitDist() * 1.35);
-        camDist = Math.max(10, Math.min(maxD, camDist - (d - pinchDist) * 0.07));
-        pinchDist = d;
-
         const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const dd = d - pinchDist;
         const mdx = midX - lastMidX;
         const mdy = midY - lastMidY;
-        if (cameraMode === 'free') {
-          camAzimuth -= mdx * 0.006;
-          camPolar = Math.max(0.32, Math.min(1.32, camPolar - mdy * 0.005));
-        } else {
-          panByScreenDelta(mdx, mdy);
+
+        // 🛡️ v12.9.0 雙指防抖分流：先判定玩家意圖是「捏合縮放」還是「雙指平移」，避免畫面一邊縮放一邊亂飄！
+        pinchAccum += Math.abs(dd);
+        panAccum += Math.hypot(mdx, mdy);
+        if (!twoFingerMode && (pinchAccum > 9 || panAccum > 9)) {
+          twoFingerMode = (pinchAccum > panAccum * 1.15) ? 'zoom' : 'pan';
         }
+
+        if (twoFingerMode === 'zoom' || (!twoFingerMode && Math.abs(dd) > 2.5)) {
+          const maxD = Math.max(68, computeFitDist() * 1.35);
+          camDist = Math.max(10, Math.min(maxD, camDist - dd * 0.075 * camRotSens));
+        }
+        if (twoFingerMode === 'pan' || (!twoFingerMode && Math.hypot(mdx, mdy) > 2.5)) {
+          if (cameraMode === 'free') {
+            camAzimuth -= mdx * 0.006 * camRotSens;
+            camPolar = Math.max(0.32, Math.min(1.32, camPolar - mdy * 0.005 * camRotSens));
+          } else {
+            panByScreenDelta(mdx, mdy);
+          }
+        }
+        pinchDist = d;
         lastMidX = midX;
         lastMidY = midY;
       }
@@ -5984,6 +6446,7 @@ window.Board3D = (function () {
       }
       if (e.touches.length === 0) {
         wasPinching = false;
+        twoFingerMode = null;
         dragging = false;
         userControllingCam = false;
       }
@@ -6090,6 +6553,28 @@ window.Board3D = (function () {
     playShockwave(tileId, 0xffd700);
   }
 
+  // 🏝️ v12.8.0 平滑移鏡並完整框住指定浮空島（供賭場／中央銀行關閉面板直接點擊 3D 地塊選擇！）
+  function focusOnIsland(realmName) {
+    let cx = 0, cz = 0;
+    if (islandCenters && islandCenters[realmName]) {
+      cx = islandCenters[realmName].x;
+      cz = islandCenters[realmName].z;
+    } else {
+      const rTiles = mapTiles.filter(t => t && t.realm === realmName);
+      if (rTiles.length === 0) return;
+      rTiles.forEach(t => { cx += (t.x || 0); cz += (t.z || 0); });
+      cx /= rTiles.length;
+      cz /= rTiles.length;
+    }
+    followingPlayerId = null;
+    followActiveTurn = false;
+    userCameraHoldUntil = Date.now() + 10000;
+    targetGoal.set(cx, 0.8, cz);
+    const aspect = Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight));
+    const islandDist = aspect < 0.75 ? 46 : 34;
+    camGoals = { azimuth: camAzimuth, polar: 0.62, dist: islandDist };
+  }
+
   // 🎥 v11.4.0 平滑移鏡至指定玩家或地塊並等待到位，供逐一循序演出使用（不刺眼跳鏡！）
   function focusTargetSmooth({ playerId = null, tileId = null, waitMs = 680 } = {}) {
     return new Promise((resolve) => {
@@ -6137,8 +6622,9 @@ window.Board3D = (function () {
 
     const now = performance.now();
     // 智慧動態幀率溫控：有動畫／拖曳時流暢運行，靜止等待時自動降頻省電降溫！
+    const joyActive = (Math.hypot(joyInputX, joyInputY) > 0.12) || (Math.hypot(joyVelX, joyVelZ) > 0.05);
     const isActiveMotion = runningAnimations.length > 0 || particles.length > 0 ||
-      userControllingCam || camGoals !== null || followingPlayerId !== null || camShakeTime > 0;
+      userControllingCam || joyActive || camGoals !== null || followingPlayerId !== null || camShakeTime > 0;
     const targetFps = qualityMode === 'eco'
       ? (isActiveMotion ? 24 : 12)
       : (qualityMode === 'balanced' ? (isActiveMotion ? 36 : 18) : (isActiveMotion ? 60 : 32));
@@ -6325,6 +6811,31 @@ window.Board3D = (function () {
       v.obj.position.y = v.baseY + Math.abs(Math.sin(animClock * 4.5 + v.phase)) * 0.42;
     });
 
+    // 🕹️ v12.9.0 虛擬輪盤搖桿：無段變速（內圈微調・外圈高速巡航）＋ 鬆手平順慣性減速！
+    const joyMag = Math.hypot(joyInputX, joyInputY);
+    if (joyMag > 0.12) {
+      const normMag = Math.min(1, (joyMag - 0.12) / 0.88);
+      const curve = 0.22 + 0.78 * normMag * normMag;
+      const dirX = joyInputX / joyMag;
+      const dirY = joyInputY / joyMag;
+      const sinA = Math.sin(camAzimuth);
+      const cosA = Math.cos(camAzimuth);
+      const baseSpd = Math.max(18, camDist * 0.92) * camPanSens * curve;
+      // 搖桿向右 (dirX>0) -> 沿螢幕右方 (cosA, -sinA)；搖桿向上 (dirY<0) -> 沿螢幕前方 (-sinA, -cosA)
+      joyVelX = (dirX * cosA + dirY * sinA) * baseSpd;
+      joyVelZ = (-dirX * sinA + dirY * cosA) * baseSpd;
+    } else if (Math.hypot(joyVelX, joyVelZ) > 0.05) {
+      const damp = Math.pow(0.015, dt);
+      joyVelX *= damp;
+      joyVelZ *= damp;
+      if (Math.hypot(joyVelX, joyVelZ) <= 0.05) { joyVelX = 0; joyVelZ = 0; }
+    }
+    if (joyVelX !== 0 || joyVelZ !== 0) {
+      const panLimit = ringRadius + 44.0;
+      targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + joyVelX * dt));
+      targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + joyVelZ * dt));
+    }
+
     // 球面攝影機平滑更新
     // 即時動態追蹤：鏡頭鎖定角色時，每幀平滑跟隨移動中的棋子！
     if (followingPlayerId != null && !userControllingCam) {
@@ -6393,14 +6904,18 @@ window.Board3D = (function () {
     validTileIds.forEach((tid) => {
       const pos = getTileCoords(tid);
       if (!pos) return;
+      const isBr = Boolean(mapTiles[tid] && mapTiles[tid].isBranch);
+      const ringY = isBr ? 0.48 : 0.24;
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(pos.x, 0.24, pos.z);
+      ring.position.set(pos.x, ringY, pos.z);
+      ring.userData = { tileId: tid };
       tilePickGroup.add(ring);
 
       const beacon = new THREE.Mesh(coneGeo, coneMat);
       beacon.rotation.x = Math.PI;
-      beacon.position.set(pos.x, 2.05, pos.z);
+      beacon.position.set(pos.x, ringY + 1.85, pos.z);
+      beacon.userData = { tileId: tid };
       tilePickGroup.add(beacon);
     });
     boardGroup.add(tilePickGroup);
@@ -6408,9 +6923,9 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
-    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
-    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
+    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, focusOnIsland, setAutoFollow, isAutoFollow,
+    animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
-    setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
+    setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, setJoystickPan, setPanSensitivity, getPanSensitivity, setRotSensitivity, getRotSensitivity, rotateStep, togglePitch, resetCamera
   };
 })();

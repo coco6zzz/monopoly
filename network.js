@@ -147,7 +147,8 @@ window.Network = (function () {
       const members = data.members || {};
       isHost = (hostUid === clientId);
 
-      if (hostUid && members[hostUid] && members[hostUid].online === false) {
+      const hostStale = Boolean(hostUid && members[hostUid] && (members[hostUid].online === false || (members[hostUid].lastSeen && (Date.now() - members[hostUid].lastSeen > 25000))));
+      if (hostStale) {
         if (!hostCheckTimer) {
           hostCheckTimer = setTimeout(() => {
             hostCheckTimer = null;
@@ -221,6 +222,21 @@ window.Network = (function () {
   async function submitCryptoVote(voteId, playerId, choice) {
     if (!fb || !isOnline || !roomCode || !voteId) return;
     await fb.set(fb.ref(fb.db, `rooms/${roomCode}/cryptoVotes/${voteId}/${playerId}`), choice);
+  }
+
+  async function submitArenaBet(arenaId, playerId, betObj) {
+    if (!fb || !isOnline || !roomCode || !arenaId) return;
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/arenaActions/${arenaId}/bets/${playerId}`), betObj);
+  }
+
+  async function submitArenaMove(arenaId, playerId, moveObj) {
+    if (!fb || !isOnline || !roomCode || !arenaId) return;
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/arenaActions/${arenaId}/moves/${playerId}`), moveObj);
+  }
+
+  async function submitCourtChoice(courtId, playerId, choice) {
+    if (!fb || !isOnline || !roomCode || !courtId) return;
+    await fb.set(fb.ref(fb.db, `rooms/${roomCode}/courtActions/${courtId}/${playerId}`), choice);
   }
 
   async function sendBarrage(sender, text) {
@@ -408,7 +424,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyPawnStyle, updateMyReadyState,
-    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage, submitCryptoVote,
+    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage, submitCryptoVote, submitArenaBet, submitArenaMove, submitCourtChoice,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },
