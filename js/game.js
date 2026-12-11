@@ -204,9 +204,163 @@ window.Game = (function () {
     if (typeof Board3D !== 'undefined' && Board3D.resetCamera) {
       Board3D.resetCamera();
     }
+    syncJoystickUI();
     if (notify) {
       const names = { 'mobile-portrait': '📱 手機豎屏介面', 'mobile-landscape': '📲 手機橫屏介面', 'pc': '🖥️ PC 電腦介面' };
       Board3D.showBanner(`已切換為【${names[currentDeviceMode]}】`);
+    }
+  }
+
+  // ========== 🕹️ v12.9.0 虛擬視角平移搖桿 ＆ 🃏 個人面板卡片式抽拉控制 ==========
+  let joystickSide = localStorage.getItem('monopoly_cam_joy_side') === 'right' ? 'right' : 'left';
+  let dockAutoCollapse = localStorage.getItem('monopoly_dock_autocollapse') === '1';
+  let dockCollapsed = false;
+
+  function isJoystickEnabled() {
+    const saved = localStorage.getItem('monopoly_cam_joystick');
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+    // 手機端（豎屏／橫屏或觸控裝置）預設開啟搖桿，PC 預設關閉，玩家皆可於設定自由切換！
+    return currentDeviceMode !== 'pc';
+  }
+
+  function setJoystickEnabled(on) {
+    localStorage.setItem('monopoly_cam_joystick', on ? '1' : '0');
+    syncJoystickUI();
+  }
+
+  function syncJoystickUI() {
+    const wrap = $('cam-joystick-wrap');
+    if (!wrap) return;
+    const inGame = Boolean($('game-hud') && !$('game-hud').classList.contains('hidden'));
+    const show = inGame && isJoystickEnabled();
+    wrap.classList.toggle('hidden', !show);
+    wrap.classList.toggle('side-left', joystickSide !== 'right');
+    wrap.classList.toggle('side-right', joystickSide === 'right');
+    const modalOpen = Boolean($('modal-overlay') && !$('modal-overlay').classList.contains('hidden'));
+    const drawerOpen = Boolean($('drawer-overlay') && !$('drawer-overlay').classList.contains('hidden'));
+    wrap.classList.toggle('modal-muted', modalOpen || drawerOpen);
+    if ((!show || modalOpen || drawerOpen) && typeof Board3D !== 'undefined' && Board3D.setJoystickPan) {
+      Board3D.setJoystickPan(0, 0);
+    }
+  }
+
+  function setDockCollapsed(collapsed, saveManual = false) {
+    dockCollapsed = Boolean(collapsed);
+    const dock = $('player-dock');
+    const lbl = $('dock-pull-label');
+    if (dock) {
+      dock.classList.toggle('is-collapsed', dockCollapsed);
+      dock.style.transform = '';
+    }
+    if (lbl) lbl.textContent = dockCollapsed ? '▲ 展開道具與狀態' : '▼ 收合面板';
+    document.body.classList.toggle('dock-is-collapsed', dockCollapsed);
+    if (saveManual) localStorage.setItem('monopoly_dock_collapsed', dockCollapsed ? '1' : '0');
+  }
+
+  function initJoystickAndDockControls() {
+    // 1. 綁定虛擬視角平移搖桿（支援觸控＋滑鼠無段拖動，嚴格控制地面 X/Z 軸平移）
+    const base = $('cam-joystick-base');
+    const knob = $('cam-joystick-knob');
+    if (base && knob) {
+      let activePtrId = null;
+      const maxR = 26;
+      const updateFromClient = (cx, cy) => {
+        const rect = base.getBoundingClientRect();
+        const midX = rect.left + rect.width / 2;
+        const midY = rect.top + rect.height / 2;
+        let dx = cx - midX;
+        let dy = cy - midY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+        if (typeof Board3D !== 'undefined' && Board3D.setJoystickPan) {
+          Board3D.setJoystickPan(dx / maxR, dy / maxR);
+        }
+      };
+      const releaseStick = () => {
+        activePtrId = null;
+        base.classList.remove('is-active');
+        knob.style.transform = 'translate3d(0px, 0px, 0)';
+        if (typeof Board3D !== 'undefined' && Board3D.setJoystickPan) {
+          Board3D.setJoystickPan(0, 0);
+        }
+      };
+      base.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        activePtrId = e.pointerId;
+        base.classList.add('is-active');
+        try { base.setPointerCapture(e.pointerId); } catch (_) {}
+        updateFromClient(e.clientX, e.clientY);
+      });
+      base.addEventListener('pointermove', (e) => {
+        if (activePtrId !== e.pointerId) return;
+        e.preventDefault();
+        updateFromClient(e.clientX, e.clientY);
+      });
+      base.addEventListener('pointerup', (e) => { if (activePtrId === e.pointerId) releaseStick(); });
+      base.addEventListener('pointercancel', (e) => { if (activePtrId === e.pointerId) releaseStick(); });
+    }
+
+    // 2. 綁定個人面板卡片式抽拉把手（支援點擊秒切＋手指上下滑動抽拉！）
+    const handle = $('dock-pull-handle');
+    const dock = $('player-dock');
+    if (handle && dock) {
+      let dragPtr = null;
+      let startY = 0;
+      let deltaY = 0;
+      let didSwipe = false;
+
+      handle.addEventListener('pointerdown', (e) => {
+        dragPtr = e.pointerId;
+        startY = e.clientY;
+        deltaY = 0;
+        didSwipe = false;
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      handle.addEventListener('pointermove', (e) => {
+        if (dragPtr !== e.pointerId) return;
+        deltaY = e.clientY - startY;
+        if (Math.abs(deltaY) > 10) {
+          didSwipe = true;
+          const clamped = Math.max(-28, Math.min(28, deltaY * 0.45));
+          dock.style.transform = `translateY(${clamped.toFixed(1)}px)`;
+        }
+      });
+      const finishPull = (e) => {
+        if (dragPtr !== e.pointerId) return;
+        dragPtr = null;
+        dock.style.transform = '';
+        if (didSwipe) {
+          if (deltaY > 24 && !dockCollapsed) { SFX.click(); setDockCollapsed(true, true); }
+          else if (deltaY < -24 && dockCollapsed) { SFX.click(); setDockCollapsed(false, true); }
+        } else {
+          SFX.click();
+          setDockCollapsed(!dockCollapsed, true);
+        }
+      };
+      handle.addEventListener('pointerup', finishPull);
+      handle.addEventListener('pointercancel', () => { dragPtr = null; dock.style.transform = ''; });
+    }
+
+    // 3. 綁定收合態精簡條按鈕（道具徽章點擊直接展開；精簡擲骰鈕同步主擲骰按鈕！）
+    const miniItemsBtn = $('btn-dock-mini-items');
+    if (miniItemsBtn) {
+      miniItemsBtn.onclick = () => {
+        SFX.click();
+        setDockCollapsed(false, true);
+      };
+    }
+    const miniRollBtn = $('btn-roll-mini');
+    if (miniRollBtn) {
+      miniRollBtn.onclick = () => {
+        const mainRoll = $('btn-roll');
+        if (mainRoll && !mainRoll.disabled) mainRoll.click();
+      };
     }
   }
 
@@ -2291,6 +2445,7 @@ window.Game = (function () {
       };
     }
     $('modal-overlay').classList.remove('hidden');
+    syncJoystickUI();
   }
 
   // 🏝️ v12.8.0 銀行／賭場自主選格控制器：預設彈出 6 格卡片選擇面板，點「關閉面板」或右上角 ✕ 立即切換為點擊 3D 島上發光地塊！
@@ -2422,6 +2577,7 @@ window.Game = (function () {
     modalSessionId++;
     clearModalTimer();
     $('modal-overlay').classList.add('hidden');
+    syncJoystickUI();
   }
 
   // 帶倒數進度條的決策彈窗（開發者模式可暫停時間動態；2x除錯機器人會自動決策；具會話鎖防舊計時偷跑）
@@ -2885,6 +3041,8 @@ window.Game = (function () {
     if (SFX.setBgmTempo) SFX.setBgmTempo(250);
     rebuildAll3DState();
     renderHUD();
+    setDockCollapsed(localStorage.getItem('monopoly_dock_collapsed') === '1', false);
+    syncJoystickUI();
   }
 
   function rebuildAll3DState() {
@@ -2956,6 +3114,7 @@ window.Game = (function () {
     closeModal();
     closeTilePickerUI();
     $('drawer-overlay').classList.add('hidden');
+    syncJoystickUI();
     $('pass-overlay').classList.add('hidden');
     $('wealth-list').classList.add('hidden');
     $('barrage-menu').classList.add('hidden');
@@ -3372,6 +3531,21 @@ window.Game = (function () {
           : (isMyTurn
           ? ((me.inJail || 0) > 0 ? '⛓️ 越獄擲骰／交保' : '🎲 擲骰子！')
           : (cur ? `⏳ 等待 ${cur.name}...` : '🏁 已結束'))));
+    // 🃏 同步收合態個人卡片精簡資訊條
+    if ($('dock-mini-avatar')) $('dock-mini-avatar').src = me.avatar;
+    if ($('dock-mini-cash')) $('dock-mini-cash').textContent = hideMyInfo ? '🔒 保密' : fmt(me.cash);
+    const miniItemsEl = $('btn-dock-mini-items');
+    if (miniItemsEl) {
+      const itCnt = Array.isArray(me.items) ? me.items.length : 0;
+      miniItemsEl.textContent = hideMyInfo ? '🔒 道具' : `🎒 ${itCnt}/4`;
+    }
+    const miniRollEl = $('btn-roll-mini');
+    if (miniRollEl) {
+      miniRollEl.disabled = rollBtn.disabled;
+      miniRollEl.textContent = me.bankrupt
+        ? (canGhostAct ? '👻 干擾' : '👻 冷卻')
+        : (isMyTurn ? ((me.inJail || 0) > 0 ? '⛓️ 越獄' : '🎲 擲骰！') : (cur ? `⏳ ${cur.name}` : '🏁'));
+    }
 
     // 3 個道具槽
     const slotsEl = $('item-slots');
@@ -3616,6 +3790,10 @@ window.Game = (function () {
     }
 
     const p = state.players[state.turnIndex];
+    if (dockAutoCollapse && p) {
+      const isMineNow = (!Network.isOnline() && !p.isAI) || (Network.isOnline() && p.id === viewerId);
+      setDockCollapsed(!isMineNow, false);
+    }
 
     // 本地同機多真人且開啟保密模式：彈出交棒遮罩（線上模式絕對不顯示！）
     const humanCount = state.players.filter(x => !x.isAI && !x.bankrupt).length;
@@ -10454,6 +10632,7 @@ window.Game = (function () {
           SFX.click();
           const tid = parseInt(btn.dataset.locateTid, 10);
           $('drawer-overlay').classList.add('hidden');
+    syncJoystickUI();
           if (Board3D.focusOnTile) Board3D.focusOnTile(tid);
         };
       });
@@ -10593,6 +10772,7 @@ window.Game = (function () {
           const tid = parseInt(btn.dataset.focusTid, 10);
           SFX.click();
           $('drawer-overlay').classList.add('hidden');
+    syncJoystickUI();
           Board3D.focusOnTile(tid);
         };
       });
@@ -12659,6 +12839,9 @@ window.Game = (function () {
       const br = Board3D.getBrightness ? Board3D.getBrightness() : 'bright';
       const isDark = document.body.classList.contains('dark-theme');
       const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const panSens = Board3D.getPanSensitivity ? Board3D.getPanSensitivity() : 1.0;
+      const rotSens = Board3D.getRotSensitivity ? Board3D.getRotSensitivity() : 1.0;
+      const joyOn = isJoystickEnabled();
 
       const html = `
         <div class="settings-panel-wrap">
@@ -12701,6 +12884,26 @@ window.Game = (function () {
           </div>
 
           <div class="settings-group">
+            <div class="settings-group-title"><span>🕹️ 鏡頭視角、輪盤搖桿與靈敏度</span></div>
+            <div style="font-size:11.5px;font-weight:800;color:var(--text-sub);margin-top:2px;">🖐️ 平移與搖桿靈敏度</div>
+            <div class="sens-slider-row">
+              <input type="range" id="sp-pan-sens" min="0.4" max="2.2" step="0.1" value="${panSens.toFixed(1)}" />
+              <span id="sp-pan-sens-val" class="sens-val-pill">${panSens.toFixed(1)}×</span>
+            </div>
+            <div style="font-size:11.5px;font-weight:800;color:var(--text-sub);margin-top:6px;">🔄 旋轉與縮放靈敏度</div>
+            <div class="sens-slider-row">
+              <input type="range" id="sp-rot-sens" min="0.5" max="2.0" step="0.1" value="${rotSens.toFixed(1)}" />
+              <span id="sp-rot-sens-val" class="sens-val-pill">${rotSens.toFixed(1)}×</span>
+            </div>
+            <div class="settings-quick-grid" style="margin-top:8px;">
+              <button type="button" class="settings-quick-btn ${joyOn ? 'is-on' : ''}" id="sp-toggle-joy">${joyOn ? '🕹️ 視角搖桿：開' : '🕹️ 視角搖桿：關'}</button>
+              <button type="button" class="settings-quick-btn" id="sp-toggle-joy-side">${joystickSide === 'right' ? '✋ 搖桿位置：右側' : '✋ 搖桿位置：左側'}</button>
+              <button type="button" class="settings-quick-btn ${dockAutoCollapse ? 'is-on' : ''}" id="sp-toggle-autocollapse">${dockAutoCollapse ? '🃏 對手回合自動收合：開' : '🃏 對手回合自動收合：關'}</button>
+              <button type="button" class="settings-quick-btn" id="sp-toggle-dock-now">${dockCollapsed ? '🔼 立即展開個人面板' : '🔽 立即收合個人面板'}</button>
+            </div>
+          </div>
+
+          <div class="settings-group">
             <div class="settings-group-title"><span>🔧 快捷開關（點擊不關閉面板）</span></div>
             <div class="settings-quick-grid">
               <button type="button" class="settings-quick-btn ${isDark ? 'is-on' : ''}" id="sp-toggle-theme">${isDark ? '🌙 深色主題：開' : '☀️ 淺色主題：開'}</button>
@@ -12713,7 +12916,7 @@ window.Game = (function () {
       `;
 
       openModal(`⚙️ 設定面板（${GAME_DATA.APP_VERSION}）`, html, [
-        { text: '📖 圖鑑 (41事件/39道具)', cls: 'btn-primary', onClick: openEncyclopedia },
+        { text: '📖 圖鑑 (44事件/39道具)', cls: 'btn-primary', onClick: openEncyclopedia },
         { text: '📢 更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) },
         { text: '🏁 立即結算', cls: 'btn-gold', onClick: () => finishGame() },
         { text: '🏠 返回大廳', cls: 'btn-danger', onClick: () => returnToLobby(true) },
@@ -12783,9 +12986,57 @@ window.Game = (function () {
       };
       const aBtn = $('sp-open-audio');
       if (aBtn) aBtn.onclick = () => { SFX.click(); openAudioSettingsModal(); };
+
+      // 🕹️ 靈敏度滑桿與搖桿／抽拉面板開關
+      const panSld = $('sp-pan-sens'), panLbl = $('sp-pan-sens-val');
+      if (panSld) {
+        panSld.oninput = () => {
+          const v = Board3D.setPanSensitivity ? Board3D.setPanSensitivity(panSld.value) : parseFloat(panSld.value);
+          if (panLbl) panLbl.textContent = `${v.toFixed(1)}×`;
+        };
+      }
+      const rotSld = $('sp-rot-sens'), rotLbl = $('sp-rot-sens-val');
+      if (rotSld) {
+        rotSld.oninput = () => {
+          const v = Board3D.setRotSensitivity ? Board3D.setRotSensitivity(rotSld.value) : parseFloat(rotSld.value);
+          if (rotLbl) rotLbl.textContent = `${v.toFixed(1)}×`;
+        };
+      }
+      const jBtn = $('sp-toggle-joy');
+      if (jBtn) jBtn.onclick = () => {
+        SFX.click();
+        const next = !isJoystickEnabled();
+        setJoystickEnabled(next);
+        Board3D.showBanner(next ? '🕹️ 已開啟【視角平移輪盤搖桿】！' : '🕹️ 已關閉【視角平移輪盤搖桿】！');
+        openMoreSettingsModal();
+      };
+      const jsBtn = $('sp-toggle-joy-side');
+      if (jsBtn) jsBtn.onclick = () => {
+        SFX.click();
+        joystickSide = (joystickSide === 'right') ? 'left' : 'right';
+        localStorage.setItem('monopoly_cam_joy_side', joystickSide);
+        syncJoystickUI();
+        Board3D.showBanner(joystickSide === 'right' ? '✋ 視角搖桿已切換至【右側】' : '✋ 視角搖桿已切換至【左側】');
+        openMoreSettingsModal();
+      };
+      const acBtn = $('sp-toggle-autocollapse');
+      if (acBtn) acBtn.onclick = () => {
+        SFX.click();
+        dockAutoCollapse = !dockAutoCollapse;
+        localStorage.setItem('monopoly_dock_autocollapse', dockAutoCollapse ? '1' : '0');
+        Board3D.showBanner(dockAutoCollapse ? '🃏 已開啟：對手回合自動收合個人面板' : '🃏 已關閉：改為純手動抽拉個人面板');
+        openMoreSettingsModal();
+      };
+      const dnBtn = $('sp-toggle-dock-now');
+      if (dnBtn) dnBtn.onclick = () => {
+        SFX.click();
+        setDockCollapsed(!dockCollapsed, true);
+        openMoreSettingsModal();
+      };
     };
 
     $('btn-more').onclick = openMoreSettingsModal;
+    initJoystickAndDockControls();
 
     $('btn-modal-close').onclick = closeModal;
     if ($('btn-status-inspect-close')) $('btn-status-inspect-close').onclick = closeStatusInspectModal;

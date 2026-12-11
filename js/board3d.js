@@ -51,6 +51,10 @@ window.Board3D = (function () {
   let camTarget = new THREE.Vector3(0, 0, 0);
   let targetGoal = new THREE.Vector3(0, 0, 0);
   let camGoals = null;
+  let camPanSens = Math.max(0.4, Math.min(2.2, parseFloat(localStorage.getItem('monopoly_cam_pan_sens') || '1.0') || 1.0));
+  let camRotSens = Math.max(0.5, Math.min(2.0, parseFloat(localStorage.getItem('monopoly_cam_rot_sens') || '1.0') || 1.0));
+  let joyInputX = 0, joyInputY = 0;
+  let joyVelX = 0, joyVelZ = 0;
   let lowPitch = false;
   let cameraMode = 'fixed'; // 'fixed' (鎖定繞轉/跟隨) | 'free' (自由滑動平移)
   let userControllingCam = false;
@@ -6104,14 +6108,47 @@ window.Board3D = (function () {
   }
 
   // ========== 自由滑動平移 / 固定 360° 軌道攝影機控制 ==========
+  function setPanSensitivity(val) {
+    const n = parseFloat(val);
+    if (!Number.isFinite(n)) return camPanSens;
+    camPanSens = Math.max(0.4, Math.min(2.2, Math.round(n * 10) / 10));
+    localStorage.setItem('monopoly_cam_pan_sens', String(camPanSens));
+    return camPanSens;
+  }
+  function getPanSensitivity() { return camPanSens; }
+
+  function setRotSensitivity(val) {
+    const n = parseFloat(val);
+    if (!Number.isFinite(n)) return camRotSens;
+    camRotSens = Math.max(0.5, Math.min(2.0, Math.round(n * 10) / 10));
+    localStorage.setItem('monopoly_cam_rot_sens', String(camRotSens));
+    return camRotSens;
+  }
+  function getRotSensitivity() { return camRotSens; }
+
+  // 🕹️ v12.9.0 虛擬輪盤搖桿輸入（nx: 左負右正, ny: 上負下正，對應地面 X/Z 平移軸）
+  function setJoystickPan(nx, ny) {
+    joyInputX = Math.max(-1, Math.min(1, Number(nx) || 0));
+    joyInputY = Math.max(-1, Math.min(1, Number(ny) || 0));
+    if (Math.hypot(joyInputX, joyInputY) > 0.12) {
+      camGoals = null;
+      followingPlayerId = null;
+      followActiveTurn = false;
+      userControllingCam = true;
+      userCameraHoldUntil = Date.now() + 8000;
+    } else if (!joyInputX && !joyInputY) {
+      userControllingCam = false;
+    }
+  }
+
   function panByScreenDelta(dx, dy) {
-    const panSpeed = camDist * 0.0018;
+    const panSpeed = camDist * 0.0018 * camPanSens;
     const sinA = Math.sin(camAzimuth);
     const cosA = Math.cos(camAzimuth);
     // 螢幕右方向量: (cosA, 0, -sinA), 螢幕前方向量: (-sinA, 0, -cosA)
     const moveX = (-dx * cosA - dy * sinA) * panSpeed;
     const moveZ = (dx * sinA - dy * cosA) * panSpeed;
-    const panLimit = ringRadius + 20.0;
+    const panLimit = ringRadius + 38.0;
     targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + moveX));
     targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + moveZ));
   }
@@ -6188,8 +6225,8 @@ window.Board3D = (function () {
       if (dragAction === 'pan') {
         panByScreenDelta(dx, dy);
       } else {
-        camAzimuth -= dx * 0.007;
-        camPolar = Math.max(0.32, Math.min(1.32, camPolar - dy * 0.006));
+        camAzimuth -= dx * 0.007 * camRotSens;
+        camPolar = Math.max(0.32, Math.min(1.32, camPolar - dy * 0.006 * camRotSens));
       }
       lastX = x; lastY = y;
     }
@@ -6232,18 +6269,26 @@ window.Board3D = (function () {
       camGoals = null;
       userCameraHoldUntil = Date.now() + 8000;
       const maxD = Math.max(68, computeFitDist() * 1.35);
-      camDist = Math.max(10, Math.min(maxD, camDist + e.deltaY * 0.025));
+      camDist = Math.max(10, Math.min(maxD, camDist + e.deltaY * 0.025 * camRotSens));
     }, { passive: true });
 
     let wasPinching = false;
+    let twoFingerMode = null; // null | 'zoom' | 'pan'
+    let pinchAccum = 0;
+    let panAccum = 0;
 
     canvas.addEventListener('touchstart', e => {
       if (e.touches.length === 1 && !wasPinching) {
         onDown(e.touches[0].clientX, e.touches[0].clientY, false);
       } else if (e.touches.length >= 2) {
         wasPinching = true;
+        twoFingerMode = null;
+        pinchAccum = 0;
+        panAccum = 0;
         clearTileLongPress();
         camGoals = null;
+        followingPlayerId = null;
+        followActiveTurn = false;
         userControllingCam = true;
         userCameraHoldUntil = Date.now() + 8000;
         dragging = false;
@@ -6265,20 +6310,32 @@ window.Board3D = (function () {
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
-        const maxD = Math.max(68, computeFitDist() * 1.35);
-        camDist = Math.max(10, Math.min(maxD, camDist - (d - pinchDist) * 0.07));
-        pinchDist = d;
-
         const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const dd = d - pinchDist;
         const mdx = midX - lastMidX;
         const mdy = midY - lastMidY;
-        if (cameraMode === 'free') {
-          camAzimuth -= mdx * 0.006;
-          camPolar = Math.max(0.32, Math.min(1.32, camPolar - mdy * 0.005));
-        } else {
-          panByScreenDelta(mdx, mdy);
+
+        // 🛡️ v12.9.0 雙指防抖分流：先判定玩家意圖是「捏合縮放」還是「雙指平移」，避免畫面一邊縮放一邊亂飄！
+        pinchAccum += Math.abs(dd);
+        panAccum += Math.hypot(mdx, mdy);
+        if (!twoFingerMode && (pinchAccum > 9 || panAccum > 9)) {
+          twoFingerMode = (pinchAccum > panAccum * 1.15) ? 'zoom' : 'pan';
         }
+
+        if (twoFingerMode === 'zoom' || (!twoFingerMode && Math.abs(dd) > 2.5)) {
+          const maxD = Math.max(68, computeFitDist() * 1.35);
+          camDist = Math.max(10, Math.min(maxD, camDist - dd * 0.075 * camRotSens));
+        }
+        if (twoFingerMode === 'pan' || (!twoFingerMode && Math.hypot(mdx, mdy) > 2.5)) {
+          if (cameraMode === 'free') {
+            camAzimuth -= mdx * 0.006 * camRotSens;
+            camPolar = Math.max(0.32, Math.min(1.32, camPolar - mdy * 0.005 * camRotSens));
+          } else {
+            panByScreenDelta(mdx, mdy);
+          }
+        }
+        pinchDist = d;
         lastMidX = midX;
         lastMidY = midY;
       }
@@ -6292,6 +6349,7 @@ window.Board3D = (function () {
       }
       if (e.touches.length === 0) {
         wasPinching = false;
+        twoFingerMode = null;
         dragging = false;
         userControllingCam = false;
       }
@@ -6467,8 +6525,9 @@ window.Board3D = (function () {
 
     const now = performance.now();
     // 智慧動態幀率溫控：有動畫／拖曳時流暢運行，靜止等待時自動降頻省電降溫！
+    const joyActive = (Math.hypot(joyInputX, joyInputY) > 0.12) || (Math.hypot(joyVelX, joyVelZ) > 0.05);
     const isActiveMotion = runningAnimations.length > 0 || particles.length > 0 ||
-      userControllingCam || camGoals !== null || followingPlayerId !== null || camShakeTime > 0;
+      userControllingCam || joyActive || camGoals !== null || followingPlayerId !== null || camShakeTime > 0;
     const targetFps = qualityMode === 'eco'
       ? (isActiveMotion ? 24 : 12)
       : (qualityMode === 'balanced' ? (isActiveMotion ? 36 : 18) : (isActiveMotion ? 60 : 32));
@@ -6655,6 +6714,31 @@ window.Board3D = (function () {
       v.obj.position.y = v.baseY + Math.abs(Math.sin(animClock * 4.5 + v.phase)) * 0.42;
     });
 
+    // 🕹️ v12.9.0 虛擬輪盤搖桿：無段變速（內圈微調・外圈高速巡航）＋ 鬆手平順慣性減速！
+    const joyMag = Math.hypot(joyInputX, joyInputY);
+    if (joyMag > 0.12) {
+      const normMag = Math.min(1, (joyMag - 0.12) / 0.88);
+      const curve = 0.22 + 0.78 * normMag * normMag;
+      const dirX = joyInputX / joyMag;
+      const dirY = joyInputY / joyMag;
+      const sinA = Math.sin(camAzimuth);
+      const cosA = Math.cos(camAzimuth);
+      const baseSpd = Math.max(18, camDist * 0.92) * camPanSens * curve;
+      // 搖桿向右 (dirX>0) -> 沿螢幕右方 (cosA, -sinA)；搖桿向上 (dirY<0) -> 沿螢幕前方 (-sinA, -cosA)
+      joyVelX = (dirX * cosA + dirY * sinA) * baseSpd;
+      joyVelZ = (-dirX * sinA + dirY * cosA) * baseSpd;
+    } else if (Math.hypot(joyVelX, joyVelZ) > 0.05) {
+      const damp = Math.pow(0.015, dt);
+      joyVelX *= damp;
+      joyVelZ *= damp;
+      if (Math.hypot(joyVelX, joyVelZ) <= 0.05) { joyVelX = 0; joyVelZ = 0; }
+    }
+    if (joyVelX !== 0 || joyVelZ !== 0) {
+      const panLimit = ringRadius + 38.0;
+      targetGoal.x = Math.max(-panLimit, Math.min(panLimit, targetGoal.x + joyVelX * dt));
+      targetGoal.z = Math.max(-panLimit, Math.min(panLimit, targetGoal.z + joyVelZ * dt));
+    }
+
     // 球面攝影機平滑更新
     // 即時動態追蹤：鏡頭鎖定角色時，每幀平滑跟隨移動中的棋子！
     if (followingPlayerId != null && !userControllingCam) {
@@ -6745,6 +6829,6 @@ window.Board3D = (function () {
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, focusOnIsland, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
-    setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera
+    setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, setJoystickPan, setPanSensitivity, getPanSensitivity, setRotSensitivity, getRotSensitivity, rotateStep, togglePitch, resetCamera
   };
 })();
