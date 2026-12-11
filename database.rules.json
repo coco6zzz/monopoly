@@ -3,8 +3,8 @@
     ".read": false,
     ".write": false,
     "avatarLibrary": {
-      ".read": "auth != null",
-      ".write": "auth != null"
+      ".read": true,
+      ".write": "newData.val() == null || (newData.hasChildren(['url', 'uploader', 'ts']) && newData.child('url').isString() && newData.child('url').val().length <= 200000)"
     },
     "rooms": {
       "$roomCode": {

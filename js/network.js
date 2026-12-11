@@ -31,32 +31,46 @@ window.Network = (function () {
     return cid;
   }
 
+  let initPromise = null;
+
   async function init() {
     clientId = getOrCreateClientId();
+    if (fb) return { ok: true, uid: clientId, authUid };
+    if (initPromise) return initPromise;
     if (!window.isFirebaseConfigured()) {
       return { ok: false, reason: '尚未填入 js/config.js 的 Firebase 金鑰，目前可使用單機／同機模式。' };
     }
-    try {
-      const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
-      const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-      const dbMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
+    initPromise = (async () => {
+      try {
+        const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+        const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+        const dbMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js');
 
-      const app = appMod.initializeApp(window.FIREBASE_CONFIG);
-      const auth = authMod.getAuth(app);
-      const db = dbMod.getDatabase(app);
+        const existingApps = appMod.getApps ? appMod.getApps() : [];
+        const app = existingApps.length > 0 ? existingApps[0] : appMod.initializeApp(window.FIREBASE_CONFIG);
+        const auth = authMod.getAuth(app);
+        const db = dbMod.getDatabase(app);
 
-      const cred = await authMod.signInAnonymously(auth);
-      authUid = cred.user.uid;
-      fb = {
-        auth, db,
-        ref: dbMod.ref, set: dbMod.set, get: dbMod.get, update: dbMod.update,
-        onValue: dbMod.onValue, onDisconnect: dbMod.onDisconnect, push: dbMod.push
-      };
-      return { ok: true, uid: clientId, authUid };
-    } catch (err) {
-      console.error('Firebase init failed:', err);
-      return { ok: false, reason: 'Firebase 連線失敗：' + (err.message || err) };
-    }
+        try {
+          const cred = await authMod.signInAnonymously(auth);
+          authUid = cred && cred.user ? cred.user.uid : null;
+        } catch (authErr) {
+          console.warn('Anonymous auth warning (avatarLibrary still works if public read/write rules published):', authErr);
+        }
+        fb = {
+          auth, db,
+          ref: dbMod.ref, set: dbMod.set, get: dbMod.get, update: dbMod.update,
+          onValue: dbMod.onValue, onDisconnect: dbMod.onDisconnect, push: dbMod.push
+        };
+        return { ok: true, uid: clientId, authUid };
+      } catch (err) {
+        console.error('Firebase init failed:', err);
+        return { ok: false, reason: 'Firebase 連線失敗：' + (err.message || err) };
+      } finally {
+        initPromise = null;
+      }
+    })();
+    return initPromise;
   }
 
   function genCode() {
@@ -281,13 +295,22 @@ window.Network = (function () {
     return false;
   }
 
+  function formatFirebaseRuleHint(err) {
+    const msg = String((err && err.message) || err || '');
+    if (msg.toLowerCase().includes('permission_denied') || msg.toLowerCase().includes('permission denied')) {
+      return 'Firebase 資料庫安全規則尚未更新（請將 database.rules.json 貼入 Firebase Console → Realtime Database → 規則並按「發布」）';
+    }
+    return msg || 'Firebase 連線異常';
+  }
+
   async function saveAvatarToLibrary(dataUrl, uploaderName) {
     if (!dataUrl || typeof dataUrl !== 'string') return { ok: false, cloudSaved: false };
+    const cleanUploader = (uploaderName || '玩家').trim().slice(0, 10) || '玩家';
     // 1. 本機備份
     try {
       const localList = JSON.parse(localStorage.getItem('monopoly_avatar_lib') || '[]');
       if (!localList.some(x => x.url === dataUrl)) {
-        localList.unshift({ url: dataUrl, uploader: uploaderName || '玩家', ts: Date.now() });
+        localList.unshift({ url: dataUrl, uploader: cleanUploader, ts: Date.now() });
         localStorage.setItem('monopoly_avatar_lib', JSON.stringify(localList.slice(0, 30)));
       }
     } catch (e) {}
@@ -297,13 +320,13 @@ window.Network = (function () {
     try {
       await fb.push(fb.ref(fb.db, 'avatarLibrary'), {
         url: dataUrl,
-        uploader: (uploaderName || '玩家').slice(0, 10),
+        uploader: cleanUploader,
         ts: Date.now()
       });
       return { ok: true, cloudSaved: true };
     } catch (e) {
       console.warn('saveAvatarToLibrary failed:', e);
-      return { ok: true, cloudSaved: false, reason: e && e.message ? e.message : 'Firebase 權限不足（請發布最新 database.rules.json）' };
+      return { ok: true, cloudSaved: false, reason: formatFirebaseRuleHint(e) };
     }
   }
 
@@ -336,33 +359,94 @@ window.Network = (function () {
     }
   }
 
-  async function fetchAvatarLibrary() {
+  function mergeCloudAndLocalAvatars(cloudEntries) {
     const merged = [];
     const seen = new Set();
-    const pushItem = (item) => {
+    (cloudEntries || []).forEach(item => {
       if (!item || !item.url || seen.has(item.url)) return;
       seen.add(item.url);
-      merged.push(item);
-    };
-    await ensureFirebaseReady();
-    if (fb) {
-      try {
-        const snap = await fb.get(fb.ref(fb.db, 'avatarLibrary'));
-        if (snap.exists()) {
-          Object.entries(snap.val() || {})
-            .map(([k, v]) => ({ ...(v || {}), key: k }))
-            .sort((a, b) => (b.ts || 0) - (a.ts || 0))
-            .forEach(pushItem);
-        }
-      } catch (e) {
-        console.warn('fetchAvatarLibrary failed:', e);
-      }
-    }
+      merged.push({ ...item, inCloud: true, localOnly: false });
+    });
+    let localOnlyCount = 0;
     try {
       const localList = JSON.parse(localStorage.getItem('monopoly_avatar_lib') || '[]');
-      localList.forEach(pushItem);
+      localList.forEach(item => {
+        if (!item || !item.url || seen.has(item.url)) return;
+        seen.add(item.url);
+        localOnlyCount++;
+        merged.push({ ...item, inCloud: false, localOnly: true });
+      });
     } catch (e) {}
-    return merged.slice(0, 48);
+    return { items: merged.slice(0, 48), localOnlyCount };
+  }
+
+  async function fetchAvatarLibraryDetailed() {
+    let cloudOk = false;
+    let cloudError = '';
+    let cloudEntries = [];
+    const ready = await ensureFirebaseReady();
+    if (ready && fb) {
+      try {
+        const snap = await fb.get(fb.ref(fb.db, 'avatarLibrary'));
+        cloudOk = true;
+        if (snap.exists()) {
+          cloudEntries = Object.entries(snap.val() || {})
+            .map(([k, v]) => ({ ...(v || {}), key: k }))
+            .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        }
+      } catch (e) {
+        console.warn('fetchAvatarLibraryDetailed failed:', e);
+        cloudError = formatFirebaseRuleHint(e);
+      }
+    } else {
+      cloudError = 'Firebase 尚未連線';
+    }
+    const { items, localOnlyCount } = mergeCloudAndLocalAvatars(cloudEntries);
+    return { items, cloudOk, cloudError, cloudCount: cloudEntries.length, localOnlyCount };
+  }
+
+  async function fetchAvatarLibrary() {
+    const res = await fetchAvatarLibraryDetailed();
+    return res.items;
+  }
+
+  async function syncLocalAvatarsToCloud(defaultUploader) {
+    const res = await fetchAvatarLibraryDetailed();
+    if (!res.cloudOk || !fb) {
+      return { uploaded: 0, reason: res.cloudError || 'Firebase 尚未連線' };
+    }
+    const localItems = res.items.filter(x => x.localOnly && x.url);
+    let uploaded = 0;
+    for (const item of localItems) {
+      try {
+        await fb.push(fb.ref(fb.db, 'avatarLibrary'), {
+          url: item.url,
+          uploader: (item.uploader || defaultUploader || '玩家').slice(0, 10),
+          ts: item.ts || Date.now()
+        });
+        uploaded++;
+      } catch (e) {
+        return { uploaded, reason: formatFirebaseRuleHint(e) };
+      }
+    }
+    return { uploaded, reason: '' };
+  }
+
+  function subscribeAvatarLibrary(onUpdate) {
+    if (!fb || typeof onUpdate !== 'function') return null;
+    const libRef = fb.ref(fb.db, 'avatarLibrary');
+    return fb.onValue(libRef, (snap) => {
+      const cloudEntries = snap.exists()
+        ? Object.entries(snap.val() || {})
+            .map(([k, v]) => ({ ...(v || {}), key: k }))
+            .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        : [];
+      const { items, localOnlyCount } = mergeCloudAndLocalAvatars(cloudEntries);
+      onUpdate({ items, cloudOk: true, cloudError: '', cloudCount: cloudEntries.length, localOnlyCount });
+    }, (err) => {
+      const { items, localOnlyCount } = mergeCloudAndLocalAvatars([]);
+      onUpdate({ items, cloudOk: false, cloudError: formatFirebaseRuleHint(err), cloudCount: 0, localOnlyCount });
+    });
   }
 
   let heartbeatTimer = null;
@@ -424,7 +508,7 @@ window.Network = (function () {
 
   return {
     init, createRoom, joinRoom, updateMyProfile, updateMyName, updateMyAvatar, updateMyPawnStyle, updateMyReadyState,
-    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage, submitCryptoVote, submitArenaBet, submitArenaMove, submitCourtChoice,
+    addRoomBot, removeRoomBot, kickMember, updateRoomSettings, saveAvatarToLibrary, fetchAvatarLibrary, fetchAvatarLibraryDetailed, syncLocalAvatarsToCloud, subscribeAvatarLibrary, deleteAvatarFromLibrary, pushGameState, endRoom, leaveRoom, sendBarrage, submitCryptoVote, submitArenaBet, submitArenaMove, submitCourtChoice,
     getInviteUrl, getUrlRoomCode,
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },

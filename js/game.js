@@ -364,76 +364,132 @@ window.Game = (function () {
     }
   }
 
-  // ========== 線上共享頭像庫（全體玩家上傳紀錄皆可直接選用） ==========
-  async function openAvatarLibraryModal(onPick) {
-    openModal('🖼️ 線上共享頭像庫', '<p style="text-align:center;padding:18px 0;">⏳ 正在從雲端載入頭像庫...</p>', [{ text: '關閉', cls: 'btn-outline' }], true);
-    const cloudList = await Network.fetchAvatarLibrary();
-
-    let html = `<p style="margin-top:0;font-size:12px;color:var(--text-sub);">所有玩家上傳過的自訂頭像都會自動紀錄在這裡，點擊即可直接套用！</p>`;
-    if (cloudList.length > 0) {
-      html += `<div style="font-size:12px;font-weight:900;margin-bottom:4px;">☁️ 玩家上傳紀錄（${cloudList.length} 張）</div>
-        <div class="avatar-lib-grid">${cloudList.map((item, idx) => `
-          <div class="avatar-lib-item" data-lib-idx="${idx}">
-            <button class="avatar-lib-del" data-del-idx="${idx}" title="刪除此頭像">✕</button>
-            <img src="${item.url}" alt="avatar" />
-            <span>${item.uploader || '玩家'}</span>
-          </div>`).join('')}</div>`;
-    } else {
-      html += `<div class="list-card" style="text-align:center;">目前雲端頭像庫還沒有玩家上傳紀錄，點下方按鈕搶先上傳第一張吧！</div>`;
+  // ========== 線上共享頭像庫（全體玩家上傳紀錄皆可直接選用・即時雲端同步） ==========
+  let unsubAvatarLibModal = null;
+  function stopAvatarLibListener() {
+    if (unsubAvatarLibModal) {
+      try { unsubAvatarLibModal(); } catch (_) {}
+      unsubAvatarLibModal = null;
     }
+  }
 
-    html += `<div style="font-size:12px;font-weight:900;margin:12px 0 4px;">🎨 內建預設角色</div>
-      <div class="avatar-lib-grid">${GAME_DATA.DEFAULT_AVATARS.map((url, idx) => `
-        <div class="avatar-lib-item" data-def-idx="${idx}">
-          <img src="${url}" alt="default" />
-          <span>預設 #${idx + 1}</span>
-        </div>`).join('')}</div>`;
+  async function openAvatarLibraryModal(onPick) {
+    stopAvatarLibListener();
+    openModal('🖼️ 線上共享頭像庫', '<p style="text-align:center;padding:18px 0;">⏳ 正在連線 Firebase 雲端共享頭像庫...</p>', [{ text: '關閉', cls: 'btn-outline', onClick: stopAvatarLibListener }], true);
+    const initialRes = await Network.fetchAvatarLibraryDetailed();
 
-    openModal('🖼️ 線上共享頭像庫', html, [
-      {
-        text: '📷 上傳新頭像並收錄',
-        cls: 'btn-gold',
-        onClick: () => triggerImageUpload(async (url) => {
-          const uploader = ($('online-name') && $('online-name').value.trim()) || '玩家';
-          if (onPick) onPick(url);
-          const sv = await Network.saveAvatarToLibrary(url, uploader);
-          if (sv && sv.cloudSaved) {
-            Board3D.showBanner('✅ 已上傳並同步至雲端共享頭像庫，朋友也能直接選用！');
-          } else {
-            Board3D.showBanner(`⚠️ 已套用本機頭像，但雲端同步失敗：${(sv && sv.reason) || '請於 Firebase 發布最新 database.rules.json'}`);
+    const renderAvatarLibContent = (res) => {
+      if ($('modal-overlay') && $('modal-overlay').classList.contains('hidden')) {
+        stopAvatarLibListener();
+        return;
+      }
+      const cloudList = res.items || [];
+      const statusHtml = res.cloudOk
+        ? `<div class="status-pill ok" style="margin-bottom:8px;font-size:12px;">✅ 雲端共享頭像庫已連線（全體玩家即時共通・雲端共 ${res.cloudCount} 張${res.localOnlyCount > 0 ? `｜尚有 ${res.localOnlyCount} 張僅存本機` : ''}）</div>`
+        : `<div class="status-pill warn" style="margin-bottom:8px;font-size:12px;line-height:1.45;">⚠️ 目前僅顯示本機頭像（尚未互通至其他人）：${res.cloudError || '請發布最新 database.rules.json'}</div>`;
+
+      let html = statusHtml + `<p style="margin-top:0;font-size:12px;color:var(--text-sub);">所有玩家上傳到「☁️ 雲端共通」的自訂頭像都會即時同步給全體玩家選用！</p>`;
+      if (cloudList.length > 0) {
+        html += `<div style="font-size:12px;font-weight:900;margin-bottom:4px;">🖼️ 玩家自訂頭像紀錄（${cloudList.length} 張）</div>
+          <div class="avatar-lib-grid">${cloudList.map((item, idx) => `
+            <div class="avatar-lib-item" data-lib-idx="${idx}" style="border-color:${item.inCloud ? 'rgba(56,189,248,0.65)' : 'rgba(245,158,11,0.65)'};">
+              <button class="avatar-lib-del" data-del-idx="${idx}" title="刪除此頭像">✕</button>
+              <img src="${item.url}" alt="avatar" />
+              <span>${item.uploader || '玩家'}</span>
+              <span style="font-size:9.5px;font-weight:800;color:${item.inCloud ? '#38bdf8' : '#fbbf24'};">${item.inCloud ? '☁️ 雲端共通' : '📱 僅存本機'}</span>
+            </div>`).join('')}</div>`;
+      } else {
+        html += `<div class="list-card" style="text-align:center;">目前雲端頭像庫還沒有玩家上傳紀錄，點下方按鈕搶先上傳第一張吧！</div>`;
+      }
+
+      html += `<div style="font-size:12px;font-weight:900;margin:12px 0 4px;">🎨 內建預設角色</div>
+        <div class="avatar-lib-grid">${GAME_DATA.DEFAULT_AVATARS.map((url, idx) => `
+          <div class="avatar-lib-item" data-def-idx="${idx}">
+            <img src="${url}" alt="default" />
+            <span>預設 #${idx + 1}</span>
+          </div>`).join('')}</div>`;
+
+      const modalBtns = [
+        {
+          text: '📷 上傳新頭像並同步雲端',
+          cls: 'btn-gold',
+          close: false,
+          onClick: () => triggerImageUpload(async (url) => {
+            const uploader = ($('online-name') && $('online-name').value.trim()) || (lobbyPlayers[0] && lobbyPlayers[0].name) || '玩家';
+            if (onPick) onPick(url);
+            const sv = await Network.saveAvatarToLibrary(url, uploader);
+            if (sv && sv.cloudSaved) {
+              Board3D.showBanner('✅ 已上傳並同步至雲端共享頭像庫，全體玩家皆可直接選用！');
+            } else {
+              Board3D.showBanner(`⚠️ 已套用本機頭像，但雲端同步失敗：${(sv && sv.reason) || '請於 Firebase 發布最新 database.rules.json'}`);
+            }
+            const refreshed = await Network.fetchAvatarLibraryDetailed();
+            renderAvatarLibContent(refreshed);
+          })
+        }
+      ];
+      if (res.cloudOk && res.localOnlyCount > 0) {
+        modalBtns.push({
+          text: `📤 補傳本機 ${res.localOnlyCount} 張上雲`,
+          cls: 'btn-primary',
+          close: false,
+          onClick: async () => {
+            const uploader = ($('online-name') && $('online-name').value.trim()) || (lobbyPlayers[0] && lobbyPlayers[0].name) || '玩家';
+            const syncRes = await Network.syncLocalAvatarsToCloud(uploader);
+            if (syncRes.uploaded > 0) {
+              Board3D.showBanner(`✅ 已成功補傳 ${syncRes.uploaded} 張本機頭像至雲端共享庫！`);
+            } else {
+              Board3D.showBanner(`⚠️ 補傳失敗：${syncRes.reason || '請檢查 Firebase 規則'}`);
+            }
+            const refreshed = await Network.fetchAvatarLibraryDetailed();
+            renderAvatarLibContent(refreshed);
           }
-        })
-      },
-      { text: '關閉', cls: 'btn-outline' }
-    ], true);
+        });
+      }
+      modalBtns.push({ text: '關閉', cls: 'btn-outline', onClick: stopAvatarLibListener });
 
-    $('modal-body').querySelectorAll('[data-del-idx]').forEach(btn => {
-      btn.onclick = async (e) => {
-        e.stopPropagation();
-        SFX.click();
-        const item = cloudList[parseInt(btn.dataset.delIdx, 10)];
-        if (!item) return;
-        await Network.deleteAvatarFromLibrary(item.key, item.url);
-        Board3D.showBanner('🗑️ 已從線上頭像庫刪除照片！');
-        openAvatarLibraryModal(onPick);
-      };
-    });
-    $('modal-body').querySelectorAll('[data-lib-idx]').forEach(el => {
-      el.onclick = () => {
-        const item = cloudList[parseInt(el.dataset.libIdx, 10)];
-        if (item && onPick) onPick(item.url);
-        SFX.click();
-        closeModal();
-        Board3D.showBanner('✅ 已從線上頭像庫套用頭像！');
-      };
-    });
-    $('modal-body').querySelectorAll('[data-def-idx]').forEach(el => {
-      el.onclick = () => {
-        const url = GAME_DATA.DEFAULT_AVATARS[parseInt(el.dataset.defIdx, 10)];
-        if (url && onPick) onPick(url);
-        SFX.click();
-        closeModal();
-      };
+      openModal('🖼️ 線上共享頭像庫', html, modalBtns, true);
+      if ($('btn-modal-close')) {
+        const origClose = $('btn-modal-close').onclick;
+        $('btn-modal-close').onclick = () => { stopAvatarLibListener(); if (origClose) origClose(); else closeModal(); };
+      }
+
+      $('modal-body').querySelectorAll('[data-del-idx]').forEach(btn => {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
+          SFX.click();
+          const item = cloudList[parseInt(btn.dataset.delIdx, 10)];
+          if (!item) return;
+          await Network.deleteAvatarFromLibrary(item.key, item.url);
+          Board3D.showBanner('🗑️ 已從頭像庫刪除照片！');
+          const refreshed = await Network.fetchAvatarLibraryDetailed();
+          renderAvatarLibContent(refreshed);
+        };
+      });
+      $('modal-body').querySelectorAll('[data-lib-idx]').forEach(el => {
+        el.onclick = () => {
+          const item = cloudList[parseInt(el.dataset.libIdx, 10)];
+          if (item && onPick) onPick(item.url);
+          SFX.click();
+          stopAvatarLibListener();
+          closeModal();
+          Board3D.showBanner('✅ 已套用所選頭像！');
+        };
+      });
+      $('modal-body').querySelectorAll('[data-def-idx]').forEach(el => {
+        el.onclick = () => {
+          const url = GAME_DATA.DEFAULT_AVATARS[parseInt(el.dataset.defIdx, 10)];
+          if (url && onPick) onPick(url);
+          SFX.click();
+          stopAvatarLibListener();
+          closeModal();
+        };
+      });
+    };
+
+    renderAvatarLibContent(initialRes);
+    unsubAvatarLibModal = Network.subscribeAvatarLibrary((liveRes) => {
+      renderAvatarLibContent(liveRes);
     });
   }
 

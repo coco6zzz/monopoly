@@ -523,7 +523,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 9, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v13.6.0';
+  const APP_VERSION = 'v13.6.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -544,6 +544,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v13.6.1',
+      date: '2026-12-11',
+      title: 'v13.6.1 修復【🖼️ 雲端共享頭像庫】多人互通連線、即時監聽與一鍵補傳上雲！',
+      items: [
+        '☁️ 修復 Firebase 並發初始化競態（initPromise 去重防重複 initializeApp 報錯），並將 avatarLibrary 權限規則（database.rules.json）放寬為公開可讀寫＋格式與 200KB 大小驗證，確保就算未開啟匿名登入或無痕模式也能全體玩家即時互通頭像！',
+        '🔄 升級【🖼️ 線上共享頭像庫】介面：頂部即時顯示雲端連線／權限診斷狀態、每張頭像明確標示【☁️ 雲端共通】或【📱 僅存本機】、加入即時動態監聽（別人上傳立刻出現），並新增【📤 補傳本機頭像上雲】一鍵同步按鈕！'
+      ]
+    },
     {
       version: 'v13.6.0',
       date: '2026-12-11',
