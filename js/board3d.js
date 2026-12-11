@@ -18,6 +18,7 @@ window.Board3D = (function () {
   let mainRingCount = 32;
   let ringRadius = 13.4;
   let arenaCenterPos = { x: 28, z: 28 };
+  let islandCenters = {};
   let tileSize = 3.0;
   let viewerPlayerId = 0;
   let myRadarRing = null;
@@ -937,6 +938,7 @@ window.Board3D = (function () {
     const casinoRealm = new THREE.Group();
     const casX = -outerR * 0.78;
     const casZ = -outerR * 0.78;
+    islandCenters.casino = { x: casX, z: casZ };
     casinoRealm.position.set(casX, 0, casZ);
 
     const casDeckMat = new THREE.MeshStandardMaterial({ color: 0x1e1136, roughness: 0.42, metalness: 0.35 });
@@ -989,6 +991,7 @@ window.Board3D = (function () {
     const templeRealm = new THREE.Group();
     const temX = outerR * 0.78;
     const temZ = -outerR * 0.78;
+    islandCenters.temple = { x: temX, z: temZ };
     templeRealm.position.set(temX, 0, temZ);
 
     const temDeckMat = new THREE.MeshStandardMaterial({ color: 0x0b2239, roughness: 0.45, metalness: 0.35 });
@@ -1043,6 +1046,7 @@ window.Board3D = (function () {
     const bankRealm = new THREE.Group();
     const bnkX = -outerR * 0.78;
     const bnkZ = outerR * 0.78;
+    islandCenters.bank = { x: bnkX, z: bnkZ };
     bankRealm.position.set(bnkX, 0, bnkZ);
 
     const bnkDeckMat = new THREE.MeshStandardMaterial({ color: 0x0a2e25, roughness: 0.42, metalness: 0.3 });
@@ -1093,6 +1097,9 @@ window.Board3D = (function () {
     const arnX = outerR * 0.78;
     const arnZ = outerR * 0.78;
     arenaCenterPos = { x: arnX, z: arnZ };
+    islandCenters.arena = { x: arnX, z: arnZ };
+    islandCenters.rich = { x: -outerR, z: 0 };
+    islandCenters.hell = { x: outerR, z: 0 };
     arenaRealm.position.set(arnX, 0, arnZ);
 
     const arnDeckMat = new THREE.MeshStandardMaterial({ color: 0x26120c, roughness: 0.5, metalness: 0.32 });
@@ -6204,7 +6211,8 @@ window.Board3D = (function () {
           -((cy - rect.top) / rect.height) * 2 + 1
         );
         raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObjects(tileMeshes);
+        const pickTargets = tilePickGroup ? [...tileMeshes, ...tilePickGroup.children] : tileMeshes;
+        const hits = raycaster.intersectObjects(pickTargets);
         if (hits.length > 0) {
           const tid = hits[0].object.userData.tileId;
           if (tilePickState.validSet.has(tid)) {
@@ -6388,6 +6396,28 @@ window.Board3D = (function () {
     camGoals = { azimuth: camAzimuth, polar: 0.78, dist: 20 };
     highlightTile(tileId);
     playShockwave(tileId, 0xffd700);
+  }
+
+  // 🏝️ v12.8.0 平滑移鏡並完整框住指定浮空島（供賭場／中央銀行關閉面板直接點擊 3D 地塊選擇！）
+  function focusOnIsland(realmName) {
+    let cx = 0, cz = 0;
+    if (islandCenters && islandCenters[realmName]) {
+      cx = islandCenters[realmName].x;
+      cz = islandCenters[realmName].z;
+    } else {
+      const rTiles = mapTiles.filter(t => t && t.realm === realmName);
+      if (rTiles.length === 0) return;
+      rTiles.forEach(t => { cx += (t.x || 0); cz += (t.z || 0); });
+      cx /= rTiles.length;
+      cz /= rTiles.length;
+    }
+    followingPlayerId = null;
+    followActiveTurn = false;
+    userCameraHoldUntil = Date.now() + 10000;
+    targetGoal.set(cx, 0.8, cz);
+    const aspect = Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight));
+    const islandDist = aspect < 0.75 ? 46 : 34;
+    camGoals = { azimuth: camAzimuth, polar: 0.62, dist: islandDist };
   }
 
   // 🎥 v11.4.0 平滑移鏡至指定玩家或地塊並等待到位，供逐一循序演出使用（不刺眼跳鏡！）
@@ -6693,14 +6723,18 @@ window.Board3D = (function () {
     validTileIds.forEach((tid) => {
       const pos = getTileCoords(tid);
       if (!pos) return;
+      const isBr = Boolean(mapTiles[tid] && mapTiles[tid].isBranch);
+      const ringY = isBr ? 0.48 : 0.24;
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(pos.x, 0.24, pos.z);
+      ring.position.set(pos.x, ringY, pos.z);
+      ring.userData = { tileId: tid };
       tilePickGroup.add(ring);
 
       const beacon = new THREE.Mesh(coneGeo, coneMat);
       beacon.rotation.x = Math.PI;
-      beacon.position.set(pos.x, 2.05, pos.z);
+      beacon.position.set(pos.x, ringY + 1.85, pos.z);
+      beacon.userData = { tileId: tid };
       tilePickGroup.add(beacon);
     });
     boardGroup.add(tilePickGroup);
@@ -6708,7 +6742,7 @@ window.Board3D = (function () {
 
   return {
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
-    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, setAutoFollow, isAutoFollow,
+    updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, focusOnIsland, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,
     setTheme, setPowerSave, setQualityMode, getQualityMode, setBrightness, getBrightness, setAnimSpeed, getAnimSpeed, setCameraMode, toggleCameraMode, getCameraMode, rotateStep, togglePitch, resetCamera

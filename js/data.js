@@ -510,7 +510,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',    rarity: 'common',    weight: 13, turns: 4, isBad: true,  name: '窮神',   icon: '💀', color: '#7f8c8d', desc: '附身 4 回合：每回合結束掉 10% 當前翊幣（最低 400 翊幣・無上限）進聚富第（豹子連發不重複扣錢）！' }
   ];
 
-  const APP_VERSION = 'v12.7.0';
+  const APP_VERSION = 'v12.8.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
   const GAME_RULES = {
     SALARY_PASS: 4000,
@@ -527,6 +527,25 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v12.8.1',
+      date: '2026-12-11',
+      title: 'v12.8.1 圖鑑新增專屬【📦 掉落物】分類分頁：完整收錄全 5 種地塊 3D 實體掉落物與陷阱作用！',
+      items: [
+        '📦 於【📖 圖鑑】新增第 6 個專屬分類分頁【📦 掉落物 (5)】，與既有 5 分頁形成整齊的 3×2 六宮格分頁列（PC 與手機皆完美對齊）！',
+        '📝 完整收錄所有會出現在棋盤地塊上的 3D 實體物——【🍞 被捶爆的麵包】、【💩 臭烘烘的翔（黃金翔）】、【🍌 滑溜香蕉皮】、【🚧 三角錐路障】與【💣 實體地雷】，逐一詳列「3D 外觀、生成來源、觸發時機、具體作用、免疫／規避條件」與沿途判定順序，並支援搜尋過濾！'
+      ]
+    },
+    {
+      version: 'v12.8.0',
+      date: '2026-12-11',
+      title: 'v12.8 【🎰 皇家賭場】＆【🏦 皇家中央銀行】全面移除擲骰隨機選台：改為「自主面板選擇 ／ 關閉面板直接點擊 3D 島上地塊」！',
+      items: [
+        '🎰🏦 移除賭場與銀行進場後的單骰隨機決定地塊：進場後鏡頭自動平滑框住西北賭場／西南銀行浮空島，立即彈出 6 格自主選擇面板（即時顯示各櫃台可辦理狀態、餘額與倍率），玩家可直接在面板中挑選想去的賭台／金融櫃台！',
+        '🗺️ 完整支援「關閉面板・直接點擊 3D 地塊」：點擊彈窗右上角 ✕ 或「🗺️ 關閉面板・直接點擊 3D 地塊」鈕，島上 6 格立即亮起 3D 發光選格光環與懸浮指標（修復外島光環高度並擴大光環／指標點擊熱區），直接點擊 3D 地塊即可飛往結算，隨時可透過頂部浮動條重開清單或離開返回原格！',
+        '🤖 升級 AI 銀行與賭場自主選台智慧、優先投保未受聖光罩保護的高價地產，並同步校正大廳規則、入口彈窗與圖鑑所有敘述！'
+      ]
+    },
     {
       version: 'v12.7.0',
       date: '2026-12-11',
@@ -2253,12 +2272,12 @@ window.GAME_DATA = (function () {
     const casinoTileR = 11.4;
     const casinoStartId = primeStartId + primeTiles.length;
     const casinoDefs = [
-      { type: 'casino_slot',        casinoIdx: 1, name: '🎰 霓虹拉霸機',     icon: '🎰', desc: '【🎰皇家賭場・1點】自由下注（100 翊幣～ALL-IN）：777大獎×4 (8%)｜水果連線×2 (37%)｜退半 (15%)｜賭神中獎率升至 65%！' },
-      { type: 'casino_bj',          casinoIdx: 2, name: '🃏 21點速戰牌桌',   icon: '🃏', desc: '【🎰皇家賭場・2點】自由下注（100 翊幣～ALL-IN）與莊家比點（可要牌1次）：贏×2｜21點黑傑克×2.5｜平手退本金！' },
-      { type: 'casino_roulette',    casinoIdx: 3, name: '🎡 歐式紅黑輪盤',   icon: '🎡', desc: '【🎰皇家賭場・3點】自由下注（100 翊幣～ALL-IN）：押紅/黑贏×2 (48%，賭神68%)｜押幸運0贏×5 (12%，賭神24%)！' },
-      { type: 'casino_sicbo',       casinoIdx: 4, name: '🎲 皇冠骰寶台',     icon: '🎲', desc: '【🎰皇家賭場・4點】自由下注（100 翊幣～ALL-IN）：猜大小贏×2 (48%，賭神68%)｜押豹子贏×4 (14%，賭神28%)！' },
-      { type: 'casino_dragontiger', casinoIdx: 5, name: '🎴 百家樂・龍虎鬥', icon: '🎴', desc: '【🎰皇家賭場・5點】自由下注（100 翊幣～ALL-IN）單張比大小：押中贏×2 (48%，賭神68%)；開和局 (12%) 全額退本再送 1 隨機道具！' },
-      { type: 'casino_vip',         casinoIdx: 6, name: '💎 VIP 黃金大獎台', icon: '💎', desc: '【🎰皇家賭場・6點】自由下注（1,000 翊幣～ALL-IN）轉 VIP 輪：頭獎下注×3 (25%，可疊賭神+1,000/凱旋門+500)｜2隨機道具＋超額退還 (25%)｜分聚富第25%保底×1.5 (15%，賭神35%)｜槓龜 35%（賭神 15% 且退半）！' }
+      { type: 'casino_slot',        casinoIdx: 1, name: '🎰 霓虹拉霸機',     icon: '🎰', desc: '【🎰皇家賭場・自主任選】自由下注（100 翊幣～ALL-IN）：777大獎×4 (8%)｜水果連線×2 (37%)｜退半 (15%)｜賭神中獎率升至 65%！' },
+      { type: 'casino_bj',          casinoIdx: 2, name: '🃏 21點速戰牌桌',   icon: '🃏', desc: '【🎰皇家賭場・自主任選】自由下注（100 翊幣～ALL-IN）與莊家比點（可要牌1次）：贏×2｜21點黑傑克×2.5｜平手退本金！' },
+      { type: 'casino_roulette',    casinoIdx: 3, name: '🎡 歐式紅黑輪盤',   icon: '🎡', desc: '【🎰皇家賭場・自主任選】自由下注（100 翊幣～ALL-IN）：押紅/黑贏×2 (48%，賭神68%)｜押幸運0贏×5 (12%，賭神24%)！' },
+      { type: 'casino_sicbo',       casinoIdx: 4, name: '🎲 皇冠骰寶台',     icon: '🎲', desc: '【🎰皇家賭場・自主任選】自由下注（100 翊幣～ALL-IN）：猜大小贏×2 (48%，賭神68%)｜押豹子贏×4 (14%，賭神28%)！' },
+      { type: 'casino_dragontiger', casinoIdx: 5, name: '🎴 百家樂・龍虎鬥', icon: '🎴', desc: '【🎰皇家賭場・自主任選】自由下注（100 翊幣～ALL-IN）單張比大小：押中贏×2 (48%，賭神68%)；開和局 (12%) 全額退本再送 1 隨機道具！' },
+      { type: 'casino_vip',         casinoIdx: 6, name: '💎 VIP 黃金大獎台', icon: '💎', desc: '【🎰皇家賭場・自主任選】自由下注（1,000 翊幣～ALL-IN）轉 VIP 輪：頭獎下注×3 (25%，可疊賭神+1,000/凱旋門+600)｜2隨機道具＋超額退還 (25%)｜分聚富第25%保底×1.5 (15%，賭神35%)｜槓龜 35%（賭神 15% 且退半）！' }
     ];
     const casinoTiles = casinoDefs.map((def, i) => {
       const ang = -Math.PI * 0.5 + (i / casinoDefs.length) * Math.PI * 2;
@@ -2332,12 +2351,12 @@ window.GAME_DATA = (function () {
     const bankTileR = 11.4;
     const bankStartId = templeStartId + templeTiles.length;
     const bankDefs = [
-      { type: 'bank_loan',      bankIdx: 1, name: '💳 信用融資櫃台',   icon: '💳', desc: '【🏦中央銀行・1點】可選擇緊急貸款 +3,000 翊幣（立即入帳），3 回合後自動連本帶利扣還 3,600 翊幣（同時限背 1 筆貸款）！' },
-      { type: 'bank_deposit',   bankIdx: 2, name: '📈 翊幣高利定存',   icon: '📈', desc: '【🏦中央銀行・2點】存入 1,500 或 3,000 翊幣鎖定 3 回合，到期自動連本帶利返還 135%（淨賺 +525 或 +1,050 翊幣）！' },
-      { type: 'bank_insure',    bankIdx: 3, name: '🛡️ 皇家地產保險所', icon: '🛡️', desc: '【🏦中央銀行・3點】繳 800 翊幣保費，為名下最高價主圈地產或蛋黃房投保 4 回合「🌟 聖光保護罩」（免拆／免查封／免徵收）；無地產改領 +1,200 翊幣！' },
-      { type: 'bank_foreclose', bankIdx: 4, name: '🔨 法拍撿漏拍賣廳', icon: '🔨', desc: '【🏦中央銀行・4點】銀行以原價 7 折釋出 1 塊場上「已抵押」或「無主高價地產」供優先撿漏；無符合地塊改發 +1,500 翊幣紅利！' },
-      { type: 'bank_bond',      bankIdx: 5, name: '💎 黃金債券中心',   icon: '💎', desc: '【🏦中央銀行・5點】繳 1,000 翊幣認購 3 回合黃金債券：期間場上任何玩家繳過路費或扣稅，你自動分潤 10%（每大回上限 2,000 翊幣）！' },
-      { type: 'bank_rate',      bankIdx: 6, name: '🏛️ 央行利率決議廳', icon: '🏛️', desc: '【🏦中央銀行・6點】二選一：① 降息刺激（全場 2 回合蓋房費再打 8 折＋自己領 +1,000 翊幣）；② 升息抽銀根（現金 > 6,000 翊幣的對手各徵 8% 金融稅，半進金庫半進自己口袋）！' }
+      { type: 'bank_loan',      bankIdx: 1, name: '💳 信用融資櫃台',   icon: '💳', desc: '【🏦中央銀行・自主任選】可選擇緊急貸款 +3,000 翊幣（立即入帳），3 回合後自動連本帶利扣還 3,600 翊幣（同時限背 1 筆貸款）！' },
+      { type: 'bank_deposit',   bankIdx: 2, name: '📈 翊幣高利定存',   icon: '📈', desc: '【🏦中央銀行・自主任選】存入 1,500 或 3,000 翊幣鎖定 3 回合，到期自動連本帶利返還 135%（淨賺 +525 或 +1,050 翊幣）！' },
+      { type: 'bank_insure',    bankIdx: 3, name: '🛡️ 皇家地產保險所', icon: '🛡️', desc: '【🏦中央銀行・自主任選】繳 800 翊幣保費，為名下最高價未受保主圈地產或蛋黃房投保 4 回合「🌟 聖光保護罩」（免拆／免查封／免徵收）；無地產改領 +1,200 翊幣！' },
+      { type: 'bank_foreclose', bankIdx: 4, name: '🔨 法拍撿漏拍賣廳', icon: '🔨', desc: '【🏦中央銀行・自主任選】銀行以原價 7 折釋出 1 塊場上「已抵押」或「無主高價地產」供優先撿漏；無符合地塊改發 +1,500 翊幣紅利！' },
+      { type: 'bank_bond',      bankIdx: 5, name: '💎 黃金債券中心',   icon: '💎', desc: '【🏦中央銀行・自主任選】繳 1,000 翊幣認購 3 回合黃金債券：期間場上任何玩家繳過路費或扣稅，你自動分潤 10%（每大回上限 2,000 翊幣）！' },
+      { type: 'bank_rate',      bankIdx: 6, name: '🏛️ 央行利率決議廳', icon: '🏛️', desc: '【🏦中央銀行・自主任選】二選一：① 降息刺激（全場 2 回合蓋房費再打 8 折＋自己領 +1,000 翊幣）；② 升息抽銀根（現金 > 6,000 翊幣的對手各徵 8% 金融稅，半進金庫半進自己口袋）！' }
     ];
     const bankTiles = bankDefs.map((def, i) => {
       const ang = -Math.PI * 0.5 + (i / bankDefs.length) * Math.PI * 2;
@@ -2356,7 +2375,7 @@ window.GAME_DATA = (function () {
     base[jBank].bankPortal = {
       realm: 'bank',
       name: '🏦 皇家中央銀行',
-      desc: '自選進入西南浮空金融特區！擲單骰（1–6點）體驗信貸融資、135% 高利定存、地產保險、法拍撿漏、黃金債券與央行升／降息！',
+      desc: '自選進入西南浮空金融特區！自由挑選 6 座金融櫃台（支援面板選單或關閉面板直接點擊 3D 島上地塊）！',
       tileIds: bankTiles.map(t => t.id)
     };
 
@@ -2473,9 +2492,74 @@ window.GAME_DATA = (function () {
     return (EFFECT_BRIEFS[kind] && EFFECT_BRIEFS[kind][id]) ? EFFECT_BRIEFS[kind][id] : '';
   }
 
+
+  // 📦 v12.8.1 棋盤實體掉落物與地面陷阱圖鑑資料（與 doRollDice 實際觸發邏輯 100% 一致！）
+  const GROUND_DROPS = [
+    {
+      id: 'dropped_bread',
+      icon: '🍞',
+      name: '被捶爆的麵包',
+      rarity: 'common',
+      category: '事件掉落物・可撿取道具',
+      visual: '3D 扁平烤麵包模型（頭頂「🍞 扁麵包」標籤）',
+      source: '命運事件 #24【捶爆你的麵包】觸發時，於觸發者當下所在主圈格原地掉落。',
+      trigger: '任何玩家「經過或停下」該格時立即觸發並拾取（地上物件隨即消失）。',
+      effect: '自動收入道具背包（滿 4 格則無法拾取）；可於自己回合主動發動，隨機硬塞進 1 位對手嘴裡，使對方下回合【限單骰＋禁止使用道具】，施放者再領 +500 翊幣 賠償金！',
+      immunity: '無免疫限制，所有經過或停下的玩家皆會自動撿取。'
+    },
+    {
+      id: 'dropped_poop',
+      icon: '💩',
+      name: '臭烘烘的翔（黃金翔）',
+      rarity: 'epic',
+      category: '事件掉落物・強制佔格詛咒',
+      visual: '3D 螺旋黃金翔＋飄浮綠臭氣（頭頂「💩 臭烘烘的翔」標籤）',
+      source: '命運事件 #2【大冰奶發威】觸發時，玩家倒退 3 格並於該落點格留下一坨 3D 黃金翔。',
+      trigger: '任何玩家「經過或停下」該格時強制拾取（地上物件隨即消失）。',
+      effect: '強制佔據 1 個道具欄位！若背包已滿 4 格，將【強制隨機丟棄 1 張非詛咒道具】。期間無法使用、無法丟棄、無法商店以舊換新，也不受命運大洗牌影響；必須累計行走滿【35 格】才會自動臭味散盡消失！',
+      immunity: '無法靠護盾或神明閃避，踩到必強制拾取。'
+    },
+    {
+      id: 'dropped_banana',
+      icon: '🍌',
+      name: '滑溜香蕉皮',
+      rarity: 'common',
+      category: '道具放置陷阱・滑行扣款',
+      visual: '3D 鮮黃綻開香蕉皮（頭頂「🍌 香蕉皮」標籤）',
+      source: '玩家主動使用道具【🍌 滑溜香蕉皮】，點擊前方 1–8 格任一主圈地塊放置。',
+      trigger: '其他對手「經過或停下」該格時立即滑倒觸發（觸發後消失；不會滑倒施放者本人）。',
+      effect: '滑倒痛失【600 翊幣】（70% 匯入聚富第），並順勢往前【額外多滑行 3 格】，極易把對手滑進高價豪宅或陷阱！',
+      immunity: '施放者本人安全跨過；持有【⏳ 時空命運女神】、【👼 天使之翼】、【🕊️ 蛋黃鴿躺平（1 回免陷阱）】或【🛡️ 茶哩王盾牌】可安全飛越不觸發。'
+    },
+    {
+      id: 'roadblock',
+      icon: '🚧',
+      name: '三角錐路障',
+      rarity: 'rare',
+      category: '道具放置陷阱・強制停步',
+      visual: '3D 橘白警戒三角錐（頭頂「🚧 路障」標籤）',
+      source: '玩家主動使用道具【🚧 三角錐路障】，點擊前方 1–8 格任一主圈地塊架設。',
+      trigger: '其他對手「經過或停下」該格時強制攔停（觸發後路障移除；不會擋住施放者本人）。',
+      effect: '直接中斷剩餘移動步數，強制停在該格並立刻結算該格效果（搭配自家 Lv.3 豪宅、扣稅格或地獄入口使用效果極佳！）。',
+      immunity: '施放者本人安全跨過；持有【👼 天使之翼】、【🕊️ 蛋黃鴿躺平（1 回免陷阱）】或【🛡️ 茶哩王盾牌】可安全飛越。'
+    },
+    {
+      id: 'landmine',
+      icon: '💣',
+      name: '實體地雷',
+      rarity: 'legendary',
+      category: '道具放置陷阱・重罰進小黑屋',
+      visual: '3D 黑色圓盤地雷＋紅光警示燈（頭頂「💣 地雷」標籤）',
+      source: '玩家主動使用道具【💣 實體地雷】，點擊前方 1–8 格任一主圈地塊埋設。',
+      trigger: '其他對手「經過或停下」該格時立即引爆並強制停步（引爆後消失；不會炸傷施放者本人）。',
+      effect: '強制中斷剩餘步數、重罰【1,200 翊幣】（70% 匯入聚富第），並直接炸飛關進【⛓️ 小黑屋】面壁思過（若翊幣歸負立刻觸發破產自救）！',
+      immunity: '施放者本人安全跨過；持有【⏳ 時空命運女神】、【👼 天使之翼】或【🛡️ 茶哩王盾牌】可安全飛越；引爆當下亦可消耗【🛡️ 免死金牌】直接拆雷免罰免坐牢。'
+    }
+  ];
+
   return {
     APP_VERSION, GAME_RULES, RARITIES, PROPERTY_TIERS, buildBranchingMap, CHANGELOG,
-    PLAYER_COLORS, GROUP_COLORS, GROUP_NAMES, EFFECT_BRIEFS, getBrief, DEFAULT_AVATARS,
+    PLAYER_COLORS, GROUP_COLORS, GROUP_NAMES, EFFECT_BRIEFS, getBrief, GROUND_DROPS, DEFAULT_AVATARS,
     MAP_32, MAP_40, ITEMS, EVENTS, ROLES, WORLDLINES,
     ENGLISH_QUIZ, BARRAGE_PRESETS, DEITIES
   };

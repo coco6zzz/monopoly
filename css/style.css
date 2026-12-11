@@ -4547,3 +4547,104 @@ body.device-mobile-landscape .bc-brief {
   color: #1e1b08;
   border-color: transparent;
 }
+
+/* =========================================================
+   v12.8.0 🎰 賭場 ＆ 🏦 中央銀行「自主選擇面板」6 格卡片網格樣式
+   ========================================================= */
+.venue-pick-hint {
+  font-size: 12px;
+  font-weight: 800;
+  color: #cbd5e1;
+  text-align: center;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+.venue-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .venue-pick-grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+}
+.venue-pick-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(250, 204, 21, 0.42);
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.13s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.venue-pick-card:hover {
+  transform: translateY(-1px);
+  border-color: #fde047;
+  background: rgba(30, 41, 59, 0.94);
+  box-shadow: 0 4px 14px rgba(250, 204, 21, 0.25);
+}
+.venue-pick-card:active {
+  transform: scale(0.985);
+}
+.venue-pick-card.theme-casino {
+  border-color: rgba(168, 85, 247, 0.6);
+  background: linear-gradient(145deg, rgba(46, 16, 101, 0.72), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-casino:hover {
+  border-color: #facc15;
+  box-shadow: 0 4px 16px rgba(168, 85, 247, 0.35);
+}
+.venue-pick-card.theme-bank {
+  border-color: rgba(16, 185, 129, 0.58);
+  background: linear-gradient(145deg, rgba(6, 78, 59, 0.65), rgba(15, 23, 42, 0.88));
+}
+.venue-pick-card.theme-bank:hover {
+  border-color: #fde047;
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+}
+.venue-pick-card.is-warn {
+  opacity: 0.72;
+  border-style: dashed;
+}
+.vpc-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.vpc-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+}
+.vpc-badge {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fde047;
+  white-space: nowrap;
+}
+.vpc-badge.warn {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fecaca;
+}
+.vpc-desc {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #cbd5e1;
+}

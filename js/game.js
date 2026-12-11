@@ -2205,10 +2205,10 @@ window.Game = (function () {
         bar.classList.remove('hidden');
         const toggleBtn = $('tpb-toggle-list');
         const cancelBtn = $('tpb-cancel');
-        if (toggleBtn) toggleBtn.onclick = () => { SFX.click(); openListModal(); };
+        if (toggleBtn) { toggleBtn.textContent = '📋 展開清單'; toggleBtn.onclick = () => { SFX.click(); openListModal(); }; }
         if (cancelBtn) {
           cancelBtn.style.display = allowCancel ? '' : 'none';
-          cancelBtn.onclick = () => { SFX.click(); closeTilePickerUI(); if (onCancel) onCancel(); };
+          cancelBtn.textContent = '❌ 取消'; cancelBtn.onclick = () => { SFX.click(); closeTilePickerUI(); if (onCancel) onCancel(); };
         }
       }
       Board3D.startTilePickMode(validTileIds, colorHex, (tid) => {
@@ -2261,7 +2261,7 @@ window.Game = (function () {
     }
   }
 
-  function openModal(title, htmlBody, buttons = [], closable = true) {
+  function openModal(title, htmlBody, buttons = [], closable = true, onClose = null) {
     // 🔒 v10.7.2 任何新彈窗開啟時一律清除舊彈窗倒數並遞增會話 ID，杜絕舊逾時回呼偷跑！
     clearModalTimer();
     modalSessionId++;
@@ -2281,8 +2281,131 @@ window.Game = (function () {
       };
       footer.appendChild(btn);
     });
-    $('btn-modal-close').classList.toggle('hidden', !closable);
+    const closeBtn = $('btn-modal-close');
+    if (closeBtn) {
+      closeBtn.classList.toggle('hidden', !closable);
+      closeBtn.onclick = () => {
+        SFX.click();
+        closeModal();
+        if (typeof onClose === 'function') onClose();
+      };
+    }
     $('modal-overlay').classList.remove('hidden');
+  }
+
+  // 🏝️ v12.8.0 銀行／賭場自主選格控制器：預設彈出 6 格卡片選擇面板，點「關閉面板」或右上角 ✕ 立即切換為點擊 3D 島上發光地塊！
+  function openVenueTileChooser({
+    realm,
+    themeCls = 'theme-casino',
+    title = '請選擇前往地塊',
+    boardTitle = '直接點擊島上發光 3D 地塊',
+    boardSub = '點擊任一發光地塊立即前往，或點「展開清單」切回面板',
+    headerHtml = '',
+    tiles = [],
+    colorHex = 0xfacc15,
+    renderCard = null,
+    onSelect = null,
+    onLeave = null
+  }) {
+    closeModal();
+    closeTilePickerUI();
+    if (!Array.isArray(tiles) || tiles.length === 0) {
+      if (onLeave) onLeave();
+      return;
+    }
+
+    const validIds = tiles.map(t => t.id);
+    let settled = false;
+
+    const handlePick = (tid) => {
+      if (settled) return;
+      const chosen = tiles.find(t => t.id === tid);
+      if (!chosen) return;
+      settled = true;
+      closeTilePickerUI();
+      closeModal();
+      SFX.click();
+      if (onSelect) onSelect(chosen);
+    };
+
+    const handleLeave = () => {
+      if (settled) return;
+      settled = true;
+      closeTilePickerUI();
+      closeModal();
+      if (onLeave) onLeave();
+    };
+
+    const enter3DBoardMode = () => {
+      if (settled) return;
+      closeModal();
+      if (Board3D.focusOnIsland) Board3D.focusOnIsland(realm);
+      const bar = $('tile-pick-bar');
+      if (bar) {
+        if ($('tpb-title')) $('tpb-title').textContent = boardTitle;
+        if ($('tpb-sub')) $('tpb-sub').textContent = boardSub;
+        bar.classList.remove('hidden');
+        const toggleBtn = $('tpb-toggle-list');
+        const cancelBtn = $('tpb-cancel');
+        if (toggleBtn) {
+          toggleBtn.textContent = '📋 展開選擇面板';
+          toggleBtn.onclick = () => { SFX.click(); openSelectionPanel(); };
+        }
+        if (cancelBtn) {
+          cancelBtn.style.display = '';
+          cancelBtn.textContent = '🚶 離開返回';
+          cancelBtn.onclick = () => { SFX.click(); handleLeave(); };
+        }
+      }
+      Board3D.startTilePickMode(validIds, colorHex, (tid) => handlePick(tid));
+    };
+
+    const openSelectionPanel = () => {
+      if (settled) return;
+      closeTilePickerUI();
+      if (Board3D.focusOnIsland) Board3D.focusOnIsland(realm);
+      const cardsHtml = tiles.map((t, idx) => {
+        const meta = renderCard ? renderCard(t, idx) : { badge: `#${idx + 1}`, desc: t.desc || '', warn: false };
+        return `
+          <button type="button" class="venue-pick-card ${themeCls} ${meta.warn ? 'is-warn' : ''}" data-vpick-tid="${t.id}">
+            <div class="vpc-top">
+              <span class="vpc-title">${t.name}</span>
+              ${meta.badge ? `<span class="vpc-badge ${meta.warn ? 'warn' : ''}">${meta.badge}</span>` : ''}
+            </div>
+            <div class="vpc-desc">${meta.desc || ''}</div>
+          </button>`;
+      }).join('');
+
+      const bodyHtml = `
+        <div class="${realm === 'bank' ? 'bank-stage' : 'casino-stage'}" style="gap:8px;">
+          ${headerHtml}
+          <div class="venue-pick-hint">✨ 直接點選下方任一項目，或按「🗺️ 關閉面板」／右上角 ✕ 直接點擊 3D 島上發光地塊！</div>
+          <div class="venue-pick-grid">${cardsHtml}</div>
+        </div>`;
+
+      openModal(
+        title,
+        bodyHtml,
+        [
+          { text: '🗺️ 關閉面板・直接點擊 3D 地塊', cls: 'btn-primary', close: false, onClick: enter3DBoardMode },
+          { text: '🚶 離開返回原格', cls: 'btn-outline', close: false, onClick: handleLeave }
+        ],
+        true,
+        enter3DBoardMode
+      );
+
+      const mBody = $('modal-body');
+      if (mBody) {
+        mBody.querySelectorAll('[data-vpick-tid]').forEach(btn => {
+          btn.onclick = () => {
+            const tid = parseInt(btn.dataset.vpickTid, 10);
+            handlePick(tid);
+          };
+        });
+      }
+    };
+
+    openSelectionPanel();
   }
 
   // 徹底清除所有計時器與排程（防止遊戲結束或返回大廳後還繼續擲骰！）
@@ -5158,7 +5281,10 @@ window.Game = (function () {
     const returnFromCasino = async () => {
       inCasinoFlow = false;
       if (!state || state.finished || mySession !== gameSessionId) return;
-      if (!p.bankrupt) await teleportPlayerSmooth(p, originPos, { colorHex: 0xa855f7 });
+      if (!p.bankrupt) {
+        if (p.pos !== originPos) await teleportPlayerSmooth(p, originPos, { colorHex: 0xa855f7 });
+        else if (Board3D.recenterOnPlayer) Board3D.recenterOnPlayer(p.id);
+      }
       renderHUD();
       syncCloud();
       if (onComplete) onComplete();
@@ -5369,7 +5495,7 @@ window.Game = (function () {
           <div id="cs-st" class="casino-status-msg">777 大獎 ×4｜三連線 ×2｜安慰獎退半</div>
           ${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}
         </div>`;
-        openTimedModal('🎰 霓虹拉霸機（1點賭台）', html, btns, 25, returnFromCasino);
+        openTimedModal('🎰 霓虹拉霸機（皇家賭場）', html, btns, 25, returnFromCasino);
         bindCasinoBetPanel(minBet);
         return;
       }
@@ -5422,7 +5548,7 @@ window.Game = (function () {
           : [];
         btns.push({ text: '🚶 離開', cls: 'btn-outline', onClick: returnFromCasino });
         openTimedModal(
-          '🃏 21 點速戰牌桌（2點賭台）',
+          '🃏 21 點速戰牌桌（皇家賭場）',
           `<div class="casino-stage">${gPill}<div class="casino-status-msg">贏莊家 ×2｜21點黑傑克 ×2.5｜平手退本</div>${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}</div>`,
           btns,
           25,
@@ -5476,7 +5602,7 @@ window.Game = (function () {
           <div id="cr-st" class="casino-status-msg">押紅/黑勝率 ${hasGambler ? '68%' : (hasUnlucky ? '38%' : '48%')} (×2)｜幸運 0 (×5)</div>
           ${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}
         </div>`;
-        openTimedModal('🎡 歐式紅黑輪盤（3點賭台）', html, btns, 25, returnFromCasino);
+        openTimedModal('🎡 歐式紅黑輪盤（皇家賭場）', html, btns, 25, returnFromCasino);
         bindCasinoBetPanel(minBet);
         return;
       }
@@ -5531,7 +5657,7 @@ window.Game = (function () {
           <div id="sb-st" class="casino-status-msg">猜大小勝率 ${hasGambler ? '68%' : (hasUnlucky ? '38%' : '48%')} (×2)｜豹子 (×4)</div>
           ${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}
         </div>`;
-        openTimedModal('🎲 皇冠骰寶台（4點賭台）', html, btns, 25, returnFromCasino);
+        openTimedModal('🎲 皇冠骰寶台（皇家賭場）', html, btns, 25, returnFromCasino);
         bindCasinoBetPanel(minBet);
         return;
       }
@@ -5589,7 +5715,7 @@ window.Game = (function () {
           <div id="dt-st" class="casino-status-msg">押中 ×2｜開和局退本再送 1 隨機道具！</div>
           ${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}
         </div>`;
-        openTimedModal('🎴 百家樂・龍虎鬥（5點賭台）', html, btns, 25, returnFromCasino);
+        openTimedModal('🎴 百家樂・龍虎鬥（皇家賭場）', html, btns, 25, returnFromCasino);
         bindCasinoBetPanel(minBet);
         return;
       }
@@ -5679,68 +5805,54 @@ window.Game = (function () {
         <div id="cv-st" class="casino-status-msg">頭獎下注 ×3｜雙道具禮包｜瓜分聚富第 25%（保底 ×1.5）！</div>
         ${buildCasinoBetHtml(minVipBet, Math.min(1500, Math.floor(p.cash)))}
       </div>`;
-      openTimedModal('💎 VIP 黃金大獎台（6點賭台）', html, btns, 25, returnFromCasino);
+      openTimedModal('💎 VIP 黃金大獎台（皇家賭場）', html, btns, 25, returnFromCasino);
       bindCasinoBetPanel(minVipBet);
     };
 
-    // 🎲 單骰滾動動畫（1–6點）→ 平順進入對應賭台，絕不閃爍！
-    let casinoRolled = false;
-    const startSingleDieRoll = () => {
-      if (casinoRolled) return;
-      casinoRolled = true;
-      clearModalTimer();
-      const d = Math.floor(Math.random() * 6) + 1;
-      const targetTile = casinoTiles[d - 1] || casinoTiles[0];
-
-      if (p.isAI || devBotEnabled) {
-        teleportPlayerSmooth(p, targetTile.id, { colorHex: 0xa855f7 }).then(() => {
-          addLog(`🎰 ${p.name}（AI）進入皇家賭場擲出單骰 ${d} 點，降落【${targetTile.name}】！`);
-          syncCloud();
-          playCasinoTable(targetTile);
-        });
-        return;
-      }
-
-      disableModalBtns();
-      SFX.dice();
-      const dieEl = $('cas-die'), stEl = $('cas-die-st');
-      if (dieEl) dieEl.classList.add('rolling');
-      if (stEl) stEl.textContent = '🎲 單骰滾動中...';
-      const iv = setInterval(() => {
-        if (dieEl) dieEl.textContent = Math.floor(Math.random() * 6) + 1;
-      }, 75);
-      if (Board3D.rollDiceAnim) Board3D.rollDiceAnim(d, 0, { name: p.name, avatar: p.avatar }, 0);
-
-      setTimeout(() => {
-        clearInterval(iv);
-        if (dieEl) { dieEl.classList.remove('rolling'); dieEl.textContent = d; }
-        if (stEl) stEl.textContent = `🎯 擲出 ${d} 點！前進【${targetTile.name}】`;
-        SFX.coin();
-        addLog(`🎰 ${p.name} 進入皇家賭場擲出單骰 ${d} 點，降落【${targetTile.name}】！`);
-        setTimeout(async () => {
-          closeModal();
-          await teleportPlayerSmooth(p, targetTile.id, { colorHex: 0xa855f7 });
-          syncCloud();
-          playCasinoTable(targetTile);
-        }, 420);
-      }, 1050);
+    // 🎰 v12.8.0 移除擲骰隨機選台：改為「自主選擇面板」或「關閉面板直接點擊 3D 賭場島地塊」！
+    const goToChosenCasinoTile = async (chosenTile) => {
+      if (!state || state.finished || mySession !== gameSessionId || !chosenTile) { inCasinoFlow = false; return; }
+      addLog(`🎰 ${p.name} 自主選擇前往皇家賭場【${chosenTile.name}】！`);
+      await teleportPlayerSmooth(p, chosenTile.id, { colorHex: 0xa855f7 });
+      if (!state || state.finished || mySession !== gameSessionId) { inCasinoFlow = false; return; }
+      syncCloud();
+      playCasinoTable(chosenTile);
     };
 
     if (p.isAI || devBotEnabled) {
-      startSingleDieRoll();
-    } else {
-      const introHtml = `<div class="casino-stage">${gPill}
-        <div id="cas-die" class="casino-die-box">🎲</div>
-        <div id="cas-die-st" class="casino-status-msg">擲出 1 顆單骰（1–6點），精準降落對應 3D 賭台自由下注！</div>
-      </div>`;
-      openTimedModal(
-        '🎰 皇家不夜城賭場・單骰進台',
-        introHtml,
-        [{ text: '🎲 擲單骰決定賭台 (1–6點)！', cls: 'btn-gold', close: false, onClick: startSingleDieRoll }],
-        15,
-        startSingleDieRoll
-      );
+      if (p.cash < 500) { returnFromCasino(); return; }
+      const aiPool = p.cash >= 2500 ? casinoTiles : casinoTiles.filter(t => t.type !== 'casino_vip');
+      const aiPick = aiPool[Math.floor(Math.random() * aiPool.length)] || casinoTiles[0];
+      goToChosenCasinoTile(aiPick);
+      return;
     }
+
+    const casinoCardMeta = {
+      casino_slot:        { badge: '最低 100｜最高 ×4', desc: '777 大獎 ×4｜三連線 ×2｜安慰獎退半' },
+      casino_bj:          { badge: '最低 100｜最高 ×2.5', desc: '與莊家比點（可要牌 1 次）：贏 ×2｜21點 ×2.5｜平手退本' },
+      casino_roulette:    { badge: '最低 100｜最高 ×5', desc: '押紅／黑勝率 48%（×2）｜幸運 0 暴擊 ×5' },
+      casino_sicbo:       { badge: '最低 100｜最高 ×4', desc: '猜三骰總和大小（×2）｜押全圍豹子 ×4' },
+      casino_dragontiger: { badge: '最低 100｜和局送道具', desc: '單張龍虎比大小（×2）｜開和局退本再送 1 隨機道具' },
+      casino_vip:         { badge: p.cash >= 1000 ? '最低 1,000｜頭獎 ×3' : '⚠️ 需 1,000 翊幣', desc: '頭獎下注 ×3｜雙道具禮包｜瓜分聚富第 25%（保底 ×1.5）', warn: p.cash < 1000 }
+    };
+
+    openVenueTileChooser({
+      realm: 'casino',
+      themeCls: 'theme-casino',
+      title: '🎰 皇家不夜城賭場・自主挑選賭台',
+      boardTitle: '🎰 皇家賭場：請直接點擊島上發光 3D 賭台',
+      boardSub: '點擊西北浮空島上任一發光賭台立刻飛往押注，或點「展開選擇面板」',
+      headerHtml: `${gPill}<div style="font-size:12px;font-weight:900;color:#fde047;">💰 目前持有：${fmt(p.cash)}（全賭台支援自由輸入金額／ALL-IN）</div>`,
+      tiles: casinoTiles,
+      colorHex: 0xa855f7,
+      renderCard: (t) => casinoCardMeta[t.type] || { badge: '自由下注', desc: t.desc || '', warn: false },
+      onSelect: (chosenTile) => goToChosenCasinoTile(chosenTile),
+      onLeave: () => {
+        pushBroadcast('🎰', `${p.name} 離開皇家賭場`, '本次未下注，返回原格繼續結算！', 'info');
+        if (Board3D.recenterOnPlayer) Board3D.recenterOnPlayer(p.id);
+        returnFromCasino();
+      }
+    });
   }
 
   // ========== 🏛️ v11.0.0 遠古神廟（6 格東北浮空神殿・霓虹藍單骰 1–6 點・完整神明互動！） ==========
@@ -6447,7 +6559,10 @@ window.Game = (function () {
     const returnFromBank = async () => {
       inBankFlow = false;
       if (!state || state.finished || mySession !== gameSessionId) return;
-      if (!p.bankrupt) await teleportPlayerSmooth(p, originPos, { colorHex: 0x10b981 });
+      if (!p.bankrupt) {
+        if (p.pos !== originPos) await teleportPlayerSmooth(p, originPos, { colorHex: 0x10b981 });
+        else if (Board3D.recenterOnPlayer) Board3D.recenterOnPlayer(p.id);
+      }
       renderHUD();
       syncCloud();
       if (onFinish) onFinish();
@@ -6460,7 +6575,11 @@ window.Game = (function () {
       // 1點：💳 信用融資櫃台
       if (bt.type === 'bank_loan') {
         if ((p.bankLoanTurns || 0) > 0) {
-          pushBroadcast('💳', `${p.name} 尚有未結清融資貸款`, `剩餘 ${p.bankLoanTurns} 回合還款 ${fmt(p.bankLoanAmt)}，無法重複申貸！`, 'info');
+          if (!p.isAI && !devBotEnabled) {
+            Board3D.showBanner(`⚠️ 你尚有未結清貸款（剩 ${p.bankLoanTurns} 回還 ${fmt(p.bankLoanAmt)}），請改選其他銀行櫃台！`);
+            openBankChooser();
+            return;
+          }
           returnFromBank();
           return;
         }
@@ -6480,7 +6599,7 @@ window.Game = (function () {
           return;
         }
         openTimedModal(
-          '💳 信用融資櫃台（1點銀行）',
+          '💳 信用融資櫃台（中央銀行）',
           `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">立即撥款 <strong>+3,000 翊幣</strong> 方便搶地或週轉，<strong>3 回合後</strong>自動扣還本息 <strong>3,600 翊幣</strong>：</p></div>`,
           [
             { text: '💳 立即融資 +3,000 翊幣（3回還3,600）', cls: 'btn-gold', onClick: takeLoan },
@@ -6495,7 +6614,11 @@ window.Game = (function () {
       // 2點：📈 翊幣高利定存
       if (bt.type === 'bank_deposit') {
         if ((p.bankDepositTurns || 0) > 0) {
-          pushBroadcast('📈', `${p.name} 已有進行中的高利定存`, `本金 ${fmt(p.bankDepositAmt)}（剩 ${p.bankDepositTurns} 回合領 135%）！`, 'info');
+          if (!p.isAI && !devBotEnabled) {
+            Board3D.showBanner(`⚠️ 你已有進行中的高利定存（剩 ${p.bankDepositTurns} 回領 135%），請改選其他銀行櫃台！`);
+            openBankChooser();
+            return;
+          }
           returnFromBank();
           return;
         }
@@ -6522,7 +6645,7 @@ window.Game = (function () {
         if (p.cash >= 3000) btns.push({ text: '💎 定存 3,000 翊幣（3回領 4,050）', cls: 'btn-gold', onClick: () => makeDep(3000) });
         btns.push({ text: '🚶 先留現金・離開', cls: 'btn-outline', onClick: returnFromBank });
         openTimedModal(
-          '📈 翊幣高利定存（2點銀行）',
+          '📈 翊幣高利定存（中央銀行）',
           `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">鎖定本金 <strong>3 回合</strong>，到期自動連本帶利返還 <strong>135%</strong>（目前持有 ${fmt(p.cash)}）：</p></div>`,
           btns,
           20,
@@ -6535,7 +6658,7 @@ window.Game = (function () {
       if (bt.type === 'bank_insure') {
         const myProps = Object.entries(state.boardState)
           .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.destroyed && state.tiles[tid] && (state.tiles[tid].type === 'prop' || state.tiles[tid].type === 'prime_buff'))
-          .sort((a, b) => (state.tiles[b[0]].price || 2000) - (state.tiles[a[0]].price || 2000));
+          .sort((a, b) => (((a[1].holyShieldTurns || 0) > 0 ? 1 : 0) - ((b[1].holyShieldTurns || 0) > 0 ? 1 : 0)) || ((state.tiles[b[0]].price || 2000) - (state.tiles[a[0]].price || 2000)));
         if (myProps.length === 0) {
           p.cash += 1200;
           Board3D.spawnFloatingCash(p.id, 1200);
@@ -6566,7 +6689,7 @@ window.Game = (function () {
         if (p.cash >= 800) btns.push({ text: `🛡️ 付 800 翊幣投保【${topTile.name}】(4回)`, cls: 'btn-gold', onClick: doInsure });
         btns.push({ text: '🚶 暫不投保', cls: 'btn-outline', onClick: returnFromBank });
         openTimedModal(
-          '🛡️ 皇家地產保險所（3點銀行）',
+          '🛡️ 皇家地產保險所（中央銀行）',
           `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">繳交 <strong>800 翊幣</strong>，為最高價地產 <strong>【${topTile.name}】</strong> 套上 <strong>4 回合聖光保護罩</strong>（免拆房／免查封／免徵收）！</p></div>`,
           btns,
           20,
@@ -6578,7 +6701,11 @@ window.Game = (function () {
       // 4點：🔨 法拍撿漏拍賣廳
       if (bt.type === 'bank_foreclose') {
         if ((p.frozenTurns || 0) > 0) {
-          pushBroadcast('🧊', `${p.name} 處於資產凍結狀態`, '凍結期間無法參與銀行法拍購地！', 'loss');
+          if (!p.isAI && !devBotEnabled) {
+            Board3D.showBanner('🧊 資產凍結期間無法參與法拍購地，請改選其他櫃台或離開！');
+            openBankChooser();
+            return;
+          }
           returnFromBank();
           return;
         }
@@ -6627,7 +6754,7 @@ window.Game = (function () {
         if (p.cash >= discPrice) btns.push({ text: `🔨 7 折撿漏【${pickedT.name}】(${fmt(discPrice)})`, cls: 'btn-gold', onClick: doBuyFore });
         btns.push({ text: '🚶 放棄法拍', cls: 'btn-outline', onClick: returnFromBank });
         openTimedModal(
-          '🔨 法拍撿漏拍賣廳（4點銀行）',
+          '🔨 法拍撿漏拍賣廳（中央銀行）',
           `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">央行釋出優質標的 <strong>【${pickedT.name}】</strong>（原價 ${fmt(pickedT.price)}），限時 <strong>7 折法拍價 ${fmt(discPrice)}</strong>！</p></div>`,
           btns,
           20,
@@ -6658,7 +6785,7 @@ window.Game = (function () {
         if (p.cash >= 1000) btns.push({ text: '💎 付 1,000 翊幣認購黃金債券 (3回合)', cls: 'btn-gold', onClick: buyBond });
         btns.push({ text: '🚶 離開銀行', cls: 'btn-outline', onClick: returnFromBank });
         openTimedModal(
-          '💎 黃金債券中心（5點銀行）',
+          '💎 黃金債券中心（中央銀行）',
           `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">認購 <strong>3 回合黃金債券（1,000 翊幣）</strong>：期間場上任何玩家支付過路費或扣稅，你都會自動分潤 <strong>10%</strong>（每大回上限 2,000 翊幣）！</p></div>`,
           btns,
           20,
@@ -6710,7 +6837,7 @@ window.Game = (function () {
         return;
       }
       openTimedModal(
-        '🏛️ 央行利率決議廳（6點銀行）',
+        '🏛️ 央行利率決議廳（中央銀行）',
         `<div class="bank-stage"><p style="font-size:13px;margin:0;">選擇本季央行貨幣政策：<br>• <strong>降息刺激</strong>：全場 2 回合蓋房費再打 <strong>8 折</strong> ＋ 自己領 <strong>+1,000 翊幣</strong><br>• <strong>升息抽銀根</strong>：向所有現金超過 <strong>6,000 翊幣</strong> 的對手各徵收 <strong>8% 金融稅</strong>（半進聚富第、半進自己口袋）</p></div>`,
         [
           { text: '📉 降息刺激（全場蓋房8折＋領1,000）', cls: 'btn-gold', onClick: doCutRate },
@@ -6721,46 +6848,103 @@ window.Game = (function () {
       );
     };
 
-    const rolled = Math.floor(Math.random() * 6) + 1;
-    const targetTile = bankTiles[rolled - 1];
-    if (p.isAI || devBotEnabled) { resolveBankTile(targetTile); return; }
+    // 🏦 v12.8.0 移除擲骰隨機選台：改為「自主選擇面板」或「關閉面板直接點擊 3D 央行島櫃台」！
+    const openBankChooser = () => {
+      const myPropsNow = Object.entries(state.boardState || {})
+        .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.destroyed && state.tiles[tid] && (state.tiles[tid].type === 'prop' || state.tiles[tid].type === 'prime_buff'))
+        .sort((a, b) => (((a[1].holyShieldTurns || 0) > 0 ? 1 : 0) - ((b[1].holyShieldTurns || 0) > 0 ? 1 : 0)) || ((state.tiles[b[0]].price || 2000) - (state.tiles[a[0]].price || 2000)));
+      const foreTarget = Object.entries(state.boardState || {})
+        .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop')
+        .map(([tid]) => state.tiles[tid])[0]
+        || state.tiles.filter(t => t.type === 'prop' && !t.isBranch && (!state.boardState[t.id] || state.boardState[t.id].owner == null)).sort((a, b) => (b.price || 0) - (a.price || 0))[0]
+        || null;
+      const richOppCnt = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 6000).length;
 
-    let bankRolled = false;
-    const rollBankDie = () => {
-      if (bankRolled) return;
-      bankRolled = true;
-      clearModalTimer();
-      const dieEl = $('bk-die-val');
-      const stEl = $('bk-die-st');
-      $('modal-footer').innerHTML = '';
-      SFX.dice();
-      if (dieEl) dieEl.classList.add('rolling');
-      if (stEl) stEl.textContent = '🎲 翡翠黃金金融骰滾動中...';
-      const iv = setInterval(() => { if (dieEl) dieEl.textContent = String(Math.floor(Math.random() * 6) + 1); }, 75);
-      if (Board3D.rollDiceAnim) Board3D.rollDiceAnim(rolled, 0, { name: p.name, avatar: p.avatar }, 0);
-      setTimeout(() => {
-        clearInterval(iv);
-        if (dieEl) { dieEl.classList.remove('rolling'); dieEl.textContent = String(rolled); }
-        const hitCell = $(`bk-cell-${rolled}`);
-        if (hitCell) hitCell.classList.add('hit');
-        if (stEl) stEl.textContent = `✨ 擲出 ${rolled} 點 → 前往【${targetTile.name}】！`;
-        SFX.fanfare();
-        setTimeout(() => { closeModal(); resolveBankTile(targetTile); }, 850);
-      }, 1050);
+      const bankCardMeta = (bt) => {
+        if (bt.type === 'bank_loan') {
+          const busy = (p.bankLoanTurns || 0) > 0;
+          return {
+            badge: busy ? `⏳ 欠貸剩${p.bankLoanTurns}回` : '+3,000 翊幣',
+            desc: busy ? `已有未結清貸款（剩 ${p.bankLoanTurns} 回扣還 ${fmt(p.bankLoanAmt)}），暫不可重複申貸` : '立即撥款 +3,000 翊幣，3 回合後自動扣還本息 3,600 翊幣',
+            warn: busy
+          };
+        }
+        if (bt.type === 'bank_deposit') {
+          const busy = (p.bankDepositTurns || 0) > 0;
+          const low = p.cash < 1500;
+          return {
+            badge: busy ? `⏳ 定存剩${p.bankDepositTurns}回` : (low ? '⚠️ 需 1,500' : '3回返 135%'),
+            desc: busy ? `已有定存 ${fmt(p.bankDepositAmt)}（剩 ${p.bankDepositTurns} 回自動領回 135%）` : '存入 1,500 或 3,000 翊幣鎖定 3 回合，到期返還 135%',
+            warn: busy || low
+          };
+        }
+        if (bt.type === 'bank_insure') {
+          const topT = myPropsNow[0] ? state.tiles[myPropsNow[0][0]] : null;
+          return {
+            badge: topT ? (p.cash >= 800 ? '付 800｜4回罩' : '⚠️ 需 800') : '🎁 無房 +1,200',
+            desc: topT ? `為【${topT.name}】套上 4 回合聖光保護罩（免拆／免查封／免徵收）` : '名下尚無地產，直接領取央行無房安心補助 +1,200 翊幣',
+            warn: Boolean(topT && p.cash < 800)
+          };
+        }
+        if (bt.type === 'bank_foreclose') {
+          const frz = (p.frozenTurns || 0) > 0;
+          const dp = foreTarget ? Math.round((foreTarget.price || 1500) * 0.7) : 0;
+          return {
+            badge: frz ? '🧊 凍結禁買' : (foreTarget ? `7折 ${fmt(dp)}` : '💰 空場 +1,500'),
+            desc: frz ? '資產凍結期間禁止參與法拍購地' : (foreTarget ? `以原價 7 折撿漏【${foreTarget.name}】（原價 ${fmt(foreTarget.price)}）` : '目前無可法拍標的，改領央行紅利 +1,500 翊幣'),
+            warn: frz || Boolean(foreTarget && p.cash < dp)
+          };
+        }
+        if (bt.type === 'bank_bond') {
+          const low = p.cash < 1000;
+          return {
+            badge: low ? '⚠️ 需 1,000' : '分潤 10%｜3回',
+            desc: '付 1,000 翊幣認購 3 回合黃金債券：全場過路費與扣稅自動分潤 10%',
+            warn: low
+          };
+        }
+        return {
+          badge: richOppCnt > 0 ? `可徵 ${richOppCnt} 富戶` : '降息 +1,000',
+          desc: '二選一：降息（全場 2 回蓋房 8 折＋領 1,000）或升息徵現金 >6,000 對手 8% 稅',
+          warn: false
+        };
+      };
+
+      openVenueTileChooser({
+        realm: 'bank',
+        themeCls: 'theme-bank',
+        title: '🏦 皇家中央銀行・自主挑選金融櫃台',
+        boardTitle: '🏦 皇家中央銀行：請直接點擊島上發光 3D 櫃台',
+        boardSub: '點擊西南浮空島上任一發光金融櫃台立刻前往辦理，或點「展開選擇面板」',
+        headerHtml: `<div style="font-size:12px;font-weight:900;color:#6ee7b7;">💰 目前持有：${fmt(p.cash)}｜自由選擇想辦理的金融業務</div>`,
+        tiles: bankTiles,
+        colorHex: 0x10b981,
+        renderCard: bankCardMeta,
+        onSelect: (chosenTile) => {
+          addLog(`🏦 ${p.name} 自主選擇前往中央銀行【${chosenTile.name}】！`);
+          resolveBankTile(chosenTile);
+        },
+        onLeave: () => {
+          pushBroadcast('🏦', `${p.name} 離開皇家中央銀行`, '本次未辦理業務，返回原格繼續結算！', 'info');
+          if (Board3D.recenterOnPlayer) Board3D.recenterOnPlayer(p.id);
+          returnFromBank();
+        }
+      });
     };
 
-    const cellsHtml = bankTiles.map((t, i) => `<div id="bk-cell-${i + 1}" class="bank-cell-item">${i + 1}點｜${t.name}</div>`).join('');
-    openTimedModal(
-      '🏦 歡迎蒞臨【皇家中央銀行・金融特區】',
-      `<div class="bank-stage">
-        <div id="bk-die-val" class="bank-die-box">?</div>
-        <div id="bk-die-st" style="font-size:13px;font-weight:900;color:#6ee7b7;">點擊擲出金融單骰（1–6 點）決定前往哪座銀行櫃台！</div>
-        <div class="temple-grid-6">${cellsHtml}</div>
-      </div>`,
-      [{ text: '🎲 擲出金融單骰！', cls: 'btn-gold', close: false, onClick: rollBankDie }],
-      18,
-      rollBankDie
-    );
+    if (p.isAI || devBotEnabled) {
+      let aiTarget = bankTiles.find(t => t.type === 'bank_rate') || bankTiles[0];
+      if (p.cash < 2500 && (p.bankLoanTurns || 0) === 0) aiTarget = bankTiles.find(t => t.type === 'bank_loan') || aiTarget;
+      else if (p.cash >= 5000 && (p.bankDepositTurns || 0) === 0) aiTarget = bankTiles.find(t => t.type === 'bank_deposit') || aiTarget;
+      else if (p.cash >= 2800 && (p.bankBondTurns || 0) === 0 && Math.random() < 0.5) aiTarget = bankTiles.find(t => t.type === 'bank_bond') || aiTarget;
+      else if (p.cash >= 2200 && Math.random() < 0.45) aiTarget = bankTiles.find(t => t.type === 'bank_insure') || aiTarget;
+      else if ((p.frozenTurns || 0) === 0 && p.cash >= 2500 && Math.random() < 0.45) aiTarget = bankTiles.find(t => t.type === 'bank_foreclose') || aiTarget;
+      addLog(`🏦 ${p.name}（AI）自主選擇前往中央銀行【${aiTarget.name}】！`);
+      resolveBankTile(aiTarget);
+      return;
+    }
+
+    openBankChooser();
   }
 
   // ========== ⚔️ v12.6.0 羅馬決鬥競技場：島中央面對面對峙 ＋ 觀眾先押注（上限 4,000・賠率 50%）＋ 雙方互動出招 ＋ 真實受傷系統！ ==========
@@ -7667,7 +7851,7 @@ window.Game = (function () {
         }
         openTimedModal(
           '🎰 抵達【皇家不夜城賭場】入口！',
-          `<p style="font-size:14px;">西北浮空賭場大門已開啟！進場擲單骰（1–6 點）可自由下注押大小／拉霸／21點／輪盤／VIP 輪，<strong>結束返回後仍可繼續購買或結算原格地產</strong>：</p>`,
+          `<p style="font-size:14px;">西北浮空賭場大門已開啟！進場後可<strong>自主挑選任一座 3D 賭台</strong>（支援面板選單或關閉面板直接點擊 3D 地塊）自由下注，<strong>結束返回後仍可繼續購買或結算原格地產</strong>：</p>`,
           [
             { text: '🎰 進入賭場試手氣！', cls: 'btn-gold', onClick: enterNow },
             { text: '🚶 路過不進（直接結算原地）', cls: 'btn-outline', onClick: skipNow }
@@ -7711,9 +7895,9 @@ window.Game = (function () {
         }
         openTimedModal(
           '🏦 抵達【皇家中央銀行入口】！',
-          `<p style="font-size:14px;">西南浮空金融特區大門已開啟！進場擲單骰（1–6 點）可辦理融資、135% 定存、聖光保險、法拍撿漏、黃金債券或升降息，<strong>結束返回後仍可繼續購買或結算原格地產</strong>：</p>`,
+          `<p style="font-size:14px;">西南浮空金融特區大門已開啟！進場後可<strong>自主挑選任一座金融櫃台</strong>（支援面板選單或關閉面板直接點擊 3D 地塊）辦理融資、135% 定存、聖光保險、法拍撿漏、黃金債券或升降息，<strong>結束返回後仍可繼續購買或結算原格地產</strong>：</p>`,
           [
-            { text: '🏦 進入中央銀行（擲金融骰 1–6）', cls: 'btn-gold', onClick: enterNow },
+            { text: '🏦 進入中央銀行（自主選櫃台）', cls: 'btn-gold', onClick: enterNow },
             { text: '🚶 路過不進（直接結算原地）', cls: 'btn-outline', onClick: skipNow }
           ],
           20,
@@ -10888,6 +11072,39 @@ window.Game = (function () {
         return `<div class="enc-summary-bar" style="grid-column:1/-1;">🧧 共 13 位神明（權重 100%）：嚴格「最終落點」附身（神話／雷公／惡神 4 回、傳奇／史詩／魯班 5 回、👹修羅神 6 回、🦆鴨鴨之神永久∞；壞神離開後 2 回合免疫）｜💠 紀元雙神附身當下即依大回合單／雙數觸發｜🌀 世界線每 3 回合採「不重複洗牌袋」輪轉 5 大特殊世界線！</div>` + deityCards + wlCards;
       }
 
+      if (tab === 'drops') {
+        const dropList = (GAME_DATA.GROUND_DROPS || []).filter(dr =>
+          !kw ||
+          dr.name.toLowerCase().includes(kw) ||
+          dr.category.toLowerCase().includes(kw) ||
+          dr.source.toLowerCase().includes(kw) ||
+          dr.effect.toLowerCase().includes(kw) ||
+          dr.immunity.toLowerCase().includes(kw)
+        );
+        const summary = `<div class="enc-summary-bar" style="grid-column:1/-1;flex-direction:column;gap:4px;background:rgba(245,158,11,0.14);border-color:#f59e0b;">
+          <div>📦 <strong>棋盤地塊 3D 實體掉落物與陷阱（共 ${(GAME_DATA.GROUND_DROPS || []).length} 種）</strong>：皆會以實體 3D 模型出現在主圈地塊上，玩家走動經過或停下即觸發（可隨時於【📋 面板 → 📡 場上】查看目前所有掉落物座標並一鍵定位）！</div>
+          <div style="font-size:11.5px;color:var(--text-sub);">⚡ <strong>同格沿途觸發判定順序</strong>：🍞 扁麵包 → 💩 臭烘烘的翔 → 🍌 滑溜香蕉皮 → 🚧 三角錐路障（中斷移動）→ 💣 實體地雷（中斷移動）。</div>
+        </div>`;
+        const cards = dropList.map(dr => `
+          <div class="enc-card r-${dr.rarity || 'common'}">
+            <div class="enc-card-head">
+              <div class="enc-card-icon">${dr.icon}</div>
+              <div>
+                <div class="enc-card-title">${dr.name}</div>
+                <span class="enc-card-badge">${dr.category}</span>
+              </div>
+            </div>
+            <div class="enc-card-body" style="line-height:1.58;">
+              <div><strong>🎨 3D 外觀</strong>：${dr.visual}</div>
+              <div><strong>📍 生成來源</strong>：${dr.source}</div>
+              <div><strong>⚡ 觸發條件</strong>：${dr.trigger}</div>
+              <div><strong>💥 具體作用</strong>：${dr.effect}</div>
+              <div style="color:#7dd3fc;"><strong>🛡️ 免疫與規避</strong>：${dr.immunity}</div>
+            </div>
+          </div>`).join('');
+        return summary + (cards || '<p style="color:#94a3b8;">找不到符合的掉落物。</p>');
+      }
+
       // tab === 'mechanics' (蛋黃增益房 + 聚富第黃金轉盤 + 天堂地獄 + 經濟規則機率總覽)
       const sampleMap = (state && Array.isArray(state.tiles) && state.tiles.length > 0) ? state.tiles : GAME_DATA.buildBranchingMap(60);
       const primeTiles = sampleMap.filter(t => t.type === 'prime_buff');
@@ -10918,7 +11135,7 @@ window.Game = (function () {
             <div class="enc-card-icon">${ct.icon}</div>
             <div>
               <div class="enc-card-title">${ct.name}</div>
-              <span class="enc-card-badge">🎰 皇家賭場・單骰 ${ct.casinoIdx} 點</span><span class="enc-prob-badge">16.7%</span>
+              <span class="enc-card-badge">🎰 皇家賭場・#${ct.casinoIdx}</span><span class="enc-prob-badge">自主任選</span>
             </div>
           </div>
           <div class="enc-card-body">${ct.desc}</div>
@@ -10978,7 +11195,7 @@ window.Game = (function () {
         },
         {
           icon: '✨', title: '動態區域傳送門（每 4 大回合移位）', badge: '停下觸發・開局隨機', rarity: 'mythic',
-          body: '• <strong>掛載規則</strong>：開局隨機分佈於主圈並<strong>每 4 大回合空間移位刷新</strong>（可於「📋 面板 → 📡 場上」一鍵定位）。<br>• <strong>觸發順序（嚴格最終落點）</strong>：<strong>① 👼😈天堂／地獄必進門</strong>（100% 必進外島觸發 1 格後返原格）→ <strong>② 🎰皇家賭場門口</strong>（單骰進 6 賭台）→ <strong>③ 🏛️遠古神廟入口</strong> → <strong>④ 🏦中央銀行入口</strong> → <strong>⑤ ⚔️決鬥競技場入口</strong>（全地圖六島全開：32格共10座、40格共12座、60格共16座動態傳送門，完成異界後皆返回原格繼續買地／結算！）→ <strong>⑥ 👑4 處蛋黃 VIP 閘口</strong>（自選付 2,000 翊幣／護符 1,500 翊幣 永久抽 1 棟蛋黃房）。'
+          body: '• <strong>掛載規則</strong>：開局隨機分佈於主圈並<strong>每 4 大回合空間移位刷新</strong>（可於「📋 面板 → 📡 場上」一鍵定位）。<br>• <strong>觸發順序（嚴格最終落點）</strong>：<strong>① 👼😈天堂／地獄必進門</strong>（100% 必進外島觸發 1 格後返原格）→ <strong>② 🎰皇家賭場門口</strong>（自主選 6 賭台）→ <strong>③ 🏛️遠古神廟入口</strong> → <strong>④ 🏦中央銀行入口</strong> → <strong>⑤ ⚔️決鬥競技場入口</strong>（全地圖六島全開：32格共10座、40格共12座、60格共16座動態傳送門，完成異界後皆返回原格繼續買地／結算！）→ <strong>⑥ 👑4 處蛋黃 VIP 閘口</strong>（自選付 2,000 翊幣／護符 1,500 翊幣 永久抽 1 棟蛋黃房）。'
         }
       ];
       const specialTileCards = specialTileGuide.map(st => `
@@ -11077,7 +11294,7 @@ window.Game = (function () {
               <div><div class="enc-card-title">5. 賭場、四大賭博 ＆ 四大幣圈合約完整公式</div><span class="enc-card-badge">全場互動・雙重疊加</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>🎰 皇家賭場自由下注規則</strong>：1–5 點賭台支援 <strong>100 翊幣 ～ 全額 ALL-IN</strong> 自由輸入／拉桿押注；6 點 VIP 大獎台支援 <strong>1,000 翊幣 ～ ALL-IN</strong>（頭獎為下注額 <strong>×3</strong>、聚富第保底 <strong>×1.5</strong>、輸金 50% 進聚富第）。<br>
+              • <strong>🎰 皇家賭場自主選台與自由下注規則</strong>：進場免擲骰，可從面板或關閉面板直接點擊 3D 島上 6 座賭台；1–5 號賭台支援 <strong>100 翊幣 ～ 全額 ALL-IN</strong> 自由輸入／拉桿押注；6 點 VIP 大獎台支援 <strong>1,000 翊幣 ～ ALL-IN</strong>（頭獎為下注額 <strong>×3</strong>、聚富第保底 <strong>×1.5</strong>、輸金 50% 進聚富第）。<br>
               • <strong>賭博加成疊加</strong>：🎰賭神（賭場勝率 <strong>+20%</strong>、賭博事件勝率 <strong>+15%</strong>、賭場輸退半、聚富第轉盤保底 <strong>40%–60%</strong>、贏 <strong>+1,000 翊幣</strong>）＋ 👑凱旋門（勝率 <strong>+10%</strong>、贏 <strong>+600 翊幣</strong>、每回 +450）＝ 雙疊 <strong>+30% 勝率／+1,600 翊幣</strong>；🌧️衰神附身則全遊戲 100% 正向事件（含 #12/#21/#34/#35/#36/#37/#42/#43）／全 6 座賭台（VIP 等比例縮減）／鴻運與聚富第轉盤／神廟試煉與石棺／打工撿道具機率全面 <strong>-10%</strong>（不扣錢）。<br>
               • <strong>📈 #36 幣圈高倍合約（👑傳說・4-4-2 權重）</strong>：<br>
                 &nbsp;&nbsp;├ <strong>勝率</strong> ＝ <code>槓桿分(5x:32% / 6x:26% / 7x:20% / 8x:14% / 9x:8% / 10x:4%) + 投票分(同向票比例×40%) + 市場隨機(+10%) + 🎰賭神(+15%)</code>（5%–95%；🍀護符 100%）。<br>
@@ -11126,7 +11343,7 @@ window.Game = (function () {
               <div><div class="enc-card-title">8. 皇家中央銀行（西南6格）＆ 羅馬決鬥競技場（東南6格）公式與優先級</div><span class="enc-card-badge">六島星環・專屬入口不混買地</span></div>
             </div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>🏦 皇家中央銀行（西南島・擲金融單骰 1–6 點各 16.7%）</strong>：<br>
+              • <strong>🏦 皇家中央銀行（西南島・進場自主挑選 6 座金融櫃台，支援面板或點擊 3D 地塊）</strong>：<br>
                 &nbsp;&nbsp;├ <strong>1點 信用融資</strong>：立即領 <strong>+3,000 翊幣</strong>，3 回合後自動扣還 <strong>3,600 翊幣</strong>（同時限背 1 筆，到期觸發破產檢查）。<br>
                 &nbsp;&nbsp;├ <strong>2點 高利定存</strong>：鎖定 1,500／3,000 翊幣存 3 回合，到期返還 <strong>135%</strong>（+525／+1,050 淨利）。<br>
                 &nbsp;&nbsp;├ <strong>3點 皇家保險</strong>：付 800 翊幣為最高價地產／蛋黃房套 <strong>4 回合聖光保護罩</strong>（免拆／免查封／免徵收；無房領 +1,200）。<br>
@@ -11163,7 +11380,7 @@ window.Game = (function () {
             <div class="enc-card-icon">${bt.icon}</div>
             <div>
               <div class="enc-card-title">${bt.name}</div>
-              <span class="enc-card-badge">🏦 中央銀行・${bt.bankIdx}點</span> <span class="enc-prob-badge">進場機率 16.7%</span>
+              <span class="enc-card-badge">🏦 中央銀行・#${bt.bankIdx}</span> <span class="enc-prob-badge">自主任選</span>
             </div>
           </div>
           <div class="enc-card-body">${bt.desc}</div>
@@ -11181,7 +11398,7 @@ window.Game = (function () {
           <div class="enc-card-body">${at.desc}</div>
         </div>`).join('');
 
-      return sysHtml + primeCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(168,85,247,0.16);border-color:#a855f7;">🎰 <strong>皇家不夜城賭場・西北島（6 座 3D 賭台・進場擲單骰 1–6 點）</strong></div>` + casinoCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(0,240,255,0.14);border-color:#00f0ff;">🏛️ <strong>遠古神廟・東北島（6 座 3D 祭壇・進場擲霓虹藍神骰 1–6 點）</strong></div>` + templeCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(16,185,129,0.16);border-color:#10b981;">🏦 <strong>皇家中央銀行・西南金融特區（6 座 3D 金融櫃台・信貸／135%定存／保險／法拍／債券／升降息）</strong></div>` + bankCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(249,115,22,0.16);border-color:#f97316;">⚔️ <strong>羅馬決鬥競技場・東南戰場（6 座 3D 擂台・1v1 決鬥與全場生存大混戰）</strong></div>` + arenaCards;
+      return sysHtml + primeCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(168,85,247,0.16);border-color:#a855f7;">🎰 <strong>皇家不夜城賭場・西北島（6 座 3D 賭台・進場自主任選面板或點擊 3D 地塊）</strong></div>` + casinoCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(0,240,255,0.14);border-color:#00f0ff;">🏛️ <strong>遠古神廟・東北島（6 座 3D 祭壇・進場擲霓虹藍神骰 1–6 點）</strong></div>` + templeCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(16,185,129,0.16);border-color:#10b981;">🏦 <strong>皇家中央銀行・西南金融特區（6 座 3D 金融櫃台・信貸／135%定存／保險／法拍／債券／升降息）</strong></div>` + bankCards + `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(249,115,22,0.16);border-color:#f97316;">⚔️ <strong>羅馬決鬥競技場・東南戰場（6 座 3D 擂台・1v1 決鬥與全場生存大混戰）</strong></div>` + arenaCards;
     };
 
     const render = () => {
@@ -11200,6 +11417,7 @@ window.Game = (function () {
           <div class="enc-tabs">
             <button class="enc-tab ${tab === 'items' ? 'active' : ''}" id="enc-it">🎒 道具 (${GAME_DATA.ITEMS.length})</button>
             <button class="enc-tab ${tab === 'events' ? 'active' : ''}" id="enc-ev">🎴 事件 (${GAME_DATA.EVENTS.length})</button>
+            <button class="enc-tab ${tab === 'drops' ? 'active' : ''}" id="enc-dr">📦 掉落物 (${(GAME_DATA.GROUND_DROPS || []).length})</button>
             <button class="enc-tab ${tab === 'deities' ? 'active' : ''}" id="enc-de">🧧 神明/世界線</button>
             <button class="enc-tab ${tab === 'mechanics' ? 'active' : ''}" id="enc-me">🗺️ 地塊/異界</button>
             <button class="enc-tab ${tab === 'formulas' ? 'active' : ''}" id="enc-fm">📐 公式/優先級</button>
@@ -11219,6 +11437,7 @@ window.Game = (function () {
       openModal(`📖 萬界完整圖鑑與機率表（${GAME_DATA.APP_VERSION}）`, html, [{ text: '關閉圖鑑', cls: 'btn-gold' }], true);
       $('enc-it').onclick = () => { SFX.click(); tab = 'items'; render(); };
       $('enc-ev').onclick = () => { SFX.click(); tab = 'events'; render(); };
+      $('enc-dr').onclick = () => { SFX.click(); tab = 'drops'; render(); };
       $('enc-de').onclick = () => { SFX.click(); tab = 'deities'; render(); };
       $('enc-me').onclick = () => { SFX.click(); tab = 'mechanics'; render(); };
       $('enc-fm').onclick = () => { SFX.click(); tab = 'formulas'; render(); };
