@@ -7,7 +7,7 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer, pickOtherPlayer, isGroupMonopoly,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal, getEnabledItemPool, decrementOverclock
     } = ctx;
 
     const blockByShield = (target) => {
@@ -155,7 +155,7 @@ window.ITEM_ENGINE = (function () {
               for (let s = 1; s <= maxSc; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
               openTilePicker({
                 title: '🛵 跨殺小歐兜賣：點擊棋盤發光格飆車',
-                subtitle: '直接點選前方 1–12 格發光地塊衝刺，或展開清單選步數',
+                subtitle: `直接點選前方 1–${maxSc} 格發光地塊衝刺，或展開清單選步數`,
                 validTileIds: validIds,
                 colorHex: 0xec4899,
                 btnCls: 'btn-primary',
@@ -283,6 +283,7 @@ window.ITEM_ENGINE = (function () {
                   if (stealIdx === -1) stealIdx = t.items.findIndex(id => id !== 'stinky_poop');
                   if (stealIdx !== -1) {
                     const stolenId = t.items.splice(stealIdx, 1)[0];
+                    if (typeof decrementOverclock === 'function') decrementOverclock(t, stolenId);
                     const stolenDef = GAME_DATA.ITEMS.find(x => x.id === stolenId);
                     if (p.items.length < 4) p.items.push(stolenId);
                     if (isOverclocked) { const exGrab = Math.min(1000, Math.max(0, t.cash)); if (exGrab > 0) { t.cash -= exGrab; p.cash += exGrab; Board3D.spawnFloatingCash(t.id, -exGrab); Board3D.spawnFloatingCash(p.id, exGrab); } }
@@ -332,14 +333,18 @@ window.ITEM_ENGINE = (function () {
                   const curMainT = t.pos < mainN ? t.pos : 0;
                   const batDist = isOverclocked ? 8 : 5; const batPay = isOverclocked ? 2000 : 1000;
                   if (dirSign === -1 && curMainT < batDist) t.reverseStartDebt = (t.reverseStartDebt || 0) + 1;
+                  const isDetainedCb = Boolean((t.inJail || 0) > 0 || (t.officeTurns || 0) > 0 || (t.companyTurns || 0) > 0 || (t.hugTreeTurns || 0) > 0);
                   const destT = (curMainT + dirSign * batDist + mainN) % mainN;
                   t.oneDieTurns = Math.max(t.oneDieTurns || 0, isOverclocked ? 2 : 1);
                   const realBat = Math.min(batPay, Math.max(0, t.cash));
                   t.cash -= realBat; p.cash += realBat;
                   Board3D.spawnFloatingCash(t.id, -realBat); Board3D.spawnFloatingCash(p.id, realBat);
-                  if (teleportPlayerSmooth) teleportPlayerSmooth(t, destT, { colorHex: 0xf59e0b, isSandbox: ctx.isSandbox });
-                  else { t.pos = destT; Board3D.syncPlayers(state.players); }
-                  pushBroadcast('🏏', `${exTag}咖哩大棒指定揮中 ${t.name}！`, `一棒打飛 ${dirSign > 0 ? '前進' : '倒退'} ${batDist} 格、限單骰並搶 ${fmt(realBat)}！`, 'event', realBat);
+                  if (!isDetainedCb) {
+                    if (teleportPlayerSmooth) teleportPlayerSmooth(t, destT, { colorHex: 0xf59e0b, isSandbox: ctx.isSandbox });
+                    else { t.pos = destT; Board3D.syncPlayers(state.players); }
+                  }
+                  const moveTxtCb = isDetainedCb ? '對方禁閉／抱樹中免疫位移，改直接限單骰並搶' : `一棒打飛 ${dirSign > 0 ? '前進' : '倒退'} ${batDist} 格、限單骰並搶`;
+                  pushBroadcast('🏏', `${exTag}咖哩大棒指定揮中 ${t.name}！`, `${moveTxtCb} ${fmt(realBat)}！`, 'event', realBat);
                   addLog(`🏏 ${p.name} 用【${exTag}咖哩大棒】指定把 ${t.name} 打飛 ${batDist} 格並搶走 ${fmt(realBat)}！`);
                 }
                 renderHUD(); syncCloud();
@@ -365,7 +370,7 @@ window.ITEM_ENGINE = (function () {
                 const maxRd = isOverclocked ? 10 : 6;
                 for (let s = 1; s <= maxRd; s++) validIds.push((p.pos + dir * s + mainN) % mainN);
                 openTilePicker({
-                  title: '🎲 遙控骰子：直接點擊前方 1–6 格',
+                  title: `🎲 ${exTag}遙控骰子：直接點擊前方 1–${maxRd} 格`,
                   subtitle: '點擊發光目標格精準降落，或展開清單選步數',
                   validTileIds: validIds,
                   colorHex: 0x38bdf8,
@@ -392,9 +397,12 @@ window.ITEM_ENGINE = (function () {
                     renderHUD(); syncCloud();
                     return;
                   }
-                  const pullAnim = teleportPlayerSmooth
-                    ? teleportPlayerSmooth(t, p.pos, { colorHex: 0x38bdf8, isSandbox: ctx.isSandbox })
-                    : (() => { t.pos = p.pos; Board3D.syncPlayers(state.players); return Promise.resolve(); })();
+                  const isDetainedMg = Boolean((t.inJail || 0) > 0 || (t.officeTurns || 0) > 0 || (t.companyTurns || 0) > 0 || (t.hugTreeTurns || 0) > 0);
+                  const pullAnim = isDetainedMg
+                    ? Promise.resolve()
+                    : (teleportPlayerSmooth
+                      ? teleportPlayerSmooth(t, p.pos, { colorHex: 0x38bdf8, isSandbox: ctx.isSandbox })
+                      : (() => { t.pos = p.pos; Board3D.syncPlayers(state.players); return Promise.resolve(); })());
                   pullAnim.then(() => {
                     const curTile = state.tiles[p.pos];
                     const tName = curTile ? curTile.name : `#${p.pos}`;
@@ -434,10 +442,13 @@ window.ITEM_ENGINE = (function () {
                     renderHUD(); syncCloud();
                     return;
                   }
+                  const isDetainedSw = Boolean((t.inJail || 0) > 0 || (t.officeTurns || 0) > 0 || (t.companyTurns || 0) > 0 || (t.hugTreeTurns || 0) > 0);
                   const oldMyPos = p.pos;
                   const oldTargetPos = t.pos;
-                  if (swapPlayersSmooth) swapPlayersSmooth(p, t, { colorHex: 0xa855f7, isSandbox: ctx.isSandbox });
-                  else { p.pos = oldTargetPos; t.pos = oldMyPos; Board3D.syncPlayers(state.players); }
+                  if (!isDetainedSw) {
+                    if (swapPlayersSmooth) swapPlayersSmooth(p, t, { colorHex: 0xa855f7, isSandbox: ctx.isSandbox });
+                    else { p.pos = oldTargetPos; t.pos = oldMyPos; Board3D.syncPlayers(state.players); }
+                  }
 
                   const steal = Math.max(isOverclocked ? 1600 : 800, Math.round(Math.max(0, t.cash) * (isOverclocked ? 0.20 : 0.10)));
                   let totalGain = steal;
@@ -733,7 +744,7 @@ window.ITEM_ENGINE = (function () {
                   o.items = kept;
                   o.overclockedItems = {};
                 });
-                const bonusPool = GAME_DATA.ITEMS.filter(x => x.id !== 'bread' && x.id !== 'stinky_poop');
+                const bonusPool = (typeof getEnabledItemPool === 'function') ? getEnabledItemPool() : GAME_DATA.ITEMS.filter(x => x.id !== 'bread' && x.id !== 'stinky_poop');
                 if (bonusPool.length > 0) pool.push(bonusPool[Math.floor(Math.random() * bonusPool.length)].id);
                 for (let i = pool.length - 1; i > 0; i--) {
                   const j = Math.floor(Math.random() * (i + 1));
@@ -797,7 +808,7 @@ window.ITEM_ENGINE = (function () {
                 Board3D.spawnFloatingCash(p.id, take);
                 const vIdxS = Math.max(0, state.tiles.findIndex(x => x.type === 'vault'));
                 if (Board3D.playCoinArc) Board3D.playCoinArc(vIdxS, p.pos, take);
-                pushBroadcast('🧲', `${p.name} 啟動【${exTag}聚富第抽水機】！`, `直接從金庫抽走 ${isOverclocked ? '70%（保底 3,000）' : '45%（保底 1,800）'}＝ ${fmt(take)}！`, 'gain', take);
+                pushBroadcast('🧲', `${p.name} 啟動【${exTag}聚富第抽水機】！`, `直接從金庫抽走 ${isOverclocked ? '45%（保底 1,600・上限 6,500）' : '30%（保底 1,000・上限 4,500）'}＝ ${fmt(take)}！`, 'gain', take);
                 addLog(`🧲 ${p.name} 從聚富第抽走 ${fmt(take)}！`);
               } else if (it.id === 'court_summons') {
                 const runSummonsOn = (t) => {
@@ -876,11 +887,12 @@ window.ITEM_ENGINE = (function () {
                         if (p.doubleSalaryBuff > 0) { p.doubleSalaryBuff--; goSal *= 2; }
                         else if (Array.isArray(p.items) && p.items.includes('double_salary')) {
                           p.items.splice(p.items.indexOf('double_salary'), 1);
+                          if (typeof decrementOverclock === 'function') decrementOverclock(p, 'double_salary');
                           goSal *= 2;
                         }
                         if (hasPrimeBuff && hasPrimeBuff(p.id, 'salary_up')) {
-                          goSal += 3000;
-                          const vDivAd = Math.min(Math.max(0, (state.vault || 1000) - 1000), Math.round((state.vault || 1000) * 0.10));
+                          goSal += 1600;
+                          const vDivAd = Math.min(800, Math.min(Math.max(0, (state.vault || 1000) - 1000), Math.round((state.vault || 1000) * 0.05)));
                           if (vDivAd > 0) { state.vault = Math.max(1000, (state.vault || 1000) - vDivAd); Board3D.updateVaultCounter(state.vault); goSal += vDivAd; }
                         }
                         if (p.stats && (p.stats.angelVisits || 0) > 0 && (p.stats.demonVisits || 0) > 0) goSal += 500;

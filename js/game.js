@@ -1139,10 +1139,29 @@ window.Game = (function () {
   // ========== 🛠️ v10.1.0 開發者除錯控制台 2.0（四大分類分頁 ＋ 真實沙盒執行引擎 ＋ 即時錯誤終端） ==========
   function openDevPanel() {
     if (!state) return;
-    const pOpts = state.players.map(p => `<option value="${p.id}" ${p.id === state.turnIndex ? 'selected' : ''}>#${p.id} ${p.name} (${fmt(p.cash)}${p.bankrupt ? '・💀幽靈' : ''})</option>`).join('');
-    const tOpts = state.tiles.map(t => `<option value="${t.id}">#${t.id} ${t.icon || ''} ${t.name}${t.realm ? ' [' + t.realm + ']' : ''}</option>`).join('');
-    const evOpts = GAME_DATA.EVENTS.map(e => `<option value="${e.id}">#${e.id} ${e.icon} ${e.name}</option>`).join('');
-    const itOpts = GAME_DATA.ITEMS.map(it => `<option value="${it.id}">${it.name}（${it.type}）</option>`).join('');
+    const validTabs = ['player', 'islands', 'cards', 'world', 'test'];
+    if (!validTabs.includes(activeDevTab)) activeDevTab = (activeDevTab === 'errors' ? 'test' : 'player');
+
+    const buildPlayerOpts = (selId) => state.players.map(p => `<option value="${p.id}" ${p.id === selId ? 'selected' : ''}>#${p.id} ${p.name} (${fmt(p.cash)}${p.bankrupt ? '・💀幽靈' : ''})</option>`).join('');
+    const pOpts = buildPlayerOpts(state.turnIndex);
+    const buildTileOpts = (q = '') => {
+      const kw = String(q || '').trim().toLowerCase();
+      return state.tiles.filter(t => !kw || `${t.id} ${t.name} ${t.realm || ''}`.toLowerCase().includes(kw))
+        .map(t => `<option value="${t.id}">#${t.id} ${t.icon || ''} ${t.name}${t.realm ? ' [' + t.realm + ']' : ''}</option>`).join('') || '<option value="0">查無符合地塊</option>';
+    };
+    const buildEvOpts = (q = '') => {
+      const kw = String(q || '').trim().toLowerCase();
+      return GAME_DATA.EVENTS.filter(e => !kw || `${e.id} ${e.name} ${e.desc}`.toLowerCase().includes(kw))
+        .map(e => `<option value="${e.id}">#${e.id} ${e.icon} ${e.name}</option>`).join('') || '<option value="1">查無符合事件</option>';
+    };
+    const buildItOpts = (q = '') => {
+      const kw = String(q || '').trim().toLowerCase();
+      return GAME_DATA.ITEMS.filter(it => !kw || `${it.id} ${it.name} ${it.type} ${it.desc}`.toLowerCase().includes(kw))
+        .map(it => `<option value="${it.id}">${it.name}（${it.type}）</option>`).join('') || '<option value="glasses">查無符合道具</option>';
+    };
+    const tOpts = buildTileOpts();
+    const evOpts = buildEvOpts();
+    const itOpts = buildItOpts();
     const wlOpts = GAME_DATA.WORLDLINES.map(w => `<option value="${w.id}" ${w.id === state.worldline ? 'selected' : ''}>${w.name}</option>`).join('');
     const deityOpts = GAME_DATA.DEITIES.map(d => `<option value="${d.id}">${d.icon} ${d.name} (${d.weight}%)</option>`).join('');
     const primeOpts = state.tiles.filter(t => t.type === 'prime_buff').map(t => {
@@ -1151,6 +1170,7 @@ window.Game = (function () {
       return `<option value="${t.id}">${t.icon} ${t.name}（${st}）</option>`;
     }).join('');
 
+    const offCls = (k) => (hasFeat(k) ? '' : ' dev3-island-off');
     const errCnt = runtimeErrorLog.length;
     const errListHtml = errCnt === 0
       ? '<div style="color:#10b981;font-weight:800;padding:8px;">✅ 本局目前 0 筆執行期錯誤（所有事件、道具與渲染皆正常）。</div>'
@@ -1161,170 +1181,202 @@ window.Game = (function () {
         </div>`).join('');
 
     const html = `
-      <div class="dev-section" style="padding:8px 10px;margin-bottom:8px;">
-        <div class="inline-row" style="gap:6px;align-items:center;">
+      <!-- 頂部目標選擇 ＋ 三顆最常用常駐快捷鍵 -->
+      <div class="dev3-topbar">
+        <div class="dev3-topbar-row">
           <span style="font-size:12px;font-weight:900;white-space:nowrap;">🎯 目標：</span>
           <select id="dev-target-player" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${pOpts}</select>
         </div>
+        <div class="dev3-quick-bar">
+          <button type="button" class="btn btn-xs ${timersEnabled ? 'btn-success' : 'btn-danger'}" id="dev-toggle-timers">${timersEnabled ? '⏱️ 倒數：開' : '⏸️ 倒數：停'}</button>
+          <button type="button" class="btn btn-xs btn-danger" id="dev-next-turn">⏭️ 強制換人</button>
+          <button type="button" class="btn btn-xs btn-success" id="dev-heal-all">🏥 滿血＋清冷卻</button>
+        </div>
       </div>
 
-      <div class="dev-tabs-bar" id="dev-tabs-bar">
-        <button type="button" class="dev-tab-btn ${activeDevTab === 'player' ? 'active' : ''}" data-dtab="player">🎮 玩家/傳送</button>
-        <button type="button" class="dev-tab-btn ${activeDevTab === 'world' ? 'active' : ''}" data-dtab="world">🎴 實體/環境</button>
-        <button type="button" class="dev-tab-btn ${activeDevTab === 'test' ? 'active' : ''}" data-dtab="test">🧪 真實測試</button>
-        <button type="button" class="dev-tab-btn ${activeDevTab === 'errors' ? 'active' : ''} ${errCnt > 0 ? 'has-err' : ''}" data-dtab="errors">🚨 除錯 (${errCnt})</button>
+      <!-- 5 大清爽分頁列 -->
+      <div class="dev-tabs-bar dev3-tabs" id="dev-tabs-bar">
+        <button type="button" class="dev-tab-btn ${activeDevTab === 'player' ? 'active' : ''}" data-dtab="player">👤 玩家</button>
+        <button type="button" class="dev-tab-btn ${activeDevTab === 'islands' ? 'active' : ''}" data-dtab="islands">🏝️ 外島</button>
+        <button type="button" class="dev-tab-btn ${activeDevTab === 'cards' ? 'active' : ''}" data-dtab="cards">🎒 卡牌</button>
+        <button type="button" class="dev-tab-btn ${activeDevTab === 'world' ? 'active' : ''}" data-dtab="world">🌍 場控</button>
+        <button type="button" class="dev-tab-btn ${activeDevTab === 'test' ? 'active' : ''} ${errCnt > 0 ? 'has-err' : ''}" data-dtab="test">🧪 測試${errCnt > 0 ? `(${errCnt})` : ''}</button>
       </div>
 
-      <!-- 分頁 1：玩家與快捷傳送 -->
+      <!-- 分頁 1：👤 玩家資金、步數、瞬移、陣營與護盾 -->
       <div class="dev-pane ${activeDevTab === 'player' ? 'active' : ''}" data-dp="player">
         <div class="dev-section">
-          <h4>💰 資金與破產／幽靈狀態測試</h4>
-          <div class="dev-grid">
-            <button class="btn btn-xs btn-success" id="dev-cash-p1k">+1,000 翊幣</button>
-            <button class="btn btn-xs btn-success" id="dev-cash-p5k">+5,000 翊幣</button>
-            <button class="btn btn-xs btn-danger" id="dev-cash-m1k">-1,000 翊幣</button>
-            <button class="btn btn-xs btn-danger" id="dev-cash-neg">💀 負債 -500 翊幣</button>
-            <button class="btn btn-xs btn-outline" id="dev-force-ghost">👻 直接破產測幽靈</button>
-            <button class="btn btn-xs btn-gold" id="dev-revive-player">✨ 復活滿血 (6,000 翊幣)</button>
+          <h4>💰 資金與破產測試</h4>
+          <div class="dev3-grid-3">
+            <button type="button" class="btn btn-xs btn-success" id="dev-cash-p1k">+1,000</button>
+            <button type="button" class="btn btn-xs btn-success" id="dev-cash-p5k">+5,000</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-cash-m1k">-1,000</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-cash-neg">💀 負債-500</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-force-ghost">👻 破產幽靈</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-revive-player">✨ 復活6K</button>
           </div>
         </div>
         <div class="dev-section">
-          <h4>🎲 指定步數與全圖瞬移</h4>
+          <h4>🎲 指定步數 ＋ 地塊搜尋瞬移</h4>
           <div class="inline-row" style="margin-bottom:6px;">
-            <input id="dev-dice-steps" type="number" min="1" max="12" value="3" style="width:68px;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);" />
-            <button class="btn btn-xs btn-gold" id="dev-force-roll" style="flex:1;">🎲 強制當前玩家走此步數</button>
+            <input id="dev-dice-steps" type="number" min="1" max="12" value="3" style="width:60px;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);text-align:center;" />
+            <button type="button" class="btn btn-xs btn-gold" id="dev-force-roll" style="flex:1;">🎲 強制走此步數</button>
+            <button type="button" class="btn btn-xs btn-outline" data-qstep="1">1</button>
+            <button type="button" class="btn btn-xs btn-outline" data-qstep="3">3</button>
+            <button type="button" class="btn btn-xs btn-outline" data-qstep="6">6</button>
+            <button type="button" class="btn btn-xs btn-outline" data-qstep="10">10</button>
           </div>
-          <div class="inline-row" style="margin-bottom:6px;">
+          <input id="dev-tile-search" class="dev3-search-input" placeholder="🔍 搜尋地塊編號或名稱（例如：聚富第、商店、15）..." />
+          <div class="inline-row">
             <select id="dev-tile-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${tOpts}</select>
-            <button class="btn btn-xs btn-primary" id="dev-teleport">🚀 瞬移觸發</button>
-          </div>
-          <div class="dev-grid">
-            <button class="btn btn-xs btn-gold" id="dev-go-casino">🎰 進皇家賭場</button>
-            <button class="btn btn-xs btn-primary" id="dev-go-temple">🏛️ 進遠古神廟</button>
-            <button class="btn btn-xs btn-gold" id="dev-open-shop">🛍️ 開啟道具商店</button>
-            <button class="btn btn-xs btn-success" id="dev-go-bank">🏦 進中央銀行</button>
-            <button class="btn btn-xs btn-danger" id="dev-go-arena">⚔️ 進決鬥競技場</button>
-            <button class="btn btn-xs btn-primary" id="dev-go-rich">👼 踩天堂入口</button>
-            <button class="btn btn-xs btn-danger" id="dev-go-hell">😈 踩地獄入口</button>
-            <button class="btn btn-xs btn-gold" id="dev-go-vault-island">🏯 進聚富第本島(清冷卻)</button>
-            <button class="btn btn-xs btn-gold" id="dev-test-lord-egg">👑 實測第10回島主降臨彩蛋</button>
-            <button class="btn btn-xs btn-gold" id="dev-test-lord-decree">📜 實測島主治世敕令</button>
-            <button class="btn btn-xs btn-primary" id="dev-go-workshop">⚒️ 進萬界道具工坊</button>
-            <button class="btn btn-xs btn-gold" id="dev-go-hub">🌐 測萬界浮空樞紐</button>
-            <button class="btn btn-xs btn-primary" id="dev-go-rift">⚖️ 測神魔異界裂隙門</button>
-            <button class="btn btn-xs btn-gold" id="dev-test-hug-steal">🌳 測抱樹偷獎池心理戰</button>
-            <button class="btn btn-xs btn-success" id="dev-test-work3">💼 開啟 3 階零工派遣所</button>
-            <button class="btn btn-xs btn-danger" id="dev-test-court">⚖️ 實測法院傳票</button>
-            <button class="btn btn-xs btn-danger" id="dev-give-injuries">🤕 測試全角鬥傷勢</button>
-            <button class="btn btn-xs btn-success" id="dev-heal-all">🏥 治癒全傷＋清冷卻</button>
-            <button class="btn btn-xs btn-outline" id="dev-refresh-portals">🌀 刷新傳送門</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-teleport">🚀 瞬移</button>
           </div>
         </div>
         <div class="dev-section">
-          <h4>⚖️ 神魔陣營 (Lv.1–3) ／ 🙏 香火功德 ／ 🛡️ 計次護盾</h4>
-          <div class="dev-grid">
-            <button class="btn btn-xs btn-gold" id="dev-fac-angel">👼 天使陣營 +1 階</button>
-            <button class="btn btn-xs btn-danger" id="dev-fac-demon">😈 惡魔陣營 +1 階</button>
-            <button class="btn btn-xs btn-outline" id="dev-fac-clear">🧹 清除陣營</button>
-            <button class="btn btn-xs btn-primary" id="dev-merit-plus">🙏 功德 +1 層 (+15%)</button>
-            <button class="btn btn-xs btn-success" id="dev-chali-plus">🛡️ +2 次茶哩計次盾</button>
-            <button class="btn btn-xs btn-outline" id="dev-clear-inc-cd">✨ 清香油/星門冷卻</button>
+          <h4>⚖️ 陣營・護盾・功德・傷勢</h4>
+          <div class="dev3-grid-3">
+            <button type="button" class="btn btn-xs btn-gold" id="dev-fac-angel">👼 天使+1</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-fac-demon">😈 惡魔+1</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-fac-clear">🧹 清陣營</button>
+            <button type="button" class="btn btn-xs btn-success" id="dev-chali-plus">🛡️ 茶哩盾+2</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-merit-plus">🙏 功德+15%</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-clear-inc-cd">✨ 清冷卻</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-give-injuries" style="grid-column:1/-1;">🤕 測試全角鬥傷勢（骨折／內傷／挫傷）</button>
           </div>
         </div>
       </div>
 
-      <!-- 分頁 2：事件、道具、神明、蛋黃房、回合 -->
-      <div class="dev-pane ${activeDevTab === 'world' ? 'active' : ''}" data-dp="world">
+      <!-- 分頁 2：🏝️ 八大外島直達 ＋ 特殊事件互動 -->
+      <div class="dev-pane ${activeDevTab === 'islands' ? 'active' : ''}" data-dp="islands">
+        <div class="dev-section">
+          <h4>🏝️ 八大浮空外島直達（虛線代表本局未啟用）</h4>
+          <div class="dev3-grid-4">
+            <button type="button" class="btn btn-xs btn-gold${offCls('casino')}" id="dev-go-casino">🎰 賭場</button>
+            <button type="button" class="btn btn-xs btn-success${offCls('bank')}" id="dev-go-bank">🏦 銀行</button>
+            <button type="button" class="btn btn-xs btn-primary${offCls('temple')}" id="dev-go-temple">🏛️ 神廟</button>
+            <button type="button" class="btn btn-xs btn-danger${offCls('arena')}" id="dev-go-arena">⚔️ 競技場</button>
+            <button type="button" class="btn btn-xs btn-primary${offCls('workshop')}" id="dev-go-workshop">⚒️ 工坊</button>
+            <button type="button" class="btn btn-xs btn-gold${offCls('vault_island')}" id="dev-go-vault-island">🏯 聚富本島</button>
+            <button type="button" class="btn btn-xs btn-primary${offCls('rift')}" id="dev-go-rich">👼 天堂</button>
+            <button type="button" class="btn btn-xs btn-danger${offCls('rift')}" id="dev-go-hell">😈 地獄</button>
+          </div>
+        </div>
+        <div class="dev-section">
+          <h4>🌀 傳送樞紐 ＆ 特殊互動實測</h4>
+          <div class="dev3-grid-3">
+            <button type="button" class="btn btn-xs btn-gold" id="dev-go-hub">🌐 萬界樞紐</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-go-rift">⚖️ 神魔裂隙</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-open-shop">🛍️ 道具商店</button>
+            <button type="button" class="btn btn-xs btn-success" id="dev-test-work3">💼 3階打工</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-test-hug-steal">🌳 抱樹偷錢</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-test-court">⚖️ 法院傳票</button>
+          </div>
+        </div>
+        <div class="dev-section">
+          <h4>👑 聚富第島主・翊比丫丫彩蛋</h4>
+          <div class="dev-grid">
+            <button type="button" class="btn btn-xs btn-gold" id="dev-test-lord-egg">👑 第10回島主降臨</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-test-lord-decree">📜 島主治世敕令</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 3：🎒 事件、道具、神明、蛋黃房（附即時關鍵字過濾！） -->
+      <div class="dev-pane ${activeDevTab === 'cards' ? 'active' : ''}" data-dp="cards">
+        <input id="dev-card-search" class="dev3-search-input" placeholder="🔍 關鍵字秒搜事件／道具（例如：土狗、鐵拳、任意門、36）..." />
         <div class="dev-section">
           <h4>🎴 事件卡 (44) ／ 🎒 道具 (41)</h4>
           <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-ev-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${evOpts}</select>
-            <button class="btn btn-xs btn-gold" id="dev-run-ev">⚡ 觸發</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-run-ev">⚡ 觸發</button>
           </div>
-          <div class="inline-row">
+          <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-it-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${itOpts}</select>
-            <button class="btn btn-xs btn-primary" id="dev-give-it">🎁 給予</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-give-it">🎁 給予</button>
           </div>
+          <button type="button" class="btn btn-xs btn-gold" id="dev-oc-items" style="width:100%;">⚡ 一鍵超頻目標玩家整個背包為 EX</button>
         </div>
         <div class="dev-section">
-          <h4>🧧 神明 (13) ／ 👑 蛋黃房 (10)</h4>
+          <h4>🧧 神明 (13) ／ 👑 蛋黃奇觀 (10)</h4>
           <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-deity-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${deityOpts}</select>
-            <button class="btn btn-xs btn-gold" id="dev-give-deity">🧧 附身</button>
-            <button class="btn btn-xs btn-outline" id="dev-refresh-deities">🔄 刷新</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-give-deity">🧧 附身</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-refresh-deities">🔄 刷新</button>
           </div>
-          <div class="inline-row">
+          <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-prime-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${primeOpts}</select>
-            <button class="btn btn-xs btn-primary" id="dev-lease-prime">👑 獲得</button>
-            <button class="btn btn-xs btn-danger" id="dev-destroy-prime">💥 破壞</button>
-            <button class="btn btn-xs btn-outline" id="dev-clear-prime">🗑️ 清空</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-lease-prime">👑 獲得</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-destroy-prime">💥 破壞</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-clear-prime">🗑️ 清空</button>
+          </div>
+          <div class="dev3-grid-3">
+            <button type="button" class="btn btn-xs btn-gold" id="dev-give-resonance">👑 套2棟共鳴</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-give-armor">🛡️ 保險裝甲</button>
+            <button type="button" class="btn btn-xs btn-success" id="dev-revive-prime">✨ 復活蛋黃</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 4：🌍 回合、金庫、世界線、傳送門、3D 陷阱 -->
+      <div class="dev-pane ${activeDevTab === 'world' ? 'active' : ''}" data-dp="world">
+        <div class="dev-section">
+          <h4>📅 回合與動態傳送門</h4>
+          <div class="dev3-grid-3">
+            <button type="button" class="btn btn-xs btn-outline" id="dev-round-plus">📅 回合 +1</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-round-minus">📅 回合 -1</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-refresh-portals">🌀 刷新門位</button>
           </div>
         </div>
         <div class="dev-section">
-          <h4>⚙️ 回合・金庫・世界線・3D 陷阱</h4>
-          <div class="dev-grid" style="margin-bottom:6px;">
-            <button class="btn btn-xs btn-outline" id="dev-round-plus">📅 回合 +1</button>
-            <button class="btn btn-xs btn-outline" id="dev-round-minus">📅 回合 -1</button>
-            <button class="btn btn-xs btn-gold" id="dev-vault-plus">✨ 聚富第 +2K 翊幣</button>
-            <button class="btn btn-xs btn-danger" id="dev-next-turn">⏭️ 強制換人</button>
+          <h4>🌳 聚富第獎池階梯控制</h4>
+          <div class="dev3-grid-3" style="margin-bottom:5px;">
+            <button type="button" class="btn btn-xs btn-gold" id="dev-vault-plus">+2,000</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-v-lv1">2K (Lv.1)</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-v-lv3">6.5K (Lv.3)</button>
           </div>
-          <div class="dev-grid" style="margin-bottom:6px;">
-            <button class="btn btn-xs btn-outline" id="dev-v-lv1">🌳 獎池 2K (Lv.1)</button>
-            <button class="btn btn-xs btn-primary" id="dev-v-lv3">🌳 獎池 6.5K (Lv.3)</button>
-            <button class="btn btn-xs btn-gold" id="dev-v-lv4">🌳 獎池 13K (滿溢)</button>
-            <button class="btn btn-xs btn-danger" id="dev-v-lv5">🌳 獎池 22K (爆倉)</button>
+          <div class="dev-grid">
+            <button type="button" class="btn btn-xs btn-gold" id="dev-v-lv4">🌳 13K (滿溢特效)</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-v-lv5">🌳 22K (爆倉特效)</button>
           </div>
+        </div>
+        <div class="dev-section">
+          <h4>🌦️ 世界線 ＆ 💣 3D 地板陷阱</h4>
           <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-wl-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${wlOpts}</select>
-            <button class="btn btn-xs btn-primary" id="dev-set-wl">🌀 切換</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-set-wl">🌀 切換</button>
           </div>
           <div class="dev-grid">
-            <button class="btn btn-xs btn-primary" id="dev-test-3d-drops">💣 生成 5 種 3D 陷阱</button>
-            <button class="btn btn-xs btn-outline" id="dev-clear-3d-drops">🧹 清除場上陷阱</button>
-            <button class="btn btn-xs btn-gold" id="dev-oc-items">⚡ 一鍵超頻背包道具(EX)</button>
-            <button class="btn btn-xs btn-gold" id="dev-give-resonance">👑 一鍵套2棟蛋黃測共鳴</button>
-            <button class="btn btn-xs btn-primary" id="dev-give-armor">🛡️ 套保險庫＋重置裝甲</button>
-            <button class="btn btn-xs btn-success" id="dev-revive-prime">✨ 復活已毀蛋黃房</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-test-3d-drops">💣 生成 5 種 3D 陷阱</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-clear-3d-drops">🧹 清除場上陷阱</button>
           </div>
         </div>
       </div>
 
-      <!-- 分頁 3：真實沙盒執行與自動除錯引擎（絕不寫死假結果！） -->
+      <!-- 分頁 5：🧪 沙盒真實實跑測試 ＋ 🚨 即時錯誤終端 -->
       <div class="dev-pane ${activeDevTab === 'test' ? 'active' : ''}" data-dp="test">
-        <div class="dev-section" style="border-color:#f59e0b;">
-          <h4>🤖 自動化開關</h4>
-          <div class="dev-grid">
-            <button class="btn btn-xs ${timersEnabled ? 'btn-success' : 'btn-danger'}" id="dev-toggle-timers">${timersEnabled ? '⏱️ 倒數計時：開' : '⏸️ 倒數計時：暫停'}</button>
-            <button class="btn btn-xs ${devBotEnabled ? 'btn-danger' : 'btn-gold'}" id="dev-toggle-bot">${devBotEnabled ? '🛑 停止 2x 機器人' : '🤖 啟動 2x 除錯機器人'}</button>
-          </div>
-        </div>
         <div class="dev-section" style="border-color:#10b981;">
-          <h4>🧪 真實邏輯實跑引擎（深拷貝隔離沙盒・真實呼叫與報錯）</h4>
-          <div class="dev-desc-note">每項測試皆會在隔離沙盒中<strong>真正執行遊戲函式</strong>，即時攔截 JS 例外、漏呼叫回呼卡死、NaN 金額與座標越界，跑完自動 100% 還原戰局！</div>
+          <h4>🧪 真實隔離沙盒實跑測試</h4>
           <div class="dev-grid" style="margin-bottom:6px;">
-            <button class="btn btn-xs btn-success" id="dev-real-events">🎴 真實實跑全 44 事件</button>
-            <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 41 道具</button>
-            <button class="btn btn-xs btn-gold" id="dev-real-systems">⚙️ 真實實測核心系統</button>
-            <button class="btn btn-xs btn-danger" id="dev-real-sim20">⚡ 20 回合真實引擎壓力跑</button>
-            <button class="btn btn-xs btn-gold" id="dev-real-buffs" style="grid-column:1/-1;">📊 真實實測全加成（賭神機率／10蛋黃房／13神明疊加（含紀元雙神）／防禦優先級）</button>
+            <button type="button" class="btn btn-xs btn-success" id="dev-real-events">🎴 實跑全 44 事件</button>
+            <button type="button" class="btn btn-xs btn-primary" id="dev-real-items">🎒 實跑全 41 道具</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-real-systems">⚙️ 實測核心系統</button>
+            <button type="button" class="btn btn-xs btn-danger" id="dev-real-sim20">⚡ 20 回壓力跑</button>
+            <button type="button" class="btn btn-xs btn-gold" id="dev-real-buffs">📊 實測全加成疊加</button>
+            <button type="button" class="btn btn-xs ${devBotEnabled ? 'btn-danger' : 'btn-primary'}" id="dev-toggle-bot">${devBotEnabled ? '🛑 停止 2x 機器人' : '🤖 啟動 2x 機器人'}</button>
           </div>
-          <div id="dev-test-output" class="dev-console-box">點選上方任一按鈕開始「真實執行」測試，結果與任何真實報錯會即時顯示在此...</div>
+          <div id="dev-test-output" class="dev-console-box">點選上方任一按鈕開始「真實執行」隔離測試...</div>
         </div>
-      </div>
-
-      <!-- 分頁 4：即時錯誤終端 -->
-      <div class="dev-pane ${activeDevTab === 'errors' ? 'active' : ''}" data-dp="errors">
-        <div class="dev-section" style="border-color:${errCnt > 0 ? '#ef4444' : '#10b981'};">
-          <h4>🚨 執行期真實錯誤收集器（window.error / Promise / 引擎例外）</h4>
-          <div class="dev-grid" style="margin-bottom:8px;">
-            <button class="btn btn-xs btn-gold" id="dev-copy-err">📋 複製除錯報告</button>
-            <button class="btn btn-xs btn-outline" id="dev-clear-err">🗑️ 清空紀錄</button>
+        <div class="dev-section" style="border-color:${errCnt > 0 ? '#ef4444' : '#334155'};">
+          <h4>🚨 執行期錯誤紀錄（目前 ${errCnt} 筆）</h4>
+          <div class="dev-grid" style="margin-bottom:6px;">
+            <button type="button" class="btn btn-xs btn-gold" id="dev-copy-err">📋 複製除錯報告</button>
+            <button type="button" class="btn btn-xs btn-outline" id="dev-clear-err">🗑️ 清空紀錄</button>
           </div>
-          <div id="dev-err-console" class="dev-console-box">${errListHtml}</div>
+          <div id="dev-err-console" class="dev-console-box" style="max-height:140px;">${errListHtml}</div>
         </div>
       </div>`;
 
-    openModal(`🛠️ 開發者除錯控制台 2.0（${GAME_DATA.APP_VERSION}）`, html, [{ text: '關閉', cls: 'btn-outline' }], true);
+    openModal(`🛠️ 開發者除錯控制台 3.0（${GAME_DATA.APP_VERSION}）`, html, [{ text: '關閉', cls: 'btn-outline' }], true);
 
     // 切換分頁
     document.querySelectorAll('#dev-tabs-bar .dev-tab-btn').forEach(btn => {
@@ -1337,11 +1389,33 @@ window.Game = (function () {
     });
 
     const getTarget = () => state.players[parseInt($('dev-target-player').value, 10)] || state.players[0];
+    const refreshDevTargetLabel = () => {
+      const sel = $('dev-target-player');
+      if (!sel || !state) return;
+      const keepId = parseInt(sel.value, 10);
+      sel.innerHTML = buildPlayerOpts(Number.isNaN(keepId) ? state.turnIndex : keepId);
+    };
+
+    // 🔍 即時關鍵字過濾（地塊／事件／道具）與快選步數鈕
+    if ($('dev-tile-search')) $('dev-tile-search').oninput = (e) => {
+      if ($('dev-tile-sel')) $('dev-tile-sel').innerHTML = buildTileOpts(e.target.value);
+    };
+    if ($('dev-card-search')) $('dev-card-search').oninput = (e) => {
+      const q = e.target.value;
+      if ($('dev-ev-sel')) $('dev-ev-sel').innerHTML = buildEvOpts(q);
+      if ($('dev-it-sel')) $('dev-it-sel').innerHTML = buildItOpts(q);
+    };
+    document.querySelectorAll('[data-qstep]').forEach(btn => {
+      btn.onclick = () => {
+        SFX.click();
+        if ($('dev-dice-steps')) $('dev-dice-steps').value = btn.dataset.qstep;
+      };
+    });
 
     // --- 分頁 1 綁定 ---
-    $('dev-cash-p1k').onclick = () => { const t = getTarget(); t.cash += 1000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試加錢', 'gain', 1000); renderHUD(); syncCloud(); };
-    $('dev-cash-p5k').onclick = () => { const t = getTarget(); t.cash += 5000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試加錢', 'gain', 5000); renderHUD(); syncCloud(); };
-    $('dev-cash-m1k').onclick = () => { const t = getTarget(); t.cash -= 1000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試扣錢', 'loss', -1000); renderHUD(); syncCloud(); };
+    $('dev-cash-p1k').onclick = () => { const t = getTarget(); t.cash += 1000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試加錢', 'gain', 1000); renderHUD(); syncCloud(); refreshDevTargetLabel(); };
+    $('dev-cash-p5k').onclick = () => { const t = getTarget(); t.cash += 5000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試加錢', 'gain', 5000); renderHUD(); syncCloud(); refreshDevTargetLabel(); };
+    $('dev-cash-m1k').onclick = () => { const t = getTarget(); t.cash -= 1000; pushBroadcast('🛠️', `開發者調整：${t.name}`, '測試扣錢', 'loss', -1000); renderHUD(); syncCloud(); refreshDevTargetLabel(); };
     $('dev-cash-neg').onclick = () => { const t = getTarget(); t.cash = -500; closeModal(); renderHUD(); checkBankruptcy(t, () => { renderHUD(); syncCloud(); }); };
     $('dev-force-ghost').onclick = () => {
       const t = getTarget();
@@ -1754,6 +1828,9 @@ window.Game = (function () {
         giveRandomItem: (pl) => { const it = GAME_DATA.ITEMS[0]; if (pl.items.length < 4) pl.items.push(it.id); return it; },
         hasGambleCharm: () => false,
         hasAnyHubIsland: () => true,
+        isSessionAlive: () => true,
+        getEnabledItemPool,
+        decrementOverclock,
         hasPrimeBuff: (pid, bt) => Object.entries(sbState.boardState).some(([tid, bs]) => bs && bs.owner === pid && !bs.mortgaged && !bs.destroyed && sbState.tiles[tid] && sbState.tiles[tid].buffType === bt),
         isBadDeity,
         isGroupMonopoly: () => false,
@@ -14477,16 +14554,17 @@ window.Game = (function () {
 
   // ========== 8 秒拍賣 ==========
   function startAuction(tileId, onDone) {
+    clearTurnTimer();
     const tile = state.tiles[tileId];
     let highBid = Math.round(tile.price * 0.5);
     let highBidder = null;
     let sec = 8;
 
-    // AI 自動出價模擬
     const aiRoll = () => {
       state.players.forEach(ai => {
-        if (ai.isAI && !ai.bankrupt && ai.cash > highBid + 200 && Math.random() < 0.35 && highBid < tile.price * 1.15) {
-          highBid += 100;
+        const nextNeed = highBidder == null ? highBid : (highBid + 100);
+        if (ai.isAI && !ai.bankrupt && ai.id !== highBidder && ai.cash > nextNeed + 200 && Math.random() < 0.35 && nextNeed < tile.price * 1.15) {
+          highBid = nextNeed;
           highBidder = ai.id;
         }
       });
@@ -14495,6 +14573,7 @@ window.Game = (function () {
     const renderAuc = () => {
       const bidderName = highBidder != null ? state.players[highBidder].name : '尚無人出價';
       const me = state.players[viewerId];
+      const nextNeed = highBidder == null ? highBid : (highBid + 100);
       openModal(
         `🔨 8 秒快閃拍賣：${tile.name}`,
         `<p>原價 ${fmt(tile.price)}｜剩餘時間：<strong style="color:#d94646;font-size:18px;">${sec}s</strong></p>
@@ -14503,15 +14582,18 @@ window.Game = (function () {
           {
             text: (me && highBidder === me.id)
               ? '✅ 你目前為最高出價者'
-              : `💰 加價 100 翊幣 (${fmt(highBid + 100)})`,
+              : (highBidder == null ? `💰 以起標價出價 (${fmt(nextNeed)})` : `💰 加價 100 翊幣 (${fmt(nextNeed)})`),
             cls: (me && highBidder === me.id) ? 'btn-outline' : 'btn-gold',
             close: false,
             onClick: () => {
               if (!me || me.bankrupt || highBidder === me.id) return;
-              if (me.cash >= highBid + 100) {
-                highBid += 100;
+              if (me.cash >= nextNeed) {
+                highBid = nextNeed;
                 highBidder = me.id;
                 renderAuc();
+              } else {
+                SFX.alert();
+                Board3D.showBanner(`⚠️ 翊幣不足 ${fmt(nextNeed)} 無法出價！`);
               }
             }
           }
@@ -14839,9 +14921,11 @@ window.Game = (function () {
   async function executeEvent(ev, p, done) {
     clearTurnTimer();
     if (!window.EVENT_ENGINE) { if (done) done(); return; }
+    const evSessionSnap = gameSessionId;
     try {
       return await window.EVENT_ENGINE.executeEvent({
         state, customTileImages, devBotEnabled,
+        isSessionAlive: () => Boolean(state && !state.finished && evSessionSnap === gameSessionId),
         addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, consumePlayerShield, pushLiveViewAnim,
         consumeGambleCharm, fmt, getNetWorth, getPlayerDeity, giveRandomItem,
         hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
@@ -14863,7 +14947,7 @@ window.Game = (function () {
       window.ITEM_ENGINE.useItemFlow({
         state, customTileImages, addLog, addToVault, calcRent, doRollDice,
         emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer, pickOtherPlayer, isGroupMonopoly,
-        pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal, hasAnyHubIsland
+        pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal, hasAnyHubIsland, getEnabledItemPool, decrementOverclock
       }, p, slotIdx);
     } catch (err) {
       const itId = p && p.items ? p.items[slotIdx] : '?';

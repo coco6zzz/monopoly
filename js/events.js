@@ -24,6 +24,7 @@ window.EVENT_ENGINE = (function () {
     try {
     const N = state.tiles.length;
     const vaultIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'vault'));
+    const isAliveEv = () => (typeof ctx.isSessionAlive === 'function') ? ctx.isSessionAlive() : Boolean(state && !state.finished);
     const isUnluckyEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
 
     // 👼🛡️ v15.4.0 統一負面事件罰款減免器（整合【🛡️聖光財富保險庫 -75%】與【👼天使祝福 Lv.1/2/3 -20%/-35%/-50%】，下限 15%）
@@ -261,6 +262,7 @@ window.EVENT_ENGINE = (function () {
           SFX.dice();
           let tCnt = 0;
           const iv = setInterval(() => {
+            if (!isAliveEv()) { clearInterval(iv); return; }
             tCnt++;
             const bEl = document.getElementById('ev12-ball');
             if (bEl) bEl.textContent = String((tCnt % 11) + 2);
@@ -269,7 +271,7 @@ window.EVENT_ENGINE = (function () {
               const st = document.getElementById('ev12-st');
               if (bEl) { bEl.classList.remove('is-spin'); bEl.textContent = String(roll); }
               if (st) st.textContent = endTxt12;
-              setTimeout(() => { closeModal(); finish12(); }, 650);
+              setTimeout(() => { if (!isAliveEv()) return; closeModal(); finish12(); }, 650);
             }
           }, 90);
         };
@@ -488,6 +490,7 @@ window.EVENT_ENGINE = (function () {
           if (stEl) stEl.textContent = '🎰 命運拉霸轉輪高速旋轉中...';
           rEls.forEach(el => { if (el) el.classList.add('spinning'); });
           const ivs = rEls.map(el => setInterval(() => {
+            if (!isAliveEv()) { ivs.forEach(clearInterval); return; }
             if (el) el.textContent = syms21[Math.floor(Math.random() * syms21.length)];
           }, 70));
           [600, 1050, 1500].forEach((ms, i) => {
@@ -506,6 +509,7 @@ window.EVENT_ENGINE = (function () {
               stEl.textContent = outcome === 'big' ? '🔥 7️⃣7️⃣7️⃣ 大吉降臨！' : (outcome === 'mid' ? '🎁 🎁🎁🎁 中吉雙道具禮包！' : '💨 💣💨💣 小凶槓龜 -500 翊幣！');
             }
             setTimeout(() => {
+              if (!isAliveEv()) return;
               if (closeModal) closeModal();
               settleLu();
             }, 820);
@@ -778,6 +782,7 @@ window.EVENT_ENGINE = (function () {
           if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'poker_flip', myId: 'pk-my', dlId: 'pk-dl', statusId: 'pk-st', myHand, dHand, endText: win ? '🎉 口袋對 A 完勝！收割底池！' : '💥 莊家 AK 壓制！底池遭沒收！' });
           SFX.shuffle();
           setTimeout(() => {
+            if (!isAliveEv()) return;
             const c1 = document.getElementById('pk-my');
             if (c1) { c1.classList.add('is-reveal'); c1.innerHTML = `<span style="font-size:18px;">${myHand[0]}</span><span style="font-size:18px;">${myHand[1]}</span>`; }
             SFX.click();
@@ -786,7 +791,7 @@ window.EVENT_ENGINE = (function () {
             const c2 = document.getElementById('pk-dl'), st = document.getElementById('pk-st');
             if (c2) { c2.classList.add('is-reveal'); c2.innerHTML = `<span style="font-size:18px;">${dHand[0]}</span><span style="font-size:18px;">${dHand[1]}</span>`; }
             if (st) st.textContent = win ? '🎉 口袋對 A 完勝！收割底池！' : '💥 莊家 AK 壓制！底池遭沒收！';
-            setTimeout(() => { closeModal(); finish34(); }, 650);
+            setTimeout(() => { if (!isAliveEv()) return; closeModal(); finish34(); }, 650);
           }, 980);
         };
         if (p.isAI || devBotEnabled || ctx.isSandbox) { if (p.cash >= 2200) playPoker(1000, hasGambleCharm(p)); else done(); return; }
@@ -848,6 +853,7 @@ window.EVENT_ENGINE = (function () {
           SFX.dice();
           let tCnt = 0;
           const iv = setInterval(() => {
+            if (!isAliveEv()) { clearInterval(iv); return; }
             tCnt++;
             const dEl = document.getElementById('ev35-die');
             if (dEl) dEl.textContent = String((tCnt % 6) + 1);
@@ -856,7 +862,7 @@ window.EVENT_ENGINE = (function () {
               const st = document.getElementById('ev35-st');
               if (dEl) { dEl.classList.remove('is-spin'); dEl.textContent = String(roll); }
               if (st) st.textContent = roll === 6 ? '🔥 6 點豹皇大爆發（×3＋道具）！' : (roll >= 4 ? `🎉 開出 ${roll} 點大勝（×2）！` : `💥 開出 ${roll} 點小！押注沒收！`);
-              setTimeout(() => { closeModal(); finish35(); }, 650);
+              setTimeout(() => { if (!isAliveEv()) return; closeModal(); finish35(); }, 650);
             }
           }, 95);
         };
@@ -1211,9 +1217,10 @@ window.EVENT_ENGINE = (function () {
           }, 40);
           if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'wheel', discId: 'ev37-disc', statusId: 'ev37-st', rot, durMs: 2200, spinText: '🎡 皇家幸運輪盤高速旋轉中...', endText: `🎯 停在：【${lblMap[tier]}】！` });
           setTimeout(() => {
+            if (!isAliveEv()) return;
             const st = document.getElementById('ev37-st');
             if (st) st.textContent = `🎯 停在：【${lblMap[tier]}】！`;
-            setTimeout(() => { closeModal(); finish37(); }, 650);
+            setTimeout(() => { if (!isAliveEv()) return; closeModal(); finish37(); }, 650);
           }, 2250);
         };
         if (p.isAI || devBotEnabled || ctx.isSandbox) { if (p.cash >= 3500) runRoyalWheel(hasGambleCharm(p)); else done(); return; }
