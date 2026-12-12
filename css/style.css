@@ -2588,7 +2588,7 @@ body.device-mobile-portrait .item-slots .item-slot {
 }
 .vault-wheel-pointer {
   position: absolute;
-  top: -10px;
+  top: -4px;
   left: 50%;
   transform: translateX(-50%);
   width: 0;
@@ -2600,6 +2600,8 @@ body.device-mobile-portrait .item-slots .item-slot {
   z-index: 4;
 }
 .vault-wheel-disc {
+  position: relative;
+  box-sizing: border-box;
   width: 196px;
   height: 196px;
   border-radius: 50%;
@@ -2616,6 +2618,16 @@ body.device-mobile-portrait .item-slots .item-slot {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* 🎯 v15.9.8 鴻運道具幸運轉盤專屬扇區（精準對應 20% / 20% / 25% / 20% / 15% 角度中線 36/108/189/270/333°） */
+.vault-wheel-disc.lucky-wheel-disc {
+  background: conic-gradient(
+    #f59e0b 0deg 72deg,
+    #8b5cf6 72deg 144deg,
+    #3b82f6 144deg 234deg,
+    #10b981 234deg 306deg,
+    #64748b 306deg 360deg
+  );
 }
 .vault-wheel-hub {
   width: 58px;
@@ -7034,14 +7046,16 @@ body.dark-theme .rp-bag-btn.is-opened {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 68px;
-  margin-left: -34px;
-  margin-top: -34px;
+  width: 64px;
+  height: 48px;
+  margin-left: -32px;
+  margin-top: -24px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
+  line-height: 1;
   pointer-events: none;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }

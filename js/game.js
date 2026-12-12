@@ -7817,9 +7817,9 @@ window.Game = (function () {
       const slices = [
         { id: 'item1', label: '🎒 隨機策略道具', weight: 20, deg: 36 },
         { id: 'bigcash', label: '💎 鴻運大紅包 +700', weight: 20, deg: 108 },
-        { id: 'cash',  label: '💰 鴻運翊幣 +450', weight: 25, deg: 188 },
-        { id: 'vault', label: '🏯 雙贏獎 +450',  weight: 20, deg: 268 },
-        { id: 'small', label: '🍃 小確幸 +200',  weight: 15, deg: 336 }
+        { id: 'cash',  label: '💰 鴻運翊幣 +450', weight: 25, deg: 189 },
+        { id: 'vault', label: '🏯 雙贏獎 +450',  weight: 20, deg: 270 },
+        { id: 'small', label: '🍃 小確幸 +200',  weight: 15, deg: 333 }
       ];
       const pickSlice = () => {
         const isUnlLw = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
@@ -7878,12 +7878,12 @@ window.Game = (function () {
           <div style="font-size:13.5px;font-weight:900;color:var(--gold-1);">${reasonLabel} 觸發行動後獎勵轉盤！</div>
           <div class="vault-wheel-stage">
             <div class="vault-wheel-pointer"></div>
-            <div id="lw-disc" class="vault-wheel-disc">
-              <div class="wheel-spoke-item" style="transform: rotate(36deg) translate(0, -70px) rotate(-36deg);">${(GAME_DATA.ITEMS.find(x => x.id === 'wealth_box') || {}).svg || '🎒'}<span class="wheel-spoke-lbl">1道具</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(108deg) translate(0, -70px) rotate(-108deg);"><span style="font-size:20px;">💎</span><span class="wheel-spoke-lbl">+700</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(188deg) translate(0, -70px) rotate(-188deg);"><span style="font-size:20px;">💰</span><span class="wheel-spoke-lbl">+450</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(268deg) translate(0, -70px) rotate(-268deg);"><span style="font-size:20px;">🏯</span><span class="wheel-spoke-lbl">雙贏450</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(336deg) translate(0, -70px) rotate(-336deg);"><span style="font-size:20px;">🍃</span><span class="wheel-spoke-lbl">+200</span></div>
+            <div id="lw-disc" class="vault-wheel-disc lucky-wheel-disc">
+              <div class="wheel-spoke-item" style="transform: rotate(36deg) translate(0, -61px) rotate(-36deg);">${(GAME_DATA.ITEMS.find(x => x.id === 'wealth_box') || {}).svg || '🎒'}<span class="wheel-spoke-lbl">1道具</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(108deg) translate(0, -61px) rotate(-108deg);"><span style="font-size:19px;">💎</span><span class="wheel-spoke-lbl">+700</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(189deg) translate(0, -61px) rotate(-189deg);"><span style="font-size:19px;">💰</span><span class="wheel-spoke-lbl">+450</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(270deg) translate(0, -61px) rotate(-270deg);"><span style="font-size:19px;">🏯</span><span class="wheel-spoke-lbl">雙贏450</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(333deg) translate(0, -61px) rotate(-333deg);"><span style="font-size:19px;">🍃</span><span class="wheel-spoke-lbl">+200</span></div>
               <div class="vault-wheel-hub">🎁</div>
             </div>
           </div>
@@ -8520,7 +8520,14 @@ window.Game = (function () {
         <div style="font-size:14px;font-weight:900;color:var(--gold-1);">目前聚富第金庫：${fmt(vaultAmt)}</div>
         <div class="vault-wheel-stage">
           <div class="vault-wheel-pointer"></div>
-          <div id="vw-disc" class="vault-wheel-disc"><div class="vault-wheel-hub">💰</div></div>
+          <div id="vw-disc" class="vault-wheel-disc">
+            <div class="wheel-spoke-item" style="transform: rotate(18deg) translate(0, -63px) rotate(-18deg);"><span style="font-size:16px;">👑</span><span class="wheel-spoke-lbl">60%</span></div>
+            <div class="wheel-spoke-item" style="transform: rotate(63deg) translate(0, -61px) rotate(-63deg);"><span style="font-size:18px;">💎</span><span class="wheel-spoke-lbl">50%</span></div>
+            <div class="wheel-spoke-item" style="transform: rotate(135deg) translate(0, -61px) rotate(-135deg);"><span style="font-size:19px;">💰</span><span class="wheel-spoke-lbl">40%</span></div>
+            <div class="wheel-spoke-item" style="transform: rotate(234deg) translate(0, -61px) rotate(-234deg);"><span style="font-size:19px;">🪙</span><span class="wheel-spoke-lbl">30%</span></div>
+            <div class="wheel-spoke-item" style="transform: rotate(324deg) translate(0, -61px) rotate(-324deg);"><span style="font-size:18px;">🧧</span><span class="wheel-spoke-lbl">20%</span></div>
+            <div class="vault-wheel-hub">💰</div>
+          </div>
         </div>
         <div class="vault-odds-strip">
           <span class="vault-odds-pill">👑60% (10%)</span>
@@ -12517,7 +12524,7 @@ window.Game = (function () {
           if (p.isAI || devBotEnabled) { settleLeverOutcome(); return; }
 
           const spokesHtml = leverSectors.map(s => `
-            <div class="wheel-spoke-item" style="transform: rotate(${s.deg}deg) translate(0, -72px) rotate(${-s.deg}deg);">
+            <div class="wheel-spoke-item" style="transform: rotate(${s.deg}deg) translate(0, -70px) rotate(${-s.deg}deg);">
               ${s.svg}<span class="wheel-spoke-lbl">${s.lbl}</span>
             </div>`).join('');
           const wheelHtml = `

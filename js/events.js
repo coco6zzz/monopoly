@@ -1202,9 +1202,9 @@ window.EVENT_ENGINE = (function () {
               <div class="vault-wheel-stage">
                 <div class="vault-wheel-pointer"></div>
                 <div id="ev37-disc" class="royal-wheel-disc">
-                  <div class="wheel-spoke-item" style="transform: rotate(72deg) translate(0, -68px) rotate(-72deg);"><span style="font-size:20px;">💎</span><span class="wheel-spoke-lbl">+3,200</span></div>
-                  <div class="wheel-spoke-item" style="transform: rotate(198deg) translate(0, -68px) rotate(-198deg);"><span style="font-size:20px;">💰</span><span class="wheel-spoke-lbl">+1,800</span></div>
-                  <div class="wheel-spoke-item" style="transform: rotate(306deg) translate(0, -68px) rotate(-306deg);"><span style="font-size:20px;">💀</span><span class="wheel-spoke-lbl">歸零</span></div>
+                  <div class="wheel-spoke-item" style="transform: rotate(72deg) translate(0, -66px) rotate(-72deg);"><span style="font-size:20px;">💎</span><span class="wheel-spoke-lbl">+3,200</span></div>
+                  <div class="wheel-spoke-item" style="transform: rotate(198deg) translate(0, -66px) rotate(-198deg);"><span style="font-size:20px;">💰</span><span class="wheel-spoke-lbl">+1,800</span></div>
+                  <div class="wheel-spoke-item" style="transform: rotate(306deg) translate(0, -66px) rotate(-306deg);"><span style="font-size:20px;">💀</span><span class="wheel-spoke-lbl">歸零</span></div>
                   <div class="vault-wheel-hub">🎡</div>
                 </div>
               </div>
