@@ -18358,7 +18358,7 @@ window.Game = (function () {
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
       refreshInstallBtnVisibility();
-      Board3D.showBanner('🎉 已成功安裝【翊幣大富翁】至桌面，下次直接點圖示全螢幕開玩！');
+      Board3D.showBanner('🎉 已成功安裝【翊幣吖吖】至桌面，下次直接點圖示全螢幕開玩！');
     });
     refreshInstallBtnVisibility();
     if ($('btn-install-app-lobby')) {
@@ -18399,14 +18399,14 @@ window.Game = (function () {
           </div>`;
         } else {
           guideHtml = `<div style="font-size:13.5px;line-height:1.65;">
-            <p style="margin:0 0 8px;">將【翊幣大富翁】安裝為 <strong>全螢幕獨立 App（無瀏覽器工具列、之後更新免重裝）</strong>：</p>
+            <p style="margin:0 0 8px;">將【翊幣吖吖】安裝為 <strong>全螢幕獨立 App（無瀏覽器工具列、之後更新免重裝）</strong>：</p>
             <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);">
               <strong>🤖 Android 手機（Chrome）</strong>：點右上角 <strong>「⋮」</strong> → 點選 <strong>「安裝應用程式」</strong>（或「加到主畫面」）。<br>
               <strong>🖥️ 電腦（Chrome / Edge）</strong>：點網址列右側的 <strong>「安裝 ⊕」</strong> 圖示即可建立桌面獨立視窗！
             </div>
           </div>`;
         }
-        openModal('📲 安裝【翊幣大富翁】為獨立 App', guideHtml, [{ text: '✅ 我知道了', cls: 'btn-gold' }], true);
+        openModal('📲 安裝【翊幣吖吖】為獨立 App', guideHtml, [{ text: '✅ 我知道了', cls: 'btn-gold' }], true);
       };
     }
     if ($('btn-fullscreen-lobby')) $('btn-fullscreen-lobby').onclick = toggleFullscreen;

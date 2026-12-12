@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.9.4';
+  const APP_VERSION = 'v15.9.5';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.9.5',
+      date: '2026-12-12',
+      title: 'v15.9.5 🏷️ 正式更名統一：完整名稱《社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版》／桌面 App 簡稱【翊幣吖吖】！',
+      items: [
+        '🏷️ 全面移除舊簡稱「翊幣大富翁」，將 manifest.json（short_name）、iOS 主畫面名稱、大廳安裝彈窗與提示橫幅統一更新為【翊幣吖吖】，完整遊戲標題維持《社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版》！',
+        '🖼️ 重新繪製全部 5 張圖示（icon-192.png、icon-512.png、icon-maskable-512.png 與兩張 SVG），下方霓虹字標同步換成【翊幣吖吖】！'
+      ]
+    },
     {
       version: 'v15.9.4',
       date: '2026-12-12',
