@@ -7233,8 +7233,9 @@ window.Board3D = (function () {
     [dice1, dice2, dice3, neonDice].forEach(m => { if (m) m.visible = false; });
 
     const count = Math.min(meshes.length, values.length);
-    const baseZ = 3.2;
-    const xOffsets = count === 1 ? [0] : (count === 2 ? [-1.55, 1.55] : [-2.35, 0, 2.35]);
+    // 🎲 v15.10.0 動態鎖定「完全避開中央發財樹 (r<=5.8)、小火車、蛋黃區與主圈」的空曠草坪落點，徹底杜絕骰子穿模！
+    const baseZ = mainRingCount >= 50 ? 12.6 : (mainRingCount >= 38 ? 17.6 : 14.6);
+    const xOffsets = count === 1 ? [0] : (count === 2 ? [-1.35, 1.35] : [-1.95, 0, 1.95]);
 
     for (let idx = 0; idx < count; idx++) {
       const dm = meshes[idx];
@@ -7242,10 +7243,10 @@ window.Board3D = (function () {
       const val = values[idx] || 1;
       const targetEuler = getDiceEuler(val);
       const landX = xOffsets[idx];
-      const landZ = baseZ + (idx % 2 === 0 ? -0.3 : 0.35);
-      const startX = landX + (idx - (count - 1) / 2) * 2.2;
-      const startZ = landZ + 3.6;
-      const startY = 8.4 + idx * 0.8;
+      const landZ = baseZ + (idx % 2 === 0 ? -0.22 : 0.26);
+      const startX = landX + (idx - (count - 1) / 2) * 1.65;
+      const startZ = landZ + 3.0;
+      const startY = 8.2 + idx * 0.7;
       const spinX = targetEuler.x + Math.PI * 2 * (2 + (idx % 2));
       const spinY = targetEuler.y + Math.PI * 2 * 2;
       const spinZ = targetEuler.z + Math.PI * 2 * (2 + ((idx + 1) % 2));

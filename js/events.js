@@ -5,7 +5,7 @@
 window.EVENT_ENGINE = (function () {
   async function executeEvent(ctx, ev, p, done) {
     const {
-      state, customTileImages, devBotEnabled,
+      state, customTileImages, devBotEnabled, viewerId,
       addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, consumePlayerShield, pushLiveViewAnim,
       consumeGambleCharm, fmt, getNetWorth, getPlayerDeity, giveRandomItem,
       hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
@@ -25,6 +25,21 @@ window.EVENT_ENGINE = (function () {
     const N = state.tiles.length;
     const vaultIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'vault'));
     const isAliveEv = () => (typeof ctx.isSessionAlive === 'function') ? ctx.isSessionAlive() : Boolean(state && !state.finished);
+    const localViewerId = (typeof viewerId === 'number') ? viewerId : 0;
+    const renderMyCryptoBadge = (resMap, actorId) => {
+      if (!resMap || localViewerId === actorId) return '';
+      const mine = resMap[localViewerId];
+      if (!mine) return '';
+      const cls = mine.delta > 0 ? 'is-win' : (mine.delta < 0 ? 'is-lose' : 'is-even');
+      const amtTxt = mine.delta > 0
+        ? `🎉 你的本次獲利：+${fmt(mine.delta)}`
+        : (mine.delta < 0 ? `💸 你的本次虧損：-${fmt(Math.abs(mine.delta))}` : '😐 本次無資金變動（0 翊幣）');
+      return `<div class="crypto-my-pnl-card ${cls}">
+        <div class="cmp-head">🎯 你的站隊：<strong>${mine.choiceLabel}</strong></div>
+        <div class="cmp-amt">${amtTxt}</div>
+        <div class="cmp-sub">${mine.note ? mine.note + '｜' : ''}目前現金 <strong>${fmt(mine.afterCash)}</strong></div>
+      </div>`;
+    };
     const isUnluckyEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
 
     // 👼🛡️ v15.4.0 統一負面事件罰款減免器（整合【🛡️聖光財富保險庫 -75%】與【👼天使祝福 Lv.1/2/3 -20%/-35%/-50%】，下限 15%）
@@ -888,10 +903,14 @@ window.EVENT_ENGINE = (function () {
           if (useCharm) consumeGambleCharm(p);
           let upVotes = 0, downVotes = 0;
           const voterLines = [];
+          const voterEntries36 = [];
           Object.entries(voteMap || {}).forEach(([pidStr, choice]) => {
             const vp = state.players[parseInt(pidStr, 10)];
             if (choice === 'up') upVotes++; else downVotes++;
-            if (vp) voterLines.push(`${vp.name}:${choice === 'up' ? '📈漲' : '📉跌'}`);
+            if (vp) {
+              voterLines.push(`${vp.name}:${choice === 'up' ? '📈漲' : '📉跌'}`);
+              voterEntries36.push({ vp, choice });
+            }
           });
 
           // 🧠 v10.6.1 4-4-2 動態權重模型：
@@ -937,6 +956,33 @@ window.EVENT_ENGINE = (function () {
             pushBroadcast('💥', `幣圈開盤公布！${p.name}【${dirLbl} ${lev}x】${liqTxt} -${fmt(finalAmt)}！`, `${marketReason}｜倉位 ${pct}% (${fmt(margin)})，虧損匯入聚富第！`, 'loss', -finalAmt);
             addLog(`💥 幣圈合約揭曉：${p.name} 秘密開【${dirLbl} ${lev}x・${pct}% (${fmt(margin)})】，${marketReason} → ${mktLbl}，${liqTxt} -${fmt(finalAmt)}！`);
           }
+          const outcomeResults36 = {};
+          voterEntries36.forEach(({ vp, choice }) => {
+            const hit = (choice === marketDir);
+            outcomeResults36[vp.id] = {
+              choiceLabel: choice === 'up' ? '📈 投「漲」' : '📉 投「跌」',
+              delta: 0,
+              note: hit ? '🎯 投票方向與大盤一致（本事件僅影響開盤機率）' : '💨 投票方向與大盤相反（無額外扣錢）',
+              afterCash: vp.cash
+            };
+          });
+          if (!ctx.isSandbox) {
+            state.cryptoOutcome = {
+              id: 'co36_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+              eventId: 36,
+              icon: isWin ? '🚀' : '💥',
+              title: '📈 幣圈高倍合約・開盤結算通知',
+              headline: `${mktLbl}｜${p.name} ${isWin ? '暴賺 +' + fmt(finalAmt) : '虧損 -' + fmt(finalAmt)}`,
+              headlineTone: isWin ? 'gain' : 'loss',
+              triggerId: p.id,
+              triggerName: p.name,
+              triggerActorUid: (typeof Network !== 'undefined' && Network.getUid) ? Network.getUid() : '',
+              triggerSummary: `${p.name} 秘密開【${dirLbl}・${lev}x 槓桿・倉位 ${pct}%】，${marketReason}`,
+              crowdLines: voterLines,
+              results: outcomeResults36,
+              ts: Date.now()
+            };
+          }
           renderHUD();
           syncCloud();
 
@@ -948,9 +994,11 @@ window.EVENT_ENGINE = (function () {
           const totV = Math.max(1, totalVotes);
           const upPct = Math.round((upVotes / totV) * 100);
           const downPct = 100 - upPct;
+          const myPnl36Html = renderMyCryptoBadge(outcomeResults36, p.id);
           const revealHtml = `
             <div class="crypto-panel">
               <div class="kline-box"><canvas id="kline-settle-36" class="kline-canvas"></canvas></div>
+              ${myPnl36Html}
               <div style="text-align:center;font-size:15px;font-weight:900;color:${isWin ? '#34d399' : '#f87171'};">
                 ${isWin ? `🎉 ${p.name} 方向猜中・暴賺 +${fmt(finalAmt)}！` : `💥 ${p.name} 方向看反・${lev >= 7 ? '穿倉爆倉' : '虧損'} -${fmt(finalAmt)}！`}
               </div>
@@ -1201,11 +1249,11 @@ window.EVENT_ENGINE = (function () {
             <div class="vault-wheel-wrap">
               <div class="vault-wheel-stage">
                 <div class="vault-wheel-pointer"></div>
-                <div id="ev37-disc" class="royal-wheel-disc">
-                  <div class="wheel-spoke-item" style="transform: rotate(72deg) translate(0, -66px) rotate(-72deg);"><span style="font-size:20px;">💎</span><span class="wheel-spoke-lbl">+3,200</span></div>
-                  <div class="wheel-spoke-item" style="transform: rotate(198deg) translate(0, -66px) rotate(-198deg);"><span style="font-size:20px;">💰</span><span class="wheel-spoke-lbl">+1,800</span></div>
-                  <div class="wheel-spoke-item" style="transform: rotate(306deg) translate(0, -66px) rotate(-306deg);"><span style="font-size:20px;">💀</span><span class="wheel-spoke-lbl">歸零</span></div>
-                  <div class="vault-wheel-hub">🎡</div>
+                <div id="ev37-disc" class="royal-wheel-disc" style="position:relative;box-sizing:border-box;">
+                  <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(72deg) translate(0,-66px) rotate(-72deg);"><span style="font-size:20px;">💎</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">+3,200</span></div>
+                  <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(198deg) translate(0,-66px) rotate(-198deg);"><span style="font-size:20px;">💰</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">+1,800</span></div>
+                  <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(306deg) translate(0,-66px) rotate(-306deg);"><span style="font-size:20px;">💀</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">歸零</span></div>
+                  <div class="vault-wheel-hub" style="position:relative;z-index:2;flex-shrink:0;">🎡</div>
                 </div>
               </div>
               <div id="ev37-st" style="font-size:13px;font-weight:900;color:var(--accent-gold);">🎡 皇家幸運輪盤高速旋轉中...</div>
@@ -1642,19 +1690,25 @@ window.EVENT_ENGINE = (function () {
 
           // 全場參與者共玩結算！
           const crowdSummary = [];
+          const outcomeResults43 = {};
           if (isMoon) {
             pumpers.forEach(vp => {
               if (vp.cash >= 500) {
                 vp.cash += 750;
                 Board3D.spawnFloatingCash(vp.id, 750);
                 crowdSummary.push(`🚀${vp.name}(+750 翊幣)`);
+                outcomeResults43[vp.id] = { choiceLabel: '🚀 喊單拉盤跟投', delta: 750, note: '土狗起飛跟投大賺！', afterCash: vp.cash };
               } else {
                 vp.cash += 200;
                 Board3D.spawnFloatingCash(vp.id, 200);
                 crowdSummary.push(`🚀${vp.name}(喊單+200 翊幣)`);
+                outcomeResults43[vp.id] = { choiceLabel: '🚀 喊單拉盤', delta: 200, note: '現金未滿 500 改領喊單分紅！', afterCash: vp.cash };
               }
             });
-            dumpers.forEach(vp => crowdSummary.push(`📉${vp.name}(砸盤失敗)`));
+            dumpers.forEach(vp => {
+              crowdSummary.push(`📉${vp.name}(砸盤失敗)`);
+              outcomeResults43[vp.id] = { choiceLabel: '📉 倒貨砸盤', delta: 0, note: '未能阻止起飛，本次無收益', afterCash: vp.cash };
+            });
           } else {
             pumpers.forEach(vp => {
               const loseStake = Math.min(500, Math.max(0, vp.cash));
@@ -1663,31 +1717,54 @@ window.EVENT_ENGINE = (function () {
                 addToVault(loseStake, false);
                 Board3D.spawnFloatingCash(vp.id, -loseStake);
                 crowdSummary.push(`🚀${vp.name}(被埋-${fmt(loseStake)})`);
+                outcomeResults43[vp.id] = { choiceLabel: '🚀 喊單拉盤跟投', delta: -loseStake, note: '土狗歸零跟投資金被埋進聚富第！', afterCash: vp.cash };
               } else {
                 crowdSummary.push(`🚀${vp.name}(喊單落空)`);
+                outcomeResults43[vp.id] = { choiceLabel: '🚀 喊單拉盤', delta: 0, note: '土狗歸零（身上無跟投本金可扣）', afterCash: vp.cash };
               }
             });
             dumpers.forEach(vp => {
               vp.cash += 400;
               Board3D.spawnFloatingCash(vp.id, 400);
               crowdSummary.push(`📉${vp.name}(砸盤+400 翊幣)`);
+              outcomeResults43[vp.id] = { choiceLabel: '📉 倒貨砸盤', delta: 400, note: '成功砸盤領取分紅！', afterCash: vp.cash };
             });
           }
 
           if (isWin) SFX.fanfare(); else SFX.alert();
           const dirLbl = dir === 'long' ? '🚀 衝土狗做多' : '📉 空土狗砸盤';
           const outcomeLbl = isMoon ? '🚀 百倍土狗起飛 (+140%)' : '💀 土狗項目歸零 (-95%)';
-          pushBroadcast('🐶', `土狗幣開盤！${outcomeLbl}`, `${p.name}【${dirLbl}】${delta >= 0 ? '狂賺 +' + fmt(delta) : '慘虧 -' + fmt(Math.abs(delta))}｜起飛率 ${moonProb}%`, delta >= 0 ? 'gain' : 'loss', delta);
-          addLog(`🐶 土狗幣揭曉：${p.name} 秘密【${dirLbl} ${pct}% (${fmt(margin)})】，${pumpVotes}人拉盤 vs ${dumpVotes}人砸盤（起飛率 ${moonProb}%）→ ${outcomeLbl}，損益 ${delta >= 0 ? '+' : '-'}${fmt(Math.abs(delta))}！`);
+          if (!ctx.isSandbox) {
+            state.cryptoOutcome = {
+              id: 'co43_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+              eventId: 43,
+              icon: '🐶',
+              title: '🐶 土狗幣合約・開盤結算通知',
+              headline: outcomeLbl,
+              headlineTone: isMoon ? 'gain' : 'loss',
+              triggerId: p.id,
+              triggerName: p.name,
+              triggerActorUid: (typeof Network !== 'undefined' && Network.getUid) ? Network.getUid() : '',
+              triggerSummary: `${p.name}【${dirLbl} ${pct}%】${delta >= 0 ? '狂賺 +' + fmt(delta) : '慘虧 -' + fmt(Math.abs(delta))}（起飛率 ${moonProb}%｜${pumpVotes}拉盤 vs ${dumpVotes}砸盤）`,
+              crowdLines: crowdSummary,
+              results: outcomeResults43,
+              ts: Date.now()
+            };
+          }
+          const crowdNote43 = crowdSummary.length > 0 ? `｜戰況：${crowdSummary.join('、')}` : '';
+          pushBroadcast('🐶', `土狗幣開盤！${outcomeLbl}`, `${p.name}【${dirLbl}】${delta >= 0 ? '狂賺 +' + fmt(delta) : '慘虧 -' + fmt(Math.abs(delta))}${crowdNote43}`, delta >= 0 ? 'gain' : 'loss', delta);
+          addLog(`🐶 土狗幣揭曉：${p.name} 秘密【${dirLbl} ${pct}% (${fmt(margin)})】，${pumpVotes}人拉盤 vs ${dumpVotes}人砸盤（起飛率 ${moonProb}%）→ ${outcomeLbl}，損益 ${delta >= 0 ? '+' : '-'}${fmt(Math.abs(delta))}${crowdNote43}！`);
           renderHUD(); syncCloud();
 
           if (ctx.isSandbox || devBotEnabled) { checkBankruptcy(p, done); return; }
 
           const totV = Math.max(1, totalV);
           const upPct = Math.round((pumpVotes / totV) * 100);
+          const myPnl43Html = renderMyCryptoBadge(outcomeResults43, p.id);
           const revealHtml = `
             <div class="crypto-panel">
               <div class="kline-box"><canvas id="kline-settle-43" class="kline-canvas"></canvas></div>
+              ${myPnl43Html}
               <div style="text-align:center;font-size:15px;font-weight:900;color:${isMoon ? '#34d399' : '#f87171'};">${outcomeLbl}</div>
               <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
                 <div>🔒 <strong>${p.name} 秘密合約</strong>：${dirLbl}・倉位 ${pct}%（${fmt(margin)}）</div>
@@ -1702,7 +1779,7 @@ window.EVENT_ENGINE = (function () {
             </div>`;
           openTimedModal('🐶 土狗幣合約・全場瘋狂開盤', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
           if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
-            const klCfg43 = { symbol: 'DOGE999/USDT', mode: 'settle', basePrice: 0.042, volatility: 0.06, dir, lev: 8, outcome: isMoon ? 'moon' : 'rug', bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+200%)！' : '💀 土狗項目原地歸零 (-95%)！' };
+            const klCfg43 = { symbol: 'DOGE999/USDT', mode: 'settle', basePrice: 0.042, volatility: 0.06, dir, lev: 8, outcome: isMoon ? 'moon' : 'rug', bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+140%)！' : '💀 土狗項目原地歸零 (-95%)！' };
             if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'kline_settle', canvasId: 'kline-settle-43', cfg: klCfg43 });
             GAME_EXTRAS.mountKlineChart('kline-settle-43', {
               symbol: 'DOGE999/USDT',
@@ -1845,6 +1922,27 @@ window.EVENT_ENGINE = (function () {
             p.cash += 400;
             Board3D.spawnFloatingCash(p.id, 400);
             SFX.coin();
+            const watchRes44 = {};
+            watchers.forEach(vp => {
+              watchRes44[vp.id] = { choiceLabel: '🍉 吃瓜觀望', delta: 0, note: '全場皆吃瓜，莊家流局退半宣發費', afterCash: vp.cash };
+            });
+            if (!ctx.isSandbox) {
+              state.cryptoOutcome = {
+                id: 'co44_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                eventId: 44,
+                icon: '🍉',
+                title: '🦁 貔貅盤・開盤結算通知',
+                headline: '🍉 全場吃瓜・貔貅盤流局！',
+                headlineTone: 'info',
+                triggerId: p.id,
+                triggerName: p.name,
+                triggerActorUid: (typeof Network !== 'undefined' && Network.getUid) ? Network.getUid() : '',
+                triggerSummary: `${p.name} 設局無人上鉤，退還一半宣發費（淨虧 400 翊幣）`,
+                crowdLines: watchers.map(vp => `🍉${vp.name}(吃瓜+0)`),
+                results: watchRes44,
+                ts: Date.now()
+              };
+            }
             pushBroadcast('🍉', `貔貅盤流局！全場都是吃瓜觀眾！`, `${p.name} 設局無人上鉤，退還一半宣發費 +400 翊幣（淨虧 400）！`, 'info', 400);
             addLog(`🍉 ${p.name} 設貔貅盤但全員吃瓜無人參與，退半宣發費 400 翊幣！`);
             renderHUD(); syncCloud();
@@ -1859,6 +1957,8 @@ window.EVENT_ENGINE = (function () {
           const bustPct = Math.round(bustProb * 100);
           const busted = reportCnt > 0 && (Math.random() < bustProb);
           const lines = [];
+          const outcomeResults44 = {};
+          const reporterBeatNoteMap = {};
 
           // 🤕 實名舉報會被莊家／多軍圍扁：下回步數 -2（≥2 多軍群毆則 -3 步；有計次護盾可擋下並消耗 1 次！）
           const beatPen = longs.length >= 2 ? 3 : 2;
@@ -1867,12 +1967,16 @@ window.EVENT_ENGINE = (function () {
             const blkBeat = (typeof consumePlayerShield === 'function') ? consumePlayerShield(vp) : { blocked: false };
             if (blkBeat.blocked) {
               beatNotes.push(`🛡️${vp.name}(${blkBeat.label}擋下圍扁・剩${blkBeat.remaining}次)`);
+              reporterBeatNoteMap[vp.id] = `🛡️ ${blkBeat.label}擋下圍扁`;
             } else {
               vp.stepPenaltyNext = Math.min(4, (vp.stepPenaltyNext || 0) + beatPen);
               beatNotes.push(`🤕${vp.name}(實名遭扁下回-${beatPen}步)`);
+              reporterBeatNoteMap[vp.id] = `🤕 實名遭圍扁下回 -${beatPen} 步`;
             }
           });
 
+          let summaryHeadline44 = '';
+          let triggerSummary44 = '';
           if (busted) {
             const fine = 1500;
             p.cash -= fine;
@@ -1884,11 +1988,13 @@ window.EVENT_ENGINE = (function () {
               vp.cash += bountyEach;
               Board3D.spawnFloatingCash(vp.id, bountyEach);
               lines.push(`🚔${vp.name}(舉報獎金+${fmt(bountyEach)})`);
+              outcomeResults44[vp.id] = { choiceLabel: '🚔 實名舉報', delta: bountyEach, note: `抄家成功領檢舉獎金（${reporterBeatNoteMap[vp.id] || ''}）`, afterCash: vp.cash };
             });
             shorts.forEach(vp => {
               vp.cash += 1100;
               Board3D.spawnFloatingCash(vp.id, 1100);
               lines.push(`📉${vp.name}(做空大賺+1,100)`);
+              outcomeResults44[vp.id] = { choiceLabel: '📉 做空貔貅', delta: 1100, note: '莊家遭抄家停牌，空軍暴賺！', afterCash: vp.cash };
             });
             longs.forEach(vp => {
               const loss = Math.min(1200, Math.max(400, Math.round(Math.max(0, vp.cash) * 0.10)));
@@ -1896,11 +2002,17 @@ window.EVENT_ENGINE = (function () {
               addToVault(loss, true);
               Board3D.spawnFloatingCash(vp.id, -loss);
               lines.push(`🚀${vp.name}(追多踩雷-${fmt(loss)})`);
+              outcomeResults44[vp.id] = { choiceLabel: '🚀 追多衝盤', delta: -loss, note: '盤口遭查封停牌，追多踩雷虧損！', afterCash: vp.cash };
             });
-            watchers.forEach(vp => lines.push(`🍉${vp.name}(吃瓜+0)`));
+            watchers.forEach(vp => {
+              lines.push(`🍉${vp.name}(吃瓜+0)`);
+              outcomeResults44[vp.id] = { choiceLabel: '🍉 吃瓜觀望', delta: 0, note: '安全吃瓜看戲，無盈虧', afterCash: vp.cash };
+            });
 
+            summaryHeadline44 = `🚔 鏈上警察抄家！莊家 ${p.name} 入獄！`;
+            triggerSummary44 = `實名舉報 ${reportCnt}/${activeN} 人（抄家率 ${bustPct}%）成功，莊家罰 -1,500 並進小黑屋 1 回`;
             SFX.alert();
-            pushBroadcast('🚔', `貔貅盤被抄家！莊家 ${p.name} 鋃鐺入獄！`, `實名舉報 ${reportCnt}/${activeN} 人（抄家率 ${bustPct}%）成功！罰莊家 -1,500 並進小黑屋 1 回；舉報者各領 +${fmt(bountyEach)}、空軍 +1,100！`, 'loss', -fine);
+            pushBroadcast('🚔', `貔貅盤被抄家！莊家 ${p.name} 鋃鐺入獄！`, `實名舉報 ${reportCnt}/${activeN} 人（抄家率 ${bustPct}%）成功！罰莊家 -1,500 並進小黑屋 1 回；${lines.join('、')}`, 'loss', -fine);
             addLog(`🚔 ${p.name} 的貔貅盤被抄家（${reportCnt}/${activeN} 舉報=${bustPct}%），罰 1,500 並進小黑屋 1 回！${lines.join('｜')}`);
             if (!ctx.isSandbox) {
               await sendToJail(p);
@@ -1916,11 +2028,13 @@ window.EVENT_ENGINE = (function () {
                 shortPool += cut;
                 Board3D.spawnFloatingCash(vp.id, -cut);
                 lines.push(`📉${vp.name}(軋空爆倉-${fmt(cut)})`);
+                outcomeResults44[vp.id] = { choiceLabel: '📉 做空貔貅', delta: -cut, note: '莊家暴力拉盤軋空爆倉！', afterCash: vp.cash };
               });
               longs.forEach(vp => {
                 vp.cash += 850;
                 Board3D.spawnFloatingCash(vp.id, 850);
                 lines.push(`🚀${vp.name}(追多吃肉+850)`);
+                outcomeResults44[vp.id] = { choiceLabel: '🚀 追多衝盤', delta: 850, note: '與莊家聯手軋爆空軍吃肉！', afterCash: vp.cash };
               });
               dealerGain = Math.max(1000, Math.round(shortPool * 0.65));
             } else {
@@ -1930,13 +2044,20 @@ window.EVENT_ENGINE = (function () {
                 dealerGain += cut;
                 Board3D.spawnFloatingCash(vp.id, -cut);
                 lines.push(`🚀${vp.name}(關門割韭-${fmt(cut)})`);
+                outcomeResults44[vp.id] = { choiceLabel: '🚀 追多衝盤', delta: -cut, note: '無空軍可軋，莊家關門放狗割韭菜！', afterCash: vp.cash };
               });
               if (dealerGain === 0 && reporters.length > 0) {
                 dealerGain = 900;
               }
             }
-            reporters.forEach(vp => lines.push(`🚔${vp.name}(舉報落空)`));
-            watchers.forEach(vp => lines.push(`🍉${vp.name}(吃瓜+0)`));
+            reporters.forEach(vp => {
+              lines.push(`🚔${vp.name}(舉報落空)`);
+              outcomeResults44[vp.id] = { choiceLabel: '🚔 實名舉報', delta: 0, note: `舉報未命中（${reporterBeatNoteMap[vp.id] || ''}）`, afterCash: vp.cash };
+            });
+            watchers.forEach(vp => {
+              lines.push(`🍉${vp.name}(吃瓜+0)`);
+              outcomeResults44[vp.id] = { choiceLabel: '🍉 吃瓜觀望', delta: 0, note: '明哲保身吃瓜觀望，無盈虧', afterCash: vp.cash };
+            });
 
             if (dealerGain > 0) {
               p.cash += dealerGain;
@@ -1944,8 +2065,27 @@ window.EVENT_ENGINE = (function () {
             }
             SFX.fanfare();
             const modeNote = shorts.length > 0 ? '空軍遭軋爆，多軍與莊家分食吃肉' : '無空軍可軋，莊家關門放狗割爆多軍';
-            pushBroadcast('🦁', `貔貅盤暴拉收網！莊家 ${p.name} 進帳 +${fmt(dealerGain)}！`, `${modeNote}（實名舉報 ${reportCnt}/${activeN} 人・抄家率 ${bustPct}% 未命中）！`, 'gain', dealerGain);
+            summaryHeadline44 = `🦁 貔貅盤收網！${shorts.length > 0 ? '空軍爆倉・多軍吃肉！' : '關門放狗割韭菜！'}`;
+            triggerSummary44 = `莊家 ${p.name} 進帳 +${fmt(dealerGain)}（${modeNote}｜舉報 ${reportCnt}/${activeN} 未命中）`;
+            pushBroadcast('🦁', `貔貅盤暴拉收網！莊家 ${p.name} 進帳 +${fmt(dealerGain)}！`, `${modeNote}｜${lines.join('、')}`, 'gain', dealerGain);
             addLog(`🦁 ${p.name} 的貔貅盤收割成功（+${fmt(dealerGain)}｜抄家率 ${bustPct}% 未中）：${lines.join('｜')}`);
+          }
+          if (!ctx.isSandbox) {
+            state.cryptoOutcome = {
+              id: 'co44_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+              eventId: 44,
+              icon: busted ? '🚔' : '🦁',
+              title: '🦁 貔貅盤・四方博弈結算通知',
+              headline: summaryHeadline44,
+              headlineTone: busted ? 'loss' : 'gain',
+              triggerId: p.id,
+              triggerName: p.name,
+              triggerActorUid: (typeof Network !== 'undefined' && Network.getUid) ? Network.getUid() : '',
+              triggerSummary: triggerSummary44,
+              crowdLines: lines,
+              results: outcomeResults44,
+              ts: Date.now()
+            };
           }
           renderHUD(); syncCloud();
 
@@ -1957,9 +2097,11 @@ window.EVENT_ENGINE = (function () {
 
           if (ctx.isSandbox || devBotEnabled) { checkBankruptcy(p, done); return; }
 
+          const myPnl44Html = renderMyCryptoBadge(outcomeResults44, p.id);
           const revealHtml = `
             <div class="crypto-panel">
               <div class="kline-box"><canvas id="kline-settle-44" class="kline-canvas"></canvas></div>
+              ${myPnl44Html}
               <div style="text-align:center;font-size:15px;font-weight:900;color:${busted ? '#f87171' : '#facc15'};">
                 ${busted ? `🚔 鏈上警察抄家！莊家 ${p.name} 進小黑屋！` : `🦁 貔貅盤暴拉收網！${shorts.length > 0 ? '空軍爆倉・多軍吃肉！' : '關門放狗割韭菜！'}`}
               </div>

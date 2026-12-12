@@ -1440,6 +1440,7 @@ window.Game = (function () {
     if (state.courtSummons) delete state.courtSummons;
     if (state.redPacketSync) delete state.redPacketSync;
     if (state.pendingCryptoVotes) delete state.pendingCryptoVotes;
+    if (state.cryptoOutcome) delete state.cryptoOutcome;
 
     // 5. 救援滯留於外島的存活玩家回到安全主圈格並清理暫態演出標記
     const mainTilesList = (state.tiles || []).filter(t => t && !t.isBranch && (!t.realm || t.realm === 'main'));
@@ -2164,6 +2165,7 @@ window.Game = (function () {
         isSandbox: true,
         customTileImages: {},
         devBotEnabled: true,
+        viewerId: 0,
         addItemToPlayer: (pl, id) => { if (pl.items.length < 4) pl.items.push(id); },
         addLog: sbAddLog,
         addToVault: (amt) => { sbState.vault = (sbState.vault || 0) + Math.round(amt * 0.7); },
@@ -4786,7 +4788,7 @@ window.Game = (function () {
   function enterGameScreen() {
     $('lobby-screen').classList.add('hidden');
     $('game-hud').classList.remove('hidden');
-    execTraceLog.length = 0; lastEventMeta = null; lastItemMeta = null; lastProgressAt = Date.now();
+    execTraceLog.length = 0; lastEventMeta = null; lastItemMeta = null; lastProgressAt = Date.now(); lastShownCryptoOutcomeId = '';
     updateDevFloatBtn();
     updateRescueButtonsState();
     ensureStallWatchdogRunning();
@@ -4878,6 +4880,7 @@ window.Game = (function () {
     lastShownCourtId = '';
     activeRedPacketCb = null;
     lastRedPacketSyncKey = '';
+    lastShownCryptoOutcomeId = '';
     clearBroadcastFeed();
     resetTurnActionRecap();
     closeModal();
@@ -5017,7 +5020,7 @@ window.Game = (function () {
     if (p.stats && (p.stats.angelVisits || 0) > 0) titleLines.push('👼 <strong>聖光眷顧者</strong>：扣稅格永久打 8 折');
     if (p.stats && (p.stats.demonVisits || 0) > 0) titleLines.push('😈 <strong>煉獄不死鳥</strong>：小黑屋交保永久半價 250 翊幣');
     if (p.stats && (p.stats.angelVisits || 0) > 0 && (p.stats.demonVisits || 0) > 0) titleLines.push('⚖️ <strong>神魔雙域行者</strong>：經過／踩點發薪日額外 +500 翊幣');
-    if ((p.bankDepositTurns || 0) > 0) titleLines.push(`📈 <strong>央行高利定存</strong>：本金 ${fmt(p.bankDepositAmt)}，剩 ${p.bankDepositTurns} 回合到期返還 130% (${fmt(Math.round(p.bankDepositAmt * 1.30))}・含首期息共155%)`);
+    if ((p.bankDepositTurns || 0) > 0) titleLines.push(`📈 <strong>央行避稅護存</strong>：本金 ${fmt(p.bankDepositAmt)}，剩 ${p.bankDepositTurns} 回合到期返還 115% (${fmt(Math.round(p.bankDepositAmt * 1.30))}・含首期息共125%)`);
     if (p.faction === 'angel' && (p.factionLevel || 0) > 0) {
       const lv = Math.min(3, p.factionLevel);
       const rRed = [0, 12, 22, 30][lv], tRed = [0, 20, 35, 50][lv];
@@ -7880,13 +7883,13 @@ window.Game = (function () {
           <div style="font-size:13.5px;font-weight:900;color:var(--gold-1);">${reasonLabel} 觸發行動後獎勵轉盤！</div>
           <div class="vault-wheel-stage">
             <div class="vault-wheel-pointer"></div>
-            <div id="lw-disc" class="vault-wheel-disc lucky-wheel-disc">
-              <div class="wheel-spoke-item" style="transform: rotate(36deg) translate(0, -61px) rotate(-36deg);">${(GAME_DATA.ITEMS.find(x => x.id === 'wealth_box') || {}).svg || '🎒'}<span class="wheel-spoke-lbl">1道具</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(108deg) translate(0, -61px) rotate(-108deg);"><span style="font-size:19px;">💎</span><span class="wheel-spoke-lbl">+700</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(189deg) translate(0, -61px) rotate(-189deg);"><span style="font-size:19px;">💰</span><span class="wheel-spoke-lbl">+450</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(270deg) translate(0, -61px) rotate(-270deg);"><span style="font-size:19px;">🏯</span><span class="wheel-spoke-lbl">雙贏450</span></div>
-              <div class="wheel-spoke-item" style="transform: rotate(333deg) translate(0, -61px) rotate(-333deg);"><span style="font-size:19px;">🍃</span><span class="wheel-spoke-lbl">+200</span></div>
-              <div class="vault-wheel-hub">🎁</div>
+            <div id="lw-disc" class="vault-wheel-disc lucky-wheel-disc" style="position:relative;box-sizing:border-box;background:conic-gradient(#f59e0b 0deg 72deg,#8b5cf6 72deg 144deg,#3b82f6 144deg 234deg,#10b981 234deg 306deg,#64748b 306deg 360deg);">
+              <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(36deg) translate(0,-61px) rotate(-36deg);">${(GAME_DATA.ITEMS.find(x => x.id === 'wealth_box') || {}).svg || '🎒'}<span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">1道具</span></div>
+              <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(108deg) translate(0,-61px) rotate(-108deg);"><span style="font-size:19px;">💎</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">+700</span></div>
+              <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(189deg) translate(0,-61px) rotate(-189deg);"><span style="font-size:19px;">💰</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">+450</span></div>
+              <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(270deg) translate(0,-61px) rotate(-270deg);"><span style="font-size:19px;">🏯</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">雙贏450</span></div>
+              <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(333deg) translate(0,-61px) rotate(-333deg);"><span style="font-size:19px;">🍃</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">+200</span></div>
+              <div class="vault-wheel-hub" style="position:relative;z-index:2;flex-shrink:0;">🎁</div>
             </div>
           </div>
           <div class="vault-odds-strip">
@@ -8522,13 +8525,13 @@ window.Game = (function () {
         <div style="font-size:14px;font-weight:900;color:var(--gold-1);">目前聚富第金庫：${fmt(vaultAmt)}</div>
         <div class="vault-wheel-stage">
           <div class="vault-wheel-pointer"></div>
-          <div id="vw-disc" class="vault-wheel-disc">
-            <div class="wheel-spoke-item" style="transform: rotate(18deg) translate(0, -63px) rotate(-18deg);"><span style="font-size:16px;">👑</span><span class="wheel-spoke-lbl">60%</span></div>
-            <div class="wheel-spoke-item" style="transform: rotate(63deg) translate(0, -61px) rotate(-63deg);"><span style="font-size:18px;">💎</span><span class="wheel-spoke-lbl">50%</span></div>
-            <div class="wheel-spoke-item" style="transform: rotate(135deg) translate(0, -61px) rotate(-135deg);"><span style="font-size:19px;">💰</span><span class="wheel-spoke-lbl">40%</span></div>
-            <div class="wheel-spoke-item" style="transform: rotate(234deg) translate(0, -61px) rotate(-234deg);"><span style="font-size:19px;">🪙</span><span class="wheel-spoke-lbl">30%</span></div>
-            <div class="wheel-spoke-item" style="transform: rotate(324deg) translate(0, -61px) rotate(-324deg);"><span style="font-size:18px;">🧧</span><span class="wheel-spoke-lbl">20%</span></div>
-            <div class="vault-wheel-hub">💰</div>
+          <div id="vw-disc" class="vault-wheel-disc" style="position:relative;box-sizing:border-box;">
+            <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(18deg) translate(0,-63px) rotate(-18deg);"><span style="font-size:16px;">👑</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">60%</span></div>
+            <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(63deg) translate(0,-61px) rotate(-63deg);"><span style="font-size:18px;">💎</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">50%</span></div>
+            <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(135deg) translate(0,-61px) rotate(-135deg);"><span style="font-size:19px;">💰</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">40%</span></div>
+            <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(234deg) translate(0,-61px) rotate(-234deg);"><span style="font-size:19px;">🪙</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">30%</span></div>
+            <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(324deg) translate(0,-61px) rotate(-324deg);"><span style="font-size:18px;">🧧</span><span class="wheel-spoke-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.78);padding:1px 5px;border-radius:5px;white-space:nowrap;">20%</span></div>
+            <div class="vault-wheel-hub" style="position:relative;z-index:2;flex-shrink:0;">💰</div>
           </div>
         </div>
         <div class="vault-odds-strip">
@@ -8599,11 +8602,11 @@ window.Game = (function () {
     const hasArchLuck = hasPrimeBuff(p.id, 'gamble_luck');
     const hasUnlucky = Boolean(curD && curD.type === 'unlucky');
     const gPill = (hasGambler && hasArchLuck)
-      ? '<div class="casino-gambler-pill">🎰 賭神＋👑凱旋門雙疊：勝率 +35%・輸錢退 65%・贏再領 +2,200 翊幣！</div>'
+      ? '<div class="casino-gambler-pill">🎰 賭神＋👑凱旋門雙疊：勝率 +35%・輸錢退 65%・贏再領 +1,300 翊幣！</div>'
       : (hasGambler
-        ? '<div class="casino-gambler-pill">🎰 賭神附身：勝率 +20%・輸錢退 50%・贏錢再領 +1,000 翊幣</div>'
+        ? '<div class="casino-gambler-pill">🎰 賭神附身：勝率 +20%・輸錢退 50%・贏錢再領 +600 翊幣</div>'
         : (hasArchLuck
-          ? '<div class="casino-gambler-pill">👑 皇家水晶凱旋門：勝率 +15%・輸錢退 25%・贏錢再領 +1,200 翊幣！</div>'
+          ? '<div class="casino-gambler-pill">👑 皇家水晶凱旋門：勝率 +15%・輸錢退 25%・贏錢再領 +700 翊幣！</div>'
           : (hasUnlucky ? '<div class="casino-gambler-pill" style="background:rgba(108,92,231,0.32);border-color:#a78bfa;color:#e9d5ff;">🌧️ 衰神附身：賭場全賭台中獎／勝率 -10%！</div>' : '')));
 
     const returnFromCasino = async () => {
@@ -8844,57 +8847,187 @@ window.Game = (function () {
         return;
       }
 
-      // 2點：🃏 21 點速戰牌桌（自由下注・撲克牌面互動）
+      // 2點：🃏 21 點速戰牌桌（v15.10.2 真實 52 張撲克牌發牌・軟A自動轉換・莊家1明1暗逐張補牌！）
       if (ct.type === 'casino_bj') {
         const minBet = 100;
+        const SUITS = ['♠', '♥', '♦', '♣'];
+        const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+        const buildDeck = () => {
+          const deck = [];
+          for (const s of SUITS) for (const r of RANKS) deck.push({ suit: s, rank: r, isRed: s === '♥' || s === '♦' });
+          for (let i = deck.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [deck[i], deck[j]] = [deck[j], deck[i]];
+          }
+          return deck;
+        };
+        const evalHand = (cards) => {
+          let total = 0, aces = 0;
+          for (const c of cards) {
+            if (c.rank === 'A') { total += 11; aces++; }
+            else if (c.rank === 'K' || c.rank === 'Q' || c.rank === 'J') total += 10;
+            else total += parseInt(c.rank, 10) || 0;
+          }
+          while (total > 21 && aces > 0) { total -= 10; aces--; }
+          return { total, isSoft: aces > 0 };
+        };
+        const renderPokerCardHtml = (c, faceDown = false) => {
+          if (faceDown || !c) {
+            return `<div class="poker-card is-back" style="width:56px;height:78px;border-radius:9px;display:flex;align-items:center;justify-content:center;">?</div>`;
+          }
+          const col = c.isRed ? '#dc2626' : '#0f172a';
+          return `<div class="poker-card ${c.isRed ? 'is-red' : ''}" style="position:relative;width:56px;height:78px;border-radius:9px;background:linear-gradient(155deg,#fff,#f1f5f9);border:2px solid #facc15;display:flex;flex-direction:column;align-items:center;justify-content:center;color:${col};font-weight:900;">
+            <span class="pc-corner" style="position:absolute;top:3px;left:5px;font-size:11px;line-height:1.05;">${c.rank}<br>${c.suit}</span>
+            <span class="pc-center" style="font-size:24px;line-height:1;margin-top:8px;">${c.suit}</span>
+            <span class="pc-corner-br" style="position:absolute;bottom:3px;right:5px;font-size:10px;transform:rotate(180deg);opacity:0.75;">${c.rank}</span>
+          </div>`;
+        };
+        const fmtCardsText = (cards) => cards.map(c => `${c.suit}${c.rank}`).join(' ');
+
         const startBJ = (bet) => {
           if (!bet || bet < minBet || bet > p.cash) { Board3D.showBanner(`⚠️ 請輸入 ${fmt(minBet)} ～ ${fmt(p.cash)} 的有效下注金額！`); return; }
-          const draw = () => Math.min(11, Math.floor(Math.random() * 10) + 2);
-          let pSum = draw() + draw();
-          if (hasGambler && pSum < 15) pSum = Math.min(21, pSum + 4);
-          else if (hasArchLuck && pSum < 15) pSum = Math.min(21, pSum + 3);
-          if (pSum > 21) pSum = 21;
-          const finishBJ = (finalP) => {
-            let dSum = draw() + draw();
-            if (dSum < 16) dSum += Math.floor(Math.random() * 7) + 1;
-            if (hasUnlucky && !hasGambler && dSum < 18 && Math.random() < 0.65) dSum = Math.min(21, dSum + 2);
+          const deck = buildDeck();
+          const drawCard = () => deck.pop() || { suit: '♠', rank: '7', isRed: false };
+          const pCards = [drawCard(), drawCard()];
+          const dCards = [drawCard(), drawCard()];
+
+          // 🎰 賭神／凱旋門幸運起手：若起手兩張太弱（<13點），自動換一張高牌維持合理優勢！
+          if ((hasGambler || hasArchLuck) && evalHand(pCards).total < 13) {
+            const hiIdx = deck.findIndex(c => ['8', '9', '10', 'J', 'Q', 'K', 'A'].includes(c.rank));
+            if (hiIdx !== -1) pCards[1] = deck.splice(hiIdx, 1)[0];
+          }
+
+          let bjSettling = false;
+          const runDealerAndSettle = async () => {
+            if (bjSettling) return;
+            bjSettling = true;
+            const pEval = evalHand(pCards);
+            const isNaturalBJ = (pCards.length === 2 && pEval.total === 21);
+            const isFiveDragon = (pCards.length >= 5 && pEval.total <= 21);
+
+            // 莊家依標準規則：未滿 17 點自動補牌（衰神無賭神護體時，莊家有微幅補到好牌傾向）
+            if (pEval.total <= 21) {
+              while (evalHand(dCards).total < 17 && dCards.length < 5) {
+                if (hasUnlucky && !hasGambler && evalHand(dCards).total >= 12 && evalHand(dCards).total <= 16 && Math.random() < 0.35) {
+                  const need = 20 - evalHand(dCards).total;
+                  const goodI = deck.findIndex(c => {
+                    const v = c.rank === 'A' ? 1 : (['K', 'Q', 'J'].includes(c.rank) ? 10 : parseInt(c.rank, 10));
+                    return v <= need && v >= Math.max(1, need - 3);
+                  });
+                  if (goodI !== -1) { dCards.push(deck.splice(goodI, 1)[0]); continue; }
+                }
+                dCards.push(drawCard());
+              }
+            }
+            const dEval = evalHand(dCards);
+            const pStr = `${fmtCardsText(pCards)} (${pEval.total}點)`;
+            const dStr = `${fmtCardsText(dCards)} (${dEval.total}點${dEval.total > 21 ? '爆牌' : ''})`;
+
             const doSettle = () => {
-              if (finalP > 21) settleBet(ct.name, '🃏', bet, 0, false, `你的點數 ${finalP} 爆牌了！`);
-              else if (dSum > 21 || finalP > dSum) settleBet(ct.name, '🃏', bet, finalP === 21 ? 2.5 : 2, true, `你 ${finalP} 點擊敗莊家 ${dSum > 21 ? dSum + '(爆牌)' : dSum} 點！`);
-              else if (finalP === dSum) settleBet(ct.name, '🃏', bet, 1, false, `雙方同為 ${finalP} 點平手！`, true);
-              else settleBet(ct.name, '🃏', bet, 0, false, `你 ${finalP} 點敗給莊家 ${dSum} 點！`);
+              if (pEval.total > 21) settleBet(ct.name, '🃏', bet, 0, false, `你的手牌 ${pStr} 爆牌了！`);
+              else if (isNaturalBJ && !(dCards.length === 2 && dEval.total === 21)) settleBet(ct.name, '🃏', bet, 2.5, true, `🔥 天生黑傑克 21 點（${pStr}）完勝莊家 ${dStr}（×2.5）！`);
+              else if (isFiveDragon) settleBet(ct.name, '🃏', bet, 2.5, true, `🐉 五小龍過五關（${pStr}）完勝莊家（×2.5）！`);
+              else if (dEval.total > 21 || pEval.total > dEval.total) settleBet(ct.name, '🃏', bet, pEval.total === 21 ? 2.5 : 2, true, `你的手牌 ${pStr} 擊敗莊家 ${dStr}！`);
+              else if (pEval.total === dEval.total) settleBet(ct.name, '🃏', bet, 1, false, `雙方同為 ${pEval.total} 點（${fmtCardsText(pCards)} vs ${fmtCardsText(dCards)}）平手退本！`, true);
+              else settleBet(ct.name, '🃏', bet, 0, false, `你的手牌 ${pStr} 敗給莊家 ${dStr}！`);
             };
+
             if (p.isAI || devBotEnabled) { doSettle(); return; }
+
+            // 逐步翻開莊家蓋牌與補牌演出！
             disableModalBtns();
-            const pEl = $('bj-p'), dEl = $('bj-d'), stEl = $('bj-st');
-            if (pEl) { pEl.textContent = `${finalP}點`; pEl.classList.add('flip'); }
-            if (dEl) { dEl.classList.remove('facedown'); dEl.classList.add('flip'); dEl.textContent = `${dSum}點`; }
-            if (stEl) stEl.textContent = finalP > 21 ? '💥 爆牌！' : (dSum > 21 || finalP > dSum ? '🎉 恭喜獲勝！' : (finalP === dSum ? '🤝 平手退本！' : '💸 莊家勝出！'));
-            SFX.click();
+            const dRow = $('bj-d-cards'), dPts = $('bj-d-pts'), stEl = $('bj-st');
+            if (SFX.shuffle) SFX.shuffle(); else SFX.click();
+            const revealCount = Math.max(2, dCards.length);
+            for (let k = 2; k <= revealCount; k++) {
+              if (!state || state.finished || mySession !== gameSessionId) return;
+              const sub = dCards.slice(0, k);
+              const subEv = evalHand(sub);
+              if (dRow) dRow.innerHTML = sub.map(c => renderPokerCardHtml(c, false)).join('');
+              if (dPts) {
+                dPts.textContent = `${subEv.total} 點${subEv.total > 21 ? ' 💥爆' : ''}`;
+                dPts.className = 'poker-pts-pill' + (subEv.total > 21 ? ' is-bust' : (subEv.total === 21 ? ' is-bj' : ''));
+              }
+              if (stEl) stEl.textContent = k === 2 ? `🃏 莊家掀開底牌（${subEv.total} 點）...` : `🃏 莊家補牌：${sub[k - 1].suit}${sub[k - 1].rank}（目前 ${subEv.total} 點）...`;
+              SFX.click();
+              await new Promise(r => setTimeout(r, 520));
+            }
+            if (!state || state.finished || mySession !== gameSessionId) return;
+            if (stEl) {
+              stEl.textContent = pEval.total > 21 ? '💥 爆牌落敗！' : (isNaturalBJ || isFiveDragon ? '🔥 絕殺黑傑克／過五關（×2.5）！' : (dEval.total > 21 || pEval.total > dEval.total ? '🎉 恭喜擊敗莊家！' : (pEval.total === dEval.total ? '🤝 點數相同・平手退本！' : '💸 莊家點數較大！')));
+            }
             setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); doSettle(); }, 1050);
           };
-          if (p.isAI || devBotEnabled) { finishBJ(pSum < 16 ? pSum + Math.floor(Math.random() * 6) + 1 : pSum); return; }
-          const bjHtml = `<div class="casino-stage">${gPill}
-            <div class="casino-cards-row">
-              <div style="text-align:center;"><div style="font-size:11px;font-weight:800;margin-bottom:4px;">你的手牌</div><div id="bj-p" class="casino-card-tile">${pSum}點</div></div>
-              <div style="font-weight:900;font-size:18px;color:#fde047;">VS</div>
-              <div style="text-align:center;"><div style="font-size:11px;font-weight:800;margin-bottom:4px;">莊家底牌</div><div id="bj-d" class="casino-card-tile facedown">?</div></div>
-            </div>
-            <div id="bj-st" class="casino-status-msg">已押注 ${fmt(bet)}：選擇要牌 1 張或停牌開莊！</div>
-          </div>`;
-          openTimedModal('🃏 21 點速戰牌桌', bjHtml, [
-            { text: '🃏 要牌 1 張', cls: 'btn-primary', close: false, onClick: () => finishBJ(pSum + Math.floor(Math.random() * 8) + 1) },
-            { text: `✋ 停牌開莊 (${pSum}點)`, cls: 'btn-gold', close: false, onClick: () => finishBJ(pSum) }
-          ], 18, () => finishBJ(pSum));
+
+          if (p.isAI || devBotEnabled) {
+            while (evalHand(pCards).total < 16 && pCards.length < 5) pCards.push(drawCard());
+            runDealerAndSettle();
+            return;
+          }
+
+          const renderBJModal = (statusText = '') => {
+            const pEv = evalHand(pCards);
+            const dUp = dCards[0];
+            const dUpVal = dUp.rank === 'A' ? 11 : (['K', 'Q', 'J'].includes(dUp.rank) ? 10 : parseInt(dUp.rank, 10));
+            const pCls = pEv.total > 21 ? ' is-bust' : (pEv.total === 21 ? ' is-bj' : '');
+            const bjHtml = `<div class="casino-stage">${gPill}
+              <div class="bj-table-sides">
+                <div class="bj-side-box">
+                  <div class="bj-side-title"><span>你的手牌</span><span id="bj-p-pts" class="poker-pts-pill${pCls}">${pEv.total} 點${pEv.isSoft && pEv.total < 21 ? ' (軟)' : ''}</span></div>
+                  <div id="bj-p-cards" class="poker-hand-row">${pCards.map(c => renderPokerCardHtml(c, false)).join('')}</div>
+                </div>
+                <div style="font-weight:900;font-size:16px;color:#fde047;align-self:center;padding-top:16px;">VS</div>
+                <div class="bj-side-box">
+                  <div class="bj-side-title"><span>莊家牌面</span><span id="bj-d-pts" class="poker-pts-pill">${dUpVal} + ?</span></div>
+                  <div id="bj-d-cards" class="poker-hand-row">${renderPokerCardHtml(dUp, false)}${renderPokerCardHtml(null, true)}</div>
+                </div>
+              </div>
+              <div id="bj-st" class="casino-status-msg">${statusText || `已押注 ${fmt(bet)}：選擇「要牌」補實體撲克或「停牌開莊」！`}</div>
+            </div>`;
+
+            const canHit = pEv.total < 21 && pCards.length < 5;
+            const actionBtns = [];
+            if (canHit) {
+              actionBtns.push({
+                text: `🃏 要牌 (+1 張・目前 ${pCards.length}/5 張)`,
+                cls: 'btn-primary',
+                close: false,
+                onClick: () => {
+                  const newC = drawCard();
+                  pCards.push(newC);
+                  SFX.click();
+                  const nextEv = evalHand(pCards);
+                  if (nextEv.total >= 21 || pCards.length >= 5) {
+                    renderBJModal(`🃏 抽到 ${newC.suit}${newC.rank}（共 ${nextEv.total} 點）！即將開莊結算...`);
+                    setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; runDealerAndSettle(); }, 520);
+                  } else {
+                    renderBJModal(`🃏 抽到 ${newC.suit}${newC.rank}（目前 ${nextEv.total} 點）：繼續要牌或停牌開莊？`);
+                  }
+                }
+              });
+            }
+            actionBtns.push({
+              text: `✋ 停牌開莊 (${pEv.total}點)`,
+              cls: 'btn-gold',
+              close: false,
+              onClick: () => runDealerAndSettle()
+            });
+            openTimedModal('🃏 21 點真實撲克牌桌', bjHtml, actionBtns, 20, () => runDealerAndSettle());
+          };
+
+          renderBJModal();
+          if (evalHand(pCards).total === 21) {
+            setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; runDealerAndSettle(); }, 700);
+          }
         };
         if (p.isAI || devBotEnabled) { const ab = getAiBet(minBet, 0.22, 3000); if (ab > 0) startBJ(ab); else returnFromCasino(); return; }
         const btns = p.cash >= minBet
-          ? [{ text: '🃏 確認下注・發牌開局！', cls: 'btn-gold', close: false, onClick: () => startBJ(readCasinoBet(minBet)) }]
+          ? [{ text: '🃏 確認下注・發撲克開局！', cls: 'btn-gold', close: false, onClick: () => startBJ(readCasinoBet(minBet)) }]
           : [];
         btns.push({ text: '🚶 離開', cls: 'btn-outline', onClick: returnFromCasino });
         openTimedModal(
-          '🃏 21 點速戰牌桌（皇家賭場）',
-          `<div class="casino-stage">${gPill}<div class="casino-status-msg">贏莊家 ×2｜21點黑傑克 ×2.5｜平手退本</div>${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}</div>`,
+          '🃏 21 點真實撲克牌桌（皇家賭場）',
+          `<div class="casino-stage">${gPill}<div class="casino-status-msg">真實 52 張撲克（A=1/11）｜贏莊家 ×2｜21點/過五關 ×2.5｜平手退本</div>${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}</div>`,
           btns,
           25,
           returnFromCasino
@@ -8950,7 +9083,7 @@ window.Game = (function () {
         ] : [];
         btns.push({ text: '🚶 離開', cls: 'btn-outline', onClick: returnFromCasino });
         const html = `<div class="casino-stage">${gPill}
-          <div class="casino-wheel-wrap"><div class="casino-wheel-ptr"></div><div id="cr-disc" class="casino-wheel-disc roulette"><div class="casino-wheel-hub">🎡</div></div></div>
+          <div class="casino-wheel-wrap"><div class="casino-wheel-ptr"></div><div id="cr-disc" class="casino-wheel-disc roulette" style="position:relative;box-sizing:border-box;width:168px;height:168px;"><div class="casino-wheel-hub" style="position:relative;z-index:2;flex-shrink:0;">🎡</div></div></div>
           <div id="cr-st" class="casino-status-msg">押紅/黑勝率 ${Math.min(85, (hasGambler ? 68 : (hasUnlucky ? 38 : 48)) + (hasArchLuck ? 15 : 0))}% (×2)｜幸運 0 (×5)</div>
           ${buildCasinoBetHtml(minBet, Math.min(1000, Math.floor(p.cash)))}
         </div>`;
@@ -9024,6 +9157,12 @@ window.Game = (function () {
       if (ct.type === 'casino_dragontiger') {
         const minBet = 100;
         const ranks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+        const suitsDT = ['♠','♥','♦','♣'];
+        const makeSuitFaceHtml = (rk, st) => {
+          const isR = (st === '♥' || st === '♦');
+          const col = isR ? '#dc2626' : '#0f172a';
+          return `<span style="position:absolute;top:4px;left:6px;font-size:12px;line-height:1.05;color:${col};">${rk}<br>${st}</span><span style="font-size:28px;line-height:1;margin-top:8px;color:${col};">${st}</span><span style="position:absolute;bottom:4px;right:6px;font-size:11px;transform:rotate(180deg);opacity:0.75;color:${col};">${rk}</span>`;
+        };
         const playDT = (bet, pick) => {
           if (!bet || bet < minBet || bet > p.cash) { Board3D.showBanner(`⚠️ 請輸入 ${fmt(minBet)} ～ ${fmt(p.cash)} 的有效下注金額！`); return; }
           const r = Math.random();
@@ -9033,35 +9172,38 @@ window.Game = (function () {
           if (isTie) { dIdx = tIdx = Math.floor(Math.random() * ranks.length); }
           else if ((pick === 'dragon' && win) || (pick === 'tiger' && !win)) { tIdx = Math.floor(Math.random() * 8); dIdx = tIdx + 1 + Math.floor(Math.random() * (ranks.length - tIdx - 1)); }
           else { dIdx = Math.floor(Math.random() * 8); tIdx = dIdx + 1 + Math.floor(Math.random() * (ranks.length - dIdx - 1)); }
+          const dSuit = suitsDT[Math.floor(Math.random() * 4)];
+          const tSuit = isTie ? suitsDT[(suitsDT.indexOf(dSuit) + 1 + Math.floor(Math.random() * 3)) % 4] : suitsDT[Math.floor(Math.random() * 4)];
+          const dLabel = `${dSuit}${ranks[dIdx]}`, tLabel = `${tSuit}${ranks[tIdx]}`;
 
           const finishDT = () => {
             if (isTie) {
               const it = giveRandomItem(p);
-              settleBet(ct.name, '🎴', bet, 1, false, `開出和局 (${ranks[dIdx]} vs ${ranks[tIdx]})！全額退本並獲贈【${it ? it.name : '神秘道具'}】！`, true);
+              settleBet(ct.name, '🎴', bet, 1, false, `開出和局 (${dLabel} vs ${tLabel})！全額退本並獲贈【${it ? it.name : '神秘道具'}】！`, true);
             } else {
-              settleBet(ct.name, '🎴', bet, 2, win, win ? `🎴 押中【${pick === 'dragon' ? '🐉龍' : '🐯虎'}】(${ranks[dIdx]} vs ${ranks[tIdx]}) 獲勝 ×2！` : `🎴 開出 ${ranks[dIdx]} vs ${ranks[tIdx]}，猜錯了！`);
+              settleBet(ct.name, '🎴', bet, 2, win, win ? `🎴 押中【${pick === 'dragon' ? '🐉龍' : '🐯虎'}】(${dLabel} vs ${tLabel}) 獲勝 ×2！` : `🎴 開出 ${dLabel} vs ${tLabel}，猜錯了！`);
             }
           };
           if (p.isAI || devBotEnabled) { finishDT(); return; }
 
           disableModalBtns();
           const cD = $('dt-d'), cT = $('dt-t'), stEl = $('dt-st');
-          if (stEl) stEl.textContent = `🎴 押注 ${fmt(bet)}・荷官依序翻開龍虎牌...`;
+          if (stEl) stEl.textContent = `🎴 押注 ${fmt(bet)}・荷官依序翻開龍虎撲克牌...`;
           pushLiveViewAnim({
-            kind: 'dt', dId: 'dt-d', tId: 'dt-t', statusId: 'dt-st', dRank: ranks[dIdx], tRank: ranks[tIdx],
-            spinText: `🎴 押注 ${fmt(bet)}・荷官依序翻開龍虎牌...`,
-            endText: isTie ? '🤝 和局！退本再送道具！' : (dIdx > tIdx ? '🐉 龍牌勝出！' : '🐯 虎牌勝出！')
+            kind: 'dt', dId: 'dt-d', tId: 'dt-t', statusId: 'dt-st', dRank: dLabel, tRank: tLabel,
+            spinText: `🎴 押注 ${fmt(bet)}・荷官依序翻開龍虎撲克牌...`,
+            endText: isTie ? '🤝 和局！退本再送道具！' : (dIdx > tIdx ? `🐉 龍牌 (${dLabel}) 勝出！` : `🐯 虎牌 (${tLabel}) 勝出！`)
           });
           setTimeout(() => {
             if (!state || state.finished || mySession !== gameSessionId) return;
-            if (cD) { cD.classList.remove('facedown'); cD.classList.add('flip'); cD.textContent = ranks[dIdx]; }
+            if (cD) { cD.classList.remove('facedown'); cD.classList.add('flip'); cD.style.position = 'relative'; cD.innerHTML = makeSuitFaceHtml(ranks[dIdx], dSuit); }
             SFX.click();
           }, 450);
           setTimeout(() => {
             if (!state || state.finished || mySession !== gameSessionId) return;
-            if (cT) { cT.classList.remove('facedown'); cT.classList.add('flip'); cT.textContent = ranks[tIdx]; }
+            if (cT) { cT.classList.remove('facedown'); cT.classList.add('flip'); cT.style.position = 'relative'; cT.innerHTML = makeSuitFaceHtml(ranks[tIdx], tSuit); }
             SFX.click();
-            if (stEl) stEl.textContent = isTie ? '🤝 和局！退本再送道具！' : (dIdx > tIdx ? '🐉 龍牌勝出！' : '🐯 虎牌勝出！');
+            if (stEl) stEl.textContent = isTie ? '🤝 和局！退本再送道具！' : (dIdx > tIdx ? `🐉 龍牌 (${dLabel}) 勝出！` : `🐯 虎牌 (${tLabel}) 勝出！`);
           }, 1050);
           setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); finishDT(); }, 1850);
         };
@@ -9103,7 +9245,7 @@ window.Game = (function () {
           addToVault(Math.round(fee * 0.5), false);
           if (prize === 'cash') {
             const archBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 700 : 0;
-            const gain = Math.round(fee * 3) + (hasGambler ? 1000 : 0) + archBonus;
+            const gain = Math.round(fee * 3) + (hasGambler ? 600 : 0) + archBonus;
             p.cash += gain;
             Board3D.spawnFloatingCash(p.id, gain - fee);
             SFX.fanfare();
@@ -9176,12 +9318,12 @@ window.Game = (function () {
         : [];
       btns.push({ text: '🚶 離開', cls: 'btn-outline', onClick: returnFromCasino });
       const html = `<div class="casino-stage">${gPill}
-        <div class="casino-wheel-wrap"><div class="casino-wheel-ptr"></div><div id="cv-disc" class="casino-wheel-disc vip">
-          <div class="casino-spoke-item" style="transform: rotate(45deg) translate(0, -45px) rotate(-45deg);"><span style="font-size:15px;">💰</span><span class="cs-lbl">×3</span></div>
-          <div class="casino-spoke-item" style="transform: rotate(135deg) translate(0, -45px) rotate(-135deg);"><span style="font-size:15px;">🎁</span><span class="cs-lbl">雙道具</span></div>
-          <div class="casino-spoke-item" style="transform: rotate(225deg) translate(0, -45px) rotate(-225deg);"><span style="font-size:15px;">🏯</span><span class="cs-lbl">金庫</span></div>
-          <div class="casino-spoke-item" style="transform: rotate(315deg) translate(0, -45px) rotate(-315deg);"><span style="font-size:15px;">💀</span><span class="cs-lbl">歸零</span></div>
-          <div class="casino-wheel-hub">💎</div>
+        <div class="casino-wheel-wrap"><div class="casino-wheel-ptr"></div><div id="cv-disc" class="casino-wheel-disc vip" style="position:relative;box-sizing:border-box;width:168px;height:168px;">
+          <div class="casino-spoke-item" style="position:absolute;left:50%;top:50%;width:54px;height:38px;margin-left:-27px;margin-top:-19px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(45deg) translate(0,-52px) rotate(-45deg);"><span style="font-size:16px;">💰</span><span class="cs-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.82);padding:1px 5px;border-radius:5px;white-space:nowrap;">×3</span></div>
+          <div class="casino-spoke-item" style="position:absolute;left:50%;top:50%;width:54px;height:38px;margin-left:-27px;margin-top:-19px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(135deg) translate(0,-52px) rotate(-135deg);"><span style="font-size:16px;">🎁</span><span class="cs-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.82);padding:1px 5px;border-radius:5px;white-space:nowrap;">雙道具</span></div>
+          <div class="casino-spoke-item" style="position:absolute;left:50%;top:50%;width:54px;height:38px;margin-left:-27px;margin-top:-19px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(225deg) translate(0,-52px) rotate(-225deg);"><span style="font-size:16px;">🏯</span><span class="cs-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.82);padding:1px 5px;border-radius:5px;white-space:nowrap;">金庫</span></div>
+          <div class="casino-spoke-item" style="position:absolute;left:50%;top:50%;width:54px;height:38px;margin-left:-27px;margin-top:-19px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(315deg) translate(0,-52px) rotate(-315deg);"><span style="font-size:16px;">💀</span><span class="cs-lbl" style="font-size:9.5px;font-weight:900;color:#ffffff;background:rgba(15,23,42,0.82);padding:1px 5px;border-radius:5px;white-space:nowrap;">歸零</span></div>
+          <div class="casino-wheel-hub" style="position:relative;z-index:2;flex-shrink:0;">💎</div>
         </div></div>
         <div id="cv-st" class="casino-status-msg">頭獎下注 ×3｜雙道具禮包｜瓜分聚富第 25%（保底 ×1.5）！</div>
         ${buildCasinoBetHtml(minVipBet, Math.min(1500, Math.floor(p.cash)))}
@@ -10113,14 +10255,14 @@ window.Game = (function () {
       if (bt.type === 'bank_deposit') {
         if ((p.bankDepositTurns || 0) > 0) {
           if (!p.isAI && !devBotEnabled) {
-            Board3D.showBanner(`⚠️ 你已有進行中的護存（本金 ${fmt(p.bankDepositAmt)}・剩 ${p.bankDepositTurns} 回領 130%），請改選其他櫃台！`);
+            Board3D.showBanner(`⚠️ 你已有進行中的護存（本金 ${fmt(p.bankDepositAmt)}・剩 ${p.bankDepositTurns} 回領 115%），請改選其他櫃台！`);
             openBankChooser();
             return;
           }
           returnFromBank();
           return;
         }
-        const maxDep = Math.min(6000, Math.floor((Math.max(0, p.cash) * 0.80) / 100) * 100);
+        const maxDep = Math.min(4000, Math.floor((Math.max(0, p.cash) * 0.70) / 100) * 100);
         if (maxDep < 500) {
           p.cash += 800;
           Board3D.spawnFloatingCash(p.id, 800);
@@ -10138,9 +10280,9 @@ window.Game = (function () {
           p.bankDepositTurns = 2;
           SFX.fanfare();
           Board3D.spawnFloatingCash(p.id, -cleanAmt);
-          const totRet = Math.round(cleanAmt * 1.55);
-          pushBroadcast('📈', `${p.name} 存入高息避稅金庫 ${fmt(cleanAmt)}！`, `當回末即配 +25%、下回末返 130%（共領 ${fmt(totRet)}・存期免劫免稅、危急自動退本）！`, 'gain', -cleanAmt);
-          addLog(`📈 ${p.name} 辦理高息避稅護存 ${fmt(cleanAmt)}（當回末 +25%、下回末 130%，共 155%）！`);
+          const totRet = Math.round(cleanAmt * 1.25);
+          pushBroadcast('📈', `${p.name} 存入避稅護存金庫 ${fmt(cleanAmt)}！`, `本回末先配 +10%、下回末返 115%（共領 ${fmt(totRet)}・存期免劫免稅、危急自動退本）！`, 'gain', -cleanAmt);
+          addLog(`📈 ${p.name} 辦理避稅護存 ${fmt(cleanAmt)}（本回末 +10%、下回末 115%，共 125%）！`);
           returnFromBank();
         };
         if (p.isAI || devBotEnabled) {
@@ -10151,14 +10293,14 @@ window.Game = (function () {
         const defDep = Math.min(maxDep, Math.max(500, Math.floor((maxDep * 0.7) / 100) * 100));
         const depHtml = `<div class="bank-stage">
           <p style="font-size:13px;margin:0;line-height:1.55;">
-            自由決定護存本金（<strong>500 ～ ${fmt(maxDep)}</strong>，為目前現金 80% 上限 6,000）：<br>
-            • <strong>⚡ 快速配息總報酬 155%</strong>：<strong>本回合結束</strong>立即先領 <strong>+25% 利息</strong>，<strong>下回合結束</strong>連本帶利返還 <strong>130%</strong>！<br>
+            自由決定護存本金（<strong>500 ～ ${fmt(maxDep)}</strong>，為目前現金 70% 上限 4,000）：<br>
+            • <strong>⚡ 穩健配息總報酬 125%</strong>：<strong>本回合結束</strong>立即先領 <strong>+10% 利息</strong>，<strong>下回合結束</strong>連本帶利返還 <strong>115%</strong>（淨賺 +25%）！<br>
             • <strong>🛡️ 絕對避險保命</strong>：存期免遭窮神／盜刷／傳票／扣稅，計入總資產，若遇負債危機將自動退還本金保命！
           </p>
           <div class="casino-bet-box" style="margin-top:8px;">
             <div class="casino-bet-head">
               <span>💰 預計存入：<strong id="bk-dep-lbl" style="color:#fde047;">${fmt(defDep)}</strong></span>
-              <span style="color:#34d399;">總計領回：<strong id="bk-dep-ret">${fmt(Math.round(defDep * 1.55))} (+${fmt(Math.round(defDep * 0.55))})</strong></span>
+              <span style="color:#34d399;">總計領回：<strong id="bk-dep-ret">${fmt(Math.round(defDep * 1.25))} (+${fmt(Math.round(defDep * 0.25))})</strong></span>
             </div>
             <div class="casino-bet-input-row">
               <input type="range" id="bk-dep-slider" class="casino-bet-slider" min="500" max="${maxDep}" step="100" value="${defDep}" />
@@ -10172,10 +10314,10 @@ window.Game = (function () {
           </div>
         </div>`;
         openTimedModal(
-          '📈 高息避稅護存金庫（總報酬 155%！）',
+          '📈 避稅護存金庫（2 回總報酬 125%）',
           depHtml,
           [
-            { text: '💎 確認存入享 155% 高息護存', cls: 'btn-gold', onClick: () => makeDep(parseInt(($('bk-dep-input') && $('bk-dep-input').value) || defDep, 10)) },
+            { text: '💎 確認存入享 125% 避稅護存', cls: 'btn-gold', onClick: () => makeDep(parseInt(($('bk-dep-input') && $('bk-dep-input').value) || defDep, 10)) },
             { text: '🚶 先留現金・離開', cls: 'btn-outline', onClick: returnFromBank }
           ],
           22,
@@ -10187,7 +10329,7 @@ window.Game = (function () {
           if (sld) sld.value = String(c);
           if (inp) inp.value = String(c);
           if ($('bk-dep-lbl')) $('bk-dep-lbl').textContent = fmt(c);
-          if ($('bk-dep-ret')) $('bk-dep-ret').textContent = `${fmt(Math.round(c * 1.55))} (+${fmt(Math.round(c * 0.55))})`;
+          if ($('bk-dep-ret')) $('bk-dep-ret').textContent = `${fmt(Math.round(c * 1.25))} (+${fmt(Math.round(c * 0.25))})`;
         };
         if (sld) sld.oninput = () => syncDepPreview(sld.value);
         if (inp) inp.oninput = () => { const n = parseInt(inp.value, 10); if (Number.isFinite(n)) syncDepPreview(n); };
@@ -10456,8 +10598,8 @@ window.Game = (function () {
         if (bt.type === 'bank_deposit') {
           const busy = (p.bankDepositTurns || 0) > 0;
           return {
-            badge: busy ? `⏳ 護存剩${p.bankDepositTurns}回` : '2回155%・當回配息',
-            desc: '自由滑桿存 500～6,000：本回末先領 +25%、下回末返 130%，存期免劫免稅、危急自動退本！',
+            badge: busy ? `⏳ 護存剩${p.bankDepositTurns}回` : '2回125%・避劫免稅',
+            desc: '自由滑桿存 500～4,000：本回末先領 +10%、下回末返 115%（淨賺 +25%），存期免劫免稅、危急自動退本！',
             warn: busy
           };
         }
@@ -12546,7 +12688,7 @@ window.Game = (function () {
           if (p.isAI || devBotEnabled) { settleLeverOutcome(); return; }
 
           const spokesHtml = leverSectors.map(s => `
-            <div class="wheel-spoke-item" style="transform: rotate(${s.deg}deg) translate(0, -70px) rotate(${-s.deg}deg);">
+            <div class="wheel-spoke-item" style="position:absolute;left:50%;top:50%;width:64px;height:48px;margin-left:-32px;margin-top:-24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1;pointer-events:none;transform:rotate(${s.deg}deg) translate(0,-70px) rotate(${-s.deg}deg);">
               ${s.svg}<span class="wheel-spoke-lbl">${s.lbl}</span>
             </div>`).join('');
           const wheelHtml = `
@@ -12554,7 +12696,7 @@ window.Game = (function () {
               <div style="font-size:13px;font-weight:900;color:var(--accent-gold);">${isPaid ? '🔥 加碼第 2 轉' : '🎁 免費首轉'}・工匠實體道具大轉盤</div>
               <div class="vault-wheel-stage">
                 <div class="vault-wheel-pointer"></div>
-                <div id="ws-lever-disc" class="lever-wheel-disc">${spokesHtml}<div class="vault-wheel-hub">⚒️</div></div>
+                <div id="ws-lever-disc" class="lever-wheel-disc" style="position:relative;box-sizing:border-box;">${spokesHtml}<div class="vault-wheel-hub" style="position:relative;z-index:2;flex-shrink:0;">⚒️</div></div>
               </div>
               <div id="ws-lever-st" style="font-size:13px;font-weight:900;color:var(--text-sub);">按下按鈕啟動工匠轉盤！</div>
             </div>`;
@@ -13122,7 +13264,7 @@ window.Game = (function () {
       drawPool.push({
         id: 'bank',
         name: '🏦 皇家中央銀行',
-        sub: (p.bankLoanTurns || 0) > 0 ? `欠貸剩${p.bankLoanTurns}回｜6櫃台自選` : '融資／155%護存／全險／法拍／ETF',
+        sub: (p.bankLoanTurns || 0) > 0 ? `欠貸剩${p.bankLoanTurns}回｜6櫃台自選` : '融資／125%護存／全險／法拍／ETF',
         go: () => enterBankFlow(p, originPos, onFinish)
       });
     }
@@ -13488,7 +13630,7 @@ window.Game = (function () {
         }
         openTimedModal(
           '🏦 抵達【皇家中央銀行入口】！',
-          `<p style="font-size:14px;">西南浮空金融特區大門已開啟！進場後可<strong>自主挑選任一座金融櫃台</strong>（支援面板選單或關閉面板直接點擊 3D 地塊）辦理融資、155% 避稅護存、聖光保險、法拍撿漏、黃金債券或升降息，<strong>結束返回後仍可繼續購買或結算原格地產</strong>：</p>`,
+          `<p style="font-size:14px;">西南浮空金融特區大門已開啟！進場後可<strong>自主挑選任一座金融櫃台</strong>（支援面板選單或關閉面板直接點擊 3D 地塊）辦理融資、125% 避稅護存、聖光保險、法拍撿漏、黃金債券或升降息，<strong>結束返回後仍可繼續購買或結算原格地產</strong>：</p>`,
           [
             { text: '🏦 進入中央銀行（自主選櫃台）', cls: 'btn-gold', onClick: enterNow },
             { text: '🚶 路過不進（直接結算原地）', cls: 'btn-outline', onClick: skipNow }
@@ -15348,7 +15490,7 @@ window.Game = (function () {
     const evSessionSnap = gameSessionId;
     try {
       return await window.EVENT_ENGINE.executeEvent({
-        state, customTileImages, devBotEnabled,
+        state, customTileImages, devBotEnabled, viewerId,
         isSessionAlive: () => Boolean(state && !state.finished && evSessionSnap === gameSessionId),
         addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, consumePlayerShield, pushLiveViewAnim,
         consumeGambleCharm, fmt, getNetWorth, getPlayerDeity, giveRandomItem,
@@ -15565,22 +15707,22 @@ window.Game = (function () {
     if ((p.bankDepositTurns || 0) > 0 && (p.bankDepositAmt || 0) > 0) {
       p.bankDepositTurns--;
       if (p.bankDepositTurns > 0) {
-        // 第 1 回合末（含存入當回合末）：先派發 +25% 利息現金流！
-        const int1 = Math.round(p.bankDepositAmt * 0.25);
+        // 第 1 回合末（含存入當回合末）：先派發 +10% 利息現金流！
+        const int1 = Math.round(p.bankDepositAmt * 0.10);
         p.cash += int1;
         SFX.coin();
         Board3D.spawnFloatingCash(p.id, int1);
-        pushBroadcast('📈', `${p.name} 央行護存首期配息 +${fmt(int1)}！`, `下回合末將連本帶利返還 130% (${fmt(Math.round(p.bankDepositAmt * 1.30))})！`, 'gain', int1);
-        addLog(`📈 ${p.name} 的央行避稅護存派發首期 25% 利息 (+${fmt(int1)})，剩 1 回合到期！`);
+        pushBroadcast('📈', `${p.name} 央行護存首期配息 +${fmt(int1)}！`, `下回合末將連本帶利返還 115% (${fmt(Math.round(p.bankDepositAmt * 1.15))})！`, 'gain', int1);
+        addLog(`📈 ${p.name} 的央行避稅護存派發首期 10% 利息 (+${fmt(int1)})，剩 1 回合到期！`);
       } else {
-        // 第 2 回合末：返還本息 130%（含首期 25% 累計共 155% 總報酬！）
-        const payOut = Math.round(p.bankDepositAmt * 1.30);
+        // 第 2 回合末：返還本息 115%（含首期 10% 累計共 125% 總報酬！）
+        const payOut = Math.round(p.bankDepositAmt * 1.15);
         p.bankDepositAmt = 0;
         p.cash += payOut;
         SFX.fanfare();
         Board3D.spawnFloatingCash(p.id, payOut);
-        pushBroadcast('📈', `${p.name} 央行護存滿期領回 130%！`, `本息自動入帳 +${fmt(payOut)}（累計總報酬 155%）！`, 'gain', payOut);
-        addLog(`📈 ${p.name} 的央行避稅護存滿期返還 130% (+${fmt(payOut)}，累計總報酬 155%)！`);
+        pushBroadcast('📈', `${p.name} 央行護存滿期領回 115%！`, `本息自動入帳 +${fmt(payOut)}（累計總報酬 125%）！`, 'gain', payOut);
+        addLog(`📈 ${p.name} 的央行避稅護存滿期返還 115% (+${fmt(payOut)}，累計總報酬 125%)！`);
       }
     }
     if ((p.bankLoanTurns || 0) > 0 && !freshSet.has('bankLoanTurns')) {
@@ -16937,6 +17079,62 @@ window.Game = (function () {
     );
   }
 
+  let lastShownCryptoOutcomeId = '';
+  function checkCryptoOutcomeForMe() {
+    if (!state || state.finished || !state.cryptoOutcome) return;
+    const co = state.cryptoOutcome;
+    if (!co.id || co.id === lastShownCryptoOutcomeId) return;
+    if (co.ts && Date.now() - co.ts > 45000) {
+      lastShownCryptoOutcomeId = co.id;
+      return;
+    }
+    const myUid = (typeof Network !== 'undefined' && Network.getUid) ? Network.getUid() : '';
+    if (co.triggerActorUid && myUid && co.triggerActorUid === myUid) {
+      lastShownCryptoOutcomeId = co.id;
+      return;
+    }
+    lastShownCryptoOutcomeId = co.id;
+
+    const myRes = co.results && co.results[viewerId];
+    if (myRes) {
+      if (myRes.delta) Board3D.spawnFloatingCash(viewerId, myRes.delta);
+      if (myRes.delta > 0) SFX.fanfare();
+      else if (myRes.delta < 0) SFX.pay();
+      else SFX.coin();
+      const shortAmt = myRes.delta > 0 ? `+${fmt(myRes.delta)}` : (myRes.delta < 0 ? `-${fmt(Math.abs(myRes.delta))}` : '0 翊幣');
+      Board3D.showBanner(`${co.icon || '📊'} ${myRes.choiceLabel} → ${shortAmt}！`);
+    }
+
+    // 若目前正有強制投票或決鬥彈窗開啟，則不覆蓋視窗（已透過飄字＋頂部橫幅告知！）
+    if (state.arenaSync || state.courtSummons || state.cryptoVote || (state.redPacketSync && !state.redPacketSync.done)) return;
+
+    const cls = myRes ? (myRes.delta > 0 ? 'is-win' : (myRes.delta < 0 ? 'is-lose' : 'is-even')) : 'is-even';
+    const myCardHtml = myRes
+      ? `<div class="crypto-my-pnl-card ${cls}">
+          <div class="cmp-head">🎯 你的站隊：<strong>${myRes.choiceLabel}</strong></div>
+          <div class="cmp-amt">${myRes.delta > 0 ? `🎉 本次淨賺 +${fmt(myRes.delta)}！` : (myRes.delta < 0 ? `💸 本次虧損 -${fmt(Math.abs(myRes.delta))}！` : '😐 本次無資金變動（0 翊幣）')}</div>
+          <div class="cmp-sub">${myRes.note ? myRes.note + '｜' : ''}目前現金 <strong>${fmt(myRes.afterCash)}</strong></div>
+        </div>`
+      : `<div class="crypto-my-pnl-card is-even"><div class="cmp-head">👀 旁觀本場開盤結算</div><div class="cmp-amt">${co.headline}</div></div>`;
+    const crowdTxt = Array.isArray(co.crowdLines) && co.crowdLines.length > 0 ? co.crowdLines.join('｜') : '無其他參與者';
+    const bodyHtml = `
+      <div class="crypto-panel">
+        ${myCardHtml}
+        <div style="text-align:center;font-size:14px;font-weight:900;color:${co.headlineTone === 'gain' ? '#34d399' : (co.headlineTone === 'loss' ? '#f87171' : '#facc15')};">${co.headline}</div>
+        <div style="font-size:12.2px;line-height:1.6;background:rgba(15,23,42,0.68);padding:8px 10px;border-radius:9px;">
+          <div>📢 <strong>開盤摘要</strong>：${co.triggerSummary}</div>
+          <div>👥 <strong>全場結算明細</strong>：${crowdTxt}</div>
+        </div>
+      </div>`;
+    openTimedModal(
+      co.title || '📊 幣圈開盤結算通知',
+      bodyHtml,
+      [{ text: '✅ 知道了', cls: 'btn-gold' }],
+      12,
+      null
+    );
+  }
+
   let lastShownTradeId = 0;
   function checkPendingTradeForMe() {
     if (!state || state.finished || !state.pendingTrade) return;
@@ -17142,7 +17340,7 @@ window.Game = (function () {
               <table class="kv-table">
                 <tr><th>櫃台</th><th>核心收益</th></tr>
                 <tr><td>💳 補貼貸/解押</td><td>借 <span class="kv-val">+3,000</span> 僅還 2,400+8折券×2｜或 35折解押</td></tr>
-                <tr><td>📈 避稅護存</td><td>存 500–6K：本回 <span class="kv-val">+25%</span>、下回 <span class="kv-val">130%</span> (共155%)</td></tr>
+                <tr><td>📈 避稅護存</td><td>存 500–4K：本回 <span class="kv-val">+10%</span>、下回 <span class="kv-val">115%</span> (共125%)</td></tr>
                 <tr><td>🛡️ 皇家全險</td><td>付 500：雙聖光罩＋<span class="kv-val">65%理賠×2</span>＋茶哩盾×1</td></tr>
                 <tr><td>🔨 不良法拍</td><td>3 選 1：55折抵押 / 6折贈Lv.1 / 65折蛋黃</td></tr>
                 <tr><td>💎 主權 ETF</td><td>淨400：4回每回保底 <span class="kv-val">+450</span>＋全場 <span class="kv-val">20%</span> 分潤</td></tr>
@@ -17294,7 +17492,7 @@ window.Game = (function () {
             <div class="rules-card-head"><span>🏦 皇家中央銀行 3.0（6 大金融櫃台）</span><span class="rules-card-tag">自主點選</span></div>
             <div class="rules-card-body"><ul>
               <li><strong>1 白金補貼貸＆解押</strong>：借 <strong>+3,000（3 回僅還 2,400）</strong>附買建 8 折券 ×2 OR <strong>35 折解押</strong>／免費升級空地 Lv.1！</li>
-              <li><strong>2 高息避稅護存</strong>：自由滑桿存 500～6,000，<strong>本回末先配 +25%、下回末返 130%（總計 155%）</strong>，免盜刷／傳票／窮神／扣稅，計入總資產且危急自動退本保命！</li>
+              <li><strong>2 避稅護存金庫</strong>：自由滑桿存 500～4,000（現金 70% 上限），<strong>本回末先配 +10%、下回末返 115%（總計 125%）</strong>，免盜刷／傳票／窮神／扣稅，計入總資產且危急自動退本保命！</li>
               <li><strong>3 皇家全險</strong>：付 500 雙棟 4 回聖光罩＋<strong>65% 過路費理賠險 ×2＋茶哩計次盾 ×1</strong>（無房領 +1,000＋全套護盾）。</li>
               <li><strong>4 不良法拍</strong>：3 選 1（55 折抵押地／8 折強購對手無罩 Lv.0 空地／6 折無主贈 Lv.1／65 折蛋黃或 800 傳說神話盲箱）。</li>
               <li><strong>5 主權黃金 ETF</strong>：付 800 即退首期息 +400，<strong>4 回合每回保底 +450 ＋ 全場過路費與扣稅 20% 分潤</strong>（每大回上限 2,500）。</li>
@@ -17660,7 +17858,7 @@ window.Game = (function () {
             border: '#a855f7', bg: 'rgba(168,85,247,0.16)', cls: 'r-epic', badge: (t) => `🎰 皇家賭場・#${t.casinoIdx}`, prob: '自主任選'
           },
           bank: {
-            banner: '🏦 <strong>西南【皇家中央銀行（6 櫃台）】</strong>：經由【🌐 萬界浮空樞紐】隨機抽秘境進入，支援補貼低息貸/35折解押、2回 155% 避稅護存、65% 皇家全險、3選1不良法拍、保底 20% ETF 與貨幣核按鈕！',
+            banner: '🏦 <strong>西南【皇家中央銀行（6 櫃台）】</strong>：經由【🌐 萬界浮空樞紐】隨機抽秘境進入，支援補貼低息貸/35折解押、2回 125% 避稅護存、65% 皇家全險、3選1不良法拍、保底 20% ETF 與貨幣核按鈕！',
             border: '#10b981', bg: 'rgba(16,185,129,0.16)', cls: 'r-epic', badge: (t) => `🏦 中央銀行・#${t.bankIdx}`, prob: '自主任選'
           },
           temple: {
@@ -17833,7 +18031,7 @@ window.Game = (function () {
         <div class="enc-card r-epic" style="${cardStyle}border-color:#10b981;">
           <div class="enc-card-head"><div class="enc-card-icon">🏦</div><div><div class="enc-card-title">8. 皇家中央銀行（6 櫃台）＆ 羅馬決鬥競技場（6 擂台）</div><span class="enc-card-badge">八島星環</span></div></div>
           <div class="enc-card-body" style="line-height:1.58;">
-            • <strong>🏦 中央銀行 3.0</strong>：白金補貼貸(+3,000僅還2,400＋8折券×2)／35折解押｜2回 155% 避稅護存（本回+25%、下回130%、危急退本）｜500 雙棟聖光罩＋65%理賠×2＋茶哩盾×1｜3選1不良法拍｜淨400主權ETF(每回保底+450＋20%分潤)｜降息7折+自升1級+800 vs 升息抽>2,500對手12%(70%歸己)鎖首富。<br>
+            • <strong>🏦 中央銀行 3.0</strong>：白金補貼貸(+3,000僅還2,400＋8折券×2)／35折解押｜2回 125% 避稅護存（本回+10%、下回115%、上限4,000、危急退本）｜500 雙棟聖光罩＋65%理賠×2＋茶哩盾×1｜3選1不良法拍｜淨400主權ETF(每回保底+450＋20%分潤)｜降息7折+自升1級+800 vs 升息抽>2,500對手12%(70%歸己)鎖首富。<br>
             • <strong>⚔️ 決鬥競技場</strong>：觀眾先押注（上限 4,000・贏 1.5×／輸 0.5×）→ 雙方秘密三招／猜拳 → 敗者真實傷勢（骨折／暈厥／內傷／挫傷／建築震塌），勝者全傷治癒並獲護盾。
           </div>
         </div>
@@ -18501,6 +18699,8 @@ window.Game = (function () {
         checkCourtSummonsForMe(roomData.courtActions);
         checkRedPacketSyncForMe(roomData.redPacketPicks);
         checkCryptoVoteForMe(roomData.cryptoVotes);
+        if (!firstEnter) checkCryptoOutcomeForMe();
+        else if (state.cryptoOutcome && state.cryptoOutcome.id) lastShownCryptoOutcomeId = state.cryptoOutcome.id;
         checkPendingTradeForMe();
         if (!firstEnter && state.turnRecapSummary) showRemoteTurnRecapIfNeeded(state.turnRecapSummary);
 
