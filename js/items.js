@@ -798,21 +798,22 @@ window.ITEM_ENGINE = (function () {
                    <select id="golden-plot-sel" style="width:100%;padding:8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${opts}</select>`,
                   [
                     {
-                      text: '🌟 永久升級為黃金地段 (×3)',
+                      text: '🌟 永久升級為黃金地段 (×2)',
                       cls: 'btn-danger',
                       onClick: () => {
-                        const tid = parseInt(document.getElementById('golden-plot-sel').value, 10);
+                        const selEl = document.getElementById('golden-plot-sel');
+                        const tid = selEl ? parseInt(selEl.value, 10) : parseInt(myProps[0][0], 10);
                         const bs = state.boardState[tid];
                         const tObj = state.tiles[tid];
                         if (!bs || !tObj) return;
                         consume();
                         bs.goldenPlot = true;
                         bs.rentDoubleTurns = 0; // 不疊加租金翻倍券
-                        Board3D.refreshTile(tid, p.color, customTileImages[tid] || null, `🌟${p.name}(×3)`, bs.level || 0);
+                        Board3D.refreshTile(tid, p.color, customTileImages[tid] || null, `🌟${p.name}(×2)`, bs.level || 0);
                         SFX.fanfare();
                         Board3D.shakeCamera(0.65, 0.3);
                         pushBroadcast('🌟', `${p.name} 打造神話【黃金地段】！`, `【${tObj.name}】基礎過路費永久 ×2 倍！`, 'gain');
-                        addLog(`🌟 ${p.name} 將【${tObj.name}】永久升級為黃金地段（基礎過路費 ×3）！`);
+                        addLog(`🌟 ${p.name} 將【${tObj.name}】永久升級為黃金地段（基礎過路費 ×2）！`);
                         renderHUD(); syncCloud();
                       }
                     },

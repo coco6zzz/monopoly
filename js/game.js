@@ -1201,10 +1201,24 @@ window.Game = (function () {
             <button class="btn btn-xs btn-gold" id="dev-test-lord-decree">📜 實測島主治世敕令</button>
             <button class="btn btn-xs btn-primary" id="dev-go-workshop">⚒️ 進萬界道具工坊</button>
             <button class="btn btn-xs btn-gold" id="dev-go-hub">🌐 測萬界浮空樞紐</button>
+            <button class="btn btn-xs btn-primary" id="dev-go-rift">⚖️ 測神魔異界裂隙門</button>
+            <button class="btn btn-xs btn-gold" id="dev-test-hug-steal">🌳 測抱樹偷獎池心理戰</button>
+            <button class="btn btn-xs btn-success" id="dev-test-work3">💼 開啟 3 階零工派遣所</button>
             <button class="btn btn-xs btn-danger" id="dev-test-court">⚖️ 實測法院傳票</button>
             <button class="btn btn-xs btn-danger" id="dev-give-injuries">🤕 測試全角鬥傷勢</button>
             <button class="btn btn-xs btn-success" id="dev-heal-all">🏥 治癒全傷＋清冷卻</button>
             <button class="btn btn-xs btn-outline" id="dev-refresh-portals">🌀 刷新傳送門</button>
+          </div>
+        </div>
+        <div class="dev-section">
+          <h4>⚖️ 神魔陣營 (Lv.1–3) ／ 🙏 香火功德 ／ 🛡️ 計次護盾</h4>
+          <div class="dev-grid">
+            <button class="btn btn-xs btn-gold" id="dev-fac-angel">👼 天使陣營 +1 階</button>
+            <button class="btn btn-xs btn-danger" id="dev-fac-demon">😈 惡魔陣營 +1 階</button>
+            <button class="btn btn-xs btn-outline" id="dev-fac-clear">🧹 清除陣營</button>
+            <button class="btn btn-xs btn-primary" id="dev-merit-plus">🙏 功德 +1 層 (+15%)</button>
+            <button class="btn btn-xs btn-success" id="dev-chali-plus">🛡️ +2 次茶哩計次盾</button>
+            <button class="btn btn-xs btn-outline" id="dev-clear-inc-cd">✨ 清香油/星門冷卻</button>
           </div>
         </div>
       </div>
@@ -1243,6 +1257,12 @@ window.Game = (function () {
             <button class="btn btn-xs btn-outline" id="dev-round-minus">📅 回合 -1</button>
             <button class="btn btn-xs btn-gold" id="dev-vault-plus">✨ 聚富第 +2K 翊幣</button>
             <button class="btn btn-xs btn-danger" id="dev-next-turn">⏭️ 強制換人</button>
+          </div>
+          <div class="dev-grid" style="margin-bottom:6px;">
+            <button class="btn btn-xs btn-outline" id="dev-v-lv1">🌳 獎池 2K (Lv.1)</button>
+            <button class="btn btn-xs btn-primary" id="dev-v-lv3">🌳 獎池 6.5K (Lv.3)</button>
+            <button class="btn btn-xs btn-gold" id="dev-v-lv4">🌳 獎池 13K (滿溢)</button>
+            <button class="btn btn-xs btn-danger" id="dev-v-lv5">🌳 獎池 22K (爆倉)</button>
           </div>
           <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-wl-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${wlOpts}</select>
@@ -1582,6 +1602,78 @@ window.Game = (function () {
       renderHUD(); syncCloud();
     };
 
+    // ⚖️🌳💼 v15.2.2 新增開發者快捷實測綁定（裂隙門／抱樹偷獎池／3階打工／神魔陣營／功德／聚寶盆5階水位！）
+    if ($('dev-go-rift')) $('dev-go-rift').onclick = () => {
+      const t = getTarget();
+      closeModal();
+      openRiftPortalModal(t, t.pos, () => { renderHUD(); syncCloud(); });
+    };
+    if ($('dev-test-hug-steal')) $('dev-test-hug-steal').onclick = () => {
+      const t = getTarget();
+      t.preHugPos = (state.tiles[t.pos] && !state.tiles[t.pos].isBranch) ? t.pos : 0;
+      t.hugTreeTurns = 0;
+      closeModal();
+      resolveHugTreeStealFlow(t);
+    };
+    if ($('dev-test-work3')) $('dev-test-work3').onclick = () => {
+      const t = getTarget();
+      t.workCooldown = 0;
+      closeModal();
+      openSideHustleModal(t);
+    };
+    if ($('dev-fac-angel')) $('dev-fac-angel').onclick = () => {
+      const t = getTarget();
+      t.faction = 'angel';
+      t.factionLevel = Math.min(3, (t.faction === 'angel' ? (t.factionLevel || 0) : 0) + 1);
+      Board3D.syncPlayers(state.players);
+      Board3D.showBanner(`👼 ${t.name} 天使祝福設為 Lv.${t.factionLevel}！`);
+      renderHUD(); syncCloud();
+    };
+    if ($('dev-fac-demon')) $('dev-fac-demon').onclick = () => {
+      const t = getTarget();
+      t.faction = 'demon';
+      t.factionLevel = Math.min(3, (t.faction === 'demon' ? (t.factionLevel || 0) : 0) + 1);
+      Board3D.syncPlayers(state.players);
+      Board3D.showBanner(`😈 ${t.name} 惡魔魔紋設為 Lv.${t.factionLevel}！`);
+      renderHUD(); syncCloud();
+    };
+    if ($('dev-fac-clear')) $('dev-fac-clear').onclick = () => {
+      const t = getTarget();
+      t.faction = null; t.factionLevel = 0; t.factionLocked = false; t.factionTick = 0;
+      Board3D.syncPlayers(state.players);
+      Board3D.showBanner(`🧹 已清除 ${t.name} 的神魔陣營！`);
+      renderHUD(); syncCloud();
+    };
+    if ($('dev-merit-plus')) $('dev-merit-plus').onclick = () => {
+      const t = getTarget();
+      t.deityMerit = Math.min(2, (t.deityMerit || 0) + 1);
+      Board3D.showBanner(`🙏 ${t.name} 香火功德設為 +${t.deityMerit * 15}%！`);
+      renderHUD(); syncCloud();
+    };
+    if ($('dev-chali-plus')) $('dev-chali-plus').onclick = () => {
+      const t = getTarget();
+      t.chaliShieldTurns = Math.min(6, (t.chaliShieldTurns || 0) + 2);
+      Board3D.syncPlayers(state.players);
+      Board3D.showBanner(`🛡️ ${t.name} 茶哩計次盾增至 ${t.chaliShieldTurns} 次！`);
+      renderHUD(); syncCloud();
+    };
+    if ($('dev-clear-inc-cd')) $('dev-clear-inc-cd').onclick = () => {
+      const t = getTarget();
+      t.incenseCooldown = 0; t.hubPassCooldown = 0; t.vaultCooldownTurns = 0; t.workCooldown = 0;
+      Board3D.showBanner(`✨ 已清空 ${t.name} 所有冷卻（香油/星門/本島/打工）！`);
+      renderHUD(); syncCloud();
+    };
+    const setVaultLevelDev = (amt, label) => {
+      state.vault = amt;
+      Board3D.updateVaultCounter(state.vault);
+      Board3D.showBanner(`🌳 已將中央聚寶盆獎池設為 ${fmt(amt)}（${label}）！`);
+      renderHUD(); syncCloud();
+    };
+    if ($('dev-v-lv1')) $('dev-v-lv1').onclick = () => setVaultLevelDev(2000, 'Lv.1 蓄水');
+    if ($('dev-v-lv3')) $('dev-v-lv3').onclick = () => setVaultLevelDev(6500, 'Lv.3 豐盈');
+    if ($('dev-v-lv4')) $('dev-v-lv4').onclick = () => setVaultLevelDev(13000, 'Lv.4 滿溢✨');
+    if ($('dev-v-lv5')) $('dev-v-lv5').onclick = () => setVaultLevelDev(22000, 'Lv.5 爆倉🔥');
+
     // --- 分頁 3：真實沙盒執行引擎（絕無寫死假通過！） ---
     $('dev-toggle-timers').onclick = () => {
       timersEnabled = !timersEnabled;
@@ -1803,17 +1895,17 @@ window.Game = (function () {
           return `13 位神明權重 100%，實測生成 ${list.length} 位皆唯一`;
         });
 
-        assertTest('Lv.3 建築硬上限 ＋ 全系統無上限疊加驗證', () => {
+        assertTest('Lv.3 建築硬上限 ＋ v14.8 過路費安全天花板 (×4.5 / 22,000)', () => {
           const prop = state.tiles.find(t => t.type === 'prop' && t.price >= 2000) || state.tiles.find(t => t.type === 'prop');
           const p0 = state.players[0];
           p0.cash = 999999;
           state.boardState[prop.id] = { owner: p0.id, level: 3, mortgaged: false, rentDoubleTurns: 3 };
           upgradeTile(p0, prop.id);
           if (state.boardState[prop.id].level !== 3) throw new Error(`突破 Lv.3 上限 → Lv.${state.boardState[prop.id].level}`);
-          state.kingLaw = 'double_rent'; state.demonFrenzyTurns = 2; state.isFrenzy = true;
+          state.kingLaw = 'double_rent'; state.demonFrenzyTurns = 2; state.isFrenzy = true; state.worldline = 'inflation';
           const r = calcRent(prop.id);
-          if (!Number.isFinite(r) || r <= 18000) throw new Error(`極端倍率過路費應已拔除 18,000 翊幣 上限，實得: ${r}`);
-          return `Lv.3 攔截成功；極端倍率過路費=${fmt(r)}（無上限全額疊加）`;
+          if (!Number.isFinite(r) || r <= 0 || r > 22000) throw new Error(`極端倍率過路費應受 22,000 天花板保護，實得: ${r}`);
+          return `Lv.3 攔截成功；極端連乘過路費安全封頂於 ${fmt(r)}（≤ 22,000）`;
         });
 
         assertTest('蛋黃房永久持有・抵押暫停・永久破壞失效', () => {
@@ -2004,8 +2096,8 @@ window.Game = (function () {
           return `付租 2,000 翊幣 疊加折後 ${r} 翊幣｜零消耗神明免疫先觸發，背包 2 張防禦卡 0 消耗`;
         });
 
-        // 6. 💠 紀元雙神（鴨鴨之神單雙回合＋欺善怕惡8% ＆ 修羅神單負雙霸）真實沙盒驗證！
-        assertBuff('💠 紀元雙神（鴨鴨欺善怕惡8%・修羅單負雙霸）實跑驗證', () => {
+        // 6. 💠 紀元雙神（鴨鴨之神單雙回合＋欺善怕惡8% ＆ 修羅神 4 回合單負雙霸）真實沙盒驗證！
+        assertBuff('💠 紀元雙神（鴨鴨欺善怕惡8%・修羅4回單負雙霸）實跑驗證', () => {
           state.deities = [];
           p0.cash = 10000; p0.items = [];
           state.round = 1;
@@ -2017,15 +2109,15 @@ window.Game = (function () {
           attachDeityWithRules(p0, 'poor');
           if (p0.cash !== cashBeforeFlee - Math.round(cashBeforeFlee * 0.08)) throw new Error('鴨鴨怕惡逃跑未扣除 8% 翊幣');
           if (getPlayerDeity(p0.id)?.type !== 'poor') throw new Error('惡神未附身');
-          p0.cash = 10000;
+          p0.cash = 30000;
           state.round = 3;
           attachDeityWithRules(p0, 'asura_god', { forceOverride: true });
-          if (getPlayerDeity(p0.id)?.turns !== 6) throw new Error(`修羅持續回合預期 6，實得 ${getPlayerDeity(p0.id)?.turns}`);
-          if (p0.cash !== 9000) throw new Error(`修羅單數回血祭預期剩 9000，實得 ${p0.cash}`);
+          if (getPlayerDeity(p0.id)?.turns !== 4) throw new Error(`修羅持續回合預期 4，實得 ${getPlayerDeity(p0.id)?.turns}`);
+          if (p0.cash !== 28000) throw new Error(`修羅單數回血祭上限 2,000 預期剩 28,000，實得 ${p0.cash}`);
           state.round = 4;
           const rAsuraBase = (() => { state.boardState[prop.id] = { owner: p0.id, level: 1, mortgaged: false }; return calcRent(prop.id); })();
           if (rAsuraBase <= 0) throw new Error('修羅雙數回自地收租異常');
-          return '鴨鴨單數三骰→驅逐好神→遇惡神逃跑-8%｜修羅單數血祭-10%→雙數霸體收租×1.5 全通過';
+          return '鴨鴨單數三骰→驅逐好神→逃跑-8%｜修羅 4 回制＋單數血祭上限 2,000→雙數霸體全通過';
         });
         assertBuff('🛍️ 道具商店定價、折扣與 30% 以舊換新實跑驗證', () => {
           state.deities = [];
@@ -2059,8 +2151,8 @@ window.Game = (function () {
           return `財閥共鳴(2棟)正常｜防破壞裝甲首擊碎甲倖免→二擊摧毀通過｜法院傳票 15% 無上限結算正確`;
         });
 
-        // 9. 🎯 全品階分階機率 3,000 次蒙地卡羅抽樣 ＋ 34 種 EX 覆蓋驗證
-        assertBuff('🎯 分階機率 3,000 次抽樣 ＋ 全 34 種非神話道具 EX 覆蓋驗證', () => {
+        // 9. 🎯 全品階分階機率 3,000 次蒙地卡羅抽樣 ＋ 全非神話道具 EX 覆蓋驗證
+        assertBuff('🎯 分階機率 3,000 次抽樣 ＋ 全 35 種非神話道具 EX 覆蓋驗證', () => {
           const drawPool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread' && it.id !== 'stinky_poop');
           let mythicHits = 0, legHits = 0;
           for (let i = 0; i < 3000; i++) {
@@ -2074,7 +2166,55 @@ window.Game = (function () {
           const nonMythic = drawPool.filter(x => x.rarity !== 'mythic');
           const missEx = nonMythic.filter(x => !GAME_DATA.OVERCLOCK_HINTS || !GAME_DATA.OVERCLOCK_HINTS[x.id]);
           if (missEx.length > 0) throw new Error(`缺少 EX 說明: ${missEx.map(x => x.id).join(',')}`);
-          return `3,000次抽樣：神話 ${mPct}%（目標 4.5%）、傳說 ${lPct}%（目標 17.5%）｜34/34 非神話 EX 全覆蓋`;
+          return `3,000次抽樣：神話 ${mPct}%（目標 4.5%）、傳說 ${lPct}%（目標 17.5%）｜${nonMythic.length}/${nonMythic.length} 非神話 EX 全覆蓋`;
+        });
+
+        // 10. ⚖️ 神魔陣營 (Lv.1–3) ＋ 🛡️ 計次護盾消耗驗證
+        assertBuff('⚖️ 神魔陣營 Lv.1–3 增減傷 ＋ 🛡️ 計次護盾嚴格扣次驗證', () => {
+          clearAllPrimes(); setDeity(p0.id, null);
+          p0.holyAuraTurns = 0; p0.faction = null; p0.factionLevel = 0;
+          state.kingLaw = null; state.worldline = 'normal'; state.demonFrenzyTurns = 0; state.isFrenzy = false;
+          state.boardState[prop.id] = { owner: p0.id, level: 1, mortgaged: false };
+          const r0 = calcRent(prop.id);
+          p0.faction = 'demon'; p0.factionLevel = 3;
+          const rDem3 = calcRent(prop.id);
+          if (rDem3 !== Math.round(r0 * 1.30)) throw new Error(`惡魔 Lv.3 收租+30% 預期 ${Math.round(r0 * 1.30)}，實得 ${rDem3}`);
+          p0.chaliShieldTurns = 2; p0.trashShieldTurns = 1;
+          const b1 = consumePlayerShield(p0);
+          const b2 = consumePlayerShield(p0);
+          if (!b1.blocked || p0.trashShieldTurns !== 0 || !b2.blocked || p0.chaliShieldTurns !== 1) {
+            throw new Error(`計次護盾扣次異常: trash=${p0.trashShieldTurns}, chali=${p0.chaliShieldTurns}`);
+          }
+          return `惡魔 Lv.3 收租 ${fmt(r0)} → ${fmt(rDem3)} (+30%)｜垃圾桶(1→0)→茶哩盾(2→1) 計次精準`;
+        });
+
+        // 11. 🏦 中央銀行 3.0（護存計入資產／8折券／22,000 租金上限）驗證
+        assertBuff('🏦 中央銀行 3.0 護存資產估值 ＋ 買建 8 折券驗證', () => {
+          clearAllPrimes(); setDeity(p0.id, null);
+          p0.cash = 3000; p0.bankDepositAmt = 2000; p0.bankDepositTurns = 2;
+          const nwWithDep = getNetWorth(p0);
+          p0.bankDepositTurns = 0;
+          const nwNoDep = getNetWorth(p0);
+          if (nwWithDep - nwNoDep !== 2000) throw new Error(`護存本金未正確計入總資產: diff=${nwWithDep - nwNoDep}`);
+          p0.bankBuyDisc = 0; state.kingLaw = null; state.worldline = 'normal'; state.bankRateCutTurns = 0;
+          const uBase = getUpgradeCost(prop, 1, p0);
+          p0.bankBuyDisc = 2;
+          const uDisc = getUpgradeCost(prop, 1, p0);
+          if (uDisc !== Math.round(uBase * 0.80)) throw new Error(`買建8折券預期 ${Math.round(uBase * 0.80)}，實得 ${uDisc}`);
+          return `央行護存 +2,000 完整計入總資產｜買建8折券 ${fmt(uBase)} → ${fmt(uDisc)} 生效正常`;
+        });
+
+        // 12. 🧧 v15.2 神明新制（野生保底 3/4/5 ＋ 福神附身即贈稀有+道具）驗證
+        assertBuff('🧧 v15.2 神明獨立野生保底 (3/4/5) ＋ 福神即贈見面禮驗證', () => {
+          state.deities = [];
+          p0.items = []; p0.cash = 5000;
+          attachDeityWithRules(p0, 'fortune', { forceOverride: true, silentSummary: true });
+          if (p0.items.length !== 1) throw new Error(`福神附身未立即贈送見面禮道具 (items=${p0.items.length})`);
+          DEITY_ENGINE.refreshIdleDeitiesOnNewRound({ state, pickWeighted, addLog: () => {} });
+          const expectedWild = DEITY_ENGINE.getMaxDeitiesOnBoard(state);
+          const actualWild = state.deities.filter(d => d && d.ownerId == null).length;
+          if (actualWild !== expectedWild) throw new Error(`野生保底預期 ${expectedWild} 位，實得 ${actualWild} 位`);
+          return `福神附身即贈【${p0.items[0]}】｜已附身 1 位下主圈野生神明仍獨立維持 ${actualWild}/${expectedWild} 位`;
         });
       } finally {
         state = bakState;
@@ -2158,9 +2298,9 @@ window.Game = (function () {
   function buildDeedCardHtml(tile, extraHtml = '') {
     const col = GAME_DATA.GROUP_COLORS[tile.group] || '#d98e1e';
     const tierKey = tile.tier || 'common';
-    const rTab = { normal: [0.25, 2.00], common: [0.25, 2.00], premium: [0.30, 2.30], advanced: [0.30, 2.30], legendary: [0.35, 2.60], prime: [0.45, 3.20] }[tierKey] || [0.25, 2.00];
-    const baseRent = tile.type === 'portal' ? 250 : Math.round((tile.price || 0) * rTab[0]);
-    const maxRent = tile.type === 'portal' ? 2000 : Math.round((tile.price || 0) * rTab[1]);
+    const rTab = { normal: [0.35, 2.30], common: [0.35, 2.30], premium: [0.38, 2.55], advanced: [0.38, 2.55], legendary: [0.42, 2.85], prime: [0.45, 3.20] }[tierKey] || [0.35, 2.30];
+    const baseRent = tile.type === 'portal' ? 600 : Math.round((tile.price || 0) * rTab[0]);
+    const maxRent = tile.type === 'portal' ? 3800 : Math.round((tile.price || 0) * rTab[1]);
     const tierMeta = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
     const tierBadge = tierMeta ? `<span class="tier-tag tier-${tierMeta.id}">${tierMeta.name}</span>` : '';
     const tagTxt = tile.type === 'portal' ? '🌀 傳送門交通樞紐' : '🏠 尊榮地產權狀';
@@ -16554,7 +16694,7 @@ window.Game = (function () {
         lastBarrageClick = now;
         Board3D.showPlayerEmote(viewerId, em);
         if (Network.isOnline()) Network.sendBarrage('__EMOTE__', `${viewerId}|${em}`);
-        bMenu.classList.add('hidden');
+        bMenu.classList.add('hidden'); syncHudPopoverLayers();
       };
       emoteRow.appendChild(eb);
     });
@@ -16570,7 +16710,7 @@ window.Game = (function () {
         const line = `${sender}：${txt}`;
         Board3D.spawnBarrage(line);
         if (Network.isOnline()) Network.sendBarrage(sender, txt);
-        bMenu.classList.add('hidden');
+        bMenu.classList.add('hidden'); syncHudPopoverLayers();
       };
       bMenu.appendChild(btn);
     });
@@ -17377,9 +17517,46 @@ window.Game = (function () {
         Board3D.showBanner(on ? '🎵 派對背景音樂已開啟' : '🔇 背景音樂已靜音');
       };
     }
+    // 🪟 v15.2.3 統一 HUD 浮窗互斥與 Z-Index 提層控制器（展開任何面板自動收起其他浮窗並永遠置頂，絕不被左側懸浮鈕蓋住！）
+    const HUD_POPOVER_IDS = ['wealth-list', 'barrage-menu', 'minimap-panel', 'chat-panel', 'audio-mixer-popover'];
+    const syncHudPopoverLayers = () => {
+      const wOpen = Boolean($('wealth-list') && !$('wealth-list').classList.contains('hidden'));
+      const lOpen = Boolean(
+        ($('barrage-menu') && !$('barrage-menu').classList.contains('hidden')) ||
+        ($('minimap-panel') && !$('minimap-panel').classList.contains('hidden')) ||
+        ($('chat-panel') && !$('chat-panel').classList.contains('hidden'))
+      );
+      const tOpen = Boolean($('audio-mixer-popover') && !$('audio-mixer-popover').classList.contains('hidden'));
+      const subEl = document.querySelector('.hud-subtop');
+      const railEl = $('hud-left-rail');
+      const topEl = document.querySelector('.hud-top');
+      if (subEl) subEl.classList.toggle('popover-active', wOpen);
+      if (railEl) railEl.classList.toggle('popover-active', lOpen);
+      if (topEl) topEl.classList.toggle('popover-active', tOpen);
+    };
+    const closeAllHudPopovers = (exceptId = null) => {
+      HUD_POPOVER_IDS.forEach(id => {
+        if (id === exceptId) return;
+        const el = $(id);
+        if (el) el.classList.add('hidden');
+      });
+      syncHudPopoverLayers();
+    };
+    if ($('game-canvas')) {
+      $('game-canvas').addEventListener('pointerdown', () => {
+        const anyOpen = HUD_POPOVER_IDS.some(id => $(id) && !$(id).classList.contains('hidden'));
+        if (anyOpen) closeAllHudPopovers(null);
+      });
+    }
+
     $('btn-sound').onclick = () => {
       SFX.click();
-      if ($('audio-mixer-popover')) $('audio-mixer-popover').classList.toggle('hidden');
+      const el = $('audio-mixer-popover');
+      if (!el) return;
+      const willShow = el.classList.contains('hidden');
+      if (willShow) closeAllHudPopovers('audio-mixer-popover');
+      el.classList.toggle('hidden', !willShow);
+      syncHudPopoverLayers();
     };
     if ($('mix-bgm-on')) $('mix-bgm-on').onchange = (e) => { SFX.setBgmEnabled(e.target.checked); syncAudioUI(); };
     if ($('mix-bgm-vol')) $('mix-bgm-vol').oninput = (e) => { SFX.setBgmVolume((parseInt(e.target.value, 10) || 0) / 100); syncAudioUI(); };
@@ -17410,8 +17587,24 @@ window.Game = (function () {
         );
       };
     }
-    $('btn-wealth-toggle').onclick = () => $('wealth-list').classList.toggle('hidden');
-    $('btn-barrage-toggle').onclick = () => $('barrage-menu').classList.toggle('hidden');
+    $('btn-wealth-toggle').onclick = () => {
+      SFX.click();
+      const el = $('wealth-list');
+      if (!el) return;
+      const willShow = el.classList.contains('hidden');
+      if (willShow) closeAllHudPopovers('wealth-list');
+      el.classList.toggle('hidden', !willShow);
+      syncHudPopoverLayers();
+    };
+    $('btn-barrage-toggle').onclick = () => {
+      SFX.click();
+      const el = $('barrage-menu');
+      if (!el) return;
+      const willShow = el.classList.contains('hidden');
+      if (willShow) closeAllHudPopovers('barrage-menu');
+      el.classList.toggle('hidden', !willShow);
+      syncHudPopoverLayers();
+    };
 
     const updateCamModeBtn = () => {
       const btn = $('btn-cam-mode');
@@ -17798,14 +17991,16 @@ window.Game = (function () {
       const panel = $('minimap-panel');
       if (!panel || !state) return false;
       const willShow = panel.classList.contains('hidden');
+      if (willShow) closeAllHudPopovers('minimap-panel');
       panel.classList.toggle('hidden', !willShow);
+      syncHudPopoverLayers();
       if (willShow && window.GAME_EXTRAS && $('minimap-canvas')) {
         GAME_EXTRAS.renderMinimap($('minimap-canvas'), state, viewerId);
       }
       return true;
     };
     if ($('btn-minimap-toggle')) $('btn-minimap-toggle').onclick = () => { SFX.click(); toggleMinimap(); };
-    if ($('btn-minimap-close')) $('btn-minimap-close').onclick = () => { SFX.click(); if ($('minimap-panel')) $('minimap-panel').classList.add('hidden'); };
+    if ($('btn-minimap-close')) $('btn-minimap-close').onclick = () => { SFX.click(); if ($('minimap-panel')) $('minimap-panel').classList.add('hidden'); syncHudPopoverLayers(); };
     if ($('minimap-canvas')) {
       $('minimap-canvas').onclick = (e) => {
         if (!state || !window.GAME_EXTRAS) return;
@@ -17838,7 +18033,9 @@ window.Game = (function () {
       const panel = $('chat-panel');
       if (!panel) return false;
       const willShow = panel.classList.contains('hidden');
+      if (willShow) closeAllHudPopovers('chat-panel');
       panel.classList.toggle('hidden', !willShow);
+      syncHudPopoverLayers();
       if (willShow) {
         chatUnread = 0;
         syncChatUnreadBadge();
@@ -17849,7 +18046,7 @@ window.Game = (function () {
       return true;
     };
     if ($('btn-chat-toggle')) $('btn-chat-toggle').onclick = () => { SFX.click(); toggleChatPanel(); };
-    if ($('btn-chat-close')) $('btn-chat-close').onclick = () => { SFX.click(); if ($('chat-panel')) $('chat-panel').classList.add('hidden'); };
+    if ($('btn-chat-close')) $('btn-chat-close').onclick = () => { SFX.click(); if ($('chat-panel')) $('chat-panel').classList.add('hidden'); syncHudPopoverLayers(); };
     const sendChatNow = async () => {
       const inp = $('chat-input');
       if (!inp || !Network.isOnline() || !Network.sendChatMessage) return;

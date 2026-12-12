@@ -6479,3 +6479,198 @@ body.dark-theme .player-dock {
   color: var(--text-sub);
   line-height: 1.45;
 }
+
+/* =========================================================
+   v15.2.3 📱 全站＋手機端 HUD 零重疊終極佈局重構（根治按鈕蓋在狀態面板上＆手機混亂！）
+   ========================================================= */
+/* 1. 嚴格分層 Z-Index 階梯：
+   - 頂欄 / 次頂欄基礎：26（有浮窗展開時自動升至 52！）
+   - 左側工具列 / 右側鏡頭列：22（有浮窗展開時自動升至 52！）
+   - 底部主控台：28
+   - 中央播報牆：30
+   - 任何展開中的浮窗：52（永遠蓋過所有懸浮小按鈕！）
+*/
+.hud-top { z-index: 27; }
+.hud-top.popover-active { z-index: 53 !important; }
+.hud-subtop { z-index: 26; pointer-events: none; }
+.hud-subtop > * { pointer-events: auto; }
+.hud-subtop.popover-active { z-index: 52 !important; }
+.hud-bottom { z-index: 28; }
+.broadcast-feed { z-index: 30; }
+
+/* 2. 左側統一垂直工具列（取代原本 4 個各自 fixed 亂疊的按鈕！） */
+.hud-left-rail {
+  position: fixed;
+  left: 8px;
+  top: calc(max(8px, env(safe-area-inset-top)) + 86px);
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+.hud-left-rail.popover-active {
+  z-index: 52 !important;
+}
+.hud-left-rail > *,
+.hud-left-rail .minimap-dock,
+.hud-left-rail .chat-dock,
+.hud-left-rail #barrage-dock,
+.hud-left-rail .btn-dev-float {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  z-index: auto !important;
+  pointer-events: auto;
+}
+.hud-left-rail .btn-float,
+.hud-left-rail .btn-dev-float {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* 3. 所有展開中浮窗的防裁切＋防按鈕刺穿定位 */
+.wealth-popover {
+  position: absolute !important;
+  top: 38px !important;
+  left: 0 !important;
+  width: min(312px, calc(100vw - 16px)) !important;
+  max-height: min(62vh, 60dvh) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  z-index: 52 !important;
+  background: var(--surface-card) !important;
+  border: 1.8px solid rgba(217, 119, 6, 0.55) !important;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.48) !important;
+}
+.hud-left-rail .minimap-panel,
+.hud-left-rail .chat-panel,
+.hud-left-rail .barrage-menu {
+  position: fixed !important;
+  left: 8px !important;
+  top: calc(max(8px, env(safe-area-inset-top)) + 128px) !important;
+  bottom: auto !important;
+  z-index: 52 !important;
+  max-width: calc(100vw - 16px) !important;
+  max-height: 58dvh !important;
+  overflow-y: auto;
+  background: var(--surface-card) !important;
+  border: 1.8px solid rgba(217, 119, 6, 0.50) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48) !important;
+}
+.hud-left-rail .barrage-menu {
+  width: min(210px, calc(100vw - 24px)) !important;
+}
+.audio-mixer-popover {
+  z-index: 54 !important;
+  background: var(--surface-card) !important;
+}
+
+/* 4. 📱 手機豎屏（device-mobile-portrait）精準零重疊區域劃分 */
+body.device-mobile-portrait .hud-subtop {
+  top: calc(max(4px, env(safe-area-inset-top)) + 40px) !important;
+  left: 6px !important;
+  right: 6px !important;
+}
+body.device-mobile-portrait .hud-left-rail {
+  left: 6px !important;
+  top: calc(max(4px, env(safe-area-inset-top)) + 78px) !important;
+  gap: 5px !important;
+}
+body.device-mobile-portrait .hud-left-rail .btn-float,
+body.device-mobile-portrait .hud-left-rail .btn-dev-float {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  border-radius: 999px !important;
+}
+/* 手機豎屏右側鏡頭膠囊移至右上對齊工具列高度，徹底不撞底欄與搖桿！ */
+body.device-mobile-portrait #cam-orbit-pad {
+  right: 5px !important;
+  top: calc(max(4px, env(safe-area-inset-top)) + 78px) !important;
+  bottom: auto !important;
+  transform: none !important;
+  z-index: 22 !important;
+  padding: 3px !important;
+  gap: 3px !important;
+  border-radius: 14px !important;
+}
+body.device-mobile-portrait #cam-orbit-pad button {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 12px !important;
+}
+/* 手機豎屏中央播報牆限寬居中，絕不遮擋左右按鈕！ */
+body.device-mobile-portrait .broadcast-feed {
+  top: calc(max(4px, env(safe-area-inset-top)) + 78px) !important;
+  width: min(310px, calc(100vw - 134px)) !important;
+}
+/* 手機豎屏浮窗固定安全展開位，永不壓到底欄或被按鈕穿過 */
+body.device-mobile-portrait .wealth-popover {
+  top: 34px !important;
+  width: min(310px, calc(100vw - 12px)) !important;
+  max-height: 56dvh !important;
+}
+body.device-mobile-portrait .hud-left-rail .minimap-panel,
+body.device-mobile-portrait .hud-left-rail .chat-panel,
+body.device-mobile-portrait .hud-left-rail .barrage-menu {
+  left: 6px !important;
+  top: calc(max(4px, env(safe-area-inset-top)) + 114px) !important;
+  max-height: 54dvh !important;
+}
+/* 手機豎屏搖桿精簡為 68px 置於底部主控台上方，與左側工具列拉開距離 */
+body.device-mobile-portrait .cam-joystick-base {
+  width: 68px !important;
+  height: 68px !important;
+}
+body.device-mobile-portrait .cam-joystick-knob {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 14px !important;
+}
+body.device-mobile-portrait .cam-joystick-wrap {
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 156px) !important;
+}
+body.device-mobile-portrait.dock-is-collapsed .cam-joystick-wrap {
+  bottom: calc(max(6px, env(safe-area-inset-bottom)) + 86px) !important;
+}
+
+/* 5. 📲 手機橫屏（device-mobile-landscape）精準零重疊區域劃分 */
+body.device-mobile-landscape .hud-left-rail {
+  left: max(8px, env(safe-area-inset-left)) !important;
+  top: 72px !important;
+  gap: 4px !important;
+}
+body.device-mobile-landscape .hud-left-rail .btn-float,
+body.device-mobile-landscape .hud-left-rail .btn-dev-float {
+  padding: 3px 8px !important;
+  font-size: 10.5px !important;
+}
+body.device-mobile-landscape #cam-orbit-pad {
+  right: max(6px, env(safe-area-inset-right)) !important;
+  top: 72px !important;
+  bottom: auto !important;
+  transform: none !important;
+  z-index: 22 !important;
+}
+body.device-mobile-landscape #cam-orbit-pad button {
+  width: 26px !important;
+  height: 26px !important;
+  font-size: 11px !important;
+}
+body.device-mobile-landscape .wealth-popover {
+  max-height: 62dvh !important;
+}
+body.device-mobile-landscape .hud-left-rail .minimap-panel,
+body.device-mobile-landscape .hud-left-rail .chat-panel,
+body.device-mobile-landscape .hud-left-rail .barrage-menu {
+  top: 72px !important;
+  left: max(86px, calc(env(safe-area-inset-left) + 82px)) !important;
+  max-height: 62dvh !important;
+}
