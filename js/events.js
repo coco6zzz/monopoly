@@ -875,6 +875,8 @@ window.EVENT_ENGINE = (function () {
             () => checkBankruptcy(p, done)
           );
           if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            const klCfg36 = { symbol: `YIBI-PERP ${lev}x`, mode: 'settle', basePrice: 68400, volatility: 0.025, dir, lev, pctMove: 0.15 * lev * 0.25, outcome: marketDir === 'up' ? 'bull' : 'bear', bannerText: isWin ? `🚀 ${mktLbl}・${p.name} 狂賺 +${fmt(finalAmt)}！` : `💥 ${mktLbl}・${lev >= 7 ? '爆倉穿倉' : '觸發止損'} -${fmt(finalAmt)}` };
+            if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'kline_settle', canvasId: 'kline-settle-36', cfg: klCfg36 });
             GAME_EXTRAS.mountKlineChart('kline-settle-36', {
               symbol: `YIBI-PERP ${lev}x`,
               mode: 'settle',
@@ -1309,6 +1311,8 @@ window.EVENT_ENGINE = (function () {
             </div>`;
           openTimedModal('📢 幣圈低倍長線合約・全場公布', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
           if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            const klCfg42 = { symbol: `ETH/USDT ${lev}x`, mode: 'settle', basePrice: 3680, volatility: 0.016, dir, lev, pctMove: 0.10 * lev * 0.25, outcome: marketDir === 'up' ? 'bull' : 'bear', bannerText: isWin ? `📈 ${mktLbl}・穩賺 +${fmt(finalAmt)}` : `📉 ${mktLbl}・長線止損 -${fmt(finalAmt)}` };
+            if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'kline_settle', canvasId: 'kline-settle-42', cfg: klCfg42 });
             GAME_EXTRAS.mountKlineChart('kline-settle-42', {
               symbol: `ETH/USDT ${lev}x`,
               mode: 'settle',
@@ -1543,6 +1547,8 @@ window.EVENT_ENGINE = (function () {
             </div>`;
           openTimedModal('🐶 土狗幣合約・全場瘋狂開盤', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
           if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            const klCfg43 = { symbol: 'DOGE999/USDT', mode: 'settle', basePrice: 0.042, volatility: 0.06, dir, lev: 8, outcome: isMoon ? 'moon' : 'rug', bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+200%)！' : '💀 土狗項目原地歸零 (-95%)！' };
+            if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'kline_settle', canvasId: 'kline-settle-43', cfg: klCfg43 });
             GAME_EXTRAS.mountKlineChart('kline-settle-43', {
               symbol: 'DOGE999/USDT',
               mode: 'settle',
@@ -1813,6 +1819,8 @@ window.EVENT_ENGINE = (function () {
             </div>`;
           openTimedModal('🦁 貔貅盤・四方博弈收網揭曉', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
           if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            const klCfg44 = { symbol: 'PIXIU/USDT', mode: 'settle', basePrice: 1.28, volatility: 0.05, showLevels: false, outcome: busted ? 'busted' : (shorts.length > 0 ? 'moon' : 'rug'), bannerText: busted ? '🚔 鏈上警察查封停牌！莊家落網！' : (shorts.length > 0 ? '🚀 暴拉軋空！空軍全面爆倉！' : '🦁 關門放狗抽池子！多軍遭收割！') };
+            if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'kline_settle', canvasId: 'kline-settle-44', cfg: klCfg44 });
             GAME_EXTRAS.mountKlineChart('kline-settle-44', {
               symbol: 'PIXIU/USDT',
               mode: 'settle',

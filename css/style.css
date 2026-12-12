@@ -6881,3 +6881,209 @@ body.dark-theme .rp-bag-btn.is-opened {
   text-align: center;
   min-height: 20px;
 }
+
+/* =========================================================
+   v15.6.0 🃏 直立帶圖道具小卡 ＋ 🔥 真實背包拖曳鍛造台 ＋ 🎡 實體道具轉盤 ＋ 👀 唯讀觀戰鎖定
+   ========================================================= */
+.vitem-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.vitem-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: var(--surface-card);
+  border: 1.8px solid var(--border-subtle);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  touch-action: manipulation;
+}
+.vitem-card:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: #f59e0b;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.24);
+}
+.vitem-card.r-rare      { border-left: 4px solid #38bdf8; }
+.vitem-card.r-epic      { border-left: 4px solid #a855f7; }
+.vitem-card.r-legendary { border-left: 4px solid #f59e0b; }
+.vitem-card.r-mythic    { border-left: 4px solid #ef4444; box-shadow: 0 0 12px rgba(239, 68, 68, 0.18); }
+.vitem-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vitem-icon svg { width: 32px; height: 32px; display: block; }
+.vitem-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vitem-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vitem-name { font-size: 13.5px; font-weight: 900; color: var(--text-main); }
+.vitem-desc { font-size: 11.4px; color: var(--text-sub); line-height: 1.4; }
+.vitem-cta {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #fffef9;
+  white-space: nowrap;
+}
+.vitem-card.r-mythic .vitem-cta { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+.vitem-actions-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.forge-bench {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.forge-slots-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 13px;
+  background: linear-gradient(155deg, rgba(249, 115, 22, 0.14), rgba(15, 23, 42, 0.45));
+  border: 1.8px dashed rgba(250, 204, 21, 0.58);
+}
+.forge-slot {
+  min-height: 84px;
+  padding: 8px 6px;
+  border-radius: 11px;
+  border: 2px dashed rgba(250, 204, 21, 0.48);
+  background: var(--surface-card);
+  color: var(--text-sub);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.forge-slot.drag-over {
+  border-color: #38bdf8;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.65);
+  transform: scale(1.03);
+}
+.forge-slot.filled {
+  border-style: solid;
+  border-color: #f59e0b;
+  color: var(--text-main);
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.25);
+}
+.forge-slot svg { width: 32px; height: 32px; display: block; }
+.forge-slot-name { font-size: 11.5px; font-weight: 900; text-align: center; }
+.forge-slot-hint { font-size: 10px; opacity: 0.78; }
+.forge-plus { font-size: 20px; font-weight: 900; color: #facc15; text-align: center; }
+
+.forge-bag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+.forge-bag-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: var(--surface-card);
+  border: 1.6px solid var(--border-subtle);
+  color: var(--text-main);
+  cursor: grab;
+  transition: opacity 0.15s ease, transform 0.13s ease, border-color 0.15s ease;
+  touch-action: manipulation;
+}
+.forge-bag-item:hover:not(.in-forge) { border-color: #f59e0b; transform: translateY(-1px); }
+.forge-bag-item.in-forge { opacity: 0.42; border-style: dashed; cursor: default; }
+.forge-bag-item svg { width: 28px; height: 28px; flex-shrink: 0; }
+.forge-bag-meta { min-width: 0; flex: 1; }
+.forge-bag-name { font-size: 12px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.forge-bag-tag  { font-size: 10px; color: var(--text-sub); }
+
+.ws-card-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ws-card-chip svg { width: 26px; height: 26px; flex-shrink: 0; }
+
+.wheel-spoke-item {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68px;
+  margin-left: -34px;
+  margin-top: -34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+.wheel-spoke-item svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.75)); }
+.wheel-spoke-lbl {
+  font-size: 9.5px;
+  font-weight: 900;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.76);
+  padding: 1px 5px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.lever-wheel-disc {
+  width: 226px;
+  height: 226px;
+  border-radius: 50%;
+  border: 4px solid #facc15;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.45);
+  background: conic-gradient(
+    #7c3aed 0deg 72deg,
+    #0284c7 72deg 144deg,
+    #059669 144deg 216deg,
+    #dc2626 216deg 288deg,
+    #475569 288deg 360deg
+  );
+  position: relative;
+  transition: transform 2.4s cubic-bezier(0.14, 0.85, 0.22, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#spectator-mirror-body,
+#spectator-mirror-footer {
+  pointer-events: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+#spectator-mirror-body button,
+#spectator-mirror-body input,
+#spectator-mirror-body select,
+#spectator-mirror-body [draggable] {
+  pointer-events: none !important;
+}

@@ -3259,6 +3259,72 @@ window.Game = (function () {
         if (cT) { cT.classList.remove('facedown'); cT.classList.add('flip'); cT.textContent = anim.tRank || '?'; }
         if (st && anim.endText) st.textContent = anim.endText;
       }, 1050));
+    } else if (anim.kind === 'ws_forge') {
+      const c1 = findSv('ws-c1'), c2 = findSv('ws-c2'), core = findSv('ws-core'), st = findSv('ws-st');
+      spectatorTimers.push(setTimeout(() => {
+        if (anim.isPoop) { if (c1) c1.classList.add('dropping-mid'); }
+        else { if (c1) c1.classList.add('dropping-left'); if (c2) c2.classList.add('dropping-right'); }
+        if (SFX.click) SFX.click();
+      }, 280));
+      [720, 1140, 1560].forEach((ms, idxH) => {
+        spectatorTimers.push(setTimeout(() => {
+          if (core) { core.classList.add('is-hit'); core.textContent = idxH === 2 ? '💥' : '🔨'; }
+          if (st) st.textContent = `🔨 熔爐鍛造敲擊 (${idxH + 1}/3)...`;
+          if (SFX.forgeHammer) SFX.forgeHammer();
+        }, ms));
+        spectatorTimers.push(setTimeout(() => { if (core) core.classList.remove('is-hit'); }, ms + 220));
+      });
+      spectatorTimers.push(setTimeout(() => {
+        if (core) { core.classList.add(anim.isMythic ? 'is-mythic' : 'is-hit'); core.textContent = anim.isMythic ? '🔴' : '👑'; }
+        if (st && anim.endText) st.textContent = anim.endText;
+        if (SFX.fanfare) SFX.fanfare();
+      }, 1980));
+    } else if (anim.kind === 'ws_overclock') {
+      const fill = findSv('ws-oc-fill'), core = findSv('ws-oc-core'), st = findSv('ws-oc-st');
+      if (SFX.overclockCharge) SFX.overclockCharge();
+      [{ ms: 260, pct: 35, t: '⚡ 藍金電流匯聚中 (35%)...' }, { ms: 580, pct: 72, t: '⚡ 突破威力上限 (72%)...' }, { ms: 900, pct: 100, t: '✨ 超頻 EX 覺醒完成！(100%)' }].forEach(s => {
+        spectatorTimers.push(setTimeout(() => {
+          if (fill) fill.style.width = `${s.pct}%`;
+          if (st) st.textContent = s.t;
+          if (core) core.classList.toggle('is-hit', s.pct >= 72);
+          if (s.pct === 100 && SFX.fanfare) SFX.fanfare();
+        }, s.ms));
+      });
+    } else if (anim.kind === 'ws_clone_pawn') {
+      const c1 = findSv('ws-cp-c1'), c2 = findSv('ws-cp-c2'), core = findSv('ws-cp-core'), st = findSv('ws-cp-st');
+      if (SFX.portalWarp) SFX.portalWarp();
+      spectatorTimers.push(setTimeout(() => {
+        if (!anim.isClone && c1) c1.classList.add('dropping-mid');
+        if (c2) c2.style.opacity = '1';
+        if (core) core.classList.add('is-hit');
+        if (st && anim.endText) st.textContent = anim.endText;
+        if (SFX.coin) SFX.coin();
+      }, 420));
+    } else if (anim.kind === 'rift_flip') {
+      const cA = findSv('rift-card-angel'), cD = findSv('rift-card-demon'), st = findSv('rift-flip-st');
+      if (st) st.textContent = '⚖️ 光暗命運牌高速翻轉中...';
+      const winAngel = anim.realm === 'rich';
+      const ticks = 9 + (winAngel ? 0 : 1);
+      for (let t = 0; t <= ticks; t++) {
+        spectatorTimers.push(setTimeout(() => {
+          if (t < ticks) {
+            const litA = (t % 2 === 0);
+            if (cA) { cA.classList.toggle('is-lit', litA); cA.classList.remove('is-win', 'is-dim'); }
+            if (cD) { cD.classList.toggle('is-lit', !litA); cD.classList.remove('is-win', 'is-dim'); }
+            SFX.click();
+          } else {
+            if (cA) { cA.classList.remove('is-lit'); cA.classList.add(winAngel ? 'is-win' : 'is-dim'); }
+            if (cD) { cD.classList.remove('is-lit'); cD.classList.add(winAngel ? 'is-dim' : 'is-win'); }
+            if (st) st.innerHTML = winAngel ? '✨ 命運揭曉：<strong>👼 飛往天堂浮空聖城！</strong>' : '🔥 命運揭曉：<strong>😈 墮入地獄火山煉獄！</strong>';
+            SFX.fanfare();
+          }
+        }, t * 95));
+      }
+    } else if (anim.kind === 'kline_settle') {
+      const cv = findSv(anim.canvasId);
+      if (cv && window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart && anim.cfg) {
+        GAME_EXTRAS.mountKlineChart(cv, anim.cfg);
+      }
     }
   }
 
@@ -7149,14 +7215,21 @@ window.Game = (function () {
           <div style="font-size:13.5px;font-weight:900;color:var(--gold-1);">${reasonLabel} 觸發行動後獎勵轉盤！</div>
           <div class="vault-wheel-stage">
             <div class="vault-wheel-pointer"></div>
-            <div id="lw-disc" class="vault-wheel-disc"><div class="vault-wheel-hub">🎁</div></div>
+            <div id="lw-disc" class="vault-wheel-disc">
+              <div class="wheel-spoke-item" style="transform: rotate(36deg) translate(0, -70px) rotate(-36deg);">${(GAME_DATA.ITEMS.find(x => x.id === 'wealth_box') || {}).svg || '🎒'}<span class="wheel-spoke-lbl">1道具</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(108deg) translate(0, -70px) rotate(-108deg);"><span style="font-size:20px;">💎</span><span class="wheel-spoke-lbl">+700</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(188deg) translate(0, -70px) rotate(-188deg);"><span style="font-size:20px;">💰</span><span class="wheel-spoke-lbl">+450</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(268deg) translate(0, -70px) rotate(-268deg);"><span style="font-size:20px;">🏯</span><span class="wheel-spoke-lbl">雙贏450</span></div>
+              <div class="wheel-spoke-item" style="transform: rotate(336deg) translate(0, -70px) rotate(-336deg);"><span style="font-size:20px;">🍃</span><span class="wheel-spoke-lbl">+200</span></div>
+              <div class="vault-wheel-hub">🎁</div>
+            </div>
           </div>
           <div class="vault-odds-strip">
             <span class="vault-odds-pill">🎒1道具 (20%)</span>
-            <span class="vault-odds-pill">💎1,200 (20%)</span>
-            <span class="vault-odds-pill">💰800 (25%)</span>
+            <span class="vault-odds-pill">💎+700 (20%)</span>
+            <span class="vault-odds-pill">💰+450 (25%)</span>
             <span class="vault-odds-pill">🏯雙贏450 (20%)</span>
-            <span class="vault-odds-pill">🍃350 (15%)</span>
+            <span class="vault-odds-pill">🍃+200 (15%)</span>
           </div>
           <div id="lw-status" style="font-size:13px;font-weight:800;color:var(--text-sub);">按下按鈕啟動鴻運轉盤！</div>
         </div>`;
@@ -11238,6 +11311,7 @@ window.Game = (function () {
     const mySession = gameSessionId;
 
     const returnFromWorkshop = async () => {
+      closeModal();
       inWorkshopFlow = false;
       if (!state || state.finished || mySession !== gameSessionId) return;
       if (!p.bankrupt) {
@@ -11254,12 +11328,33 @@ window.Game = (function () {
       return [...pool].sort(() => Math.random() - 0.5).slice(0, count);
     };
 
-    // ⚒️ v15.5.0 萬界道具工坊專屬互動演出（先丟上台→打鐵/充能/分身動畫→動畫結束才播報揭曉，絕不搶先破梗！）
-    const playWorkshopForgeAnim = async (inputNames, isMythic, isPoopBurn = false) => {
+    // 🃏 v15.6.0 直立式帶實體 SVG 圖案道具卡產生器（熔爐3選1／拉桿3選1／超頻／典當複製共用！）
+    const renderVerticalItemCardHtml = (def, idxAttr, ctaText, extraDesc = '') => {
+      const rMeta = getRarityMeta(def.rarity);
+      const brief = (GAME_DATA.getBrief ? GAME_DATA.getBrief('item', def.id) : '') || def.desc || '';
+      return `<button type="button" class="vitem-card r-${def.rarity || 'common'}" data-vitem-idx="${idxAttr}">
+        <div class="vitem-icon">${def.svg || '🎒'}</div>
+        <div class="vitem-info">
+          <div class="vitem-head">
+            <span class="vitem-name">${def.name}</span>
+            ${makeRarityBadge(def.rarity)}
+            <span style="font-size:10.5px;color:var(--text-sub);">${def.type || rMeta.name}</span>
+          </div>
+          <div class="vitem-desc">${extraDesc || brief}</div>
+        </div>
+        <span class="vitem-cta">${ctaText}</span>
+      </button>`;
+    };
+
+    // ⚒️ v15.6.0 萬界道具工坊互動演出（真實對應道具 SVG 飛入＋全場線上唯讀同步＋動畫結束自動關閉絕不卡住！）
+    const playWorkshopForgeAnim = async (inputDefs, isMythic, isPoopBurn = false) => {
       if (p.isAI || devBotEnabled) return;
+      const d1 = inputDefs[0] || { name: '道具A', svg: '🎒' };
+      const d2 = inputDefs[1] || { name: '道具B', svg: '🎒' };
       const cardsHtml = isPoopBurn
-        ? `<div id="ws-c1" class="ws-card-chip">💩 臭烘烘的翔</div>`
-        : `<div id="ws-c1" class="ws-card-chip">${inputNames[0] || '道具A'}</div><div id="ws-c2" class="ws-card-chip">${inputNames[1] || '道具B'}</div>`;
+        ? `<div id="ws-c1" class="ws-card-chip">${d1.svg || '💩'}<span>${d1.name}</span></div>`
+        : `<div id="ws-c1" class="ws-card-chip">${d1.svg || '🎒'}<span>${d1.name}</span></div><div id="ws-c2" class="ws-card-chip">${d2.svg || '🎒'}<span>${d2.name}</span></div>`;
+      const endTxt = isPoopBurn ? '✨ 煉金大成功！詛咒翔已轉化為高階寶物！' : (isMythic ? '🔴 紅字神話大暴擊！絕世神裝出爐！' : '👑 傳說鍛造大成功！');
       openModal(
         isPoopBurn ? '🔥 熔爐煉金淨化中...' : '🔥 神話鍛造熔爐・正在鑄造...',
         `<div class="ws-stage">
@@ -11270,7 +11365,8 @@ window.Game = (function () {
         [],
         false
       );
-      await new Promise(r => setTimeout(r, 320));
+      pushLiveViewAnim({ kind: 'ws_forge', isMythic, isPoop: isPoopBurn, endText: endTxt });
+      await new Promise(r => setTimeout(r, 300));
       const c1 = $('ws-c1'), c2 = $('ws-c2'), core = $('ws-core'), st = $('ws-st');
       if (isPoopBurn) { if (c1) c1.classList.add('dropping-mid'); }
       else { if (c1) c1.classList.add('dropping-left'); if (c2) c2.classList.add('dropping-right'); }
@@ -11293,17 +11389,19 @@ window.Game = (function () {
         core.classList.add(isMythic ? 'is-mythic' : 'is-hit');
         core.textContent = isMythic ? '🔴' : '👑';
       }
-      if (st) st.textContent = isPoopBurn ? '✨ 煉金大成功！詛咒翔已轉化為高階寶物！' : (isMythic ? '🔴 紅字神話大暴擊！絕世神裝出爐！' : '👑 傳說鍛造大成功！');
+      if (st) st.textContent = endTxt;
       if (SFX.fanfare) SFX.fanfare();
       await new Promise(r => setTimeout(r, 620));
     };
 
-    const playWorkshopOverclockAnim = async (itemName) => {
+    const playWorkshopOverclockAnim = async (itemDef) => {
       if (p.isAI || devBotEnabled) return;
+      const iName = (itemDef && itemDef.name) || '道具';
+      const iSvg = (itemDef && itemDef.svg) || '🎒';
       openModal(
         '⚡ 道具超頻魔改台・EX 核心充能中...',
         `<div class="ws-stage" style="border-color:#38bdf8;">
-          <div class="ws-drop-row"><div id="ws-oc-card" class="ws-card-chip" style="border-color:#38bdf8;color:#e0f2fe;">🎒 ${itemName}</div></div>
+          <div class="ws-drop-row"><div id="ws-oc-card" class="ws-card-chip" style="border-color:#38bdf8;color:#e0f2fe;">${iSvg}<span>${iName}</span></div></div>
           <div id="ws-oc-core" class="ws-anvil-core is-overclock">⚡</div>
           <div class="ws-charge-track"><div id="ws-oc-fill" class="ws-charge-fill"></div></div>
           <div id="ws-oc-st" class="ws-stage-status" style="color:#38bdf8;">⚡ 正在鎖定道具並接入藍金核心...</div>
@@ -11311,6 +11409,7 @@ window.Game = (function () {
         [],
         false
       );
+      pushLiveViewAnim({ kind: 'ws_overclock' });
       await new Promise(r => setTimeout(r, 260));
       const fill = $('ws-oc-fill'), core = $('ws-oc-core'), st = $('ws-oc-st'), card = $('ws-oc-card');
       if (SFX.overclockCharge) SFX.overclockCharge();
@@ -11326,39 +11425,48 @@ window.Game = (function () {
         if (core) core.classList.toggle('is-hit', s.pct >= 72);
         await new Promise(r => setTimeout(r, 320));
       }
-      if (card) { card.textContent = `⚡ EX・${itemName}`; card.style.borderColor = '#facc15'; card.style.color = '#fef08a'; }
+      if (card) { card.innerHTML = `${iSvg}<span>⚡ EX・${iName}</span>`; card.style.borderColor = '#facc15'; card.style.color = '#fef08a'; }
       if (SFX.fanfare) SFX.fanfare();
       await new Promise(r => setTimeout(r, 560));
+      closeModal();
     };
 
-    const playWorkshopCloneOrPawnAnim = async (mode, itemName, cashVal = 0) => {
+    const playWorkshopCloneOrPawnAnim = async (mode, itemDef, cashVal = 0) => {
       if (p.isAI || devBotEnabled) return;
       const isClone = (mode === 'clone');
+      const iName = (itemDef && itemDef.name) || '道具';
+      const iSvg = (itemDef && itemDef.svg) || '🎒';
+      const endTxt = isClone ? `✨ 鏡像複製成功！【${iName}】一變二！` : `💰 典當成交！立即變現 +${fmt(cashVal)}！`;
       openModal(
         isClone ? '🪞 鏡像複製台・正在雙倍投影...' : '♻️ 高價典當台・正在估價變現...',
         `<div class="ws-stage">
-          <div class="ws-drop-row"><div id="ws-cp-c1" class="ws-card-chip">${itemName}</div><div id="ws-cp-c2" class="ws-card-chip" style="opacity:0;">${isClone ? itemName : `+${fmt(cashVal)}`}</div></div>
+          <div class="ws-drop-row">
+            <div id="ws-cp-c1" class="ws-card-chip">${iSvg}<span>${iName}</span></div>
+            <div id="ws-cp-c2" class="ws-card-chip" style="opacity:0;">${isClone ? `${iSvg}<span>${iName}</span>` : `<span>+${fmt(cashVal)}</span>`}</div>
+          </div>
           <div id="ws-cp-core" class="ws-anvil-core ${isClone ? 'is-overclock' : ''}">${isClone ? '🪞' : '💰'}</div>
           <div id="ws-cp-st" class="ws-stage-status">${isClone ? '🪞 鏡面能量啟動，正在複製第二張...' : '💰 正在將道具轉化為高純度翊幣...'}</div>
         </div>`,
         [],
         false
       );
+      pushLiveViewAnim({ kind: 'ws_clone_pawn', isClone, endText: endTxt });
       if (SFX.portalWarp) SFX.portalWarp();
       await new Promise(r => setTimeout(r, 420));
       const c1 = $('ws-cp-c1'), c2 = $('ws-cp-c2'), core = $('ws-cp-core'), st = $('ws-cp-st');
       if (isClone) {
         if (c2) c2.style.opacity = '1';
         if (core) core.classList.add('is-hit');
-        if (st) st.textContent = `✨ 鏡像複製成功！【${itemName}】一變二！`;
+        if (st) st.textContent = endTxt;
       } else {
         if (c1) c1.classList.add('dropping-mid');
         if (c2) { c2.style.opacity = '1'; c2.style.borderColor = '#10b981'; c2.style.color = '#34d399'; }
         if (core) core.classList.add('is-hit');
-        if (st) st.textContent = `💰 典當成交！立即變現 +${fmt(cashVal)}！`;
+        if (st) st.textContent = endTxt;
       }
       if (SFX.coin) SFX.coin();
       await new Promise(r => setTimeout(r, 580));
+      closeModal();
     };
 
     const resolveWorkshopBench = async (wt) => {
@@ -11366,13 +11474,14 @@ window.Game = (function () {
       await teleportPlayerSmooth(p, wt.id, { colorHex: 0x06b6d4 });
       if (!state || state.finished || mySession !== gameSessionId) { inWorkshopFlow = false; return; }
 
-      // 工作台 1：🔥 神話鍛造熔爐（燒翔煉金 OR 2 合 1 必出傳說/神話 3 選 1！）
+      // 工作台 1：🔥 神話鍛造熔爐（真實背包拖曳放上／點擊取下 ＋ 2 合 1 直立帶圖 3 選 1！）
       if (wt.type === 'ws_forge') {
         const hasPoop = Array.isArray(p.items) && p.items.includes('stinky_poop');
         const normalSlots = (p.items || []).map((id, idx) => ({ id, idx, def: GAME_DATA.ITEMS.find(x => x.id === id) })).filter(x => x.def && x.id !== 'stinky_poop');
 
         const doBurnPoop = async () => {
-          await playWorkshopForgeAnim(['💩 臭烘烘的翔'], false, true);
+          const poopDef = GAME_DATA.ITEMS.find(x => x.id === 'stinky_poop') || { name: '臭烘烘的翔', svg: '💩' };
+          await playWorkshopForgeAnim([poopDef], false, true);
           if (!state || state.finished || mySession !== gameSessionId) return;
           const pIdx = p.items.indexOf('stinky_poop');
           if (pIdx !== -1) p.items.splice(pIdx, 1);
@@ -11388,15 +11497,16 @@ window.Game = (function () {
         };
 
         const doForge2to1 = async (idxA, idxB) => {
-          const nA = (GAME_DATA.ITEMS.find(x => x.id === p.items[idxA]) || {}).name || '道具A';
-          const nB = (GAME_DATA.ITEMS.find(x => x.id === p.items[idxB]) || {}).name || '道具B';
+          const defA = GAME_DATA.ITEMS.find(x => x.id === p.items[idxA]) || { name: '道具A', svg: '🎒' };
+          const defB = GAME_DATA.ITEMS.find(x => x.id === p.items[idxB]) || { name: '道具B', svg: '🎒' };
           const toRemove = [idxA, idxB].sort((a, b) => b - a);
           toRemove.forEach(i => { if (i >= 0 && i < p.items.length) { decrementOverclock(p, p.items[i]); p.items.splice(i, 1); } });
           const isUnl = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
           const isMythicRoll = Math.random() < (isUnl ? 0.20 : 0.30);
           const picks = pickFromPool(isMythicRoll ? ['mythic'] : ['legendary'], 3);
-          await playWorkshopForgeAnim([nA, nB], isMythicRoll, false);
+          await playWorkshopForgeAnim([defA, defB], isMythicRoll, false);
           if (!state || state.finished || mySession !== gameSessionId) return;
+
           const takeForged = (itDef) => {
             if (itDef) addItemToPlayer(p, itDef.id);
             SFX.fanfare();
@@ -11405,13 +11515,25 @@ window.Game = (function () {
             returnFromWorkshop();
           };
           if (p.isAI || devBotEnabled) { takeForged(picks[0]); return; }
+          const vCardsHtml = picks.map((itDef, i) => renderVerticalItemCardHtml(itDef, i, '✨ 收入背包')).join('');
           openTimedModal(
             `🔥 熔爐鍛造成功！請從 3 張${isMythicRoll ? '🔴神話' : '👑傳說'}道具中任選 1 張！`,
-            `<p style="font-size:13.5px;">熾熱爐火淬鍊出 ${isMythicRoll ? '<strong>🔴 紅字神話大暴擊</strong>' : '<strong>👑 傳說級精品</strong>'}，親手挑選 1 張收入背包：</p>`,
-            picks.map(itDef => ({ text: `${itDef.name}（${itDef.type}）`, cls: isMythicRoll ? 'btn-danger' : 'btn-gold', onClick: () => takeForged(itDef) })),
+            `<p style="font-size:13px;margin:0 0 4px;">熾熱爐火淬鍊出 ${isMythicRoll ? '<strong>🔴 紅字神話大暴擊</strong>' : '<strong>👑 傳說級精品</strong>'}，點擊任一張直立道具卡收入背包：</p><div class="vitem-list">${vCardsHtml}</div>`,
+            [],
             20,
             () => takeForged(picks[0])
           );
+          const body = $('modal-body');
+          if (body) {
+            body.querySelectorAll('[data-vitem-idx]').forEach(btn => {
+              btn.onclick = () => {
+                SFX.click();
+                const pickObj = picks[parseInt(btn.dataset.vitemIdx, 10)] || picks[0];
+                closeModal();
+                takeForged(pickObj);
+              };
+            });
+          }
         };
 
         if (hasPoop && (p.isAI || devBotEnabled)) { doBurnPoop(); return; }
@@ -11425,36 +11547,93 @@ window.Game = (function () {
         }
         if (p.isAI || devBotEnabled) { doForge2to1(normalSlots[0].idx, normalSlots[1].idx); return; }
 
-        const btns = [];
-        if (hasPoop) {
-          btns.push({ text: '✨ 丟【💩 臭烘烘的翔】煉金（毀翔＋拿史詩+卡＋1,000）', cls: 'btn-gold', onClick: doBurnPoop });
-        }
-        if (normalSlots.length >= 2) {
-          btns.push({
-            text: `🔥 2 合 1 鍛造（消耗 ${normalSlots[0].def.name} ＋ ${normalSlots[1].def.name}）`,
-            cls: 'btn-danger',
-            onClick: () => doForge2to1(normalSlots[0].idx, normalSlots[1].idx)
-          });
-          if (normalSlots.length >= 3) {
-            btns.push({
-              text: `🔥 2 合 1 鍛造（消耗 ${normalSlots[1].def.name} ＋ ${normalSlots[2].def.name}）`,
-              cls: 'btn-primary',
-              onClick: () => doForge2to1(normalSlots[1].idx, normalSlots[2].idx)
-            });
+        let slotA = null, slotB = null;
+        const renderForgeBenchModal = () => {
+          const sAObj = slotA != null ? normalSlots.find(x => x.idx === slotA) : null;
+          const sBObj = slotB != null ? normalSlots.find(x => x.idx === slotB) : null;
+          const readyToForge = Boolean(sAObj && sBObj);
+
+          const bagHtml = normalSlots.map(s => {
+            const inForge = (s.idx === slotA || s.idx === slotB);
+            return `<div class="forge-bag-item ${inForge ? 'in-forge' : ''}" draggable="${!inForge}" data-fbag="${s.idx}">
+              ${s.def.svg || '🎒'}
+              <div class="forge-bag-meta">
+                <div class="forge-bag-name">${s.def.name}</div>
+                <div class="forge-bag-tag">${inForge ? '✅ 已上熔爐台' : '拖曳或點擊放上'}</div>
+              </div>
+            </div>`;
+          }).join('');
+
+          const benchHtml = `
+            <div class="forge-bench">
+              <div style="font-size:12.5px;color:var(--text-sub);line-height:1.45;">
+                將下方背包任 <strong>2 張道具向上拖曳（或直接點擊）</strong>放進熔爐槽，點擊槽中道具即可取下！必出 <strong>70% 👑傳說 / 30% 🔴神話（3 選 1）</strong>。
+              </div>
+              <div class="forge-slots-row">
+                <div id="forge-drop-a" class="forge-slot ${sAObj ? 'filled' : ''}" data-fslot="a">
+                  ${sAObj ? `${sAObj.def.svg || '🎒'}<div class="forge-slot-name">${sAObj.def.name}</div><div class="forge-slot-hint">點擊取下</div>` : '<div style="font-size:20px;">🔥</div><div class="forge-slot-name">熔爐投入槽 #1</div><div class="forge-slot-hint">拖曳或點下方道具</div>'}
+                </div>
+                <div class="forge-plus">＋</div>
+                <div id="forge-drop-b" class="forge-slot ${sBObj ? 'filled' : ''}" data-fslot="b">
+                  ${sBObj ? `${sBObj.def.svg || '🎒'}<div class="forge-slot-name">${sBObj.def.name}</div><div class="forge-slot-hint">點擊取下</div>` : '<div style="font-size:20px;">🔥</div><div class="forge-slot-name">熔爐投入槽 #2</div><div class="forge-slot-hint">拖曳或點下方道具</div>'}
+                </div>
+              </div>
+              ${normalSlots.length >= 2 ? `<div style="font-size:11.5px;font-weight:900;color:var(--accent-gold);">🎒 你的真實背包（可拖曳至上方投入槽或點擊）：</div><div class="forge-bag-grid">${bagHtml}</div>` : ''}
+            </div>`;
+
+          const fBtns = [];
+          if (hasPoop) {
+            fBtns.push({ text: '✨ 免費丟【💩 臭烘烘的翔】煉金 (+1,000+史詩+卡)', cls: 'btn-gold', onClick: doBurnPoop });
           }
-        }
-        btns.push({ text: '🚶 離開工坊', cls: 'btn-outline', onClick: returnFromWorkshop });
-        openTimedModal(
-          '🔥 神話鍛造熔爐（萬界道具工坊）',
-          `<p style="font-size:13.5px;line-height:1.55;">丟入 2 張道具即可 <strong>70% 鍛出👑傳說 / 30% 爆出🔴神話（3 選 1）</strong>！${hasPoop ? '<br><strong style="color:#fde047;">✨ 偵測到【💩 臭烘烘的翔】：可直接免費煉金銷毀並白賺史詩+卡與 +1,000 翊幣！</strong>' : ''}</p>`,
-          btns,
-          20,
-          returnFromWorkshop
-        );
+          if (readyToForge) {
+            fBtns.push({ text: '🔥 點火開鍛！（2 合 1 必出傳說／神話）', cls: 'btn-danger', onClick: () => doForge2to1(slotA, slotB) });
+          }
+          fBtns.push({ text: '🚶 離開工坊', cls: 'btn-outline', onClick: returnFromWorkshop });
+
+          openTimedModal('🔥 神話鍛造熔爐（拖曳／點擊上下料）', benchHtml, fBtns, 25, returnFromWorkshop);
+
+          const body = $('modal-body');
+          if (!body) return;
+          body.querySelectorAll('[data-fbag]').forEach(el => {
+            const bIdx = parseInt(el.dataset.fbag, 10);
+            el.onclick = () => {
+              if (bIdx === slotA || bIdx === slotB) return;
+              SFX.click();
+              if (slotA == null) slotA = bIdx;
+              else if (slotB == null) slotB = bIdx;
+              else slotB = bIdx;
+              renderForgeBenchModal();
+            };
+            el.ondragstart = (e) => {
+              if (e.dataTransfer) e.dataTransfer.setData('text/plain', String(bIdx));
+            };
+          });
+          ['a', 'b'].forEach(which => {
+            const slEl = $(`forge-drop-${which}`);
+            if (!slEl) return;
+            slEl.onclick = () => {
+              if (which === 'a' && slotA != null) { SFX.click(); slotA = null; renderForgeBenchModal(); }
+              else if (which === 'b' && slotB != null) { SFX.click(); slotB = null; renderForgeBenchModal(); }
+            };
+            slEl.ondragover = (e) => { e.preventDefault(); slEl.classList.add('drag-over'); };
+            slEl.ondragleave = () => slEl.classList.remove('drag-over');
+            slEl.ondrop = (e) => {
+              e.preventDefault();
+              slEl.classList.remove('drag-over');
+              const bIdx = parseInt(e.dataTransfer ? e.dataTransfer.getData('text/plain') : '', 10);
+              if (Number.isNaN(bIdx)) return;
+              if (which === 'a') { if (slotB === bIdx) slotB = null; slotA = bIdx; }
+              else { if (slotA === bIdx) slotA = null; slotB = bIdx; }
+              SFX.click();
+              renderForgeBenchModal();
+            };
+          });
+        };
+        renderForgeBenchModal();
         return;
       }
 
-      // 工作台 2：⚡ 道具超頻魔改台（付 800 為背包 1 張卡注入超頻 EX 核心！）
+      // 工作台 2：⚡ 道具超頻魔改台（直立帶圖小卡＋EX充能動畫＋結束自動關窗絕不卡住！）
       if (wt.type === 'ws_overclock') {
         const ocCands = (p.items || []).map((id, idx) => ({ id, idx, def: GAME_DATA.ITEMS.find(x => x.id === id) })).filter(x => x.def && x.id !== 'stinky_poop' && x.def.rarity !== 'mythic');
         if (ocCands.length === 0 || p.cash < 800) {
@@ -11466,7 +11645,7 @@ window.Game = (function () {
           return;
         }
         const doOverclock = async (slot) => {
-          await playWorkshopOverclockAnim(slot.def.name);
+          await playWorkshopOverclockAnim(slot.def);
           if (!state || state.finished || mySession !== gameSessionId) return;
           p.cash -= 800;
           addToVault(400, false);
@@ -11496,22 +11675,47 @@ window.Game = (function () {
           returnFromWorkshop();
         };
         if (p.isAI || devBotEnabled) { doOverclock(ocCands[0]); return; }
+        const ocCardsHtml = ocCands.map((s, i) => {
+          const exDesc = (GAME_DATA.OVERCLOCK_HINTS && GAME_DATA.OVERCLOCK_HINTS[s.id]) ? `⚡ EX 強化：${GAME_DATA.OVERCLOCK_HINTS[s.id]}` : '威力與回合大幅翻倍';
+          return renderVerticalItemCardHtml(s.def, i, '⚡ 800 超頻', exDesc);
+        }).join('');
         openTimedModal(
           '⚡ 道具超頻魔改台（費用 800 翊幣）',
-          `<p style="font-size:13.5px;line-height:1.55;">花 <strong>800 翊幣</strong>為背包任 1 張非神話道具注入 <strong>⚡ EX 超頻核心</strong>：<br>• 護盾／三骰／眼鏡：回合與層數 <strong>×2 翻倍</strong><br>• 鐵拳／盜刷／盲盒／抽水機／法院傳票：掠奪金額與威力 <strong>大幅暴增</strong><br>• 路障／地雷／香蕉皮：直接追加 1 張同款陷阱＋本回主動上限 +1！</p>`,
-          [
-            ...ocCands.map(s => { const h = (GAME_DATA.OVERCLOCK_HINTS && GAME_DATA.OVERCLOCK_HINTS[s.id]) ? `（${GAME_DATA.OVERCLOCK_HINTS[s.id]}）` : ''; return { text: `⚡ 超頻【${s.def.name}】${h}`, cls: 'btn-gold', onClick: () => doOverclock(s) }; }),
-            { text: '🚶 暫不改裝', cls: 'btn-outline', onClick: returnFromWorkshop }
-          ],
+          `<p style="font-size:12.8px;margin:0 0 4px;">選擇背包任 1 張非神話道具注入 <strong>⚡ EX 超頻核心</strong>：</p><div class="vitem-list">${ocCardsHtml}</div>`,
+          [{ text: '🚶 離開工坊', cls: 'btn-outline', onClick: returnFromWorkshop }],
           20,
           returnFromWorkshop
         );
+        const body = $('modal-body');
+        if (body) {
+          body.querySelectorAll('[data-vitem-idx]').forEach(btn => {
+            btn.onclick = () => {
+              SFX.click();
+              const chosenSlot = ocCands[parseInt(btn.dataset.vitemIdx, 10)];
+              if (chosenSlot) { closeModal(); doOverclock(chosenSlot); }
+            };
+          });
+        }
         return;
       }
 
-      // 工作台 3：🎰 瘋狂工匠拉桿（免費拉 1 次＋可花 1,000 加碼第 2 次！）
+      // 工作台 3：🎰 瘋狂工匠拉桿（v15.6.0 真實 5 格實體道具 SVG 互動大轉盤 ＋ 停穩揭曉不破梗 ＋ 全場同步！）
       if (wt.type === 'ws_lever') {
         let pullsDone = 0;
+        const svgHigh = (GAME_DATA.ITEMS.find(x => x.id === 'zhewei_fist') || {}).svg || '👑';
+        const svgBox  = (GAME_DATA.ITEMS.find(x => x.id === 'wealth_box') || {}).svg || '🎁';
+        const svgHeal = (GAME_DATA.ITEMS.find(x => x.id === 'free_pass') || {}).svg || '🏥';
+        const svgMyth = (GAME_DATA.ITEMS.find(x => x.id === 'any_door') || {}).svg || '🔴';
+        const svgBoom = (GAME_DATA.ITEMS.find(x => x.id === 'landmine') || {}).svg || '💣';
+
+        const leverSectors = [
+          { id: 'high',   deg: 36,  svg: svgHigh, lbl: '傳說3選1' },
+          { id: 'box',    deg: 108, svg: svgBox,  lbl: '雙倍物資' },
+          { id: 'heal',   deg: 180, svg: svgHeal, lbl: '急救免租' },
+          { id: 'mythic', deg: 252, svg: svgMyth, lbl: '🔴神話卡' },
+          { id: 'boom',   deg: 324, svg: svgBoom, lbl: '爐爆+雷' }
+        ];
+
         const pullLever = (isPaid = false) => {
           if (isPaid) {
             if (p.cash < 1000) { returnFromWorkshop(); return; }
@@ -11524,19 +11728,21 @@ window.Game = (function () {
           const lvGam = Boolean(lvD && lvD.type === 'gambler');
           const lvUnl = Boolean(lvD && lvD.type === 'unlucky');
           const lvArch = hasPrimeBuff(p.id, 'gamble_luck');
-          // 🎰 v13.1.0 完整連動賭神(+10%)／凱旋門(+5%)／衰神(-10%)機率位移！
           const r = Math.random();
           const cHigh = Math.min(0.45, Math.max(0.25, 0.35 + (lvGam ? 0.05 : 0) + (lvArch ? 0.05 : 0) - (lvUnl ? 0.06 : 0)));
           const cBox = Math.min(0.70, cHigh + 0.25);
           const cHeal = Math.min(0.84, cBox + 0.18);
           const cMythic = Math.min(0.97, cHeal + Math.max(0.05, 0.12 + (lvGam ? 0.04 : 0) + (lvArch ? 0.05 : 0) - (lvUnl ? 0.05 : 0)));
+          const outcomeId = r < cHigh ? 'high' : (r < cBox ? 'box' : (r < cHeal ? 'heal' : (r < cMythic ? 'mythic' : 'boom')));
+          const secObj = leverSectors.find(s => s.id === outcomeId) || leverSectors[0];
+
           const finishPull = () => {
             if (pullsDone < 2 && p.cash >= 1000 && !p.isAI && !devBotEnabled) {
               openTimedModal(
-                '🎰 瘋狂工匠拉桿：是否加碼再拉第 2 次？',
-                `<p style="font-size:13.5px;">已領完免費首拉獎勵！可額外花 <strong>1,000 翊幣</strong>再拉最後 1 次（12% 抽🔴神話試作品／35% 史詩傳說 3 選 1）！</p>`,
+                '🎰 瘋狂工匠拉桿：是否加碼再轉第 2 次？',
+                `<p style="font-size:13.5px;">已領完免費首轉獎勵！可額外花 <strong>1,000 翊幣</strong>再轉最後 1 次（12% 抽🔴神話試作品／35% 史詩傳說 3 選 1）！</p>`,
                 [
-                  { text: '🔥 花 1,000 翊幣加碼再拉！', cls: 'btn-gold', onClick: () => pullLever(true) },
+                  { text: '🔥 花 1,000 翊幣加碼再轉！', cls: 'btn-gold', onClick: () => pullLever(true) },
                   { text: '✅ 見好就收離開', cls: 'btn-outline', onClick: returnFromWorkshop }
                 ],
                 15,
@@ -11547,65 +11753,120 @@ window.Game = (function () {
             }
           };
 
-          if (r < cHigh) {
-            const choices = pickFromPool(['epic', 'legendary'], 3);
-            const claimChoice = (def) => {
-              if (def) addItemToPlayer(p, def.id);
+          const settleLeverOutcome = () => {
+            if (outcomeId === 'high') {
+              const choices = pickFromPool(['epic', 'legendary'], 3);
+              const claimChoice = (def) => {
+                if (def) addItemToPlayer(p, def.id);
+                SFX.fanfare();
+                pushBroadcast('🎰', `${p.name} 工匠轉盤中大獎！`, `從 3 張高階卡中挑選獲得【${def ? def.name : '道具'}】！`, 'gain');
+                finishPull();
+              };
+              if (p.isAI || devBotEnabled) { claimChoice(choices[0]); return; }
+              const cHtml = choices.map((c, i) => renderVerticalItemCardHtml(c, i, '✨ 免費領取')).join('');
+              openTimedModal(
+                '🎰 工匠轉盤大獎：史詩／傳說 3 選 1！',
+                `<p style="font-size:13px;margin:0 0 4px;">點擊任一張直立道具卡收入背包：</p><div class="vitem-list">${cHtml}</div>`,
+                [],
+                18,
+                () => claimChoice(choices[0])
+              );
+              const body = $('modal-body');
+              if (body) {
+                body.querySelectorAll('[data-vitem-idx]').forEach(btn => {
+                  btn.onclick = () => {
+                    SFX.click();
+                    const picked = choices[parseInt(btn.dataset.vitemIdx, 10)] || choices[0];
+                    closeModal();
+                    claimChoice(picked);
+                  };
+                });
+              }
+              return;
+            }
+            if (outcomeId === 'box') {
+              const it = giveRandomItem(p);
+              p.cash += 1500;
+              Board3D.spawnFloatingCash(p.id, 1500);
               SFX.fanfare();
-              pushBroadcast('🎰', `${p.name} 工匠拉桿中大獎！`, `從 3 張高階卡中挑選獲得【${def ? def.name : '道具'}】！`, 'gain');
+              pushBroadcast('🎁', `${p.name} 轉出【雙倍物資箱】！`, `爽領 +1,500 翊幣 與【${it ? it.name : '隨機道具'}】！`, 'gain', 1500);
               finishPull();
-            };
-            if (p.isAI || devBotEnabled) { claimChoice(choices[0]); return; }
-            openTimedModal(
-              '🎰 工匠拉桿大獎：史詩／傳說 3 選 1！',
-              '<p style="font-size:13.5px;">從工匠研發的 3 張高階道具中免費挑選 1 張：</p>',
-              choices.map(c => ({ text: `${c.name}（${getRarityMeta(c.rarity).name}）`, cls: 'btn-gold', onClick: () => claimChoice(c) })),
-              18,
-              () => claimChoice(choices[0])
-            );
-            return;
-          } else if (r < cBox) {
-            const it = giveRandomItem(p);
-            p.cash += 1500;
-            Board3D.spawnFloatingCash(p.id, 1500);
-            SFX.fanfare();
-            pushBroadcast('🎁', `${p.name} 拉出【雙倍物資箱】！`, `爽領 +1,500 翊幣 與【${it ? it.name : '隨機道具'}】！`, 'gain', 1500);
-            finishPull();
-            return;
-          } else if (r < cHeal) {
-            healGladiatorInjuries(p);
-            p.freePassShield = (p.freePassShield || 0) + 1;
-            p.cash += 1000;
-            Board3D.spawnFloatingCash(p.id, 1000);
-            SFX.fanfare();
-            pushBroadcast('🏥', `${p.name} 拉出【全能急救包】！`, '全傷立刻治癒 ＋ 🎫免費通行盾 ×1 ＋ 1,000 翊幣！', 'gain', 1000);
-            finishPull();
-            return;
-          } else if (r < cMythic) {
-            const mIt = pickFromPool(['mythic'], 1)[0];
-            if (mIt) addItemToPlayer(p, mIt.id);
-            SFX.fanfare();
-            Board3D.shakeCamera(0.65, 0.3);
-            pushBroadcast('🔴', `${p.name} 拉出【🔴神話試作品】！`, `歐氣爆發！免費抱走神話道具【${mIt ? mIt.name : '神話卡'}】！`, 'gain');
-            finishPull();
-            return;
-          } else {
+              return;
+            }
+            if (outcomeId === 'heal') {
+              healGladiatorInjuries(p);
+              p.freePassShield = (p.freePassShield || 0) + 1;
+              p.cash += 1000;
+              Board3D.spawnFloatingCash(p.id, 1000);
+              SFX.fanfare();
+              pushBroadcast('🏥', `${p.name} 轉出【全能急救包】！`, '全傷立刻治癒 ＋ 🎫免費通行盾 ×1 ＋ 1,000 翊幣！', 'gain', 1000);
+              finishPull();
+              return;
+            }
+            if (outcomeId === 'mythic') {
+              const mIt = pickFromPool(['mythic'], 1)[0];
+              if (mIt) addItemToPlayer(p, mIt.id);
+              SFX.fanfare();
+              Board3D.shakeCamera(0.65, 0.3);
+              pushBroadcast('🔴', `${p.name} 轉出【🔴神話試作品】！`, `歐氣爆發！免費抱走神話道具【${mIt ? mIt.name : '神話卡'}】！`, 'gain');
+              finishPull();
+              return;
+            }
             const boomFine = hasPrimeBuff(p.id, 'tax_free') ? 125 : 500;
             p.cash -= boomFine;
             addToVault(boomFine, true);
             addItemToPlayer(p, 'landmine');
             Board3D.spawnFloatingCash(p.id, -boomFine);
-            SFX.alert();
+            if (SFX.explosion) SFX.explosion(); else SFX.alert();
             pushBroadcast('💥', `${p.name} 觸發爐體小爆！`, `繳交 ${fmt(boomFine)} 維修費進聚富第${boomFine < 500 ? '（聖光保險庫減免 75%）' : ''}，工匠補償送你 1 顆【💣 實體地雷】！`, 'loss', -boomFine);
             checkBankruptcy(p, finishPull);
-            return;
-          }
+          };
+
+          if (p.isAI || devBotEnabled) { settleLeverOutcome(); return; }
+
+          const spokesHtml = leverSectors.map(s => `
+            <div class="wheel-spoke-item" style="transform: rotate(${s.deg}deg) translate(0, -72px) rotate(${-s.deg}deg);">
+              ${s.svg}<span class="wheel-spoke-lbl">${s.lbl}</span>
+            </div>`).join('');
+          const wheelHtml = `
+            <div class="vault-wheel-wrap">
+              <div style="font-size:13px;font-weight:900;color:var(--accent-gold);">${isPaid ? '🔥 加碼第 2 轉' : '🎁 免費首轉'}・工匠實體道具大轉盤</div>
+              <div class="vault-wheel-stage">
+                <div class="vault-wheel-pointer"></div>
+                <div id="ws-lever-disc" class="lever-wheel-disc">${spokesHtml}<div class="vault-wheel-hub">⚒️</div></div>
+              </div>
+              <div id="ws-lever-st" style="font-size:13px;font-weight:900;color:var(--text-sub);">按下按鈕啟動工匠轉盤！</div>
+            </div>`;
+
+          let spun = false;
+          const doSpinLever = () => {
+            if (spun) return;
+            spun = true;
+            clearModalTimer();
+            document.querySelectorAll('#modal-footer button').forEach(b => { b.disabled = true; });
+            const disc = $('ws-lever-disc'), st = $('ws-lever-st');
+            const rot = 360 * 5 + (360 - secObj.deg);
+            if (st) st.textContent = '🎰 工匠實體道具轉盤高速旋轉中...';
+            SFX.dice();
+            if (disc) disc.style.transform = `rotate(${rot}deg)`;
+            pushLiveViewAnim({ kind: 'wheel', discId: 'ws-lever-disc', statusId: 'ws-lever-st', rot, durMs: 2500, spinText: '🎰 工匠轉盤高速旋轉中...', endText: `🎯 停在：【${secObj.lbl}】！` });
+            setTimeout(() => {
+              if (!state || state.finished || mySession !== gameSessionId) return;
+              if (st) st.textContent = `🎯 命運停在：【${secObj.lbl}】！`;
+              setTimeout(() => {
+                if (!state || state.finished || mySession !== gameSessionId) return;
+                closeModal();
+                settleLeverOutcome();
+              }, 680);
+            }, 2500);
+          };
+          openTimedModal('🎰 瘋狂工匠拉桿・實體道具轉盤', wheelHtml, [{ text: '🎰 啟動工匠轉盤！', cls: 'btn-gold', close: false, onClick: doSpinLever }], 16, doSpinLever);
         };
         pullLever(false);
         return;
       }
 
-      // 工作台 4：♻️ 全額典當（100% 變現）＆ 雙生鏡像複製（1,200 複製＋主動上限 +1）
+      // 工作台 4：♻️ 高價典當 ＆ 雙生鏡像複製（直立帶圖小卡＋動畫演出！）
       const validBag = (p.items || []).map((id, idx) => ({ id, idx, def: GAME_DATA.ITEMS.find(x => x.id === id) })).filter(x => x.def && x.id !== 'stinky_poop');
       if (validBag.length === 0) {
         p.cash += 1000;
@@ -11621,8 +11882,10 @@ window.Game = (function () {
         const isExP = Boolean(p.overclockedItems && (p.overclockedItems[slot.id] || 0) > 0);
         return raw + (isExP ? 400 : 0);
       };
-      const doPawn = (slot) => {
+      const doPawn = async (slot) => {
         const val = calcPawnVal(slot);
+        await playWorkshopCloneOrPawnAnim('pawn', slot.def, val);
+        if (!state || state.finished || mySession !== gameSessionId) return;
         p.items.splice(slot.idx, 1);
         if (p.overclockedItems && p.overclockedItems[slot.id] > 0) {
           p.overclockedItems[slot.id]--;
@@ -11635,8 +11898,10 @@ window.Game = (function () {
         addLog(`♻️ ${p.name} 在道具工坊典當【${slot.def.name}】，變現 +${fmt(val)}！`);
         returnFromWorkshop();
       };
-      const doClone = (slot) => {
+      const doClone = async (slot) => {
         if (p.cash < 1200 || p.items.length >= 4) { returnFromWorkshop(); return; }
+        await playWorkshopCloneOrPawnAnim('clone', slot.def, 0);
+        if (!state || state.finished || mySession !== gameSessionId) return;
         p.cash -= 1200;
         addToVault(600, false);
         p.items.push(slot.id);
@@ -11655,23 +11920,38 @@ window.Game = (function () {
         return;
       }
 
-      const btns = [];
-      validBag.forEach(s => {
-        btns.push({ text: `💰 高價典當【${s.def.name}】(+${fmt(calcPawnVal(s))})`, cls: 'btn-gold', onClick: () => doPawn(s) });
-      });
-      if (p.cash >= 1200 && p.items.length < 4) {
-        validBag.filter(s => s.def.rarity !== 'mythic').slice(0, 2).forEach(s => {
-          btns.push({ text: `🪞 花 1,200 複製【${s.def.name}】(+1主動上限)`, cls: 'btn-primary', onClick: () => doClone(s) });
-        });
-      }
-      btns.push({ text: '🚶 離開工坊', cls: 'btn-outline', onClick: returnFromWorkshop });
+      const canCloneAny = p.cash >= 1200 && p.items.length < 4;
+      const pcRowsHtml = validBag.map((s, i) => {
+        const pVal = calcPawnVal(s);
+        const allowClone = canCloneAny && s.def.rarity !== 'mythic';
+        return `<div class="vitem-card r-${s.def.rarity || 'common'}" style="cursor:default;">
+          <div class="vitem-icon">${s.def.svg || '🎒'}</div>
+          <div class="vitem-info">
+            <div class="vitem-head"><span class="vitem-name">${s.def.name}</span>${makeRarityBadge(s.def.rarity)}</div>
+            <div class="vitem-desc">${(GAME_DATA.getBrief ? GAME_DATA.getBrief('item', s.id) : '') || s.def.desc}</div>
+          </div>
+          <div class="vitem-actions-col">
+            <button type="button" class="btn btn-xs btn-gold" data-pc-pawn="${i}">💰 典當 +${fmt(pVal)}</button>
+            ${allowClone ? `<button type="button" class="btn btn-xs btn-primary" data-pc-clone="${i}">🪞 1,200 複製</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
       openTimedModal(
-        '♻️ 全額典當 ＆ 雙生鏡像台（萬界道具工坊）',
-        `<p style="font-size:13.5px;line-height:1.55;">• <strong>💰 85% 高價典當（EX 卡另補 +400）</strong>：以商店原價 100% 換現金（神話 5,200／傳說 3,000／史詩 1,900）！<br>• <strong>🪞 雙生鏡像複製</strong>：花 1,200 複製任 1 張非神話道具（須有空位）並使本回主動道具上限 +1！</p>`,
-        btns,
+        '♻️ 高價典當 ＆ 雙生鏡像台（萬界道具工坊）',
+        `<p style="font-size:12.5px;margin:0 0 4px;">選擇背包任一張道具進行 <strong>65% 高價典當（EX 另補 +400）</strong> 或 <strong>花 1,200 鏡像複製（主動上限 +1）</strong>：</p><div class="vitem-list">${pcRowsHtml}</div>`,
+        [{ text: '🚶 離開工坊', cls: 'btn-outline', onClick: returnFromWorkshop }],
         20,
         returnFromWorkshop
       );
+      const body = $('modal-body');
+      if (body) {
+        body.querySelectorAll('[data-pc-pawn]').forEach(btn => {
+          btn.onclick = () => { SFX.click(); const s = validBag[parseInt(btn.dataset.pcPawn, 10)]; if (s) { closeModal(); doPawn(s); } };
+        });
+        body.querySelectorAll('[data-pc-clone]').forEach(btn => {
+          btn.onclick = () => { SFX.click(); const s = validBag[parseInt(btn.dataset.pcClone, 10)]; if (s) { closeModal(); doClone(s); } };
+        });
+      }
     };
 
     if (p.isAI || devBotEnabled) {
@@ -11786,6 +12066,7 @@ window.Game = (function () {
       if (SFX.portalWarp) SFX.portalWarp();
       teleportPlayerSmooth(p, dropId, { colorHex: targetRealm === 'rich' ? 0xfde047 : 0xef4444 }).then(async () => {
         if (!state || state.finished || mySession !== gameSessionId) return;
+        emitActionLive({ type: 'realm_ceremony', realm: targetRealm, playerId: p.id, isUpgrade: extraNote.includes('升至') || extraNote.includes('覺醒'), isClash: extraNote.includes('對沖') });
         if (Board3D.playRealmCeremony) {
           await Board3D.playRealmCeremony(targetRealm, p.id, {
             isUpgrade: extraNote.includes('升至') || extraNote.includes('覺醒'),
@@ -11970,6 +12251,7 @@ window.Game = (function () {
       clearModalTimer();
       document.querySelectorAll('#modal-footer button, #modal-body button').forEach(b => { b.disabled = true; });
       const chosenRealm = Math.random() < 0.5 ? 'rich' : 'hell';
+      pushLiveViewAnim({ kind: 'rift_flip', realm: chosenRealm });
       const cA = $('rift-card-angel'), cD = $('rift-card-demon'), st = $('rift-flip-st');
       if (st) st.textContent = '⚖️ 光暗命運牌高速翻轉中...';
       let step = 0;
@@ -17504,6 +17786,8 @@ window.Game = (function () {
                     await Promise.all(listR.map((item, idx) => Board3D.animateArenaReturn(item.id, item.toPos, idx === 0)));
                   }
                   rebuildAll3DState();
+                } else if (a.type === 'realm_ceremony') {
+                  if (Board3D.playRealmCeremony) await Board3D.playRealmCeremony(a.realm || 'rich', a.playerId, { isUpgrade: Boolean(a.isUpgrade), isClash: Boolean(a.isClash) });
                 } else if (a.type === 'trash_run') {
                   Board3D.showBanner(`🗑️ ${a.playerName} 抱起 3D 垃圾桶繞場狂奔一圈！`);
                   await Board3D.animateTrashRun(a.playerId, a.startPos || 0, a.mainCount || 32);
