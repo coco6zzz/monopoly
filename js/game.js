@@ -1746,6 +1746,7 @@ window.Game = (function () {
         getPlayerDeity: (pid) => (sbState.deities || []).find(d => d.ownerId === pid && d.turns > 0) || null,
         giveRandomItem: (pl) => { const it = GAME_DATA.ITEMS[0]; if (pl.items.length < 4) pl.items.push(it.id); return it; },
         hasGambleCharm: () => false,
+        hasAnyHubIsland: () => true,
         hasPrimeBuff: (pid, bt) => Object.entries(sbState.boardState).some(([tid, bs]) => bs && bs.owner === pid && !bs.mortgaged && !bs.destroyed && sbState.tiles[tid] && sbState.tiles[tid].buffType === bt),
         isBadDeity,
         isGroupMonopoly: () => false,

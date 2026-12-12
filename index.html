@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg" />
   <link rel="apple-touch-icon" href="icons/icon-192.svg" />
   <title>社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版</title>
-  <link rel="stylesheet" href="css/style.css?v=v15.8.1" />
+  <link rel="stylesheet" href="css/style.css?v=v15.8.2" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="window.__threeCdn1Err=true;"></script>
   <script>
     if (!window.THREE) {
@@ -51,7 +51,7 @@
     <div class="lobby-card glass-panel">
       <div class="lobby-header">
         <div>
-          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v15.8.1</span></div>
+          <div class="inline-row" style="flex-wrap:wrap;gap:6px;"><div class="badge-gold">✨ 2–10 人連線・3D 實景派對版</div><span id="app-version-badge" class="badge-ver">v15.8.2</span></div>
           <h1 class="lobby-title">社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版</h1>
           <p class="lobby-sub">從社畜到財富自由・南工街 × 聚富第 3D 棋盤</p>
         </div>
@@ -147,7 +147,7 @@
         <div id="lobby-player-list" class="player-setup-list"></div>
       </div>
 
-      <!-- 🎯 v15.8.1 智慧局數建議 ＆ 一鍵模式預設（降低新手門檻，大廳第一屏更清爽！） -->
+      <!-- 🎯 v15.8.2 智慧局數建議 ＆ 一鍵模式預設（降低新手門檻，大廳第一屏更清爽！） -->
       <div class="sub-panel">
         <div id="round-suggest-bar" class="status-pill info" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <span id="round-suggest-text">💡 目前 4 人局：建議設定 <strong>20 回合</strong>（節奏最剛好）</span>
@@ -231,7 +231,7 @@
           <label class="toggle-chip" style="border-color:#e74c3c;"><input type="checkbox" id="opt-dev-mode" /> 🛠️ 開發者測試模式</label>
         </div>
 
-        <!-- 🎛️ v15.8.1 自訂玩法模組開關（嚴格 100% 隔離：沒勾的外島、傳送門、面板與事件卡池徹底消失！） -->
+        <!-- 🎛️ v15.8.2 自訂玩法模組開關（嚴格 100% 隔離：沒勾的外島、傳送門、面板與事件卡池徹底消失！） -->
         <details id="lobby-features-details" class="sub-panel feature-picker-box" style="margin-top:10px;">
           <summary class="panel-title-row" style="cursor:pointer;list-style:none;user-select:none;">
             <span>🎛️ 自訂玩法模組開關 <small id="feat-active-summary" style="font-weight:800;color:var(--accent-gold);">（全開 11/11 項）</small></span>
@@ -267,17 +267,17 @@
         </div>
       </details>
 
-      <!-- 💾 v15.8.1 單機自動存檔續玩 ＆ 線上斷線一鍵重返列 -->
+      <!-- 💾 v15.8.2 單機自動存檔續玩 ＆ 線上斷線一鍵重返列 -->
       <div id="resume-banner-stack" class="resume-banner-stack hidden"></div>
 
       <div class="lobby-footer">
         <button id="btn-start-game" class="btn btn-gold btn-lg full-width">🚀 立即進入 3D 城鎮開局！</button>
       </div>
 
-      <!-- 📖 v15.8.1 主頁完整遊戲規則與系統指南（可展開五大分頁・預設收納不佔第一屏） -->
+      <!-- 📖 v15.8.2 主頁完整遊戲規則與系統指南（可展開五大分頁・預設收納不佔第一屏） -->
       <details id="lobby-rules-section" class="sub-panel rules-guide-panel">
         <summary class="panel-title-row" style="cursor:pointer;list-style:none;user-select:none;">
-          <span>📜 遊戲規則速查（8 大分類一鍵直達彈窗・免長頁滑動・v15.8.1）</span>
+          <span>📜 遊戲規則速查（8 大分類一鍵直達彈窗・免長頁滑動・v15.8.2）</span>
           <span class="room-hint-badge">▼ 展開分類</span>
         </summary>
         <div class="lobby-rules-shortcuts" id="lobby-rules-shortcuts">
@@ -358,7 +358,7 @@
     <!-- 醒目事件與收支即時播報牆 -->
     <div id="broadcast-feed" class="broadcast-feed"></div>
 
-    <!-- 🧭 v15.8.1 左側統一垂直工具列（雷達／聊天／吐槽／開發者整齊排隊，絕不互相覆蓋或穿過狀態面板！） -->
+    <!-- 🧭 v15.8.2 左側統一垂直工具列（雷達／聊天／吐槽／開發者整齊排隊，絕不互相覆蓋或穿過狀態面板！） -->
     <div id="hud-left-rail" class="hud-left-rail">
       <div id="minimap-dock" class="minimap-dock">
         <button type="button" id="btn-minimap-toggle" class="btn-float" title="展開／收合 2D 迷你星環雷達 (快捷鍵 M)">🗺️ 雷達</button>
@@ -405,7 +405,7 @@
       <button id="btn-cam-reset" title="重新定位完整棋盤視角">🎯<span class="cam-mini-lbl">全景</span></button>
     </div>
 
-    <!-- 🕹️ v15.8.1 視角平移虛擬輪盤搖桿（手機預設開啟，可於設定自由開關或切換左右手！） -->
+    <!-- 🕹️ v15.8.2 視角平移虛擬輪盤搖桿（手機預設開啟，可於設定自由開關或切換左右手！） -->
     <div id="cam-joystick-wrap" class="cam-joystick-wrap side-left hidden" title="拖動輪盤平移 3D 棋盤視角">
       <div id="cam-joystick-base" class="cam-joystick-base">
         <span class="joy-dir joy-n">▲</span>
@@ -422,7 +422,7 @@
       <!-- 即時快訊 -->
       <button type="button" id="news-ticker" class="news-ticker clickable" title="點擊直接查看完整詳細戰報與本回合事件結算"><span id="news-ticker-text" class="news-ticker-text">歡迎來到萬界大富豪！點擊此通知欄可隨時查看詳細戰報與回合結算。</span><span class="news-ticker-pill">📜 詳情 ▸</span></button>
 
-      <!-- 個人視角豪華主控台（v15.8.1 支援卡片式自由上下抽拉／點擊收合！） -->
+      <!-- 個人視角豪華主控台（v15.8.2 支援卡片式自由上下抽拉／點擊收合！） -->
       <div id="player-dock" class="player-dock">
         <div id="dock-pull-handle" class="dock-pull-handle" title="點擊或上下滑動收合／展開個人面板">
           <span class="dock-pull-pill"></span>
@@ -474,7 +474,7 @@
     </div>
   </div>
 
-  <!-- 🗺️ v15.8.1 可收回 3D 棋盤直接選格浮動條 -->
+  <!-- 🗺️ v15.8.2 可收回 3D 棋盤直接選格浮動條 -->
   <div id="tile-pick-bar" class="tile-pick-bar hidden">
     <div class="tpb-text">
       <strong id="tpb-title">🗺️ 請直接點擊棋盤上發光的目標格</strong>
@@ -504,7 +504,7 @@
     </div>
   </div>
 
-  <!-- ========== 📺 v15.8.1 全場即時觀戰直播浮窗（半透明唯讀・可一鍵縮小・絕不搶走操作焦點！） ========== -->
+  <!-- ========== 📺 v15.8.2 全場即時觀戰直播浮窗（半透明唯讀・可一鍵縮小・絕不搶走操作焦點！） ========== -->
   <div id="spectator-mirror-wrap" class="spectator-mirror-wrap hidden">
     <div id="spectator-mirror-card" class="spectator-card glass-panel">
       <div class="spectator-header">
@@ -537,7 +537,7 @@
     </div>
   </div>
 
-  <!-- ========== 🔍 v15.8.1 獨立玩家狀態詳解彈窗（長按狀態欄開啟，絕不干擾／吃掉進行中的遊戲決策彈窗！） ========== -->
+  <!-- ========== 🔍 v15.8.2 獨立玩家狀態詳解彈窗（長按狀態欄開啟，絕不干擾／吃掉進行中的遊戲決策彈窗！） ========== -->
   <div id="status-inspect-overlay" class="modal-backdrop hidden" style="z-index:1200;">
     <div class="modal-card glass-panel" style="max-width:460px;">
       <div class="modal-header">
@@ -551,7 +551,7 @@
     </div>
   </div>
 
-  <!-- ========== 📜 v15.8.1 獨立詳細戰報與回合結算中心（點擊道具欄上方通知欄開啟，絕不干擾進行中的遊戲彈窗！） ========== -->
+  <!-- ========== 📜 v15.8.2 獨立詳細戰報與回合結算中心（點擊道具欄上方通知欄開啟，絕不干擾進行中的遊戲彈窗！） ========== -->
   <div id="battle-log-overlay" class="modal-backdrop hidden" style="z-index:1210;">
     <div class="modal-card glass-panel" style="max-width:560px;">
       <div class="modal-header">
@@ -579,20 +579,20 @@
   <input id="file-upload-input" type="file" accept="image/*" class="hidden" />
 
   <!-- 模組化腳本（依相依順序載入） -->
-  <script src="js/config.js?v=v15.8.1"></script>
-  <script src="js/data.js?v=v15.8.1"></script>
-  <script src="js/audio.js?v=v15.8.1"></script>
-  <script src="js/board3d.js?v=v15.8.1"></script>
-  <script src="js/network.js?v=v15.8.1"></script>
-  <script src="js/deities.js?v=v15.8.1"></script>
-  <script src="js/items.js?v=v15.8.1"></script>
-  <script src="js/events.js?v=v15.8.1"></script>
-  <script src="js/extras.js?v=v15.8.1"></script>
-  <script src="js/game.js?v=v15.8.1"></script>
+  <script src="js/config.js?v=v15.8.2"></script>
+  <script src="js/data.js?v=v15.8.2"></script>
+  <script src="js/audio.js?v=v15.8.2"></script>
+  <script src="js/board3d.js?v=v15.8.2"></script>
+  <script src="js/network.js?v=v15.8.2"></script>
+  <script src="js/deities.js?v=v15.8.2"></script>
+  <script src="js/items.js?v=v15.8.2"></script>
+  <script src="js/events.js?v=v15.8.2"></script>
+  <script src="js/extras.js?v=v15.8.2"></script>
+  <script src="js/game.js?v=v15.8.2"></script>
   <script>
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=v15.8.1').then((reg) => { if (reg && reg.update) reg.update().catch(() => {}); }).catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=v15.8.2').then((reg) => { if (reg && reg.update) reg.update().catch(() => {}); }).catch(() => {});
       });
     }
   </script>

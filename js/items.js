@@ -12,7 +12,12 @@ window.ITEM_ENGINE = (function () {
 
     const blockByShield = (target) => {
       if (!target) return { blocked: false, label: '', remaining: 0 };
-    // 😈 v15.4.0 惡魔陣營額外掠奪（嚴格於確認對手未被護盾擋下、攻擊真正命中後才發動，絕不穿盾！）
+      if (typeof consumePlayerShield === 'function') return consumePlayerShield(target);
+      if ((target.trashShieldTurns || 0) > 0) { target.trashShieldTurns--; return { blocked: true, label: '🗑️垃圾桶護體', remaining: target.trashShieldTurns }; }
+      if ((target.chaliShieldTurns || 0) > 0) { target.chaliShieldTurns--; return { blocked: true, label: '🛡️茶哩王盾牌', remaining: target.chaliShieldTurns }; }
+      return { blocked: false, label: '', remaining: 0 };
+    };
+    // 😈 v15.8.2 惡魔陣營額外掠奪（嚴格置於 useItemFlow 頂層，且僅於確認攻擊真正命中未被護盾擋下後才發動！）
     const applyDemonLoot = (targetPlayer) => {
       if (!targetPlayer || targetPlayer.id === p.id || targetPlayer.bankrupt) return;
       if (p.faction !== 'demon' || (p.factionLevel || 0) <= 0) return;
@@ -25,11 +30,6 @@ window.ITEM_ENGINE = (function () {
         Board3D.spawnFloatingCash(p.id, stealAmt);
         addLog(`😈 ${p.name}【惡魔魔紋 Lv.${p.factionLevel}】命中發動！額外掠奪 ${targetPlayer.name} +${fmt(stealAmt)}！`);
       }
-    };
-      if (typeof consumePlayerShield === 'function') return consumePlayerShield(target);
-      if ((target.trashShieldTurns || 0) > 0) { target.trashShieldTurns--; return { blocked: true, label: '🗑️垃圾桶護體', remaining: target.trashShieldTurns }; }
-      if ((target.chaliShieldTurns || 0) > 0) { target.chaliShieldTurns--; return { blocked: true, label: '🛡️茶哩王盾牌', remaining: target.chaliShieldTurns }; }
-      return { blocked: false, label: '', remaining: 0 };
     };
     const itemId = p.items[slotIdx];
     const it = GAME_DATA.ITEMS.find(x => x.id === itemId);

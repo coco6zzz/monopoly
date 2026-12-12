@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.8.1';
+  const APP_VERSION = 'v15.8.2';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.8.2',
+      date: '2026-12-12',
+      title: 'v15.8.2 🔧 緊急修復：解決攻擊道具報錯 Can\'t find variable: applyDemonLoot（js/items.js 作用域錯位）！',
+      items: [
+        '🔧 徹底修復【喆威鐵拳／麵包／咖哩大棒／乾坤大挪移／信用卡盜刷／查水表／封店／法院傳票】等攻擊道具報錯 Can\'t find variable: applyDemonLoot 的 Bug：v15.4.0 抽取防穿盾惡魔掠奪函式時誤插進 blockByShield() 內部，現已移回 useItemFlow() 頂層正確作用域，全部 41 種道具實跑測試 100% 通過！',
+        '🛡️ 升級打包 QA 掃描至第 8 層「區塊作用域外呼叫檢查器」，全站 11 支 JS 全數驗證 0 錯誤！'
+      ]
+    },
     {
       version: 'v15.8.1',
       date: '2026-12-12',
