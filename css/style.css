@@ -5832,3 +5832,22 @@ body.device-mobile-landscape .modal-backdrop {
   color: #fde047;
   font-size: 10.5px;
 }
+
+/* =========================================================
+   v14.7.0 🛍️ 道具商店【限時免費】高亮標籤與卡片光暈
+   ========================================================= */
+.shop-free-tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: 1px solid #6ee7b7;
+  color: #ecfdf5;
+  font-size: 10px;
+  font-weight: 900;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+}
+.shop-card.is-free {
+  border-color: #34d399 !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.32), inset 0 0 12px rgba(16, 185, 129, 0.12);
+}

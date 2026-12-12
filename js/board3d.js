@@ -20,6 +20,22 @@ window.Board3D = (function () {
   let arenaCenterPos = { x: 28, z: 28 };
   let islandCenters = {};
   let islandLordActorGroup = null, islandLordWaitSign = null, islandLordVisible = false, lordArrivalGen = 0, boardBuildGen = 0;
+  // ⚡ v14.6.0 共用靜態材質快取池（完全不降畫質，降低手機 WebGL 繪製狀態切換與發熱；棋子與瞬態特效仍保持獨立實例！）
+  const sharedMatCache = new Map();
+  function getSharedStdMat(opts = {}) {
+    const key = `std|${opts.color ?? ''}|${opts.roughness ?? 0.5}|${opts.metalness ?? 0}|${opts.emissive ?? ''}|${opts.emissiveIntensity ?? 1}|${opts.transparent ? 1 : 0}|${opts.opacity ?? 1}|${opts.side ?? 0}`;
+    if (sharedMatCache.has(key)) return sharedMatCache.get(key);
+    const m = new THREE.MeshStandardMaterial(opts);
+    sharedMatCache.set(key, m);
+    return m;
+  }
+  function getSharedBasicMat(opts = {}) {
+    const key = `bas|${opts.color ?? ''}|${opts.transparent ? 1 : 0}|${opts.opacity ?? 1}|${opts.side ?? 0}`;
+    if (sharedMatCache.has(key)) return sharedMatCache.get(key);
+    const m = new THREE.MeshBasicMaterial(opts);
+    sharedMatCache.set(key, m);
+    return m;
+  }
   let tileSize = 3.0;
   let viewerPlayerId = 0;
   let myRadarRing = null;
@@ -278,6 +294,8 @@ window.Board3D = (function () {
       }
     });
     while (boardGroup.children.length) boardGroup.remove(boardGroup.children[0]);
+    sharedMatCache.forEach(m => { try { m.dispose(); } catch (_) {} });
+    sharedMatCache.clear();
     if (fxGroup) {
       while (fxGroup.children.length) fxGroup.remove(fxGroup.children[0]);
     }
@@ -3175,20 +3193,20 @@ window.Board3D = (function () {
     const g = new THREE.Group();
     const n = tile.name || '';
     const col = new THREE.Color(GAME_DATA.GROUP_COLORS[tile.group] || '#f39c12');
-    const mainMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 });
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff6e3, roughness: 0.65 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.75 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x263248, roughness: 0.5 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.65, roughness: 0.25 });
-    const glowMat = new THREE.MeshStandardMaterial({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.6 });
+    const mainMat = getSharedStdMat({ color: col, roughness: 0.55 });
+    const creamMat = getSharedStdMat({ color: 0xfff6e3, roughness: 0.65 });
+    const woodMat = getSharedStdMat({ color: 0x8d5524, roughness: 0.75 });
+    const darkMat = getSharedStdMat({ color: 0x263248, roughness: 0.5 });
+    const goldMat = getSharedStdMat({ color: 0xffd700, metalness: 0.65, roughness: 0.25 });
+    const glowMat = getSharedStdMat({ color: 0xffe58f, emissive: 0xffb703, emissiveIntensity: 0.6 });
 
     // 小底座
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 1.55), new THREE.MeshStandardMaterial({ color: 0xdfe6d5, roughness: 0.85 }));
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 1.55), getSharedStdMat({ color: 0xdfe6d5, roughness: 0.85 }));
     pad.position.y = 0.08; pad.receiveShadow = true; g.add(pad);
 
     if (n.includes('阿嬤')) {
       // 溫馨紅磚灶腳小屋＋冒煙煙囪
-      const house = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.95, 1.05), new THREE.MeshStandardMaterial({ color: 0xd98a5b }));
+      const house = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.95, 1.05), getSharedStdMat({ color: 0xd98a5b }));
       house.position.y = 0.62; g.add(house);
       const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.65, 4), woodMat);
       roof.rotation.y = Math.PI / 4; roof.position.y = 1.4; g.add(roof);
@@ -3198,32 +3216,32 @@ window.Board3D = (function () {
       // 早餐店紅白遮陽棚＋屋頂大冰奶杯
       const shop = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.9, 1.0), creamMat);
       shop.position.y = 0.6; g.add(shop);
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.45), new THREE.MeshStandardMaterial({ color: 0xe74c3c }));
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 0.45), getSharedStdMat({ color: 0xe74c3c }));
       awning.position.set(0, 1.0, 0.55); awning.rotation.x = 0.3; g.add(awning);
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.65, 12), new THREE.MeshStandardMaterial({ color: 0xd4a373 }));
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.65, 12), getSharedStdMat({ color: 0xd4a373 }));
       cup.position.set(0, 1.42, 0); g.add(cup);
-      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 6), getSharedStdMat({ color: 0xe84393 }));
       straw.position.set(0.08, 1.85, 0); straw.rotation.z = -0.25; g.add(straw);
     } else if (n.includes('吃土公園')) {
       // 公園樹＋木長椅＋飲水機
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.6, 8), woodMat);
       tr.position.set(-0.45, 0.45, -0.2); g.add(tr);
-      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 10), new THREE.MeshStandardMaterial({ color: 0x2ecc71 }));
+      const lf = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 10), getSharedStdMat({ color: 0x2ecc71 }));
       lf.position.set(-0.45, 1.05, -0.2); g.add(lf);
       const bench = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 0.35), woodMat);
       bench.position.set(0.35, 0.28, 0.25); g.add(bench);
-      const fountain = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x74b9ff }));
+      const fountain = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.55, 10), getSharedStdMat({ color: 0x74b9ff }));
       fountain.position.set(0.45, 0.44, -0.3); g.add(fountain);
     } else if (n.includes('大餅')) {
       // 畫大餅工廠＋屋頂巨大金黃大餅
-      const fac = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.05), new THREE.MeshStandardMaterial({ color: 0x95a5a6 }));
+      const fac = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.05), getSharedStdMat({ color: 0x95a5a6 }));
       fac.position.y = 0.65; g.add(fac);
-      const pie = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.16, 18), new THREE.MeshStandardMaterial({ color: 0xf4c430 }));
+      const pie = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.16, 18), getSharedStdMat({ color: 0xf4c430 }));
       pie.position.set(0, 1.38, 0); g.add(pie);
       landmarkAnimItems.push({ mesh: pie, kind: 'spinY', speed: 1.2 });
     } else if (n.includes('會議室')) {
       // 玻璃會議室＋旋轉時鐘
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.1, 1.05), new THREE.MeshStandardMaterial({ color: 0x74b9ff, transparent: true, opacity: 0.78 }));
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.1, 1.05), getSharedStdMat({ color: 0x74b9ff, transparent: true, opacity: 0.78 }));
       box.position.y = 0.7; g.add(box);
       const clock = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.08, 8, 18), goldMat);
       clock.position.set(0, 1.65, 0); g.add(clock);
@@ -3232,32 +3250,32 @@ window.Board3D = (function () {
       // 夜市攤位＋兩顆發光紅燈籠
       const stall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 0.95), woodMat);
       stall.position.y = 0.52; g.add(stall);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 1.15), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.16, 1.15), getSharedStdMat({ color: 0xe84393 }));
       roof.position.y = 1.38; g.add(roof);
       [-0.6, 0.6].forEach(lx => {
         const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.85, 6), woodMat);
         post.position.set(lx, 0.95, 0.42); g.add(post);
-        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 0.7 }));
+        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), getSharedStdMat({ color: 0xff3b30, emissive: 0xff3b30, emissiveIntensity: 0.7 }));
         lantern.position.set(lx, 1.12, 0.52); g.add(lantern);
       });
     } else if (n.includes('秘密基地')) {
       // 霓虹粉秘密基地＋拱門
       const baseB = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.05), darkMat);
       baseB.position.y = 0.7; g.add(baseB);
-      const neon = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 16, Math.PI), new THREE.MeshBasicMaterial({ color: 0xff4da6 }));
+      const neon = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 8, 16, Math.PI), getSharedBasicMat({ color: 0xff4da6 }));
       neon.position.set(0, 0.65, 0.56); g.add(neon);
     } else if (n.includes('霸主總部')) {
       // 南工街霸主總部＋屋頂旋轉黃金皇冠
       const hq = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.45, 1.1), darkMat);
       hq.position.y = 0.88; g.add(hq);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.18, 1.16), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      const band = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.18, 1.16), getSharedStdMat({ color: 0xe84393 }));
       band.position.y = 1.3; g.add(band);
       const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.42, 6), goldMat);
       crown.position.y = 1.92; g.add(crown);
       landmarkAnimItems.push({ mesh: crown, kind: 'spinY', speed: 1.5 });
     } else if (n.includes('已讀不回')) {
       // 百慕達藍金字塔＋懸浮「...」氣泡
-      const pyr = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.45, 4), new THREE.MeshStandardMaterial({ color: 0x0984e3, roughness: 0.3 }));
+      const pyr = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.45, 4), getSharedStdMat({ color: 0x0984e3, roughness: 0.3 }));
       pyr.rotation.y = Math.PI / 4; pyr.position.y = 0.88; g.add(pyr);
       [-0.28, 0, 0.28].forEach(dx => {
         const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), glowMat);
@@ -3268,7 +3286,7 @@ window.Board3D = (function () {
       const bld = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.0), darkMat);
       bld.position.y = 0.62; g.add(bld);
       [0.45, 0.78, 1.15].forEach((h, idx) => {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.28, h, 0.28), new THREE.MeshStandardMaterial({ color: idx === 2 ? 0x2ecc71 : 0xf39c12 }));
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.28, h, 0.28), getSharedStdMat({ color: idx === 2 ? 0x2ecc71 : 0xf39c12 }));
         bar.position.set((idx - 1) * 0.42, 1.1 + h / 2, 0); g.add(bar);
       });
     } else if (n.includes('史萊姆')) {
@@ -3278,7 +3296,7 @@ window.Board3D = (function () {
         const f = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 1.3), fenceMat);
         f.position.set(fx, 0.35, 0); g.add(f);
       });
-      const slimeMat = new THREE.MeshStandardMaterial({ color: 0x48dbfb, transparent: true, opacity: 0.85, roughness: 0.2 });
+      const slimeMat = getSharedStdMat({ color: 0x48dbfb, transparent: true, opacity: 0.85, roughness: 0.2 });
       [[-0.3, 0.2], [0.32, -0.15], [0, 0.35]].forEach(([sx, sz], i) => {
         const sl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), slimeMat);
         sl.scale.set(1.1, 0.82, 1.1);
@@ -3287,25 +3305,25 @@ window.Board3D = (function () {
       });
     } else if (n.includes('魔王城')) {
       // 暗紫哥德魔王城堡＋雙角＋發光紅眼
-      const cas = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.45, 1.1), new THREE.MeshStandardMaterial({ color: 0x3c1e5a }));
+      const cas = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.45, 1.1), getSharedStdMat({ color: 0x3c1e5a }));
       cas.position.y = 0.88; g.add(cas);
       [-0.5, 0.5].forEach(hx => {
         const horn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.9, 6), darkMat);
         horn.position.set(hx, 2.0, 0); g.add(horn);
       });
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), getSharedBasicMat({ color: 0xff3b30 }));
       eye.position.set(0, 1.05, 0.56); g.add(eye);
     } else if (n.includes('酒館')) {
       // 木屋酒館＋屋頂大啤酒桶
       const tav = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.0, 1.05), woodMat);
       tav.position.y = 0.65; g.add(tav);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.72, 12), new THREE.MeshStandardMaterial({ color: 0xc87f28 }));
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.72, 12), getSharedStdMat({ color: 0xc87f28 }));
       barrel.rotation.z = Math.PI / 2; barrel.position.set(0, 1.5, 0); g.add(barrel);
     } else if (n.includes('算命')) {
       // 賽博算命亭＋懸浮水晶球
       const pav = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.85, 6), darkMat);
       pav.position.y = 0.58; g.add(pav);
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), new THREE.MeshStandardMaterial({ color: 0xa29bfe, emissive: 0x6c5ce7, emissiveIntensity: 0.7 }));
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 14), getSharedStdMat({ color: 0xa29bfe, emissive: 0x6c5ce7, emissiveIntensity: 0.7 }));
       orb.position.set(0, 1.55, 0); g.add(orb);
       landmarkAnimItems.push({ mesh: orb, kind: 'bob', baseY: 1.55, amp: 0.18, speed: 2.8 });
     } else if (n.includes('渡劫')) {
@@ -3314,14 +3332,14 @@ window.Board3D = (function () {
       p1.position.y = 0.52; g.add(p1);
       const r1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.5, 8), goldMat);
       r1.position.y = 1.12; g.add(r1);
-      const bolt = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 4), new THREE.MeshBasicMaterial({ color: 0xffeaa7 }));
+      const bolt = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 4), getSharedBasicMat({ color: 0xffeaa7 }));
       bolt.position.y = 1.85; g.add(bolt);
       landmarkAnimItems.push({ mesh: bolt, kind: 'pulse', speed: 5.0 });
     } else if (n.includes('韭菜')) {
       // 韭菜農田＋一整排翠綠高聳韭菜！
       const soil = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.22, 1.25), woodMat);
       soil.position.y = 0.25; g.add(soil);
-      const leekMat = new THREE.MeshStandardMaterial({ color: 0x2ecc71 });
+      const leekMat = getSharedStdMat({ color: 0x2ecc71 });
       for (let rx = -0.5; rx <= 0.51; rx += 0.33) {
         for (let rz = -0.35; rz <= 0.36; rz += 0.35) {
           const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.95, 6), leekMat);
@@ -3330,15 +3348,15 @@ window.Board3D = (function () {
       }
     } else if (n.includes('元宇宙')) {
       // 懸浮半透明發光全息方塊（空氣屋）
-      const cube = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), new THREE.MeshStandardMaterial({ color: 0x00cec9, transparent: true, opacity: 0.45, emissive: 0x00cec9, emissiveIntensity: 0.45 }));
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), getSharedStdMat({ color: 0x00cec9, transparent: true, opacity: 0.45, emissive: 0x00cec9, emissiveIntensity: 0.45 }));
       cube.position.y = 1.25; g.add(cube);
       landmarkAnimItems.push({ mesh: cube, kind: 'spinY', speed: 1.1 });
       landmarkAnimItems.push({ mesh: cube, kind: 'bob', baseY: 1.25, amp: 0.2, speed: 2.2 });
     } else if (n.includes('外星人')) {
       // 停機坪＋懸浮旋轉幽浮 UFO
       const ufo = new THREE.Group();
-      const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0xdfe6e9, metalness: 0.7, roughness: 0.2 }));
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x55efc4, emissive: 0x00b894, emissiveIntensity: 0.6 }));
+      const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.18, 16), getSharedStdMat({ color: 0xdfe6e9, metalness: 0.7, roughness: 0.2 }));
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), getSharedStdMat({ color: 0x55efc4, emissive: 0x00b894, emissiveIntensity: 0.6 }));
       dome.position.y = 0.08;
       ufo.add(saucer, dome);
       ufo.position.y = 1.45; g.add(ufo);
@@ -3357,17 +3375,17 @@ window.Board3D = (function () {
         // 轉生大卡車
         const cargo = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 0.8), creamMat);
         cargo.position.set(-0.18, 0.65, 0); g.add(cargo);
-        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.62, 0.78), new THREE.MeshStandardMaterial({ color: 0x0984e3 }));
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.62, 0.78), getSharedStdMat({ color: 0x0984e3 }));
         cab.position.set(0.62, 0.56, 0); g.add(cab);
       } else if (n.includes('任意門')) {
         // 經典粉紅任意門框＋紫色漩渦
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.55, 0.18), new THREE.MeshStandardMaterial({ color: 0xff76a8 }));
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.55, 0.18), getSharedStdMat({ color: 0xff76a8 }));
         frame.position.y = 0.92; g.add(frame);
-        const inner = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.28, 0.22), new THREE.MeshStandardMaterial({ color: 0x6c5ce7, emissive: 0x6c5ce7, emissiveIntensity: 0.55 }));
+        const inner = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.28, 0.22), getSharedStdMat({ color: 0x6c5ce7, emissive: 0x6c5ce7, emissiveIntensity: 0.55 }));
         inner.position.y = 0.92; g.add(inner);
       } else {
         // 公車站牌／星際高鐵拱門
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.14, 10, 18, Math.PI), new THREE.MeshStandardMaterial({ color: 0x6c5ce7, metalness: 0.5 }));
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.14, 10, 18, Math.PI), getSharedStdMat({ color: 0x6c5ce7, metalness: 0.5 }));
         arch.position.y = 0.25; g.add(arch);
         const orb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), glowMat);
         orb.position.y = 0.9; g.add(orb);
@@ -3385,16 +3403,16 @@ window.Board3D = (function () {
       // 稅務金庫＋懸浮鑽石
       const vault = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.0), darkMat);
       vault.position.y = 0.65; g.add(vault);
-      const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshStandardMaterial({ color: 0x74b9ff, emissive: 0x0984e3, emissiveIntensity: 0.5 }));
+      const dia = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), getSharedStdMat({ color: 0x74b9ff, emissive: 0x0984e3, emissiveIntensity: 0.5 }));
       dia.position.y = 1.65; g.add(dia);
       landmarkAnimItems.push({ mesh: dia, kind: 'spinY', speed: 2.0 });
     } else if (tile.type === 'supply') {
       // 🛍️ v11.7.0 3D 精品道具商店（店面＋遮陽棚＋屋頂旋轉金幣招牌）
-      const shopBody = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.96, 1.05), new THREE.MeshStandardMaterial({ color: 0x0e7490, roughness: 0.38, metalness: 0.25 }));
+      const shopBody = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.96, 1.05), getSharedStdMat({ color: 0x0e7490, roughness: 0.38, metalness: 0.25 }));
       shopBody.position.y = 0.62; g.add(shopBody);
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.16, 0.48), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }));
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.16, 0.48), getSharedStdMat({ color: 0xf97316, roughness: 0.5 }));
       awning.position.set(0, 1.02, 0.44); awning.rotation.x = 0.35; g.add(awning);
-      const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.08), new THREE.MeshBasicMaterial({ color: 0x67e8f9 }));
+      const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.08), getSharedBasicMat({ color: 0x67e8f9 }));
       winGlass.position.set(0, 0.56, 0.52); g.add(winGlass);
       const roofCoin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.10, 16), goldMat);
       roofCoin.rotation.x = Math.PI / 2; roofCoin.position.y = 1.48; g.add(roofCoin);
@@ -3403,13 +3421,13 @@ window.Board3D = (function () {
       // 巷口豆漿店：暖白小店＋屋頂冒氣大碗公豆漿
       const shop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.05), creamMat);
       shop.position.y = 0.6; g.add(shop);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.35, 14), new THREE.MeshStandardMaterial({ color: 0xe67e22 }));
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.35, 14), getSharedStdMat({ color: 0xe67e22 }));
       bowl.position.y = 1.25; g.add(bowl);
       const milk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.06, 14), creamMat);
       milk.position.y = 1.44; g.add(milk);
     } else if (n.includes('洗衣')) {
       // 自助洗衣坊：淺藍屋身＋滾筒洗衣機圓窗
-      const shop = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 1.05), new THREE.MeshStandardMaterial({ color: 0x74b9ff }));
+      const shop = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.05, 1.05), getSharedStdMat({ color: 0x74b9ff }));
       shop.position.y = 0.68; g.add(shop);
       const drum = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 16), creamMat);
       drum.position.set(0, 0.72, 0.56); g.add(drum);
@@ -3419,26 +3437,26 @@ window.Board3D = (function () {
       const shop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.05, 1.05), creamMat);
       shop.position.y = 0.68; g.add(shop);
       [0xe74c3c, 0x2ecc71, 0xf39c12].forEach((c, i) => {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 1.1), new THREE.MeshStandardMaterial({ color: c }));
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 1.1), getSharedStdMat({ color: c }));
         bar.position.y = 1.02 + i * 0.15; g.add(bar);
       });
     } else if (n.includes('夾娃娃')) {
       // 夾娃娃機店：粉紅玻璃櫥窗＋裡面三隻圓球娃娃
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.45, 1.05), new THREE.MeshStandardMaterial({ color: 0xff76a8, transparent: true, opacity: 0.75 }));
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.45, 1.05), getSharedStdMat({ color: 0xff76a8, transparent: true, opacity: 0.75 }));
       cab.position.y = 0.88; g.add(cab);
       [-0.3, 0, 0.3].forEach((dx, i) => {
-        const plush = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshStandardMaterial({ color: [0xffeaa7, 0x74b9ff, 0x55efc4][i] }));
+        const plush = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), getSharedStdMat({ color: [0xffeaa7, 0x74b9ff, 0x55efc4][i] }));
         plush.position.set(dx, 0.52, 0); g.add(plush);
       });
     } else if (n.includes('鹽酥雞')) {
       // 南工街鹽酥雞：暖黃攤車＋金黃酥脆雞塊山
-      const cart = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.8, 1.0), new THREE.MeshStandardMaterial({ color: 0xe67e22 }));
+      const cart = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.8, 1.0), getSharedStdMat({ color: 0xe67e22 }));
       cart.position.y = 0.55; g.add(cart);
-      const pile = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.65, 8), new THREE.MeshStandardMaterial({ color: 0xf4c430 }));
+      const pile = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.65, 8), getSharedStdMat({ color: 0xf4c430 }));
       pile.position.y = 1.25; g.add(pile);
     } else if (n.includes('手搖飲')) {
       // 南工街手搖飲：巨型珍奶杯建築＋粗黑吸管
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 1.4, 14), new THREE.MeshStandardMaterial({ color: 0xdfb17b }));
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 1.4, 14), getSharedStdMat({ color: 0xdfb17b }));
       cup.position.y = 0.86; g.add(cup);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), creamMat);
       cap.position.y = 1.55; g.add(cap);
@@ -3448,21 +3466,21 @@ window.Board3D = (function () {
       // 網咖包台聖地：黑底霓虹巨型螢幕＋發光鍵盤
       const bld = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.0, 1.05), darkMat);
       bld.position.y = 0.65; g.add(bld);
-      const mon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.1), new THREE.MeshBasicMaterial({ color: 0x00d2d3 }));
+      const mon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.1), getSharedBasicMat({ color: 0x00d2d3 }));
       mon.position.set(0, 1.5, 0); g.add(mon);
     } else if (n.includes('拉麵')) {
       // 深夜拉麵屋台：日式木棚＋紅暖簾＋屋頂拉麵碗
       const hut = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 1.0), woodMat);
       hut.position.y = 0.62; g.add(hut);
-      const curtain = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 0.08), new THREE.MeshStandardMaterial({ color: 0xc0392b }));
+      const curtain = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 0.08), getSharedStdMat({ color: 0xc0392b }));
       curtain.position.set(0, 0.95, 0.54); g.add(curtain);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.35, 12), new THREE.MeshStandardMaterial({ color: 0xc0392b }));
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.35, 12), getSharedStdMat({ color: 0xc0392b }));
       bowl.position.y = 1.32; g.add(bowl);
     } else if (n.includes('套圈圈')) {
       // 夜市套圈圈攤：彩色瓶柱＋懸浮旋轉套環
       const baseT = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.55, 1.1), woodMat);
       baseT.position.y = 0.42; g.add(baseT);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 16), new THREE.MeshStandardMaterial({ color: 0x00cec9 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.08, 8, 16), getSharedStdMat({ color: 0x00cec9 }));
       ring.rotation.x = Math.PI / 2; ring.position.y = 1.35; g.add(ring);
       landmarkAnimItems.push({ mesh: ring, kind: 'bob', baseY: 1.35, amp: 0.2, speed: 3.0 });
     } else if (n.includes('貓咪')) {
@@ -3470,22 +3488,22 @@ window.Board3D = (function () {
       const cafe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.05), creamMat);
       cafe.position.y = 0.65; g.add(cafe);
       [-0.45, 0.45].forEach(ex => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 4), new THREE.MeshStandardMaterial({ color: 0xf39c12 }));
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 4), getSharedStdMat({ color: 0xf39c12 }));
         ear.position.set(ex, 1.42, 0); g.add(ear);
       });
     } else if (n.includes('水晶')) {
       // 妖精水晶工坊：巨型發光紫水晶簇
       [[-0.35, 1.1, 0.2], [0, 1.65, 0], [0.35, 1.2, -0.15]].forEach(([cx, ch, cz]) => {
-        const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshStandardMaterial({ color: 0xa29bfe, emissive: 0x6c5ce7, emissiveIntensity: 0.55 }));
+        const crys = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), getSharedStdMat({ color: 0xa29bfe, emissive: 0x6c5ce7, emissiveIntensity: 0.55 }));
         crys.scale.set(0.8, ch / 0.7, 0.8); crys.position.set(cx, 0.2 + ch / 2, cz); g.add(crys);
       });
     } else if (n.includes('溫泉')) {
       // 龍族溫泉會館：青石湯池＋發光藍水＋日式屋簷
-      const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.85, 0.45, 14), new THREE.MeshStandardMaterial({ color: 0x636e72 }));
+      const pool = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.85, 0.45, 14), getSharedStdMat({ color: 0x636e72 }));
       pool.position.y = 0.38; g.add(pool);
-      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.1, 14), new THREE.MeshBasicMaterial({ color: 0x48dbfb }));
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.1, 14), getSharedBasicMat({ color: 0x48dbfb }));
       water.position.y = 0.6; g.add(water);
-      const steam = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }));
+      const steam = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), getSharedBasicMat({ color: 0xffffff, transparent: true, opacity: 0.55 }));
       steam.position.y = 1.25; g.add(steam);
       landmarkAnimItems.push({ mesh: steam, kind: 'bob', baseY: 1.25, amp: 0.25, speed: 2.0 });
     } else if (n.includes('御劍')) {
@@ -3497,7 +3515,7 @@ window.Board3D = (function () {
       landmarkAnimItems.push({ mesh: sword, kind: 'spinY', speed: 2.0 });
     } else if (n.includes('靈石') || n.includes('量子股票')) {
       // 交易所大廳：高聳玻璃大樓＋旋轉金色金字塔標誌
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.5, 1.1), new THREE.MeshStandardMaterial({ color: 0x2c3e50 }));
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.5, 1.1), getSharedStdMat({ color: 0x2c3e50 }));
       hall.position.y = 0.9; g.add(hall);
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), goldMat);
       gem.position.y = 2.05; g.add(gem);
@@ -3507,28 +3525,28 @@ window.Board3D = (function () {
       [-0.45, 0, 0.45].forEach(sx => {
         const rack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.45, 0.85), darkMat);
         rack.position.set(sx, 0.88, 0); g.add(rack);
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.88), new THREE.MeshBasicMaterial({ color: 0x00cec9 }));
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.88), getSharedBasicMat({ color: 0x00cec9 }));
         led.position.set(sx, 1.35, 0); g.add(led);
       });
     } else if (n.includes('夜總會')) {
       // 賽博霓虹夜總會：紫黑舞廳＋屋頂旋轉霓虹迪斯可球
-      const club = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.1), new THREE.MeshStandardMaterial({ color: 0x2d1438 }));
+      const club = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 1.1), getSharedStdMat({ color: 0x2d1438 }));
       club.position.y = 0.7; g.add(club);
-      const disco = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), new THREE.MeshStandardMaterial({ color: 0xff4da6, metalness: 0.85, roughness: 0.15 }));
+      const disco = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 10), getSharedStdMat({ color: 0xff4da6, metalness: 0.85, roughness: 0.15 }));
       disco.position.y = 1.7; g.add(disco);
       landmarkAnimItems.push({ mesh: disco, kind: 'spinY', speed: 2.5 });
     } else if (n.includes('遊艇')) {
       // 浮空遊艇俱樂部：雪白豪華遊艇船身
       const hull = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.72), creamMat);
       hull.position.y = 0.85; g.add(hull);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.56), new THREE.MeshStandardMaterial({ color: 0x0984e3 }));
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.42, 0.56), getSharedStdMat({ color: 0x0984e3 }));
       deck.position.set(-0.1, 1.25, 0); g.add(deck);
       landmarkAnimItems.push({ mesh: hull, kind: 'bob', baseY: 0.85, amp: 0.12, speed: 2.2 });
     } else if (n.includes('熱氣球')) {
       // 秘境熱氣球莊園：懸浮巨型彩色熱氣球
       const basket = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.35), woodMat);
       basket.position.y = 0.55; g.add(basket);
-      const balloon = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), new THREE.MeshStandardMaterial({ color: 0xe84393 }));
+      const balloon = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), getSharedStdMat({ color: 0xe84393 }));
       balloon.position.y = 1.65; g.add(balloon);
       landmarkAnimItems.push({ mesh: balloon, kind: 'bob', baseY: 1.65, amp: 0.22, speed: 2.0 });
     } else if (n.includes('盲盒')) {
@@ -3564,16 +3582,16 @@ window.Board3D = (function () {
   function createRealmTileModel(tile) {
     const g = new THREE.Group();
     const isRich = tile.realm === 'rich';
-    const baseMat = new THREE.MeshStandardMaterial({
+    const baseMat = getSharedStdMat({
       color: isRich ? 0xfff8e7 : 0x26121a,
       roughness: 0.45,
       metalness: isRich ? 0.2 : 0.35
     });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
-    const obsMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.5, metalness: 0.4 });
-    const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5722 });
-    const redGlowMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const goldMat = getSharedStdMat({ color: 0xfacc15, metalness: 0.78, roughness: 0.22 });
+    const whiteMat = getSharedStdMat({ color: 0xf8fafc, roughness: 0.35 });
+    const obsMat = getSharedStdMat({ color: 0x1e1b2e, roughness: 0.5, metalness: 0.4 });
+    const lavaMat = getSharedBasicMat({ color: 0xff5722 });
+    const redGlowMat = getSharedBasicMat({ color: 0xef4444 });
 
     // 底座
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.32, 0.34, 16), baseMat);
@@ -3601,7 +3619,7 @@ window.Board3D = (function () {
         feather.rotation.z = side * 0.22;
         g.add(feather);
       });
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.07, 8, 22), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.07, 8, 22), getSharedBasicMat({ color: 0xfef08a }));
       halo.rotation.x = Math.PI / 2;
       halo.position.y = 2.08; g.add(halo);
     } else if (tile.type === 'rich_miracle') {
@@ -3613,7 +3631,7 @@ window.Board3D = (function () {
       const roof = new THREE.Mesh(new THREE.ConeGeometry(1.12, 0.55, 4), goldMat);
       roof.rotation.y = Math.PI / 4;
       roof.position.y = 1.95; g.add(roof);
-      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), getSharedBasicMat({ color: 0x38bdf8 }));
       crystal.position.y = 1.08; g.add(crystal);
     } else if (tile.type === 'rich_decree') {
       // ⚖️ 天使的聖諭抉擇：黃金正義天平
@@ -3629,7 +3647,7 @@ window.Board3D = (function () {
       });
     } else if (tile.type === 'rich_aura') {
       // 👑 聖域地主光環：紅絲絨座＋寶石金王冠
-      const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.85, 0.35, 14), new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.6 }));
+      const cushion = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.85, 0.35, 14), getSharedStdMat({ color: 0xe11d48, roughness: 0.6 }));
       cushion.position.y = 0.52; g.add(cushion);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.54, 0.52, 12, 1, true), goldMat);
       band.position.y = 0.98; g.add(band);
@@ -3639,7 +3657,7 @@ window.Board3D = (function () {
         spike.position.set(Math.cos(ang) * 0.55, 1.38, Math.sin(ang) * 0.55);
         g.add(spike);
       }
-      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), getSharedBasicMat({ color: 0xfef08a }));
       gem.position.y = 1.15; g.add(gem);
     } else if (tile.type === 'rich_rainbow') {
       // 🌈 彩虹任意傳送門：三層彩虹立體拱門＋傳送光渦
@@ -3647,21 +3665,21 @@ window.Board3D = (function () {
       rCols.forEach((col, i) => {
         const arc = new THREE.Mesh(
           new THREE.TorusGeometry(0.95 - i * 0.15, 0.08, 8, 22, Math.PI),
-          new THREE.MeshBasicMaterial({ color: col })
+          getSharedBasicMat({ color: col })
         );
         arc.position.y = 0.45;
         g.add(arc);
       });
       const portal = new THREE.Mesh(
         new THREE.CircleGeometry(0.55, 20),
-        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+        getSharedBasicMat({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
       );
       portal.position.y = 0.95; g.add(portal);
     } else if (tile.type === 'hell_contract') {
       // 📜 撒旦的血之契約：黑曜石祭壇＋發光血紅捲軸
       const altar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.95, 0.65), obsMat);
       altar.position.y = 0.82; g.add(altar);
-      const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 0.62), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 }));
+      const scroll = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.12, 0.62), getSharedStdMat({ color: 0xfef3c7, roughness: 0.5 }));
       scroll.position.set(0, 1.38, 0); scroll.rotation.x = 0.25; g.add(scroll);
       const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 12), redGlowMat);
       seal.position.set(0, 1.46, 0.05); g.add(seal);
@@ -3673,7 +3691,7 @@ window.Board3D = (function () {
       bowl.position.y = 0.65; g.add(bowl);
       const f1 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.25, 8), lavaMat);
       f1.position.y = 1.42; g.add(f1);
-      const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.95, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      const f2 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.95, 8), getSharedBasicMat({ color: 0xfacc15 }));
       f2.position.y = 1.55; g.add(f2);
     } else if (tile.type === 'hell_chain') {
       // ⛓️ 深淵連坐審判：玄鐵鎖鏈柱＋交叉火鏈
@@ -3693,13 +3711,13 @@ window.Board3D = (function () {
       vol.position.y = 1.0; g.add(vol);
       const crater = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.22, 0.22, 10), lavaMat);
       crater.position.y = 1.62; g.add(crater);
-      const fireball = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      const fireball = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), getSharedBasicMat({ color: 0xf97316 }));
       fireball.position.y = 2.25; g.add(fireball);
     } else {
       // 🎲 惡魔混沌輪盤：傾斜暗紅金輪盤
       const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 0.95, 10), obsMat);
       stand.position.y = 0.82; g.add(stand);
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.16, 16), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.35, metalness: 0.4 }));
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.16, 16), getSharedStdMat({ color: 0x991b1b, roughness: 0.35, metalness: 0.4 }));
       wheel.position.y = 1.48; wheel.rotation.x = 0.55; g.add(wheel);
       const wRim = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.08, 8, 22), goldMat);
       wRim.position.y = 1.48; wRim.rotation.x = Math.PI / 2 + 0.55; g.add(wRim);
@@ -3715,11 +3733,11 @@ window.Board3D = (function () {
   // 🏦 v14.2.0 皇家中央銀行 6 座全動態專屬 3D 金融櫃台模型！
   function createBankTileModel(tile) {
     const g = new THREE.Group();
-    const darkMat    = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.38, metalness: 0.36 });
-    const marbleMat  = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.36 });
-    const goldMat    = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.84, roughness: 0.18 });
-    const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.85 });
-    const emGlow     = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const darkMat    = getSharedStdMat({ color: 0x064e3b, roughness: 0.38, metalness: 0.36 });
+    const marbleMat  = getSharedStdMat({ color: 0xf8fafc, roughness: 0.36 });
+    const goldMat    = getSharedStdMat({ color: 0xfacc15, metalness: 0.84, roughness: 0.18 });
+    const emeraldMat = getSharedStdMat({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.85 });
+    const emGlow     = getSharedBasicMat({ color: 0x34d399 });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
     plinth.position.y = 0.16; g.add(plinth);
@@ -3796,11 +3814,11 @@ window.Board3D = (function () {
   // ⚔️ v12.0.0 羅馬決鬥競技場 6 座專屬 3D 擂台模型
   function createArenaTileModel(tile) {
     const g = new THREE.Group();
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x29130b, roughness: 0.45, metalness: 0.4 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.65 });
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.2 });
+    const darkMat = getSharedStdMat({ color: 0x29130b, roughness: 0.45, metalness: 0.4 });
+    const stoneMat = getSharedStdMat({ color: 0xd6b88d, roughness: 0.65 });
+    const flameMat = getSharedBasicMat({ color: 0xf97316 });
+    const redMat = getSharedStdMat({ color: 0xdc2626, roughness: 0.35 });
+    const goldMat = getSharedStdMat({ color: 0xfacc15, metalness: 0.82, roughness: 0.2 });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
     plinth.position.y = 0.16; g.add(plinth);
@@ -3849,13 +3867,13 @@ window.Board3D = (function () {
   // 🏛️ v14.2.0 遠古神廟 6 座太古神秘巨石祭壇（玄武黑岩＋斑駁青銅＋動態符文星象儀＆靈火！）
   function createTempleTileModel(tile) {
     const g = new THREE.Group();
-    const basaltMat   = new THREE.MeshStandardMaterial({ color: 0x1c212b, roughness: 0.85, metalness: 0.15 });
-    const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6357, roughness: 0.88 });
-    const bronzeMat   = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.76, roughness: 0.34 });
-    const oldGoldMat  = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.82, roughness: 0.28 });
-    const mysticTeal  = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0f766e, emissiveIntensity: 1.15 });
-    const amberFire   = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 1.2 });
-    const crimsonSeal = new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x7f1d1d, emissiveIntensity: 0.75 });
+    const basaltMat   = getSharedStdMat({ color: 0x1c212b, roughness: 0.85, metalness: 0.15 });
+    const sandstoneMat = getSharedStdMat({ color: 0x6b6357, roughness: 0.88 });
+    const bronzeMat   = getSharedStdMat({ color: 0xb45309, metalness: 0.76, roughness: 0.34 });
+    const oldGoldMat  = getSharedStdMat({ color: 0xd97706, metalness: 0.82, roughness: 0.28 });
+    const mysticTeal  = getSharedStdMat({ color: 0x2dd4bf, emissive: 0x0f766e, emissiveIntensity: 1.15 });
+    const amberFire   = getSharedStdMat({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 1.2 });
+    const crimsonSeal = getSharedStdMat({ color: 0x991b1b, emissive: 0x7f1d1d, emissiveIntensity: 0.75 });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.42, 0.34, 8), basaltMat);
     plinth.position.y = 0.17; g.add(plinth);
@@ -3942,14 +3960,14 @@ window.Board3D = (function () {
   // 🎰 v14.2.0 皇家不夜城賭場 6 座全動態專屬 3D 賭台模型！
   function createCasinoTileModel(tile) {
     const g = new THREE.Group();
-    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.38, metalness: 0.45 });
-    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.84, roughness: 0.18 });
-    const feltGreen = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.72 });
-    const feltRed   = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.68 });
-    const whiteMat  = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32 });
-    const neonPink  = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-    const neonCyan  = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const neonGold  = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const darkMat   = getSharedStdMat({ color: 0x1e1b2e, roughness: 0.38, metalness: 0.45 });
+    const goldMat   = getSharedStdMat({ color: 0xfacc15, metalness: 0.84, roughness: 0.18 });
+    const feltGreen = getSharedStdMat({ color: 0x15803d, roughness: 0.72 });
+    const feltRed   = getSharedStdMat({ color: 0x991b1b, roughness: 0.68 });
+    const whiteMat  = getSharedStdMat({ color: 0xf8fafc, roughness: 0.32 });
+    const neonPink  = getSharedBasicMat({ color: 0xf43f5e });
+    const neonCyan  = getSharedBasicMat({ color: 0x38bdf8 });
+    const neonGold  = getSharedBasicMat({ color: 0xfef08a });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.32, 16), darkMat);
     plinth.position.y = 0.16; g.add(plinth);
@@ -3957,7 +3975,7 @@ window.Board3D = (function () {
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.32; g.add(rim);
 
     if (tile.type === 'casino_slot') {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.78, 0.92), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.34, metalness: 0.42 }));
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.78, 0.92), getSharedStdMat({ color: 0xdc2626, roughness: 0.34, metalness: 0.42 }));
       body.position.y = 1.2; g.add(body);
       const screen = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.08), whiteMat);
       screen.position.set(0, 1.45, 0.46); g.add(screen);
@@ -4016,7 +4034,7 @@ window.Board3D = (function () {
       desk.position.y = 0.74; g.add(desk);
       const dome = new THREE.Mesh(
         new THREE.SphereGeometry(0.60, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-        new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.36 })
+        getSharedBasicMat({ color: 0x7dd3fc, transparent: true, opacity: 0.36 })
       );
       dome.position.y = 1.18; g.add(dome);
       [[-0.22, 0.12], [0.22, 0.10], [0, -0.20]].forEach(([dx, dz], di) => {
@@ -4062,15 +4080,15 @@ window.Board3D = (function () {
   function createPrimeWonderModel(tile) {
     const g = new THREE.Group();
     const bt = tile && tile.buffType ? tile.buffType : 'rent_up';
-    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.18 });
-    const goldRich  = new THREE.MeshStandardMaterial({ color: 0xe6a817, metalness: 0.76, roughness: 0.24 });
-    const ivoryMat  = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.30, metalness: 0.08 });
-    const redMat    = new THREE.MeshStandardMaterial({ color: 0xc81e1e, roughness: 0.42 });
-    const glassMat  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55, metalness: 0.55, roughness: 0.12 });
-    const emMat     = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.50, metalness: 0.5, roughness: 0.18 });
-    const glowMat   = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.95 });
-    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.52 });
-    const purpleMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.65 });
+    const goldMat   = getSharedStdMat({ color: 0xffd700, metalness: 0.85, roughness: 0.18 });
+    const goldRich  = getSharedStdMat({ color: 0xe6a817, metalness: 0.76, roughness: 0.24 });
+    const ivoryMat  = getSharedStdMat({ color: 0xfff8e7, roughness: 0.30, metalness: 0.08 });
+    const redMat    = getSharedStdMat({ color: 0xc81e1e, roughness: 0.42 });
+    const glassMat  = getSharedStdMat({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55, metalness: 0.55, roughness: 0.12 });
+    const emMat     = getSharedStdMat({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.50, metalness: 0.5, roughness: 0.18 });
+    const glowMat   = getSharedStdMat({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.95 });
+    const darkMat   = getSharedStdMat({ color: 0x1e293b, roughness: 0.38, metalness: 0.52 });
+    const purpleMat = getSharedStdMat({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.65 });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.38, 0.28, 8), ivoryMat);
     plinth.position.y = 0.14; plinth.receiveShadow = true; g.add(plinth);
@@ -4233,13 +4251,13 @@ window.Board3D = (function () {
   // ⚒️ v14.1.0 正南【萬界道具工坊】4 座工作台專屬獨立 3D 模型！
   function createWorkshopTileModel(tile) {
     const g = new THREE.Group();
-    const steelMat  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.36, metalness: 0.72 });
-    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.55 });
-    const copperMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.78, roughness: 0.25 });
-    const goldMat   = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.18 });
-    const cyanMat   = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.0 });
-    const lavaMat   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.15 });
-    const redMat    = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
+    const steelMat  = getSharedStdMat({ color: 0x334155, roughness: 0.36, metalness: 0.72 });
+    const darkMat   = getSharedStdMat({ color: 0x0f172a, roughness: 0.45, metalness: 0.55 });
+    const copperMat = getSharedStdMat({ color: 0xd97706, metalness: 0.78, roughness: 0.25 });
+    const goldMat   = getSharedStdMat({ color: 0xfacc15, metalness: 0.85, roughness: 0.18 });
+    const cyanMat   = getSharedStdMat({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.0 });
+    const lavaMat   = getSharedStdMat({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 1.15 });
+    const redMat    = getSharedStdMat({ color: 0xef4444, roughness: 0.35 });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.40, 0.32, 12), darkMat);
     plinth.position.y = 0.16; g.add(plinth);
@@ -4311,11 +4329,11 @@ window.Board3D = (function () {
   // 🏯 v14.1.0 正北【聚富第・本島】4 座豪門殿堂專屬獨立 3D 模型！
   function createVaultIslandTileModel(tile) {
     const g = new THREE.Group();
-    const redMat   = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.40 });
-    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.30 });
-    const goldMat  = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.86, roughness: 0.18 });
-    const glowMat  = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.95 });
-    const cyanMat  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 });
+    const redMat   = getSharedStdMat({ color: 0x991b1b, roughness: 0.40 });
+    const ivoryMat = getSharedStdMat({ color: 0xfff8e7, roughness: 0.30 });
+    const goldMat  = getSharedStdMat({ color: 0xffd700, metalness: 0.86, roughness: 0.18 });
+    const glowMat  = getSharedStdMat({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.95 });
+    const cyanMat  = getSharedStdMat({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 });
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.40, 0.32, 14), redMat);
     plinth.position.y = 0.16; g.add(plinth);
@@ -5238,7 +5256,7 @@ window.Board3D = (function () {
       hatWings.position.y = 1.96; g.add(hatWings);
       const ingot = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), goldMat);
       ingot.scale.set(1.4, 0.7, 0.9); ingot.position.set(0, 0.95, 0.52); g.add(ingot);
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 10, 24), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.09, 10, 24), new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 1 }));
       halo.rotation.x = Math.PI / 2; halo.position.y = 0.18; g.add(halo);
     } else if (type === 'poor') {
       // 💀 窮神：破舊暗灰斗篷＋骷髏兜帽＋發光青眼＋暗色光環
@@ -5466,6 +5484,18 @@ window.Board3D = (function () {
         (obj.userData.avatarUrl && obj.userData.avatarUrl !== desiredAvatar)
       ));
       if (needRebuild) {
+        cancelPlayerAnims(pl.id);
+        obj.traverse((ch) => {
+          if (ch.geometry) { try { ch.geometry.dispose(); } catch (_) {} }
+          if (ch.material) {
+            const ms = Array.isArray(ch.material) ? ch.material : [ch.material];
+            ms.forEach(m => {
+              if (!m) return;
+              if (m.map) { try { m.map.dispose(); } catch (_) {} }
+              try { m.dispose(); } catch (_) {}
+            });
+          }
+        });
         boardGroup.remove(obj);
         delete playerMeshes[pl.id];
         obj = null;
@@ -5476,9 +5506,9 @@ window.Board3D = (function () {
         obj.userData.pawnStyle = pawnStyle;
         obj.userData.avatarUrl = desiredAvatar;
         const pawnColor = new THREE.Color(pl.color);
-        const bodyMat = new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.34, metalness: 0.18 });
-        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.78, roughness: 0.20 });
-        const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.35 });
+        const bodyMat = new THREE.MeshStandardMaterial({ color: pawnColor, roughness: 0.34, metalness: 0.18, transparent: true, opacity: 1 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.78, roughness: 0.20, transparent: true, opacity: 1 });
+        const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.35, transparent: true, opacity: 1 });
 
         const baseRing = new THREE.Mesh(
           new THREE.TorusGeometry(0.44, 0.045, 8, 22),
@@ -5490,7 +5520,7 @@ window.Board3D = (function () {
 
         if (pawnStyle === 'cube') {
           const screenTex = makePawnAvatarTexture(desiredAvatar, pl.color || '#ffd700', 'rounded');
-          const avFaceMat = new THREE.MeshBasicMaterial({ map: screenTex });
+          const avFaceMat = new THREE.MeshBasicMaterial({ map: screenTex, transparent: true, opacity: 1 });
           const cubeMats = [avFaceMat, avFaceMat, bodyMat, darkTrimMat, avFaceMat, avFaceMat];
           const cube = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.84, 0.84), cubeMats);
           cube.position.y = 0.50;
@@ -5526,7 +5556,7 @@ window.Board3D = (function () {
 
           const head = new THREE.Mesh(
             new THREE.SphereGeometry(0.28, 16, 16),
-            new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.48 })
+            new THREE.MeshStandardMaterial({ color: 0xffe4c4, roughness: 0.48, transparent: true, opacity: 1 })
           );
           head.position.y = 1.04; head.castShadow = true; obj.add(head);
           const miniCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.16, 8), goldMat);
@@ -5637,7 +5667,8 @@ window.Board3D = (function () {
       else if ((pl.internalInjuryTurns || 0) > 0) statusText = '🩹 內傷虛弱中';
       else if ((pl.wristSprainTurns || 0) > 0) statusText = '🖐️ 手腕挫傷中';
       else if (pl.noPantsTurns > 0) statusText = '🩲 沒穿褲子';
-      else if (pl.trashShieldTurns > 0) statusText = '🗑️ 垃圾桶護體';
+      else if (pl.trashShieldTurns > 0) statusText = `🗑️ 垃圾桶×${pl.trashShieldTurns}次`;
+      else if (pl.chaliShieldTurns > 0) statusText = `🛡️ 茶哩盾×${pl.chaliShieldTurns}次`;
 
       if (statusText) {
         if (obj.userData._lastStatusText !== statusText) {
@@ -5710,6 +5741,7 @@ window.Board3D = (function () {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
       if (!obj || !Array.isArray(pathIds) || pathIds.length === 0) { resolve(); return; }
+      cancelPlayerAnims(playerId);
       obj.userData.isAnimating = true;
       let i = 0;
       function nextHop() {
@@ -5849,6 +5881,7 @@ window.Board3D = (function () {
 
 
   // ✨ v11.1.1 調整 3D 棋子（含頭像精靈圖與標籤）整體透明度（強制觸發 Three.js 著色器更新，確保模型真正淡出淡入！）
+  // ✨ v14.5.0 消除 WebGL 傳送閃爍：棋子材質已預啟 transparent=true，傳送僅平滑調變 opacity 不再觸發著色器重編譯！
   function setPawnOpacity(obj, alpha) {
     if (!obj) return;
     const clamped = Math.max(0, Math.min(1, alpha));
@@ -5856,14 +5889,12 @@ window.Board3D = (function () {
       if (!child.material) return;
       const mats = Array.isArray(child.material) ? child.material : [child.material];
       mats.forEach((m) => {
-        if (m.userData._origTransparent === undefined) {
-          m.userData._origTransparent = Boolean(m.transparent);
+        if (m.userData._origOpacity === undefined) {
           m.userData._origOpacity = (typeof m.opacity === 'number') ? m.opacity : 1;
           m.userData._origDepthWrite = (m.depthWrite !== undefined) ? m.depthWrite : true;
         }
-        const wantTransparent = clamped < 0.999 ? true : m.userData._origTransparent;
-        if (m.transparent !== wantTransparent) {
-          m.transparent = wantTransparent;
+        if (!m.transparent && clamped < 0.999) {
+          m.transparent = true;
           m.needsUpdate = true;
         }
         if (clamped >= 0.999) {
@@ -5871,10 +5902,21 @@ window.Board3D = (function () {
           m.depthWrite = m.userData._origDepthWrite;
         } else {
           m.opacity = m.userData._origOpacity * clamped;
-          if (clamped < 0.85) m.depthWrite = false;
+          m.depthWrite = clamped >= 0.85 ? m.userData._origDepthWrite : false;
         }
       });
     });
+  }
+
+  // 🛡️ v14.5.0 單一角色動畫排他鎖：啟動新傳送／互換／進獄前先清掉同角色的殘留舊動畫與靈球，杜絕雙動畫互搶座標閃爍！
+  function cancelPlayerAnims(playerId) {
+    for (let i = runningAnimations.length - 1; i >= 0; i--) {
+      const a = runningAnimations[i];
+      if (a && (a.playerId === playerId || (Array.isArray(a.playerIds) && a.playerIds.includes(playerId)))) {
+        runningAnimations.splice(i, 1);
+        try { if (typeof a.abort === 'function') a.abort(); } catch (_) {}
+      }
+    }
   }
 
   function spawnTeleportRing(x, y, z, colorHex = 0x38bdf8, rising = true) {
@@ -5907,10 +5949,13 @@ window.Board3D = (function () {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
       if (!obj) { resolve(); return; }
+      cancelPlayerAnims(playerId);
       const fromC = fromTileId != null ? getTileCoords(fromTileId) : null;
-      const start = fromC
+      const fromCenter = fromC
         ? new THREE.Vector3(fromC.x, (mapTiles[fromTileId] && mapTiles[fromTileId].isBranch) ? 0.42 : 0.16, fromC.z)
         : obj.position.clone();
+      const nearStart = Math.hypot(obj.position.x - fromCenter.x, obj.position.z - fromCenter.z) <= 2.25;
+      const start = nearStart ? new THREE.Vector3(obj.position.x, fromCenter.y, obj.position.z) : fromCenter;
       const endC = getTileCoords(toTileId);
       if (!endC) { resolve(); return; }
       const endY = (mapTiles[toTileId] && mapTiles[toTileId].isBranch) ? 0.42 : 0.16;
@@ -5955,8 +6000,24 @@ window.Board3D = (function () {
       }
 
       let arrivalFxPlayed = false;
+      let resolved = false;
+      const safeResolve = () => { if (!resolved) { resolved = true; resolve(); } };
       runningAnimations.push({
-        t: 0, dur,
+        t: 0, dur, playerId,
+        abort() {
+          if (soulOrb && fxGroup) {
+            fxGroup.remove(soulOrb);
+            soulOrb.children.forEach(c => { try { c.geometry.dispose(); c.material.dispose(); } catch (_) {} });
+            soulOrb = null;
+          }
+          obj.visible = true;
+          obj.rotation.y = 0;
+          obj.scale.set(1, 1, 1);
+          setPawnOpacity(obj, 1);
+          obj.userData.isAnimating = false;
+          if (tempFollow) followingPlayerId = prevFollow;
+          safeResolve();
+        },
         update(k) {
           if (k < 0.34) {
             // 第一階段（0%–34%）：原地螺旋升空並平滑淡出（1.0 -> 0.0）
@@ -6023,7 +6084,7 @@ window.Board3D = (function () {
           if (tempFollow) followingPlayerId = prevFollow;
           spawnLandingDust(end.x, end.y, end.z);
           if (!powerSave) spawnParticles(new THREE.Vector3(end.x, end.y + 0.35, end.z), colorHex, 12);
-          resolve();
+          safeResolve();
         }
       });
     });
@@ -6042,6 +6103,7 @@ window.Board3D = (function () {
     return new Promise((resolve) => {
       const obj = playerMeshes[playerId];
       if (!obj) { resolve(); return; }
+      cancelPlayerAnims(playerId);
       obj.userData.isAnimating = true;
       obj.visible = true;
       const start = obj.position.clone();
@@ -7042,6 +7104,7 @@ window.Board3D = (function () {
         wealth_box:   { flash: 'rgba(236,72,153,0.58)',  burst: '🎁', col: 0xec4899, mode: 'rain',      shake: 0.4 },
         vault_siphon:   { flash: 'rgba(245,158,11,0.62)',  burst: '🧲', col: 0xf59e0b, mode: 'beam',      shake: 0.55 },
         court_summons:  { flash: 'rgba(220,38,38,0.66)',   burst: '⚖️', col: 0xdc2626, mode: 'beam',      shake: 0.68 },
+        portal_pass:    { flash: 'rgba(56,189,248,0.62)',  burst: '🎫', col: 0x38bdf8, mode: 'beam',      shake: 0.35 },
         any_door:       { flash: 'rgba(236,72,153,0.68)',  burst: '🚪', col: 0xec4899, mode: 'beam',      shake: 0.55 },
         blank_check:    { flash: 'rgba(220,38,38,0.68)',   burst: '🧾', col: 0xdc2626, mode: 'shockwave', shake: 0.65 },
         black_card:     { flash: 'rgba(185,28,28,0.68)',   burst: '💳', col: 0xb91c1c, mode: 'beam',      shake: 0.65 },
@@ -8127,9 +8190,11 @@ window.Board3D = (function () {
     }
     if (activeTurnRing && activeTurnPlayerId != null) {
       const aObj = playerMeshes[activeTurnPlayerId];
-      if (aObj && aObj.visible) {
+      if (aObj && aObj.visible && !aObj.userData.isAnimating) {
         activeTurnRing.visible = true;
         activeTurnRing.position.set(aObj.position.x, 0.24, aObj.position.z);
+      } else {
+        activeTurnRing.visible = false;
       }
     }
     camTarget.lerp(targetGoal, followingPlayerId != null ? 0.14 : 0.08);

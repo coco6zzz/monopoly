@@ -7,9 +7,16 @@ window.ITEM_ENGINE = (function () {
     const {
       state, customTileImages, addLog, addToVault, calcRent, doRollDice,
       emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer, pickOtherPlayer, isGroupMonopoly,
-      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff
+      pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal
     } = ctx;
 
+    const blockByShield = (target) => {
+      if (!target) return { blocked: false, label: '', remaining: 0 };
+      if (typeof consumePlayerShield === 'function') return consumePlayerShield(target);
+      if ((target.trashShieldTurns || 0) > 0) { target.trashShieldTurns--; return { blocked: true, label: '🗑️垃圾桶護體', remaining: target.trashShieldTurns }; }
+      if ((target.chaliShieldTurns || 0) > 0) { target.chaliShieldTurns--; return { blocked: true, label: '🛡️茶哩王盾牌', remaining: target.chaliShieldTurns }; }
+      return { blocked: false, label: '', remaining: 0 };
+    };
     const itemId = p.items[slotIdx];
     const it = GAME_DATA.ITEMS.find(x => x.id === itemId);
     if (!it) return;
@@ -80,7 +87,7 @@ window.ITEM_ENGINE = (function () {
           onClick: () => {
             if (it.id === 'glasses') { consume(); const durG = isOverclocked ? 6 : 3; p.halfRentTurns = Math.max(p.halfRentTurns || 0, durG); if (markFreshBuff) markFreshBuff(p, 'halfRentTurns'); Board3D.showBanner(`👓 ${exTag}過路費對半砍 ${durG} 回合！`); addLog(`👓 ${p.name} 戴上【${exTag}對半的眼鏡】：${durG} 回合付租打 5 折！`); renderHUD(); }
             else if (it.id === 'fingers') { consume(); p.middleFingerShield = true; if (isOverclocked) { p.cash += 800; p.freePassShield = (p.freePassShield || 0) + 1; Board3D.spawnFloatingCash(p.id, 800); } Board3D.showBanner(`🖕 ${exTag}兩根中指護盾啟動！`); addLog(`🖕 ${p.name} 啟動【${exTag}兩根中指護盾】${isOverclocked ? '並額外獲 +800 翊幣與免費通行盾 ×1' : ''}！`); renderHUD(); }
-            else if (it.id === 'chali_shield') { consume(); const durC = isOverclocked ? 4 : 2; p.chaliShieldTurns = Math.max(p.chaliShieldTurns || 0, durC); if (markFreshBuff) markFreshBuff(p, 'chaliShieldTurns'); const healed = (p.legFractureTurns || 0) > 0 || (p.internalInjuryTurns || 0) > 0 || (p.wristSprainTurns || 0) > 0; p.legFractureTurns = 0; p.internalInjuryTurns = 0; p.wristSprainTurns = 0; pushBroadcast('🛡️', `${p.name} 啟動【${exTag}茶哩王盾牌】！`, `${durC} 回合免過路費＋免道具攻擊${healed ? '，並立即治癒所有角鬥傷勢' : ''}！`, 'gain'); renderHUD(); }
+            else if (it.id === 'chali_shield') { consume(); const addC = isOverclocked ? 4 : 2; p.chaliShieldTurns = Math.min(6, (p.chaliShieldTurns || 0) + addC); const healed = (p.legFractureTurns || 0) > 0 || (p.internalInjuryTurns || 0) > 0 || (p.wristSprainTurns || 0) > 0; p.legFractureTurns = 0; p.internalInjuryTurns = 0; p.wristSprainTurns = 0; pushBroadcast('🛡️', `${p.name} 啟動【${exTag}茶哩王盾牌】！`, `獲得 ${addC} 次防護（目前共 ${p.chaliShieldTurns} 次・計次消耗）${healed ? '，並立即治癒所有角鬥傷勢' : ''}！`, 'gain'); renderHUD(); }
             else if (it.id === 'hotpot') { consume(); p.doubleDiceNext = true; if (isOverclocked) { p.cash += 600; Board3D.spawnFloatingCash(p.id, 600); } Board3D.showBanner(`🍲 ${exTag}臭臭鍋發威！本回合雙倍衝刺！`); addLog(`🍲 ${p.name} 吃下【${exTag}爆辣三媽臭臭鍋】：本次步數 ×2${isOverclocked ? '＋領 600 補貼' : ''}！`); renderHUD(); }
             else if (it.id === 'agenda') {
               const lawDur = isOverclocked ? 5 : 3;
@@ -167,9 +174,10 @@ window.ITEM_ENGINE = (function () {
                   onClick: () => {
                     const t = pickRandomOtherPlayer(p);
                     consume(t);
-                    if (t && (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0)) {
-                      pushBroadcast('🛡️', `${t.name} 的護盾擋下了蛋黃鴿！`, '', 'gain');
-                      addLog(`🛡️ ${t.name} 的護盾擋下了 ${p.name} 的蛋黃鴿！`);
+                    const _blkPg = blockByShield(t);
+                    if (_blkPg.blocked) {
+                      pushBroadcast('🛡️', `${t.name} 的${_blkPg.label}擋下了蛋黃鴿！`, `消耗 1 次護盾（剩餘 ${_blkPg.remaining} 次）`, 'gain');
+                      addLog(`🛡️ ${t.name} 消耗 1 次${_blkPg.label}擋下了 ${p.name} 的蛋黃鴿（剩餘 ${_blkPg.remaining} 次）！`);
                     } else if (t) {
                       t.skipTurns++;
                       const fine = Math.min(isOverclocked ? 1200 : 500, Math.max(0, t.cash));
@@ -188,9 +196,11 @@ window.ITEM_ENGINE = (function () {
               const runFistOn = (t) => {
                 if (!t) { Board3D.showBanner('場上沒有其他存活目標！'); return; }
                 consume(t);
-                if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) {
-                  pushBroadcast('🛡️', `${t.name} 的護盾擋下了喆威鐵拳！`, '', 'gain');
-                  addLog(`🛡️ ${t.name} 的護盾擋下了 ${p.name} 的喆威鐵拳！`);
+                const _blkZf = blockByShield(t);
+                if (_blkZf.blocked) {
+                  pushBroadcast('🛡️', `${t.name} 的${_blkZf.label}擋下了喆威鐵拳！`, `消耗 1 次護盾（剩餘 ${_blkZf.remaining} 次）`, 'gain');
+                  addLog(`🛡️ ${t.name} 消耗 1 次${_blkZf.label}擋下了 ${p.name} 的喆威鐵拳（剩餘 ${_blkZf.remaining} 次）！`);
+                  renderHUD(); syncCloud();
                   return;
                 }
                 const ownedPrimes = Object.entries(state.boardState).filter(([tid, bs]) => bs && bs.owner === t.id && !bs.destroyed && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prime_buff');
@@ -239,7 +249,8 @@ window.ITEM_ENGINE = (function () {
               const t = pickRandomOtherPlayer(p);
               if (!t) { Board3D.showBanner('場上沒有其他存活目標！'); return; }
               consume(t);
-              if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) { pushBroadcast('🛡️', `${t.name} 護盾擋下了【${it.name}】！`, '免疫本次隨機道具攻擊！', 'gain'); addLog(`🛡️ ${t.name} 的護盾擋下了 ${p.name} 的【${it.name}】！`); return; }
+              const _blkRnd = blockByShield(t);
+              if (_blkRnd.blocked) { pushBroadcast('🛡️', `${t.name} 的${_blkRnd.label}擋下了【${it.name}】！`, `消耗 1 次護盾（剩餘 ${_blkRnd.remaining} 次）`, 'gain'); addLog(`🛡️ ${t.name} 消耗 1 次${_blkRnd.label}擋下了 ${p.name} 的【${it.name}】（剩餘 ${_blkRnd.remaining} 次）！`); renderHUD(); syncCloud(); return; }
               if (it.id === 'iphone6') {
                 const isMythicId = (id) => { const d = GAME_DATA.ITEMS.find(x => x.id === id); return d && d.rarity === 'mythic'; };
                 let stealIdx = t.items.findIndex(id => id !== 'stinky_poop' && !isMythicId(id));
@@ -290,8 +301,10 @@ window.ITEM_ENGINE = (function () {
                 pushBroadcast('🍞', `${exTag}被捶爆的麵包隨機塞進 ${t.name} 嘴裡！`, `對方 ${bDur} 回合限單骰＋禁道具，施放者領 +${fmt(bPay)}！`, 'event', bPay);
                 addLog(`🍞 ${p.name} 隨機把扁麵包硬塞進 ${t.name} 嘴裡！`);
               } else if (it.id === 'curry_bat') {
-                if (t.chaliShieldTurns > 0) {
-                  pushBroadcast('🛡️', `${t.name} 的茶哩王盾牌擋下了咖哩大棒！`, '', 'gain');
+                const _blkCb = blockByShield(t);
+                if (_blkCb.blocked) {
+                  pushBroadcast('🛡️', `${t.name} 的${_blkCb.label}擋下了咖哩大棒！`, `消耗 1 次護盾（剩餘 ${_blkCb.remaining} 次）`, 'gain');
+                  addLog(`🛡️ ${t.name} 消耗 1 次${_blkCb.label}擋下了咖哩大棒（剩餘 ${_blkCb.remaining} 次）！`);
                 } else {
                   const mainN = state.tiles.filter(x => !x.isBranch).length || (state.opts.boardSize || 32);
                   const dirSign = Math.random() < 0.5 ? 1 : -1;
@@ -339,9 +352,10 @@ window.ITEM_ENGINE = (function () {
                 const t = pickRandomOtherPlayer(p);
                 if (!t) { Board3D.showBanner('場上沒有其他對手可吸引！'); return; }
                 consume(t);
-                if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) {
-                  pushBroadcast('🛡️', `${t.name} 護盾擋下了強力磁鐵！`, '', 'gain');
-                  addLog(`🛡️ ${t.name} 的護盾擋下了強力磁鐵！`);
+                const _blkMg = blockByShield(t);
+                if (_blkMg.blocked) {
+                  pushBroadcast('🛡️', `${t.name} 的${_blkMg.label}擋下了強力磁鐵！`, `消耗 1 次護盾（剩餘 ${_blkMg.remaining} 次）`, 'gain');
+                  addLog(`🛡️ ${t.name} 消耗 1 次${_blkMg.label}擋下了強力磁鐵（剩餘 ${_blkMg.remaining} 次）！`);
                 } else {
                   const pullAnim = teleportPlayerSmooth
                     ? teleportPlayerSmooth(t, p.pos, { colorHex: 0x38bdf8, isSandbox: ctx.isSandbox })
@@ -377,9 +391,10 @@ window.ITEM_ENGINE = (function () {
                 const t = pickRandomOtherPlayer(p);
                 if (!t) { Board3D.showBanner('場上沒有其他對手可互換！'); return; }
                 consume(t);
-                if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) {
-                  pushBroadcast('🛡️', `${t.name} 護盾擋下了乾坤大挪移！`, '', 'gain');
-                  addLog(`🛡️ ${t.name} 的護盾擋下了乾坤大挪移！`);
+                const _blkSw = blockByShield(t);
+                if (_blkSw.blocked) {
+                  pushBroadcast('🛡️', `${t.name} 的${_blkSw.label}擋下了乾坤大挪移！`, `消耗 1 次護盾（剩餘 ${_blkSw.remaining} 次）`, 'gain');
+                  addLog(`🛡️ ${t.name} 消耗 1 次${_blkSw.label}擋下了乾坤大挪移（剩餘 ${_blkSw.remaining} 次）！`);
                 } else {
                   const oldMyPos = p.pos;
                   const oldTargetPos = t.pos;
@@ -418,9 +433,10 @@ window.ITEM_ENGINE = (function () {
                 const rich = others[0];
                 if (!rich) { Board3D.showBanner('場上沒有可盜刷的對象！'); return; }
                 consume(rich);
-                if (rich.trashShieldTurns > 0 || rich.chaliShieldTurns > 0) {
-                  pushBroadcast('🛡️', `${rich.name} 護盾擋下了信用卡盜刷！`, '', 'gain');
-                  addLog(`🛡️ ${rich.name} 的護盾擋下了信用卡盜刷！`);
+                const _blkCc = blockByShield(rich);
+                if (_blkCc.blocked) {
+                  pushBroadcast('🛡️', `${rich.name} 的${_blkCc.label}擋下了信用卡盜刷！`, `消耗 1 次護盾（剩餘 ${_blkCc.remaining} 次）`, 'gain');
+                  addLog(`🛡️ ${rich.name} 消耗 1 次${_blkCc.label}擋下了信用卡盜刷（剩餘 ${_blkCc.remaining} 次）！`);
                 } else {
                   const steal = Math.max(isOverclocked ? 900 : 500, Math.round(Math.max(0, rich.cash) * (isOverclocked ? 0.20 : 0.12)));
                   rich.cash -= steal;
@@ -452,8 +468,10 @@ window.ITEM_ENGINE = (function () {
                 const [tid, bs] = oppProps[0];
                 const owner = state.players[bs.owner];
                 consume(owner);
-                if (owner && (owner.chaliShieldTurns > 0 || owner.trashShieldTurns > 0 || (hasPrimeBuff && hasPrimeBuff(owner.id, 'all_boost')))) {
-                  const sealBlkWhy = (hasPrimeBuff && hasPrimeBuff(owner.id, 'all_boost')) ? '🌟萬界帝國核心王座免疫查封' : '茶哩盾／垃圾桶護體擋下';
+                const _sealPassive = Boolean(owner && hasPrimeBuff && hasPrimeBuff(owner.id, 'all_boost'));
+                const _blkSeal = _sealPassive ? { blocked: true, label: '🌟萬界帝國核心王座', remaining: '∞' } : blockByShield(owner);
+                if (owner && _blkSeal.blocked) {
+                  const sealBlkWhy = _sealPassive ? '🌟萬界帝國核心王座永久免疫查封' : `${_blkSeal.label}擋下（剩餘 ${_blkSeal.remaining} 次）`;
                   pushBroadcast('🛡️', `${owner.name} 擋下了強制封店貼條！`, sealBlkWhy, 'gain');
                   addLog(`🛡️ ${owner.name}（${sealBlkWhy}）擋下了 ${p.name} 的強制封店貼條！`);
                   renderHUD(); syncCloud();
@@ -505,9 +523,10 @@ window.ITEM_ENGINE = (function () {
                 if (p.cash < cost) { Board3D.showBanner(`翊幣不足！徵收【${tile.name}】需要 ${fmt(cost)}！`); return; }
                 const oldOwner = state.players[bs.owner];
                 consume(oldOwner);
-                if (oldOwner && (oldOwner.chaliShieldTurns > 0 || oldOwner.trashShieldTurns > 0)) {
-                  pushBroadcast('🛡️', `${oldOwner.name} 的護盾擋下了強制徵收令！`, '', 'gain');
-                  addLog(`🛡️ ${oldOwner.name} 的護盾擋下了 ${p.name} 的強制徵收令！`);
+                const _blkFb = blockByShield(oldOwner);
+                if (oldOwner && _blkFb.blocked) {
+                  pushBroadcast('🛡️', `${oldOwner.name} 的${_blkFb.label}擋下了強制徵收令！`, `消耗 1 次護盾（剩餘 ${_blkFb.remaining} 次）`, 'gain');
+                  addLog(`🛡️ ${oldOwner.name} 消耗 1 次${_blkFb.label}擋下了 ${p.name} 的強制徵收令（剩餘 ${_blkFb.remaining} 次）！`);
                   renderHUD(); syncCloud();
                   return;
                 }
@@ -558,9 +577,10 @@ window.ITEM_ENGINE = (function () {
                 const target = rankedOthers[0];
                 if (!target) { Board3D.showBanner('場上沒有其他玩家可查水表！'); return; }
                 consume(target);
-                if (target.trashShieldTurns > 0 || target.chaliShieldTurns > 0) {
-                  pushBroadcast('🛡️', `${target.name} 護盾擋下了查水表通報！`, '', 'gain');
-                  addLog(`🛡️ ${target.name} 的護盾擋下了查水表通報！`);
+                const _blkWm = blockByShield(target);
+                if (_blkWm.blocked) {
+                  pushBroadcast('🛡️', `${target.name} 的${_blkWm.label}擋下了查水表通報！`, `消耗 1 次護盾（剩餘 ${_blkWm.remaining} 次）`, 'gain');
+                  addLog(`🛡️ ${target.name} 消耗 1 次${_blkWm.label}擋下了查水表通報（剩餘 ${_blkWm.remaining} 次）！`);
                 } else {
                   const wmFine = isOverclocked ? 2000 : 1000;
                   target.cash -= wmFine;
@@ -655,9 +675,10 @@ window.ITEM_ENGINE = (function () {
                 const runSummonsOn = (t) => {
                   if (!t || t.bankrupt) { Board3D.showBanner('場上沒有其他存活目標可提告！'); return; }
                   consume(t);
-                  if (t.trashShieldTurns > 0 || t.chaliShieldTurns > 0) {
-                    pushBroadcast('🛡️', `${t.name} 的護盾擋下了【${exTag}法院傳票】！`, '茶哩王盾牌／垃圾桶護體直接撤銷本次傳票！', 'gain');
-                    addLog(`🛡️ ${t.name} 的護盾擋下了 ${p.name} 的【${exTag}法院傳票】！`);
+                  const _blkCs = blockByShield(t);
+                  if (_blkCs.blocked) {
+                    pushBroadcast('🛡️', `${t.name} 的${_blkCs.label}擋下了【${exTag}法院傳票】！`, `消耗 1 次護盾撤銷傳票（剩餘 ${_blkCs.remaining} 次）`, 'gain');
+                    addLog(`🛡️ ${t.name} 消耗 1 次${_blkCs.label}擋下了 ${p.name} 的【${exTag}法院傳票】（剩餘 ${_blkCs.remaining} 次）！`);
                     renderHUD(); syncCloud();
                     return;
                   }
@@ -668,6 +689,26 @@ window.ITEM_ENGINE = (function () {
                 if (pickOtherPlayer) pickOtherPlayer(p, `⚖️ 傳說【${exTag}法院傳票】：指定 1 位對手提告`, runSummonsOn);
                 else runSummonsOn(pickRandomOtherPlayer(p));
                 return;
+              } else if (it.id === 'portal_pass') {
+                consume();
+                if (isOverclocked) p._extraItemQuotaThisTurn = (p._extraItemQuotaThisTurn || 0) + 1;
+                SFX.fanfare();
+                pushBroadcast(
+                  '🎫',
+                  `${p.name} 啟動【${exTag}萬界星門通行券】！`,
+                  isOverclocked ? '開啟萬界浮空樞紐（⚡EX 免費自選指定 4 大秘境，且本回主動上限 +1）！' : '原地開啟萬界浮空樞紐前往八大浮空島（完成後返原格照常擲骰）！',
+                  'gain'
+                );
+                addLog(`🎫 ${p.name} 使用【${exTag}萬界星門通行券】原地開啟萬界浮空樞紐！`);
+                if (typeof openSkyHubModal === 'function' && !ctx.isSandbox) {
+                  openSkyHubModal(p, p.pos, () => {
+                    renderHUD();
+                    syncCloud();
+                    if (p.bankrupt || (p.inJail || 0) > 0 || (p.officeTurns || 0) > 0 || (p.companyTurns || 0) > 0) {
+                      endTurn();
+                    }
+                  }, { freeDirectPick: isOverclocked });
+                }
               } else if (it.id === 'any_door') {
                 const mainTiles = state.tiles.filter(t => !t.isBranch && t.realm !== 'prime' && t.realm !== 'rich' && t.realm !== 'hell' && t.realm !== 'casino' && t.realm !== 'temple' && t.realm !== 'bank' && t.realm !== 'arena' && t.realm !== 'vault_island' && t.realm !== 'workshop');
                 const validIds = mainTiles.map(t => t.id);

@@ -12,7 +12,17 @@
     "rooms": {
       "$roomCode": {
         ".read": true,
-        ".write": true
+        ".write": "$roomCode.length <= 16",
+        "chat": {
+          "$msgId": {
+            ".validate": "newData.hasChildren(['sender', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length <= 200"
+          }
+        },
+        "barrage": {
+          "$barId": {
+            ".validate": "newData.hasChildren(['sender', 'text', 'ts']) && newData.child('text').isString() && newData.child('text').val().length <= 160"
+          }
+        }
       }
     }
   }

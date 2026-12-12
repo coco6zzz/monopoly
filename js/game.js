@@ -529,6 +529,7 @@ window.Game = (function () {
     if ($('mix-sfx-on')) $('mix-sfx-on').checked = s.sfxEnabled;
     if ($('mix-sfx-vol')) $('mix-sfx-vol').value = String(Math.round(s.sfxVol * 100));
     if ($('mix-sfx-val')) $('mix-sfx-val').textContent = `${Math.round(s.sfxVol * 100)}%`;
+    if ($('mix-bgm-track') && s.bgmTrackPref) $('mix-bgm-track').value = s.bgmTrackPref;
   }
 
   function openAudioSettingsModal() {
@@ -549,6 +550,18 @@ window.Game = (function () {
           <strong id="modal-sfx-val" class="mixer-pct">${sfxPct}%</strong>
         </div>
         <input type="range" id="modal-sfx-vol" class="mixer-slider" min="0" max="100" value="${sfxPct}" />
+      </div>
+      <div class="list-card">
+        <div class="mixer-row">
+          <span style="font-size:13px;font-weight:900;">🎼 背景音樂曲風點歌機</span>
+          <select id="modal-bgm-track" style="padding:5px 8px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);font-weight:800;">
+            <option value="auto" ${(s.bgmTrackPref || 'auto') === 'auto' ? 'selected' : ''}>🗺️ 自動跟隨地圖皮膚</option>
+            <option value="classic" ${s.bgmTrackPref === 'classic' ? 'selected' : ''}>🏙️ 經典派對爵士</option>
+            <option value="cyber" ${s.bgmTrackPref === 'cyber' ? 'selected' : ''}>🏮 南工街賽博電音</option>
+            <option value="tropical" ${s.bgmTrackPref === 'tropical' ? 'selected' : ''}>🏝️ 熱帶海島渡假</option>
+            <option value="xianxia" ${s.bgmTrackPref === 'xianxia' ? 'selected' : ''}>⚔️ 遠古仙俠古風</option>
+          </select>
+        </div>
       </div>`;
     openModal('🎵 背景音樂與音效設定', html, [
       { text: '🧪 試聽音效', cls: 'btn-outline', close: false, onClick: () => SFX.fanfare() },
@@ -569,6 +582,59 @@ window.Game = (function () {
       $('modal-sfx-val').textContent = `${v}%`;
       syncAudioUI();
     };
+
+    if ($('modal-bgm-track')) {
+      $('modal-bgm-track').onchange = (e) => {
+        if (SFX.setBgmTrackPref) SFX.setBgmTrackPref(e.target.value);
+        SFX.ensureBgmStarted();
+        syncAudioUI();
+        Board3D.showBanner('🎼 已切換背景音樂曲風！');
+      };
+    }
+  }
+
+  // 🧭 v14.6.0 新手 3 步快速導覽（可隨時跳過，亦可在大廳／設定重看！）
+  function openQuickTourModal(stepIdx = 0) {
+    const steps = [
+      {
+        title: '🧭 新手快速引導 (1/3)：買地蓋奇觀 ＆ 善用道具',
+        body: `<div class="list-card" style="line-height:1.65;font-size:13px;">
+          <div style="font-size:15px;font-weight:900;color:var(--gold-1);margin-bottom:6px;">🏠 核心致富路線</div>
+          • 繞行主圈經過<strong>🏁 起點發薪銀行</strong>領薪，單塊地產即可一路升至 <strong>Lv.3 傳奇奇觀</strong>（不限同色、升滿必送道具！）。<br>
+          • 背包最多帶 <strong>4 張策略道具</strong>，每回合主動限用 2 張；🛡️<strong>茶哩盾／垃圾桶護體</strong>採<strong>計次制</strong>，每擋 1 次攻擊或過路費扣 1 次！<br>
+          • 手頭緊時可按右下角<strong>💼 打工</strong>救急，或進「📋 面板 → 🏠 地產」抵押周轉。
+        </div>`
+      },
+      {
+        title: '🧭 新手快速引導 (2/3)：八大浮空島 ＆ 星門牽引',
+        body: `<div class="list-card" style="line-height:1.65;font-size:13px;">
+          <div style="font-size:15px;font-weight:900;color:#38bdf8;margin-bottom:6px;">🌀 怎麼玩轉八座浮空島？</div>
+          • 主圈分佈著 <strong>👼 天堂門、😈 地獄門</strong> 與 <strong>🌐 萬界浮空樞紐</strong>（每 4 大回合移位）。<br>
+          • <strong>🌌 路過萬界樞紐也會共振</strong>：即使沒剛好停在上面，路過也能選擇花 <strong>300 翊幣</strong>順路搭星門逛八島！<br>
+          • 進入萬界樞紐除了<strong>免費盲抽／直通賭場＆競技場</strong>，也能花 <strong>400 翊幣</strong>直接指定想去的<strong>銀行／神廟／工坊／蛋黃 VIP</strong>！<br>
+          • <strong>👑 第 10 回合驚喜彩蛋</strong>：聚富第島主・翊比丫丫將盛大天降，狂撒【🧧 翊比丫丫紅包】給全場隨機瓜分！
+        </div>`
+      },
+      {
+        title: '🧭 新手快速引導 (3/3)：3D 視角、雷達與快捷鍵',
+        body: `<div class="list-card" style="line-height:1.65;font-size:13px;">
+          <div style="font-size:15px;font-weight:900;color:#34d399;margin-bottom:6px;">🕹️ 順手操作小技巧</div>
+          • 拖曳旋轉視角、滾輪／雙指縮放，點擊任意 <strong>3D 地塊</strong>可看詳細地契與裝甲狀態；點左上 <strong>🗺️ 雷達</strong>一鍵飛鏡八島。<br>
+          • <strong>電腦快捷鍵</strong>：<code>Space</code> 擲骰｜<code>1–4</code> 用道具｜<code>R</code> 回全景｜<code>M</code> 雷達｜<code>C</code> 線上聊天｜<code>Esc</code> 關窗。<br>
+          • 線上對局別人逛商店或轉轉盤時，會自動彈出<strong>🔴 LIVE 半透明觀戰窗</strong>一起圍觀（可一鍵縮小）！
+        </div>`
+      }
+    ];
+    const cur = steps[stepIdx] || steps[0];
+    const btns = [];
+    if (stepIdx > 0) btns.push({ text: '⬅️ 上一步', cls: 'btn-outline', close: false, onClick: () => openQuickTourModal(stepIdx - 1) });
+    if (stepIdx < steps.length - 1) {
+      btns.push({ text: '⏭️ 略過', cls: 'btn-outline', onClick: () => { try { localStorage.setItem('monopoly_tour_seen', '1'); } catch (_) {} } });
+      btns.push({ text: '下一步 ➡️', cls: 'btn-gold', close: false, onClick: () => openQuickTourModal(stepIdx + 1) });
+    } else {
+      btns.push({ text: '🚀 我懂了・開始遊戲！', cls: 'btn-gold', onClick: () => { try { localStorage.setItem('monopoly_tour_seen', '1'); } catch (_) {} } });
+    }
+    openModal(cur.title, cur.body, btns, true, () => { try { localStorage.setItem('monopoly_tour_seen', '1'); } catch (_) {} });
   }
   // ========== 醒目全場事件與收支播報牆（支援多人全場同步顯示） ==========
   // 📋 v9.6.0 零重疊循序播報佇列 ＋ 本回合事件彙整紀錄（確保彈窗依序出現、絕不一次重疊！）
@@ -692,7 +758,9 @@ window.Game = (function () {
     if ((pl.wristSprainTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🖐️挫傷(${pl.wristSprainTurns})</span>`);
     if ((pl.frozenTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🧊凍結(${pl.frozenTurns})</span>`);
     if ((pl.demonMarkTurns || 0) > 0) chips.push(`<span class="w-tag debuff">🩸惡魔印(${pl.demonMarkTurns})</span>`);
-    if ((pl.chaliShieldTurns || 0) > 0) chips.push(`<span class="w-tag buff">🛡️茶哩盾(${pl.chaliShieldTurns})</span>`);
+    if ((pl.chaliShieldTurns || 0) > 0) chips.push(`<span class="w-tag buff">🛡️茶哩盾×${pl.chaliShieldTurns}次</span>`);
+      if ((pl.trashShieldTurns || 0) > 0) chips.push(`<span class="w-tag buff">🗑️垃圾桶×${pl.trashShieldTurns}次</span>`);
+      if ((pl.stepPenaltyNext || 0) > 0) chips.push(`<span class="w-tag debuff">🥊遭扁(-${pl.stepPenaltyNext}步)</span>`);
     if ((pl.halfRentTurns || 0) > 0) chips.push(`<span class="w-tag buff">👓半租(${pl.halfRentTurns})</span>`);
     if ((pl.angelWingsTurns || 0) > 0) chips.push(`<span class="w-tag buff">👼天使翼(${pl.angelWingsTurns})</span>`);
     if ((pl.holyAuraTurns || 0) > 0) chips.push(`<span class="w-tag buff">👑聖光(${pl.holyAuraTurns})</span>`);
@@ -1051,7 +1119,7 @@ window.Game = (function () {
       <!-- 分頁 2：事件、道具、神明、蛋黃房、回合 -->
       <div class="dev-pane ${activeDevTab === 'world' ? 'active' : ''}" data-dp="world">
         <div class="dev-section">
-          <h4>🎴 事件卡 (44) ／ 🎒 道具 (40)</h4>
+          <h4>🎴 事件卡 (44) ／ 🎒 道具 (41)</h4>
           <div class="inline-row" style="margin-bottom:6px;">
             <select id="dev-ev-sel" style="flex:1;padding:6px;border-radius:8px;background:var(--input-bg);color:var(--text-main);border:1px solid var(--glass-border);">${evOpts}</select>
             <button class="btn btn-xs btn-gold" id="dev-run-ev">⚡ 觸發</button>
@@ -1112,7 +1180,7 @@ window.Game = (function () {
           <div class="dev-desc-note">每項測試皆會在隔離沙盒中<strong>真正執行遊戲函式</strong>，即時攔截 JS 例外、漏呼叫回呼卡死、NaN 金額與座標越界，跑完自動 100% 還原戰局！</div>
           <div class="dev-grid" style="margin-bottom:6px;">
             <button class="btn btn-xs btn-success" id="dev-real-events">🎴 真實實跑全 44 事件</button>
-            <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 40 道具</button>
+            <button class="btn btn-xs btn-primary" id="dev-real-items">🎒 真實實跑全 41 道具</button>
             <button class="btn btn-xs btn-gold" id="dev-real-systems">⚙️ 真實實測核心系統</button>
             <button class="btn btn-xs btn-danger" id="dev-real-sim20">⚡ 20 回合真實引擎壓力跑</button>
             <button class="btn btn-xs btn-gold" id="dev-real-buffs" style="grid-column:1/-1;">📊 真實實測全加成（賭神機率／10蛋黃房／13神明疊加（含紀元雙神）／防禦優先級）</button>
@@ -1160,7 +1228,7 @@ window.Game = (function () {
     };
     $('dev-revive-player').onclick = () => {
       const t = getTarget();
-      t.bankrupt = false; t.cash = 6000; t.inJail = 0; t.officeTurns = 0; t.ghostCooldown = 0; t.ghostStepMod = 0;
+      t.bankrupt = false; t.cash = 6000; t.inJail = 0; t.preJailPos = null; t.stepPenaltyNext = 0; t.officeTurns = 0; t.ghostCooldown = 0; t.ghostStepMod = 0;
       Board3D.syncPlayers(state.players);
       pushBroadcast('✨', `開發者復活：${t.name}`, '恢復 6,000 翊幣 並重返賽場！', 'gain', 6000);
       renderHUD(); syncCloud();
@@ -1475,6 +1543,7 @@ window.Game = (function () {
         addToVault: (amt) => { sbState.vault = (sbState.vault || 0) + Math.round(amt * 0.7); },
         askUseDefense: (_pl, _o, _onDef, onAccept) => { if (onAccept) onAccept(); },
         pushLiveViewAnim: noop,
+        consumePlayerShield: (t) => { if (!t) return { blocked: false, label: '', remaining: 0 }; if ((t.trashShieldTurns || 0) > 0) { t.trashShieldTurns--; return { blocked: true, label: '🗑️垃圾桶護體', remaining: t.trashShieldTurns }; } if ((t.chaliShieldTurns || 0) > 0) { t.chaliShieldTurns--; return { blocked: true, label: '🛡️茶哩王盾牌', remaining: t.chaliShieldTurns }; } return { blocked: false, label: '', remaining: 0 }; },
         checkBankruptcy: (_pl, cb) => { if (cb) cb(); },
         consumeGambleCharm: () => false,
         fmt,
@@ -1518,6 +1587,7 @@ window.Game = (function () {
           target.cash -= fine;
           actor.cash += fine;
         },
+        openSkyHubModal: (_pl, _pos, onFin) => { if (onFin) onFin(); },
         openTilePicker: (opts) => { if (opts && Array.isArray(opts.validTileIds) && opts.validTileIds.length > 0 && opts.onPick) opts.onPick(opts.validTileIds[0]); }
       };
     };
@@ -1572,7 +1642,7 @@ window.Game = (function () {
 
     // 🧪 2. 真實實跑全部 39 種道具（真正呼叫 ITEM_ENGINE.useItemFlow 並驗證例外、NaN 與被動道具！）
     $('dev-real-items').onclick = () => {
-      setTestOut('⏳ 正在隔離沙盒中逐一真實執行全部 40 種道具...');
+      setTestOut('⏳ 正在隔離沙盒中逐一真實執行全部 41 種道具...');
       const failures = [];
       let passed = 0;
       const t0 = performance.now();
@@ -2111,6 +2181,13 @@ window.Game = (function () {
       if (p.internalInjuryTurns == null) p.internalInjuryTurns = 0;
       if (p.wristSprainTurns == null) p.wristSprainTurns = 0;
       if (p.courtBailTurns == null) p.courtBailTurns = 0;
+      if (p.preJailPos === undefined) p.preJailPos = null;
+      if (p.stepPenaltyNext == null) p.stepPenaltyNext = 0;
+      if (p.hubPassCooldown == null) p.hubPassCooldown = 0;
+      if (p.bankBuyDisc == null) p.bankBuyDisc = 0;
+      if (p.bankClaimShield == null) p.bankClaimShield = 0;
+      if (p.creditTightenTurns == null) p.creditTightenTurns = 0;
+      if (p.isAI && !p.aiPersona) p.aiPersona = ['tycoon', 'gambler', 'raider'][p.id % 3];
       if (!p.overclockedItems || typeof p.overclockedItems !== 'object') p.overclockedItems = {};
       if (p.chaliShieldTurns == null) p.chaliShieldTurns = 0;
       if (p.trashShieldTurns == null) p.trashShieldTurns = 0;
@@ -2138,7 +2215,7 @@ window.Game = (function () {
   }
 
   function getNetWorth(p) {
-    let total = p.cash;
+    let total = (p.cash || 0) + ((p.bankDepositTurns || 0) > 0 ? (p.bankDepositAmt || 0) : 0);
     Object.entries(state.boardState).forEach(([tid, bs]) => {
       if (bs.owner === p.id && !bs.destroyed) {
         const tile = state.tiles[tid];
@@ -2431,11 +2508,14 @@ window.Game = (function () {
     return Boolean(p && ((p.freePassShield || 0) > 0 || (Array.isArray(p.items) && p.items.includes('free_pass'))));
   }
   // 🛡️ 統一防禦道具「自選是否使用」互動視窗（涵蓋過路費、扣稅、負面事件、小黑屋／教務處、地雷！）
-  function askUseDefense(p, { title = '🛡️ 防禦道具選擇', desc = '是否消耗防禦道具抵擋本次負面效果？', allowFreePass = false, allowDeathShield = true }, onBlocked, onProceed) {
+  function askUseDefense(p, { title = '🛡️ 防禦道具選擇', desc = '是否消耗防禦道具抵擋本次負面效果？', allowFreePass = false, allowDeathShield = true, rentAmount = 0 }, onBlocked, onProceed) {
     const canFP = allowFreePass && hasFreePass(p);
     const canDS = allowDeathShield && hasDeathShield(p);
     if (!canFP && !canDS) { onProceed(); return; }
     if (p.isAI || devBotEnabled || (Network.isOnline() && p.id !== viewerId)) {
+      // 🤖 v14.8.0 AI 面對小額過路費（< 1,000 且未達現金 35%）保留免費通行證與免死金牌，留到重租或致命懲罰才用！
+      const isTinyRent = (rentAmount > 0 && rentAmount < 1000 && rentAmount < Math.max(0, p.cash) * 0.35);
+      if (isTinyRent) { onProceed(); return; }
       if (canFP) { consumeItemOrBuff(p, 'freePassShield', 'free_pass'); onBlocked('免費通行證'); return; }
       if (canDS) { consumeDeathShield(p); onBlocked('免死金牌'); return; }
       onProceed();
@@ -2464,6 +2544,22 @@ window.Game = (function () {
       askUseDefense(p, opts, (usedName) => resolve(usedName), () => resolve(null));
     });
   }
+  // 🛡️ v14.5.0 統一計次護盾消耗器（茶哩王盾牌／垃圾桶護體全面改為計次制，每擋 1 次嚴格扣 1 次！）
+  function consumePlayerShield(target) {
+    if (!target) return { blocked: false, label: '', remaining: 0, kind: null };
+    if ((target.trashShieldTurns || 0) > 0) {
+      target.trashShieldTurns = Math.max(0, (target.trashShieldTurns || 0) - 1);
+      if (state && state.players && Board3D.syncPlayers) Board3D.syncPlayers(state.players);
+      return { blocked: true, label: '🗑️垃圾桶護體', remaining: target.trashShieldTurns, kind: 'trash' };
+    }
+    if ((target.chaliShieldTurns || 0) > 0) {
+      target.chaliShieldTurns = Math.max(0, (target.chaliShieldTurns || 0) - 1);
+      if (state && state.players && Board3D.syncPlayers) Board3D.syncPlayers(state.players);
+      return { blocked: true, label: '🛡️茶哩王盾牌', remaining: target.chaliShieldTurns, kind: 'chali' };
+    }
+    return { blocked: false, label: '', remaining: 0, kind: null };
+  }
+
   function consumeItemOrBuff(p, buffKey, itemId) {
     if (!p) return false;
     if ((p[buffKey] || 0) > 0) { p[buffKey]--; return true; }
@@ -2533,18 +2629,18 @@ window.Game = (function () {
   // 💎 v12.0.0 黃金債券分潤引擎：場上任何玩家繳過路費或扣稅時，持有債券者自動分潤 10%（每大回上限 2,000 翊幣）
   function payBankBondDividends(paidAmount, payerId) {
     if (!state || !paidAmount || paidAmount <= 0) return;
-    const rawDiv = Math.round(paidAmount * 0.10);
+    const rawDiv = Math.round(paidAmount * 0.20);
     if (rawDiv <= 0) return;
     state.players.forEach(h => {
       if (!h || h.bankrupt || h.id === payerId || (h.bankBondTurns || 0) <= 0) return;
       const used = h.bankBondCapUsed || 0;
-      const remain = Math.max(0, 2000 - used);
+      const remain = Math.max(0, 2500 - used);
       const gain = Math.min(remain, rawDiv);
       if (gain > 0) {
         h.bankBondCapUsed = used + gain;
         h.cash += gain;
         Board3D.spawnFloatingCash(h.id, gain);
-        addLog(`💎 ${h.name} 的【黃金債券】分潤入帳 +${fmt(gain)}（本回累計 ${fmt(h.bankBondCapUsed)}/2,000）！`);
+        addLog(`💎 ${h.name} 的【主權黃金ETF】20% 分潤入帳 +${fmt(gain)}（本回累計 ${fmt(h.bankBondCapUsed)}/2,500）！`);
       }
     });
   }
@@ -2565,8 +2661,9 @@ window.Game = (function () {
     let cost = baseCost;
     if (state.kingLaw === 'half_build') cost = Math.round(cost * 0.5);
     if (state.worldline === 'build_boom') cost = Math.round(cost * 0.7);
-    if ((state.bankRateCutTurns || 0) > 0) cost = Math.round(cost * 0.8);
     const curP = targetPlayer || (state && state.players ? state.players[state.turnIndex] : null);
+    if ((state.bankRateCutTurns || 0) > 0) cost = Math.round(cost * 0.70);
+    if (curP && (curP.bankBuyDisc || 0) > 0) cost = Math.round(cost * 0.80);
     if (curP && hasPrimeBuff(curP.id, 'build_disc')) cost = Math.round(cost * 0.50);
     const curD = curP ? getPlayerDeity(curP.id) : null;
     if (curD && curD.type === 'luban') cost = Math.round(cost * 0.5);
@@ -2631,8 +2728,11 @@ window.Game = (function () {
     if (hasPrimeBuff(bs.owner, 'all_boost')) rent = Math.round(rent * 1.30);
     if (state.kingLaw === 'double_rent') rent *= 2;
     if ((owner.internalInjuryTurns || 0) > 0) rent = Math.round(rent * 0.80);
-    // 🔥 v10.4.0 已拔除過路費軟上限，所有倍率與加成全額疊加！
-    rent = Math.round(rent);
+    // ⚖️ v14.8.0 健康倍率安全天花板：保留高倍爆發力（最高達 22,000 翊幣），同時防止 6–10 重連乘爆出 10 萬+ 數學失衡秒殺！
+    const baseCapRef = tile.type === 'portal'
+      ? Math.max(2400, rent)
+      : Math.max(1800, Math.round((tile.price || 1000) * ([0.35, 0.85, 1.65, 2.85][Math.min(3, Math.max(0, bs.level || 0))] || 1.5)));
+    rent = Math.min(22000, Math.min(Math.round(baseCapRef * 4.5), Math.round(rent)));
     return Math.round(rent);
   }
 
@@ -3430,7 +3530,7 @@ window.Game = (function () {
         companyTurns: 0,
         vaultCooldownTurns: 0,
         legFractureTurns: 0, internalInjuryTurns: 0, wristSprainTurns: 0,
-        courtBailTurns: 0, overclockedItems: {},
+        courtBailTurns: 0, preJailPos: null, stepPenaltyNext: 0, hubPassCooldown: 0, bankBuyDisc: 0, bankClaimShield: 0, creditTightenTurns: 0, aiPersona: p.isAI ? ['tycoon', 'gambler', 'raider'][idx % 3] : null, overclockedItems: {},
         postOfficeOneDie: false,
         deityImmuneTurns: 0,
         poopStepsLeft: 0,
@@ -3964,8 +4064,8 @@ window.Game = (function () {
     if (p.stats && (p.stats.angelVisits || 0) > 0) titleLines.push('👼 <strong>聖光眷顧者</strong>：扣稅格永久打 8 折');
     if (p.stats && (p.stats.demonVisits || 0) > 0) titleLines.push('😈 <strong>煉獄不死鳥</strong>：小黑屋交保永久半價 250 翊幣');
     if (p.stats && (p.stats.angelVisits || 0) > 0 && (p.stats.demonVisits || 0) > 0) titleLines.push('⚖️ <strong>神魔雙域行者</strong>：經過／踩點發薪日額外 +500 翊幣');
-    if ((p.bankDepositTurns || 0) > 0) titleLines.push(`📈 <strong>央行高利定存</strong>：本金 ${fmt(p.bankDepositAmt)}，剩 ${p.bankDepositTurns} 回合自動領回 135% (${fmt(Math.round(p.bankDepositAmt * 1.35))})`);
-    if ((p.bankBondTurns || 0) > 0) titleLines.push(`💎 <strong>央行黃金債券</strong>：剩 ${p.bankBondTurns} 回合，全場過路費與扣稅自動分潤 10%（本回已領 ${fmt(p.bankBondCapUsed || 0)}/2,000）`);
+    if ((p.bankDepositTurns || 0) > 0) titleLines.push(`📈 <strong>央行高利定存</strong>：本金 ${fmt(p.bankDepositAmt)}，剩 ${p.bankDepositTurns} 回合到期返還 130% (${fmt(Math.round(p.bankDepositAmt * 1.30))}・含首期息共155%)`);
+    if ((p.bankBondTurns || 0) > 0) titleLines.push(`💎 <strong>主權黃金ETF</strong>：剩 ${p.bankBondTurns} 回合，每回保底 +450 ＋ 全場過路費與扣稅 20% 分潤（本回已領 ${fmt(p.bankBondCapUsed || 0)}/2,500）`);
     if ((p.bankLoanTurns || 0) > 0) titleLines.push(`💳 <strong>央行融資欠貸</strong>：剩 ${p.bankLoanTurns} 回合到期自動扣還 ${fmt(p.bankLoanAmt)}`);
     if (titleLines.length > 0) {
       html += `<div class="status-detail-sec" style="border-color:#10b981;">
@@ -4001,7 +4101,10 @@ window.Game = (function () {
     if ((p.angelWingsTurns || 0) > 0) effs.push(`👼 <strong>天使之翼（剩 ${p.angelWingsTurns} 回）</strong>：移動 +2 步、免地雷/香蕉皮/路障、付租打 5 折`);
     if ((p.holyAuraTurns || 0) > 0) effs.push(`👑 <strong>聖域地主光環（剩 ${p.holyAuraTurns} 回）</strong>：自家收租 +35% 且主動打工 100% 必送道具`);
     if ((p.chaliShieldTurns || 0) > 0) effs.push(`🛡️ <strong>茶哩王盾牌（剩 ${p.chaliShieldTurns} 回）</strong>：免付過路費＋免疫所有道具與地獄隨機攻擊（發動時同步治癒所有角鬥傷勢）`);
-    if ((p.trashShieldTurns || 0) > 0) effs.push(`🗑️ <strong>垃圾桶護體（剩 ${p.trashShieldTurns} 回）</strong>：免付過路費＋免疫道具隨機攻擊`);
+    if ((p.trashShieldTurns || 0) > 0) effs.push(`🗑️ <strong>垃圾桶護體（剩 ${p.trashShieldTurns} 次・計次制）</strong>：每次擋下過路費、敵方道具、陷阱或地獄攻擊扣 1 次`);
+      const aiPMap = { tycoon: '🏗️ 囤地蓋房派', gambler: '🎰 狂熱賭徒派', raider: '⚔️ 好戰拆遷派' };
+      if (p.isAI && p.aiPersona && aiPMap[p.aiPersona]) effs.push(`🤖 <strong>AI 戰術性格：${aiPMap[p.aiPersona]}</strong>`);
+      if ((p.stepPenaltyNext || 0) > 0) effs.push(`🥊 <strong>實名舉報遭圍扁（下回 -${p.stepPenaltyNext} 步）</strong>：下次擲骰移動步數扣 ${p.stepPenaltyNext} 步（保底 1 步）`);
     if ((p.halfRentTurns || 0) > 0) effs.push(`👓 <strong>對半眼鏡（剩 ${p.halfRentTurns} 回）</strong>：付過路費打 5 折`);
     if ((p.deityImmuneTurns || 0) > 0) effs.push(`✨ <strong>壞神免疫期（剩 ${p.deityImmuneTurns} 回）</strong>：自動彈開衰神與窮神`);
     if ((p.trapImmuneTurns || 0) > 0) effs.push(`🕊️ <strong>蛋黃鴿免陷阱（剩 ${p.trapImmuneTurns} 回）</strong>：免疫三角錐路障與滑溜香蕉皮`);
@@ -4113,8 +4216,9 @@ window.Game = (function () {
         if ((p.tripleDiceTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🎲三骰(${p.tripleDiceTurns})</span>`);
         if ((p.angelWingsTurns || 0) > 0) stTags.push(`<span class="w-tag buff">👼天使翼(${p.angelWingsTurns})</span>`);
         if ((p.holyAuraTurns || 0) > 0) stTags.push(`<span class="w-tag buff">👑聖光+35%(${p.holyAuraTurns})</span>`);
-        if ((p.chaliShieldTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🛡️茶哩盾(${p.chaliShieldTurns})</span>`);
-        if ((p.trashShieldTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🗑️垃圾桶(${p.trashShieldTurns})</span>`);
+        if ((p.chaliShieldTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🛡️茶哩盾×${p.chaliShieldTurns}次</span>`);
+        if ((p.trashShieldTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🗑️垃圾桶×${p.trashShieldTurns}次</span>`);
+        if ((p.stepPenaltyNext || 0) > 0) stTags.push(`<span class="w-tag debuff">🥊遭扁(-${p.stepPenaltyNext}步)</span>`);
         if ((p.halfRentTurns || 0) > 0) stTags.push(`<span class="w-tag buff">👓半租(${p.halfRentTurns})</span>`);
         if ((p.holyReflectShield || 0) > 0) stTags.push(`<span class="w-tag buff">🛡️反饋盾×${p.holyReflectShield}</span>`);
         if ((p.freePassShield || 0) > 0) stTags.push(`<span class="w-tag buff">🎫通行盾×${p.freePassShield}</span>`);
@@ -4126,7 +4230,10 @@ window.Game = (function () {
         if ((p.deityImmuneTurns || 0) > 0) stTags.push(`<span class="w-tag buff">✨免惡神(${p.deityImmuneTurns})</span>`);
         if ((p.trapImmuneTurns || 0) > 0) stTags.push(`<span class="w-tag buff">🕊️免陷阱(${p.trapImmuneTurns})</span>`);
         if ((p.bankDepositTurns || 0) > 0) stTags.push(`<span class="w-tag buff">📈定存(${p.bankDepositTurns}回)</span>`);
-        if ((p.bankBondTurns || 0) > 0) stTags.push(`<span class="w-tag buff">💎債券10%(${p.bankBondTurns}回)</span>`);
+        if ((p.bankBondTurns || 0) > 0) stTags.push(`<span class="w-tag buff">💎ETF20%(${p.bankBondTurns}回)</span>`);
+        if ((p.bankClaimShield || 0) > 0) stTags.push(`<span class="w-tag buff">🛡️理賠險×${p.bankClaimShield}</span>`);
+        if ((p.bankBuyDisc || 0) > 0) stTags.push(`<span class="w-tag buff">💳買建8折×${p.bankBuyDisc}</span>`);
+        if ((p.creditTightenTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">🏦緊縮(${p.creditTightenTurns}回)</span>`);
         if ((p.bankLoanTurns || 0) > 0) stTags.push(`<span class="w-tag debuff">💳欠貸${p.bankLoanAmt}(${p.bankLoanTurns}回)</span>`);
         if (p.counterShield) stTags.push(`<span class="w-tag buff">🥊反殺盾</span>`);
         if (p.middleFingerShield) stTags.push(`<span class="w-tag buff">🖕中指盾</span>`);
@@ -4179,7 +4286,7 @@ window.Game = (function () {
     if (me.officeTurns > 0) tags.push(`🏫教務處(${me.officeTurns})`);
     if ((me.companyTurns || 0) > 0) tags.push(`🏢公司加班(${me.companyTurns})`);
     if (me.inJail > 0) tags.push(`⛓️小黑屋(${me.inJail})`);
-    if (me.chaliShieldTurns > 0) tags.push(`🛡️茶哩盾(${me.chaliShieldTurns})`);
+    if (me.chaliShieldTurns > 0) tags.push(`🛡️茶哩盾×${me.chaliShieldTurns}次`);
     if (me.begMercyShield) tags.push('🙇求饒盾');
     if (me.freePassShield > 0) tags.push(`🛡️免租×${me.freePassShield}`);
     if (me.tripleDiceTurns > 0) tags.push(`🎲三骰(${me.tripleDiceTurns})`);
@@ -4217,7 +4324,8 @@ window.Game = (function () {
     });
     if (me.realmTitle) tags.push(`【${me.realmTitle}】`);
     if (me.noPantsTurns > 0) tags.push('🩲沒穿褲子');
-    if (me.trashShieldTurns > 0) tags.push('🗑️護體');
+    if (me.trashShieldTurns > 0) tags.push(`🗑️垃圾桶×${me.trashShieldTurns}次`);
+      if ((me.stepPenaltyNext || 0) > 0) tags.push(`🥊遭扁(-${me.stepPenaltyNext}步)`);
     if (me.halfRentTurns > 0) tags.push('👓五折');
     if (me.middleFingerShield) tags.push('🖕免租盾');
     if (me.oneDieTurns > 0) tags.push('🍞限單骰');
@@ -4398,22 +4506,27 @@ window.Game = (function () {
       return picked;
     };
 
-    // 🌐 v13.1.0 方案 1【萬界浮空樞紐門】極簡清盤配置：
-    // 32/40格全圖僅 4 座門（天堂1 + 地獄1 + 萬界浮空樞紐2）；60格全圖僅 5 座門（天堂1 + 地獄1 + 萬界浮空樞紐3）！
-    // 主圈 85%–90% 土地全面還給純粹買地蓋房，踩進萬界樞紐即可自由選擇飛往任一座浮空島！
-    const sepDist = N >= 50 ? 8 : 5;
-    const hubCnt = N >= 50 ? 3 : 2;
+    // 🌐 v14.6.0 傳送門高頻遇門優化（兼顧 87% 純買地空間與高互動率！）：
+    // 32格：4 座（👼1 + 😈1 + 🌐2）｜40格：6 座（👼1 + 😈1 + 🌐4）｜60格：8 座（👼2 + 😈2 + 🌐4）！
+    const sepDist = N >= 50 ? 6 : 4;
+    const richCnt = N >= 50 ? 2 : 1;
+    const hellCnt = N >= 50 ? 2 : 1;
+    const hubCnt = N >= 38 ? 4 : 2;
     const placedRich = [], placedHell = [], placedHubs = [];
 
-    const tR = pickDynamicPortalTile(sepDist);
-    if (tR && richTiles.length > 0) {
-      tR.realmPortal = { realm: 'rich', name: '👼 天使・富豪聖域', desc: '落點必進！完成聖光奇蹟後返回原格繼續買地／結算！', tileIds: richTiles.map(t => t.id) };
-      placedRich.push(tR);
+    for (let rI = 0; rI < richCnt; rI++) {
+      const tR = pickDynamicPortalTile(sepDist);
+      if (tR && richTiles.length > 0) {
+        tR.realmPortal = { realm: 'rich', name: '👼 天使・富豪聖域', desc: '落點必進！完成聖光奇蹟後返回原格繼續買地／結算！', tileIds: richTiles.map(t => t.id) };
+        placedRich.push(tR);
+      }
     }
-    const tH = pickDynamicPortalTile(sepDist);
-    if (tH && hellTiles.length > 0) {
-      tH.realmPortal = { realm: 'hell', name: '😈 惡魔・地獄熔岩域', desc: '落點必進！完成地獄事件後返回原格繼續買地／結算！', tileIds: hellTiles.map(t => t.id) };
-      placedHell.push(tH);
+    for (let hI = 0; hI < hellCnt; hI++) {
+      const tH = pickDynamicPortalTile(sepDist);
+      if (tH && hellTiles.length > 0) {
+        tH.realmPortal = { realm: 'hell', name: '😈 惡魔・地獄熔岩域', desc: '落點必進！完成地獄事件後返回原格繼續買地／結算！', tileIds: hellTiles.map(t => t.id) };
+        placedHell.push(tH);
+      }
     }
     for (let i = 0; i < hubCnt; i++) {
       const tHub = pickDynamicPortalTile(sepDist);
@@ -4641,7 +4754,12 @@ window.Game = (function () {
     }
     // 🤖 v13.8.0 AI 主動使用經濟／戰術道具（完整支援 ⚡超頻 EX 倍率、第 40 張【⚖️ 法院傳票】與全場播報！）
     if (p && p.isAI && !p.bankrupt && !(p.inJail > 0) && !(p.officeTurns > 0) && !(p.companyTurns > 0) && (p.banItemTurns || 0) === 0 && Array.isArray(p.items) && p.items.length > 0 && Math.random() < 0.50) {
-      const useful = ['wealth_box', 'free_build', 'glasses', 'vault_siphon', 'double_salary', 'chali_shield', 'rent_double', 'shop_seal', 'zhewei_fist', 'court_summons'];
+      const persona = p.aiPersona || 'tycoon';
+      const useful = persona === 'raider'
+        ? ['zhewei_fist', 'court_summons', 'shop_seal', 'portal_pass', 'remote_dice', 'any_door', 'wealth_box', 'chali_shield', 'free_build', 'glasses', 'vault_siphon', 'double_salary', 'rent_double']
+        : (persona === 'gambler'
+          ? ['wealth_box', 'vault_siphon', 'portal_pass', 'remote_dice', 'any_door', 'double_salary', 'glasses', 'chali_shield', 'free_build', 'rent_double', 'zhewei_fist', 'court_summons', 'shop_seal']
+          : ['free_build', 'rent_double', 'portal_pass', 'remote_dice', 'any_door', 'double_salary', 'wealth_box', 'chali_shield', 'glasses', 'vault_siphon', 'shop_seal', 'zhewei_fist', 'court_summons']);
       const slot = p.items.findIndex(id => useful.includes(id));
       if (slot !== -1) {
         const itId = p.items[slot];
@@ -4698,11 +4816,11 @@ window.Game = (function () {
           }
         } else if (itId === 'chali_shield') {
           consumeAiSlot(); usedOk = true;
-          const durC = isAiEx ? 4 : 2;
-          p.chaliShieldTurns = Math.max(p.chaliShieldTurns || 0, durC); markFreshBuff(p, 'chaliShieldTurns');
+          const addC = isAiEx ? 4 : 2;
+          p.chaliShieldTurns = Math.min(6, (p.chaliShieldTurns || 0) + addC);
           healGladiatorInjuries(p);
-          pushBroadcast('🛡️', `${p.name}（AI）啟動【${aiExTag}茶哩王盾牌】`, `${durC} 回合護體並治癒全傷！`, 'gain');
-          addLog(`🤖 ${p.name} 啟用了【${aiExTag}茶哩王盾牌】（${durC} 回合護體並治癒全傷）！`);
+          pushBroadcast('🛡️', `${p.name}（AI）啟動【${aiExTag}茶哩王盾牌】`, `獲得 ${addC} 次防護（共 ${p.chaliShieldTurns} 次）並治癒全傷！`, 'gain');
+          addLog(`🤖 ${p.name} 啟用了【${aiExTag}茶哩王盾牌】（+${addC} 次護體，共 ${p.chaliShieldTurns} 次）！`);
         } else if (itId === 'rent_double') {
           const best = Object.entries(state.boardState).find(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && !bs.goldenPlot && state.tiles[tid] && state.tiles[tid].type === 'prop');
           if (best) {
@@ -4734,9 +4852,10 @@ window.Game = (function () {
           const targetAi = state.players.filter(o => o.id !== p.id && !o.bankrupt).sort((a, b) => getNetWorth(b) - getNetWorth(a))[0];
           if (targetAi) {
             consumeAiSlot(); usedOk = true;
-            if (targetAi.trashShieldTurns > 0 || targetAi.chaliShieldTurns > 0) {
-              pushBroadcast('🛡️', `${targetAi.name} 的護盾擋下了喆威鐵拳！`, '', 'gain');
-              addLog(`🛡️ ${targetAi.name} 的護盾擋下了 ${p.name}（AI）的喆威鐵拳！`);
+            const _blkAiFist = consumePlayerShield(targetAi);
+            if (_blkAiFist.blocked) {
+              pushBroadcast('🛡️', `${targetAi.name} 的${_blkAiFist.label}擋下了喆威鐵拳！`, `消耗 1 次護盾（剩餘 ${_blkAiFist.remaining} 次）`, 'gain');
+              addLog(`🛡️ ${targetAi.name} 消耗 1 次${_blkAiFist.label}擋下了 ${p.name}（AI）的喆威鐵拳（剩餘 ${_blkAiFist.remaining} 次）！`);
             } else {
               const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === targetAi.id && bs.level > 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop').sort((a, b) => b[1].level - a[1].level);
               if (owned.length > 0) {
@@ -4771,6 +4890,65 @@ window.Game = (function () {
             triggerCourtSummons(p, targetCs, isAiEx);
             return;
           }
+        } else if (itId === 'remote_dice') {
+          const mainN = state.tiles.filter(t => !t.isBranch).length || (state.opts.boardSize || 32);
+          const dir = state.worldline === 'reverse' ? -1 : 1;
+          let bestStep = null, bestScore = -9999;
+          for (let st = 1; st <= 6; st++) {
+            const tid = (p.pos + dir * st + mainN) % mainN;
+            const t = state.tiles[tid];
+            if (!t) continue;
+            let sc = 0;
+            if (t.hubPortal || t.realmPortal) sc += 55;
+            if (t.type === 'vault' && (p.vaultCooldownTurns || 0) === 0) sc += 50;
+            if (t.type === 'go') sc += 40;
+            const bs = state.boardState[tid];
+            if (t.type === 'prop' && (!bs || bs.owner == null) && p.cash >= (t.price || 0) + 600) sc += 30 + (t.price || 0) / 150;
+            if (bs && bs.owner != null && bs.owner !== p.id && !bs.mortgaged) sc -= calcRent(tid) / 60;
+            if (state.landmines && state.landmines[tid]) sc -= 80;
+            if (sc > bestScore) { bestScore = sc; bestStep = st; }
+          }
+          if (bestStep != null && bestScore >= 30) {
+            consumeAiSlot(); usedOk = true;
+            p.stats.itemsUsed++;
+            pushBroadcast('🎛️', `${p.name}（AI）啟動【${aiExTag}遙控骰子】！`, `精準鎖定前進 ${bestStep} 步搶佔戰術格！`, 'event');
+            addLog(`🎛️ ${p.name}（AI）使用【遙控骰子】精準走 ${bestStep} 步！`);
+            renderHUD(); syncCloud();
+            doRollDice(bestStep);
+            return;
+          }
+        } else if (itId === 'any_door') {
+          const mainTiles = state.tiles.filter(t => t && !t.isBranch && t.id !== p.pos);
+          const bestTile = mainTiles.map(t => {
+            let sc = 0;
+            const bs = state.boardState[t.id];
+            if (t.hubPortal) sc += 70;
+            if (t.type === 'vault' && (p.vaultCooldownTurns || 0) === 0) sc += 68;
+            if (t.type === 'prop' && (!bs || bs.owner == null) && p.cash >= (t.price || 0) + 800) sc += 35 + (t.price || 0) / 100;
+            if (bs && bs.owner != null && bs.owner !== p.id) sc -= 100;
+            return { t, sc };
+          }).sort((a, b) => b.sc - a.sc)[0];
+          if (bestTile && bestTile.sc >= 55) {
+            consumeAiSlot(); usedOk = true;
+            p.stats.itemsUsed++;
+            pushBroadcast('🚪', `${p.name}（AI）開啟神話【任意門】！`, `瞬間時空躍遷至【#${bestTile.t.id} ${bestTile.t.name}】！`, 'event');
+            addLog(`🚪 ${p.name}（AI）使用神話【任意門】傳送至【#${bestTile.t.id} ${bestTile.t.name}】！`);
+            renderHUD(); syncCloud();
+            teleportPlayerSmooth(p, bestTile.t.id, { colorHex: 0xf43f5e }).then(() => resolveLanding(p));
+            return;
+          }
+        } else if (itId === 'portal_pass') {
+          consumeAiSlot(); usedOk = true;
+          p.stats.itemsUsed++;
+          pushBroadcast('🎫', `${p.name}（AI）啟動【${aiExTag}萬界星門通行券】！`, '原地開啟萬界浮空樞紐直飛八島！', 'gain');
+          addLog(`🎫 ${p.name}（AI）使用【萬界星門通行券】進入萬界浮空樞紐！`);
+          renderHUD(); syncCloud();
+          openSkyHubModal(p, p.pos, () => {
+            renderHUD(); syncCloud();
+            if (p.bankrupt || (p.inJail || 0) > 0 || (p.officeTurns || 0) > 0 || (p.companyTurns || 0) > 0) endTurn();
+            else checkTurnSkips(p);
+          }, { freeDirectPick: isAiEx });
+          return;
         }
         if (usedOk) {
           p.stats.itemsUsed++;
@@ -5510,45 +5688,53 @@ window.Game = (function () {
       if (!state || state.finished || mySession !== gameSessionId) return;
     }
 
-    // 小黑屋判定（完整結算並即時同步 HUD 與雲端！AI 資金充裕時可主動交保出獄；擲豹子越獄不重複送額外回合）
+    // 小黑屋判定（v14.5.0 出獄統一飛回入獄前原位置，並修復 courtBailTurns 漏大括號 Bug！）
     let escapedJailThisRoll = false;
     if (p.inJail > 0 && fixedSteps == null && p.isAI) {
       const aiBailBase = (p.courtBailTurns || 0) > 0 ? 1000 : 500;
-        const aiBail = (p.stats && (p.stats.demonVisits || 0) > 0) ? Math.round(aiBailBase * 0.5) : aiBailBase;
+      const aiBail = (p.stats && (p.stats.demonVisits || 0) > 0) ? Math.round(aiBailBase * 0.5) : aiBailBase;
       if (p.cash >= aiBail + 1500) {
         p.cash -= aiBail;
         addToVault(aiBail, true);
-        p.inJail = 0; p.courtBailTurns = 0;
         SFX.coin();
         Board3D.spawnFloatingCash(p.id, -aiBail);
-        pushBroadcast('🔓', `${p.name}（AI）繳 ${fmt(aiBail)} 交保出獄！`, '立刻離開小黑屋並正常前進！', 'info', -aiBail);
+        pushBroadcast('🔓', `${p.name}（AI）繳 ${fmt(aiBail)} 交保出獄！`, '返回入獄前位置並正常前進！', 'info', -aiBail);
         addLog(`🔓 ${p.name}（AI）繳交 ${fmt(aiBail)} 交保金離開小黑屋！`);
-        Board3D.syncPlayers(state.players);
+        await releaseFromJail(p, { fast: true });
+        if (!state || state.finished || mySession !== gameSessionId) return;
         renderHUD(); syncCloud();
       }
     }
     if (p.inJail > 0 && fixedSteps == null) {
       if (!isSingle && d1 === d2) {
-        p.inJail = 0; p.courtBailTurns = 0;
         escapedJailThisRoll = true;
         SFX.fanfare();
-        pushBroadcast('🎉', `${p.name} 擲出豹子 ${d1}+${d2} 成功越獄！`, '立刻離開小黑屋並正常前進（本次不額外送連發）！', 'gain');
+        pushBroadcast('🎉', `${p.name} 擲出豹子 ${d1}+${d2} 成功越獄！`, '返回入獄前位置並正常前進（本次不額外送連發）！', 'gain');
         addLog(`🎉 ${p.name} 擲出豹子 ${d1}+${d2} 成功逃出小黑屋！`);
-        Board3D.syncPlayers(state.players);
+        await releaseFromJail(p, { fast: true });
+        if (!state || state.finished || mySession !== gameSessionId) return;
         renderHUD(); syncCloud();
       } else {
         p.inJail--;
-        const outMsg = p.inJail === 0 ? '刑期屆滿！下回合將重獲自由！' : `剩餘 ${p.inJail} 回合`;
+        const outMsg = p.inJail === 0 ? '刑期屆滿！已返回原位置，下回合重獲自由！' : `剩餘 ${p.inJail} 回合`;
         pushBroadcast('⛓️', `${p.name} 在小黑屋面壁思過`, outMsg, 'loss');
         addLog(`⛓️ ${p.name} 在小黑屋面壁思過（${outMsg}）。`);
-        Board3D.syncPlayers(state.players);
+        if (p.inJail === 0) {
+          await releaseFromJail(p, { fast: true });
+          if (!state || state.finished || mySession !== gameSessionId) return;
+        } else {
+          Board3D.syncPlayers(state.players);
+        }
         renderHUD(); syncCloud();
         endTurn();
         return;
       }
     }
 
-    if (fixedSteps != null && p.inJail > 0) p.inJail = 0; p.courtBailTurns = 0;
+    if (fixedSteps != null && p.inJail > 0) {
+      await releaseFromJail(p, { fast: true });
+      if (!state || state.finished || mySession !== gameSessionId) return;
+    }
     // 🎲 豹子判定：擲出相同點數可再獲得 1 次行動機會（單回合限一次；越獄該次不重複送連發！）
     const rolledDouble = (!escapedJailThisRoll && fixedSteps == null && !isSingle && d1 > 0 && (d1 === d2 || (d3 > 0 && (d2 === d3 || d1 === d3))));
     const isHighRoll = (fixedSteps == null && !isSingle && ((d3 === 0 && total >= 10) || (d3 > 0 && total >= 14)));
@@ -5594,6 +5780,14 @@ window.Game = (function () {
       const beforeLeg = total;
       total = Math.max(1, total - 1);
       addLog(`🤕 ${p.name} 因【輕微腿傷】步數 ${beforeLeg} - 1 → 前進 ${total} 步！`);
+    }
+    if (fixedSteps == null && (p.stepPenaltyNext || 0) > 0) {
+      const pen = p.stepPenaltyNext;
+      p.stepPenaltyNext = 0;
+      const beforeBeat = total;
+      total = Math.max(1, total - pen);
+      pushBroadcast('🥊', `${p.name} 遭實名舉報圍扁後遺症`, `本次移動步數 ${beforeBeat} - ${pen} → 前進 ${total} 步！`, 'loss');
+      addLog(`🥊 ${p.name} 受實名舉報遭圍扁影響，步數 ${beforeBeat} - ${pen} → 前進 ${total} 步！`);
     }
     if (fixedSteps == null && (p.angelWingsTurns || 0) > 0) {
       total += 2;
@@ -5693,7 +5887,10 @@ window.Game = (function () {
     p._hellfireBurnCnt = 0;
     const oldPos = p.pos;
     let curTileId = oldPos;
+    let segmentStartPos = oldPos;
     let hitLandmine = false;
+    let abortedMidWalk = false;
+    let hubDetourAskedThisWalk = false;
     const scooterScareAmt = p._scooterScareAmt || 0;
     p._scooterScareAmt = 0;
     const scooterScaredIds = new Set();
@@ -5719,11 +5916,11 @@ window.Game = (function () {
         if (curTile.next.length > 1) {
           if (segmentPath.length > 0) {
             const bSegTo = segmentPath[segmentPath.length - 1];
-            const bSegFrom = fullPath.length > segmentPath.length ? fullPath[fullPath.length - segmentPath.length - 1] : oldPos;
-            emitActionLive({ type: 'move_only', playerId: p.id, playerName: p.name, fromPos: bSegFrom, toPos: bSegTo, path: [...segmentPath], dir, msg: diceMsg });
-            Board3D.showMovePreviewArc(bSegFrom, curTileId);
+            emitActionLive({ type: 'move_only', playerId: p.id, playerName: p.name, fromPos: segmentStartPos, toPos: bSegTo, path: [...segmentPath], dir, msg: diceMsg });
+            Board3D.showMovePreviewArc(segmentStartPos, curTileId);
             await Board3D.animatePlayerPath(p.id, segmentPath);
             segmentPath = [];
+            segmentStartPos = curTileId;
           }
           nextId = await askBranchChoice(p, curTile);
         } else {
@@ -5754,7 +5951,8 @@ window.Game = (function () {
       if (scooterScareAmt > 0) {
         state.players.forEach(opp => {
           if (!opp || opp.id === p.id || opp.bankrupt || opp.pos !== curTileId || scooterScaredIds.has(opp.id)) return;
-          if ((opp.chaliShieldTurns || 0) > 0 || (opp.trashShieldTurns || 0) > 0) return;
+          const _blkSc = consumePlayerShield(opp);
+          if (_blkSc.blocked) { scooterScaredIds.add(opp.id); addLog(`🛡️ ${opp.name} 消耗 1 次${_blkSc.label}擋下了歐兜賣嚇飛（剩餘 ${_blkSc.remaining} 次）！`); return; }
           scooterScaredIds.add(opp.id);
           const dropAmt = Math.min(scooterScareAmt, Math.max(0, opp.cash));
           if (dropAmt > 0) {
@@ -5776,7 +5974,9 @@ window.Game = (function () {
           ? state.players[stepBsHf.owner]
           : null;
         const burnTarget = oppHere || propOpp;
-        if (burnTarget && !burnTarget.bankrupt && (burnTarget.trashShieldTurns || 0) <= 0 && (burnTarget.chaliShieldTurns || 0) <= 0) {
+        const _blkHf = (burnTarget && !burnTarget.bankrupt) ? consumePlayerShield(burnTarget) : { blocked: false };
+        if (_blkHf.blocked) { addLog(`🛡️ ${burnTarget.name} 消耗 1 次${_blkHf.label}擋下了業火灼燒（剩餘 ${_blkHf.remaining} 次）！`); }
+        else if (burnTarget && !burnTarget.bankrupt) {
           const burnAmt = Math.min(800, Math.max(0, burnTarget.cash));
           if (burnAmt > 0) {
             burnTarget.cash -= burnAmt;
@@ -5877,8 +6077,10 @@ window.Game = (function () {
       if (state.droppedBananas && state.droppedBananas[curTileId]) {
         const bnData = state.droppedBananas[curTileId];
         const bnOwner = (bnData && typeof bnData === 'object') ? bnData.ownerId : null;
-        if (bnOwner === p.id || (activeDeityRoll && activeDeityRoll.type === 'chrono_goddess') || (p.angelWingsTurns || 0) > 0 || (p.trapImmuneTurns || 0) > 0 || (p.chaliShieldTurns || 0) > 0) {
-          addLog(`✨ ${p.name} 安全避開了香蕉皮陷阱！`);
+        const _bnFree = (bnOwner === p.id || (activeDeityRoll && activeDeityRoll.type === 'chrono_goddess') || (p.angelWingsTurns || 0) > 0 || (p.trapImmuneTurns || 0) > 0);
+        const _blkBn = _bnFree ? { blocked: false } : consumePlayerShield(p);
+        if (_bnFree || _blkBn.blocked) {
+          addLog(_blkBn.blocked ? `🛡️ ${p.name} 消耗 1 次${_blkBn.label}安全擋下香蕉皮陷阱（剩餘 ${_blkBn.remaining} 次）！` : `✨ ${p.name} 安全避開了香蕉皮陷阱！`);
         } else {
         delete state.droppedBananas[curTileId];
         Board3D.setBananaPeel(curTileId, false);
@@ -5891,11 +6093,86 @@ window.Game = (function () {
         addLog(`🍌 ${p.name} 踩到香蕉皮滑倒掉 600 翊幣，額外往前滑行 3 格！`);
         }
       }
+      // 🌌🚶 v14.7.0 途中經過【萬界浮空樞紐】立即停步詢問星門牽引：進去玩完後平滑返回此門，再繼續精準走完剩下的 (total - s) 步抵達終點格！
+      if (s < total && !hubDetourAskedThisWalk && state.tiles[curTileId] && state.tiles[curTileId].hubPortal && (p.hubPassCooldown || 0) === 0 && !p._portalDoneThisTurn && p.cash >= 300 && !(state.roadblocks && state.roadblocks[curTileId]) && !(state.landmines && state.landmines[curTileId])) {
+        hubDetourAskedThisWalk = true;
+        const remainSteps = total - s;
+        const hubT = state.tiles[curTileId];
+        const hubLabel = hubT ? `#${hubT.id} ${hubT.name}` : '萬界浮空樞紐';
+
+        // 先讓 3D 棋子實實在在走到這個樞紐門格停下
+        if (segmentPath.length > 0) {
+          emitActionLive({ type: 'move_only', playerId: p.id, playerName: p.name, fromPos: segmentStartPos, toPos: curTileId, path: [...segmentPath], dir, msg: diceMsg });
+          Board3D.showMovePreviewArc(segmentStartPos, curTileId);
+          await Board3D.animatePlayerPath(p.id, segmentPath);
+          segmentPath = [];
+          segmentStartPos = curTileId;
+          if (!state || state.finished || mySession !== gameSessionId) return;
+        }
+        p.pos = curTileId;
+        renderHUD();
+
+        let wantEnterHub = false;
+        if (p.isAI || devBotEnabled) {
+          wantEnterHub = (p.aiPersona === 'gambler' && p.cash >= 1400 && Math.random() < 0.55)
+            || (p.aiPersona === 'raider' && p.cash >= 1200 && Math.random() < 0.45)
+            || (p.cash >= 2200 && Math.random() < 0.35);
+        } else {
+          wantEnterHub = await new Promise((resPick) => {
+            openTimedModal(
+              `🌌 途中經過【萬界浮空樞紐】（尚餘 ${remainSteps} 步）`,
+              `<div class="casino-stage" style="border-color:#38bdf8;">
+                <p style="font-size:13.5px;margin:0;line-height:1.58;">你目前走到 <strong>【${hubLabel}】</strong>，後面還有 <strong>${remainSteps} 步</strong>未走完！<br>
+                • <strong>🌌 花 300 翊幣 順路飛進八島</strong>：立刻進入【萬界浮空樞紐】體驗八大特區，完成後<strong>自動飛回此門，繼續走完剩下的 ${remainSteps} 步</strong>抵達原本的終點格！（冷卻 3 回合）<br>
+                • <strong>🚶 免費繼續前進</strong>：不花錢，立刻走完剩下的 ${remainSteps} 步。</p>
+              </div>`,
+              [
+                { text: `🌌 花 300 翊幣順路進樞紐（回來續走 ${remainSteps} 步）`, cls: 'btn-gold', onClick: () => resPick(true) },
+                { text: `🚶 免費繼續走完剩餘 ${remainSteps} 步`, cls: 'btn-outline', onClick: () => resPick(false) }
+              ],
+              14,
+              () => resPick(false)
+            );
+          });
+        }
+        if (!state || state.finished || mySession !== gameSessionId) return;
+
+        if (wantEnterHub && p.cash >= 300) {
+          p.cash -= 300;
+          addToVault(300, true);
+          p.hubPassCooldown = 3;
+          markFreshBuff(p, 'hubPassCooldown');
+          p._portalDoneThisTurn = true;
+          SFX.fanfare();
+          Board3D.spawnFloatingCash(p.id, -300);
+          pushBroadcast('🌌', `${p.name} 途中啟動【星門牽引】！`, `於【${hubLabel}】花 300 翊幣順路進入八島（回來將繼續走完剩餘 ${remainSteps} 步）！`, 'event', -300);
+          addLog(`🌌 ${p.name} 途中於【${hubLabel}】花 300 翊幣進入萬界樞紐（剩餘 ${remainSteps} 步）！`);
+          await new Promise((resHub) => openSkyHubModal(p, curTileId, resHub));
+          if (!state || state.finished || mySession !== gameSessionId) return;
+
+          // 若於外島內破產或被關進小黑屋／教務處／公司加班，安全中止後續剩餘步數！
+          if (p.bankrupt || (p.inJail || 0) > 0 || (p.officeTurns || 0) > 0 || (p.companyTurns || 0) > 0) {
+            abortedMidWalk = true;
+            break;
+          }
+          // 嚴格確保回到該樞紐門再繼續走剩下的每一步！
+          if (p.pos !== curTileId) {
+            await teleportPlayerSmooth(p, curTileId, { colorHex: 0x38bdf8, fast: true });
+            if (!state || state.finished || mySession !== gameSessionId) return;
+          }
+          segmentStartPos = curTileId;
+          Board3D.syncPlayers(state.players);
+          Board3D.showBanner(`🚶 ${p.name} 結束外島行程，繼續走完剩下的 ${remainSteps} 步！`);
+          addLog(`🚶 ${p.name} 已返回【${hubLabel}】，繼續行進剩餘 ${remainSteps} 步！`);
+        }
+      }
       if (state.roadblocks && state.roadblocks[curTileId]) {
         const rbData = state.roadblocks[curTileId];
         const rbOwner = (rbData && typeof rbData === 'object') ? rbData.ownerId : null;
-        if (rbOwner === p.id || (p.angelWingsTurns || 0) > 0 || (p.trapImmuneTurns || 0) > 0 || (p.chaliShieldTurns || 0) > 0) {
-          addLog(`✨ ${p.name} 安全飛越了三角錐路障！`);
+        const _rbFree = (rbOwner === p.id || (p.angelWingsTurns || 0) > 0 || (p.trapImmuneTurns || 0) > 0);
+        const _blkRb = _rbFree ? { blocked: false } : consumePlayerShield(p);
+        if (_rbFree || _blkRb.blocked) {
+          addLog(_blkRb.blocked ? `🛡️ ${p.name} 消耗 1 次${_blkRb.label}撞破三角錐路障繼續前進（剩餘 ${_blkRb.remaining} 次）！` : `✨ ${p.name} 安全飛越了三角錐路障！`);
         } else {
           delete state.roadblocks[curTileId];
           Board3D.setRoadblock(curTileId, false);
@@ -5909,8 +6186,13 @@ window.Game = (function () {
         const lmOwner = (lmData && typeof lmData === 'object') ? lmData.ownerId : null;
         if (lmOwner === p.id) {
           addLog(`💣 ${p.name} 安全跨過了自己埋設的實體地雷！`);
-        } else if ((activeDeityRoll && activeDeityRoll.type === 'chrono_goddess') || (p.angelWingsTurns || 0) > 0 || (p.chaliShieldTurns || 0) > 0) {
-          addLog(`🛡️ ${p.name} 憑藉護盾／神聖庇護安全飛越了實體地雷！`);
+        } else if ((activeDeityRoll && activeDeityRoll.type === 'chrono_goddess') || (p.angelWingsTurns || 0) > 0) {
+          addLog(`✨ ${p.name} 憑藉神聖庇護安全飛越了實體地雷！`);
+        } else if (((p.trashShieldTurns || 0) > 0 || (p.chaliShieldTurns || 0) > 0)) {
+          const _blkLm = consumePlayerShield(p);
+          delete state.landmines[curTileId]; Board3D.setLandmine(curTileId, false);
+          pushBroadcast('🛡️', `${p.name} 的${_blkLm.label}擋下了實體地雷！`, `消耗 1 次護盾平安排雷（剩餘 ${_blkLm.remaining} 次）`, 'gain');
+          addLog(`🛡️ ${p.name} 消耗 1 次${_blkLm.label}平安排除了實體地雷（剩餘 ${_blkLm.remaining} 次）！`);
         } else {
           delete state.landmines[curTileId];
           Board3D.setLandmine(curTileId, false);
@@ -5920,21 +6202,26 @@ window.Game = (function () {
       }
     }
 
+    if (abortedMidWalk) {
+      renderHUD();
+      syncCloud();
+      endTurn();
+      return;
+    }
+
     p.pos = curTileId;
     if (segmentPath.length > 0) {
-      // 關鍵修正：在本地起跳「之前」立刻推送路徑至雲端，讓全場所有人當下同步看到角色逐格移動！
-      const segFrom = segmentPath.length === fullPath.length ? oldPos : (fullPath[fullPath.length - segmentPath.length - 1] ?? oldPos);
       emitActionLive({
         type: 'move_only',
         playerId: p.id,
         playerName: p.name,
-        fromPos: segFrom,
+        fromPos: segmentStartPos,
         toPos: curTileId,
         path: [...segmentPath],
         dir: dir,
         msg: diceMsg
       });
-      Board3D.showMovePreviewArc(segFrom, curTileId);
+      Board3D.showMovePreviewArc(segmentStartPos, curTileId);
       await Board3D.animatePlayerPath(p.id, segmentPath);
       if (!state || state.finished || mySession !== gameSessionId) return;
     } else {
@@ -5946,9 +6233,11 @@ window.Game = (function () {
       p.hotpotExplode = false;
       const knockTasks = [];
       state.players.forEach(o => {
-        if (o.id !== p.id && !o.bankrupt && o.trashShieldTurns <= 0 && (o.chaliShieldTurns || 0) <= 0 && o.pos < mainN && p.pos < mainN) {
+        if (o.id !== p.id && !o.bankrupt && o.pos < mainN && p.pos < mainN) {
           const dist = Math.min((o.pos - p.pos + mainN) % mainN, (p.pos - o.pos + mainN) % mainN);
           if (dist <= 2) {
+            const _blkHp = consumePlayerShield(o);
+            if (_blkHp.blocked) { addLog(`🛡️ ${o.name} 消耗 1 次${_blkHp.label}擋下了臭臭鍋辣氣擊退（剩餘 ${_blkHp.remaining} 次）！`); return; }
             if (o.pos < 3) o.reverseStartDebt = (o.reverseStartDebt || 0) + 1;
             const knockDest = (o.pos - 3 + mainN) % mainN;
             o.cash -= 800;
@@ -7610,7 +7899,18 @@ window.Game = (function () {
     } else {
       s4 = { item: pickFromRarities(['legendary']), discount: false, sold: false };
     }
-    return [s1, s2, s3, s4];
+    const stockList = [s1, s2, s3, s4];
+    // 🎁 v14.7.0 商店限時免費福利：史詩及以下（common/rare/epic）有 22%（賭神 32%／衰神 10%）機率刷出 1 件 0 翊幣免費贈品（仍計入本次 1/1 購買上限！）
+    const freeChance = isGambler ? 0.32 : (isUnlucky ? 0.10 : 0.22);
+    if (Math.random() < freeChance) {
+      const elig = stockList.filter(s => s && s.item && (s.item.rarity === 'common' || s.item.rarity === 'rare' || s.item.rarity === 'epic'));
+      if (elig.length > 0) {
+        const pickedFree = elig[Math.floor(Math.random() * elig.length)];
+        pickedFree.isFree = true;
+        pickedFree.discount = false;
+      }
+    }
+    return stockList;
   }
 
   function openItemShopModal(p, tile, onDone) {
@@ -7644,8 +7944,8 @@ window.Game = (function () {
     if (p.isAI || devBotEnabled) {
       const priorityIds = new Set(['death_shield', 'free_pass', 'remote_dice', 'triple_dice', 'chali_shield', 'any_door', 'blank_check', 'black_card', 'time_hourglass']);
       const scored = stock.map((slot, idx) => {
-        const price = calcShopPrice(slot.item, slot.discount, mods);
-        let score = (slot.discount ? 30 : 0) + (priorityIds.has(slot.item.id) ? 25 : 0);
+        const price = slot.isFree ? 0 : calcShopPrice(slot.item, slot.discount, mods);
+        let score = (slot.isFree ? 80 : (slot.discount ? 30 : 0)) + (priorityIds.has(slot.item.id) ? 25 : 0);
         if (slot.item.rarity === 'mythic') score += 40;
         else if (slot.item.rarity === 'legendary') score += 20;
         else if (slot.item.rarity === 'epic') score += 12;
@@ -7655,7 +7955,7 @@ window.Game = (function () {
       const boughtNames = [];
       for (const entry of scored) {
         if (buyLeft <= 0 || p.items.length >= 4) break;
-        if (p.cash - entry.price >= 2500) {
+        if (entry.slot.isFree || p.cash - entry.price >= 2500) {
           p.cash -= entry.price;
           addToVault(Math.round(entry.price * 0.5), false);
           addItemToPlayer(p, entry.slot.item.id);
@@ -7696,21 +7996,25 @@ window.Game = (function () {
       const cardsHtml = stock.map((slot, idx) => {
         const it = slot.item;
         const baseP = getShopItemBasePrice(it);
-        const price = calcShopPrice(it, slot.discount, mods);
-        const canAfford = bagFull ? (p.cash + maxCredit >= price && maxCredit > 0) : (p.cash >= price);
+        const price = slot.isFree ? 0 : calcShopPrice(it, slot.discount, mods);
+        const canAfford = slot.isFree
+          ? (bagFull ? maxCredit > 0 : true)
+          : (bagFull ? (p.cash + maxCredit >= price && maxCredit > 0) : (p.cash >= price));
         const disabled = slot.sold || buyLeft <= 0 || !canAfford;
         const origTxt = (price !== baseP) ? `<span style="text-decoration:line-through;opacity:0.7;font-size:10.5px;margin-left:3px;">${baseP.toLocaleString()}</span>` : '';
         const btnTxt = slot.sold
-          ? '✅ 已售罄'
+          ? '✅ 已領完'
           : (buyLeft <= 0
               ? '🛒 已達限購上限'
               : (!canAfford
                   ? (bagFull && maxCredit === 0 ? '💩 背包全是詛咒' : `翊幣不足 (${fmt(price)})`)
-                  : (bagFull ? (p.cash < price ? `♻️ 折抵可購 (${fmt(price)})${origTxt}` : `♻️ 換購 ${fmt(price)}${origTxt}`) : `🪙 ${fmt(price)}${origTxt} 購買`)));
+                  : (slot.isFree
+                      ? (bagFull ? `🎁 免費換領 (0 翊幣)${origTxt}` : `🎁 限時免費領取 (0 翊幣)${origTxt}`)
+                      : (bagFull ? (p.cash < price ? `♻️ 折抵可購 (${fmt(price)})${origTxt}` : `♻️ 換購 ${fmt(price)}${origTxt}`) : `🪙 ${fmt(price)}${origTxt} 購買`))));
         const selCls = pendingTradeIdx === idx ? 'selected-trade' : '';
         return `
-          <div class="shop-card r-${it.rarity} ${slot.sold ? 'sold' : ''} ${selCls}">
-            ${slot.sold ? '<div class="shop-sold-stamp">✅ 已售罄</div>' : ''}
+          <div class="shop-card r-${it.rarity} ${slot.isFree ? 'is-free' : ''} ${slot.sold ? 'sold' : ''} ${selCls}">
+            ${slot.sold ? '<div class="shop-sold-stamp">✅ 已領完</div>' : ''}
             <div>
               <div class="shop-card-head">
                 <div class="shop-card-svg">${it.svg || '🎒'}</div>
@@ -7718,7 +8022,7 @@ window.Game = (function () {
                   <div class="shop-card-title">${it.name}</div>
                   <div class="shop-card-badges">
                     ${makeRarityBadge(it.rarity)}
-                    ${slot.discount ? '<span class="shop-discount-tag">🔥 75折特惠</span>' : ''}
+                    ${slot.isFree ? '<span class="shop-free-tag">🎁 限時免費</span>' : (slot.discount ? '<span class="shop-discount-tag">🔥 75折特惠</span>' : '')}
                   </div>
                 </div>
               </div>
@@ -7740,7 +8044,7 @@ window.Game = (function () {
             return `<div class="shop-bag-slot locked" title="詛咒道具不可替換">💩 ${d.name}<div style="font-size:9.5px;">不可替換</div></div>`;
           }
           const targetSlot = stock[pendingTradeIdx];
-          const targetPrice = calcShopPrice(targetSlot.item, targetSlot.discount, mods);
+          const targetPrice = targetSlot.isFree ? 0 : calcShopPrice(targetSlot.item, targetSlot.discount, mods);
           const netCost = Math.max(0, targetPrice - credit);
           const canDo = p.cash >= netCost;
           return `<div class="shop-bag-slot ${canDo ? 'trade-pick' : 'locked'}" data-trade-slot="${sIdx}" title="折抵 ${fmt(credit)}">
@@ -7782,7 +8086,7 @@ window.Game = (function () {
           const idx = parseInt(btn.dataset.shopIdx, 10);
           const slot = stock[idx];
           if (!slot || slot.sold || buyLeft <= 0) return;
-          const price = calcShopPrice(slot.item, slot.discount, mods);
+          const price = slot.isFree ? 0 : calcShopPrice(slot.item, slot.discount, mods);
           if (p.items.length >= 4) {
             if (getMaxTradeInCredit() <= 0) {
               SFX.alert();
@@ -7799,16 +8103,18 @@ window.Game = (function () {
             Board3D.showBanner('⚠️ 翊幣不足！');
             return;
           }
-          p.cash -= price;
-          addToVault(Math.round(price * 0.5), false);
+          if (price > 0) {
+            p.cash -= price;
+            addToVault(Math.round(price * 0.5), false);
+            Board3D.spawnFloatingCash(p.id, -price);
+          }
           p.items.push(slot.item.id);
           slot.sold = true;
           buyLeft--;
           pendingTradeIdx = null;
-          SFX.coin();
-          Board3D.spawnFloatingCash(p.id, -price);
-          pushBroadcast('🛍️', `${p.name} 在【${shopName}】購入【${slot.item.name}】！`, `花費 ${fmt(price)}（50% 匯入聚富第）`, 'event', -price);
-          addLog(`🛍️ ${p.name} 花費 ${fmt(price)} 在 ${shopName} 購入【${slot.item.name}】！`);
+          if (slot.isFree) SFX.fanfare(); else SFX.coin();
+          pushBroadcast(slot.isFree ? '🎁' : '🛍️', slot.isFree ? `${p.name} 抽中商店免費福利【${slot.item.name}】！` : `${p.name} 在【${shopName}】購入【${slot.item.name}】！`, slot.isFree ? '0 翊幣免費帶走（計入本次限購 1/1）！' : `花費 ${fmt(price)}（50% 匯入聚富第）`, slot.isFree ? 'gain' : 'event', price > 0 ? -price : null);
+          addLog(slot.isFree ? `🎁 ${p.name} 在 ${shopName} 免費領取【${slot.item.name}】（0 翊幣・計入限購）！` : `🛍️ ${p.name} 花費 ${fmt(price)} 在 ${shopName} 購入【${slot.item.name}】！`);
           renderHUD();
           syncCloud();
           renderShopInner();
@@ -7827,7 +8133,7 @@ window.Game = (function () {
             const oldDef = GAME_DATA.ITEMS.find(x => x.id === oldId);
             const slot = stock[pendingTradeIdx];
             if (!slot || slot.sold || buyLeft <= 0) return;
-            const targetPrice = calcShopPrice(slot.item, slot.discount, mods);
+            const targetPrice = slot.isFree ? 0 : calcShopPrice(slot.item, slot.discount, mods);
             const credit = oldDef ? Math.round(getShopItemBasePrice(oldDef) * 0.30) : 0;
             const netCost = Math.max(0, targetPrice - credit);
             if (p.cash < netCost) {
@@ -7893,6 +8199,7 @@ window.Game = (function () {
   }
 
   // ========== 🏦 v12.0.0 皇家中央銀行・金融特區（西南 6 格浮空島・單骰 1–6 點） ==========
+  // ========== 🏦 v14.8.0 皇家中央銀行 3.0（6 大高回報戰略金融中心：155% 護存／補貼低息貸／65% 全險／3 選 1 法拍／保底 20% ETF／貨幣核按鈕！） ==========
   function enterBankFlow(p, originPos, onFinish) {
     if (!state || state.finished || !p || p.bankrupt || inBankFlow) {
       if (onFinish) onFinish();
@@ -7918,15 +8225,72 @@ window.Game = (function () {
       if (onFinish) onFinish();
     };
 
+    const getMyMortgagedList = () => Object.entries(state.boardState || {})
+      .filter(([tid, bs]) => bs && bs.owner === p.id && bs.mortgaged && !bs.destroyed && state.tiles[tid])
+      .map(([tid, bs]) => ({ tid: parseInt(tid, 10), bs, tile: state.tiles[tid] }))
+      .sort((a, b) => (b.tile.price || 3000) - (a.tile.price || 3000));
+
+    const getMyLv0List = () => Object.entries(state.boardState || {})
+      .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && !(bs.sealedTurns > 0) && (bs.level || 0) === 0 && state.tiles[tid] && state.tiles[tid].type === 'prop')
+      .map(([tid, bs]) => ({ tid: parseInt(tid, 10), bs, tile: state.tiles[tid] }))
+      .sort((a, b) => (b.tile.price || 0) - (a.tile.price || 0));
+
+    const getForecloseCandidates = () => {
+      const list = [];
+      // 1. 對手抵押地 55 折（無抵押則改釋出對手無罩 Lv.0 空地 8 折強購！）
+      const oppMort = Object.entries(state.boardState || {})
+        .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && bs.mortgaged && !bs.destroyed && state.tiles[tid] && state.tiles[tid].type === 'prop')
+        .map(([tid]) => ({ kind: 'mort', tile: state.tiles[tid], price: Math.round((state.tiles[tid].price || 1500) * 0.55), tag: '55折強奪抵押地' }))
+        .sort((a, b) => (b.tile.price || 0) - (a.tile.price || 0));
+      if (oppMort.length > 0) {
+        list.push(oppMort[0]);
+      } else {
+        const oppLv0 = Object.entries(state.boardState || {})
+          .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && !bs.mortgaged && (bs.level || 0) === 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop')
+          .map(([tid]) => ({ kind: 'opp_lv0', tile: state.tiles[tid], price: Math.round((state.tiles[tid].price || 1500) * 0.80), tag: '8折強購對手空地' }))
+          .sort((a, b) => (b.tile.price || 0) - (a.tile.price || 0));
+        if (oppLv0.length > 0) list.push(oppLv0[0]);
+      }
+
+      // 2. 無主高價地 6 折＋免費附贈 Lv.1 商鋪！
+      const unownedTop = state.tiles
+        .filter(t => t.type === 'prop' && !t.isBranch && (!state.boardState[t.id] || state.boardState[t.id].owner == null))
+        .sort((a, b) => (b.price || 0) - (a.price || 0))[0];
+      if (unownedTop) {
+        list.push({ kind: 'unowned_lv1', tile: unownedTop, price: Math.round((unownedTop.price || 1500) * 0.60), tag: '6折＋贈Lv.1商鋪' });
+      }
+
+      // 3. 65 折 (1,950) 搶蛋黃奇觀（若 10 棟已滿則改釋出 800 翊幣傳說／神話盲箱！）
+      const availPrimes = state.tiles
+        .filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
+      if (availPrimes.length > 0) {
+        const pr = availPrimes[Math.floor(Math.random() * availPrimes.length)];
+        list.push({ kind: 'prime', tile: pr, price: 1950, tag: '65折搶蛋黃奇觀' });
+      } else {
+        list.push({ kind: 'mystery_box', tile: { id: -1, icon: '🎁', name: '央行查封傳說／神話盲箱' }, price: 800, tag: '必出傳說/神話道具' });
+      }
+      return list.slice(0, 3);
+    };
+
     const resolveBankTile = async (bt) => {
       if (!state || state.finished || mySession !== gameSessionId) { inBankFlow = false; return; }
       await teleportPlayerSmooth(p, bt.id, { colorHex: 0x10b981 });
+      if (!state || state.finished || mySession !== gameSessionId) { inBankFlow = false; return; }
 
-      // 1點：💳 信用融資櫃台
+      // 1點：💳 白金補貼貸＆35折解押（借 +3,000 僅還 2,400＋買建 8 折券 ×2 OR 35折解押／免費空地升 Lv.1！）
       if (bt.type === 'bank_loan') {
-        if ((p.bankLoanTurns || 0) > 0) {
+        const myMort = getMyMortgagedList();
+        const topM = myMort[0] || null;
+        const redeem35Cost = topM ? Math.round((topM.tile.price || 3000) * 0.35) : 0;
+        const myLv0 = getMyLv0List();
+        const topLv0 = myLv0[0] || null;
+        const canLoan = (p.bankLoanTurns || 0) === 0;
+        const canRedeem = Boolean(topM && p.cash >= redeem35Cost);
+        const canFreeLv1 = Boolean(!topM && topLv0);
+
+        if (!canLoan && !canRedeem && !canFreeLv1) {
           if (!p.isAI && !devBotEnabled) {
-            Board3D.showBanner(`⚠️ 你尚有未結清貸款（剩 ${p.bankLoanTurns} 回還 ${fmt(p.bankLoanAmt)}），請改選其他銀行櫃台！`);
+            Board3D.showBanner(`⚠️ 尚有未結清貸款（剩 ${p.bankLoanTurns} 回）且無可解押／升級空地，請改選其他櫃台！`);
             openBankChooser();
             return;
           }
@@ -7935,68 +8299,55 @@ window.Game = (function () {
         }
         const takeLoan = () => {
           p.cash += 3000;
-          p.bankLoanAmt = 3600;
+          p.bankLoanAmt = 2400;
           p.bankLoanTurns = 3;
+          p.bankBuyDisc = (p.bankBuyDisc || 0) + 2;
           markFreshBuff(p, 'bankLoanTurns');
-          SFX.coin();
+          SFX.fanfare();
           Board3D.spawnFloatingCash(p.id, 3000);
-          pushBroadcast('💳', `${p.name} 核貸成功 +3,000 翊幣！`, '3 回合後將自動扣還本息 3,600 翊幣！', 'gain', 3000);
-          addLog(`💳 ${p.name} 在央行信用融資貸款 +3,000 翊幣（3 回後還 3,600）！`);
+          pushBroadcast('💳', `${p.name} 核貸【政策補貼貸】+3,000 翊幣！`, '3 回合後僅需還 2,400（央行補貼 600！），再贈買地／蓋房 8 折券 ×2！', 'gain', 3000);
+          addLog(`💳 ${p.name} 在央行辦理政策補貼貸 +3,000（3 回僅還 2,400）並獲買建 8 折券 ×2！`);
+          returnFromBank();
+        };
+        const doCheapRedeem = () => {
+          if (!topM || p.cash < redeem35Cost) { returnFromBank(); return; }
+          p.cash -= redeem35Cost;
+          topM.bs.mortgaged = false;
+          Board3D.refreshTile(topM.tid, p.color, customTileImages[topM.tid] || null, topM.tile.type === 'prime_buff' ? `${p.name}(永久)` : p.name, topM.bs.level || 0);
+          Board3D.spawnFloatingCash(p.id, -redeem35Cost);
+          SFX.fanfare();
+          pushBroadcast('🔓', `${p.name} 享央行 35 折特權解押【${topM.tile.name}】！`, `僅付 ${fmt(redeem35Cost)} 立即恢復收租與增益！`, 'gain', -redeem35Cost);
+          addLog(`🔓 ${p.name} 在央行以 35 折 (${fmt(redeem35Cost)}) 解押【${topM.tile.name}】！`);
+          returnFromBank();
+        };
+        const doFreeLv1 = () => {
+          if (!topLv0) { returnFromBank(); return; }
+          topLv0.bs.level = 1;
+          Board3D.updateHouse(topLv0.tid, 1, p.color);
+          Board3D.refreshTile(topLv0.tid, p.color, customTileImages[topLv0.tid] || null, p.name, 1);
+          SFX.fanfare();
+          pushBroadcast('🏗️', `${p.name} 獲央行創業撥款！【${topLv0.tile.name}】免費升 Lv.1！`, '零成本直接蓋出商鋪開始收高租！', 'gain');
+          addLog(`🏗️ ${p.name} 於央行白金信貸免費將【${topLv0.tile.name}】直升 Lv.1！`);
           returnFromBank();
         };
         if (p.isAI || devBotEnabled) {
-          if (p.cash < 2500) takeLoan(); else returnFromBank();
-          return;
-        }
-        openTimedModal(
-          '💳 信用融資櫃台（中央銀行）',
-          `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">立即撥款 <strong>+3,000 翊幣</strong> 方便搶地或週轉，<strong>3 回合後</strong>自動扣還本息 <strong>3,600 翊幣</strong>：</p></div>`,
-          [
-            { text: '💳 立即融資 +3,000 翊幣（3回還3,600）', cls: 'btn-gold', onClick: takeLoan },
-            { text: '🚶 暫不借款・離開銀行', cls: 'btn-outline', onClick: returnFromBank }
-          ],
-          20,
-          returnFromBank
-        );
-        return;
-      }
-
-      // 2點：📈 翊幣高利定存
-      if (bt.type === 'bank_deposit') {
-        if ((p.bankDepositTurns || 0) > 0) {
-          if (!p.isAI && !devBotEnabled) {
-            Board3D.showBanner(`⚠️ 你已有進行中的高利定存（剩 ${p.bankDepositTurns} 回領 135%），請改選其他銀行櫃台！`);
-            openBankChooser();
-            return;
-          }
-          returnFromBank();
-          return;
-        }
-        const makeDep = (amt) => {
-          if (p.cash < amt) { returnFromBank(); return; }
-          p.cash -= amt;
-          p.bankDepositAmt = amt;
-          p.bankDepositTurns = 3;
-          markFreshBuff(p, 'bankDepositTurns');
-          SFX.coin();
-          Board3D.spawnFloatingCash(p.id, -amt);
-          pushBroadcast('📈', `${p.name} 辦理央行高利定存 ${fmt(amt)}！`, `3 回合後自動領回 135% (${fmt(Math.round(amt * 1.35))})！`, 'event', -amt);
-          addLog(`📈 ${p.name} 辦理央行定存 ${fmt(amt)}，3 回合後返還 135%！`);
-          returnFromBank();
-        };
-        if (p.isAI || devBotEnabled) {
-          if (p.cash >= 6000) makeDep(3000);
-          else if (p.cash >= 3500) makeDep(1500);
+          if (canRedeem) doCheapRedeem();
+          else if (canLoan) takeLoan();
+          else if (canFreeLv1) doFreeLv1();
           else returnFromBank();
           return;
         }
         const btns = [];
-        if (p.cash >= 1500) btns.push({ text: '📈 定存 1,500 翊幣（3回領 2,025）', cls: 'btn-primary', onClick: () => makeDep(1500) });
-        if (p.cash >= 3000) btns.push({ text: '💎 定存 3,000 翊幣（3回領 4,050）', cls: 'btn-gold', onClick: () => makeDep(3000) });
-        btns.push({ text: '🚶 先留現金・離開', cls: 'btn-outline', onClick: returnFromBank });
+        if (canLoan) btns.push({ text: '💳 補貼融資 +3,000（3回僅還2,400＋8折券×2）', cls: 'btn-gold', onClick: takeLoan });
+        if (canRedeem) btns.push({ text: `🔓 35 折超低解押【${topM.tile.name}】(${fmt(redeem35Cost)})`, cls: 'btn-primary', onClick: doCheapRedeem });
+        if (canFreeLv1) btns.push({ text: `🏗️ 免費升級空地【${topLv0.tile.name}】→ Lv.1`, cls: 'btn-primary', onClick: doFreeLv1 });
+        btns.push({ text: '🚶 暫不辦理', cls: 'btn-outline', onClick: returnFromBank });
         openTimedModal(
-          '📈 翊幣高利定存（中央銀行）',
-          `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">鎖定本金 <strong>3 回合</strong>，到期自動連本帶利返還 <strong>135%</strong>（目前持有 ${fmt(p.cash)}）：</p></div>`,
+          '💳 白金補貼貸＆超低解押（中央銀行）',
+          `<div class="bank-stage"><p style="font-size:13.2px;margin:0;line-height:1.58;">
+            • <strong>💳 政策補貼貸</strong>：立刻入帳 <strong>+3,000 翊幣</strong>，3 回後僅還 <strong>2,400</strong>（央行直接補貼 <strong>+600</strong>！）並贈 <strong>買地／蓋房 8 折券 ×2</strong>！<br>
+            • <strong>🔓 35 折特權解押 / 🏗️ 創業扶植</strong>：名下有抵押地可享 <strong>35 折</strong>超低贖回；無抵押地則可讓 1 塊 Lv.0 空地<strong>免費直升 Lv.1 商鋪</strong>！
+          </p></div>`,
           btns,
           20,
           returnFromBank
@@ -8004,108 +8355,143 @@ window.Game = (function () {
         return;
       }
 
-      // 3點：🛡️ 皇家地產保險所
-      if (bt.type === 'bank_insure') {
-        const myProps = Object.entries(state.boardState)
-          .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.destroyed && state.tiles[tid] && (state.tiles[tid].type === 'prop' || state.tiles[tid].type === 'prime_buff'))
-          .sort((a, b) => (((a[1].holyShieldTurns || 0) > 0 ? 1 : 0) - ((b[1].holyShieldTurns || 0) > 0 ? 1 : 0)) || ((state.tiles[b[0]].price || 2000) - (state.tiles[a[0]].price || 2000)));
-        if (myProps.length === 0) {
-          p.cash += 1200;
-          Board3D.spawnFloatingCash(p.id, 1200);
-          SFX.coin();
-          pushBroadcast('🛡️', `${p.name} 領取無房保險理賠金 +1,200 翊幣！`, '名下尚無地產，央行發放安心補助！', 'gain', 1200);
-          returnFromBank();
-          return;
-        }
-        const [topTid, topBs] = myProps[0];
-        const topTile = state.tiles[topTid];
-        const doInsure = () => {
-          if (p.cash < 800) { returnFromBank(); return; }
-          p.cash -= 800;
-          addToVault(400, false);
-          topBs.holyShieldTurns = Math.max(topBs.holyShieldTurns || 0, 4);
-          topBs.justShielded = true;
-          Board3D.spawnFloatingCash(p.id, -800);
-          SFX.fanfare();
-          pushBroadcast('🛡️', `${p.name} 為【${topTile.name}】投保皇家聖光罩！`, '4 回合完全免疫拆房、貼條查封與強制徵收！', 'gain', -800);
-          addLog(`🛡️ ${p.name} 花 800 翊幣為【${topTile.name}】投保 4 回合聖光保護罩！`);
-          returnFromBank();
-        };
-        if (p.isAI || devBotEnabled) {
-          if (p.cash >= 2200) doInsure(); else returnFromBank();
-          return;
-        }
-        const btns = [];
-        if (p.cash >= 800) btns.push({ text: `🛡️ 付 800 翊幣投保【${topTile.name}】(4回)`, cls: 'btn-gold', onClick: doInsure });
-        btns.push({ text: '🚶 暫不投保', cls: 'btn-outline', onClick: returnFromBank });
-        openTimedModal(
-          '🛡️ 皇家地產保險所（中央銀行）',
-          `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">繳交 <strong>800 翊幣</strong>，為最高價地產 <strong>【${topTile.name}】</strong> 套上 <strong>4 回合聖光保護罩</strong>（免拆房／免查封／免徵收）！</p></div>`,
-          btns,
-          20,
-          returnFromBank
-        );
-        return;
-      }
-
-      // 4點：🔨 法拍撿漏拍賣廳
-      if (bt.type === 'bank_foreclose') {
-        if ((p.frozenTurns || 0) > 0) {
+      // 2點：📈 高息避稅護存金庫（自由滑桿 500～現金80% 上限 6,000！當回末即配 +25%、下回末領 130% ＝ 2 回 155%！）
+      if (bt.type === 'bank_deposit') {
+        if ((p.bankDepositTurns || 0) > 0) {
           if (!p.isAI && !devBotEnabled) {
-            Board3D.showBanner('🧊 資產凍結期間無法參與法拍購地，請改選其他櫃台或離開！');
+            Board3D.showBanner(`⚠️ 你已有進行中的護存（本金 ${fmt(p.bankDepositAmt)}・剩 ${p.bankDepositTurns} 回領 130%），請改選其他櫃台！`);
             openBankChooser();
             return;
           }
           returnFromBank();
           return;
         }
-        const mortgagedCands = Object.entries(state.boardState)
-          .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop')
-          .map(([tid]) => state.tiles[tid]);
-        const unownedCands = state.tiles
-          .filter(t => t.type === 'prop' && !t.isBranch && (!state.boardState[t.id] || state.boardState[t.id].owner == null))
-          .sort((a, b) => (b.price || 0) - (a.price || 0));
-        const pickedT = mortgagedCands[0] || unownedCands[0] || null;
-        if (!pickedT) {
-          p.cash += 1500;
-          Board3D.spawnFloatingCash(p.id, 1500);
+        const maxDep = Math.min(6000, Math.floor((Math.max(0, p.cash) * 0.80) / 100) * 100);
+        if (maxDep < 500) {
+          p.cash += 800;
+          Board3D.spawnFloatingCash(p.id, 800);
           SFX.coin();
-          pushBroadcast('🔨', `法拍廳空場・${p.name} 領銀行紅利 +1,500 翊幣！`, '', 'gain', 1500);
+          pushBroadcast('📈', `${p.name} 領取央行小額儲蓄補貼 +800 翊幣！`, '現金低於起存門檻，央行直接發放儲蓄開戶禮！', 'gain', 800);
           returnFromBank();
           return;
         }
-        const discPrice = Math.round((pickedT.price || 1500) * 0.70);
-        const doBuyFore = () => {
-          if (p.cash < discPrice) { returnFromBank(); return; }
-          const oldBs = state.boardState[pickedT.id];
-          const oldOwner = (oldBs && oldBs.owner != null) ? state.players[oldBs.owner] : null;
-          p.cash -= discPrice;
-          if (oldOwner && !oldOwner.bankrupt) {
-            const comp = Math.round(discPrice * 0.5);
-            oldOwner.cash += comp;
-            Board3D.spawnFloatingCash(oldOwner.id, comp);
-          } else {
-            addToVault(Math.round(discPrice * 0.5), false);
-          }
-          state.boardState[pickedT.id] = { owner: p.id, level: 0, mortgaged: false };
-          p.boughtAny = true;
-          Board3D.refreshTile(pickedT.id, p.color, customTileImages[pickedT.id] || null, p.name, 0);
-          Board3D.spawnFloatingCash(p.id, -discPrice);
+        const makeDep = (amt) => {
+          const cleanAmt = Math.max(500, Math.min(maxDep, Math.floor(Number(amt) / 100) * 100));
+          if (p.cash < cleanAmt) { returnFromBank(); return; }
+          p.cash -= cleanAmt;
+          p.bankDepositAmt = cleanAmt;
+          // 🎯 不呼叫 markFreshBuff：存的當回合末就領第 1 期 +25%、下回合末滿期領 130%，真正 2 回合共 155%（淨賺 +55%）！
+          p.bankDepositTurns = 2;
           SFX.fanfare();
-          pushBroadcast('🔨', `${p.name} 在法拍廳 7 折撿漏【${pickedT.name}】！`, `僅花 ${fmt(discPrice)}（原價 ${fmt(pickedT.price)}）拿下地契！`, 'gain', -discPrice);
-          addLog(`🔨 ${p.name} 在央行法拍廳以 7 折 (${fmt(discPrice)}) 撿漏【${pickedT.name}】！`);
+          Board3D.spawnFloatingCash(p.id, -cleanAmt);
+          const totRet = Math.round(cleanAmt * 1.55);
+          pushBroadcast('📈', `${p.name} 存入高息避稅金庫 ${fmt(cleanAmt)}！`, `當回末即配 +25%、下回末返 130%（共領 ${fmt(totRet)}・存期免劫免稅、危急自動退本）！`, 'gain', -cleanAmt);
+          addLog(`📈 ${p.name} 辦理高息避稅護存 ${fmt(cleanAmt)}（當回末 +25%、下回末 130%，共 155%）！`);
           returnFromBank();
         };
         if (p.isAI || devBotEnabled) {
-          if (p.cash >= discPrice + 1200) doBuyFore(); else returnFromBank();
+          if (maxDep >= 1000) makeDep(Math.min(maxDep, Math.max(1000, Math.floor((maxDep * 0.75) / 100) * 100)));
+          else returnFromBank();
+          return;
+        }
+        const defDep = Math.min(maxDep, Math.max(500, Math.floor((maxDep * 0.7) / 100) * 100));
+        const depHtml = `<div class="bank-stage">
+          <p style="font-size:13px;margin:0;line-height:1.55;">
+            自由決定護存本金（<strong>500 ～ ${fmt(maxDep)}</strong>，為目前現金 80% 上限 6,000）：<br>
+            • <strong>⚡ 快速配息總報酬 155%</strong>：<strong>本回合結束</strong>立即先領 <strong>+25% 利息</strong>，<strong>下回合結束</strong>連本帶利返還 <strong>130%</strong>！<br>
+            • <strong>🛡️ 絕對避險保命</strong>：存期免遭窮神／盜刷／傳票／扣稅，計入總資產，若遇負債危機將自動退還本金保命！
+          </p>
+          <div class="casino-bet-box" style="margin-top:8px;">
+            <div class="casino-bet-head">
+              <span>💰 預計存入：<strong id="bk-dep-lbl" style="color:#fde047;">${fmt(defDep)}</strong></span>
+              <span style="color:#34d399;">總計領回：<strong id="bk-dep-ret">${fmt(Math.round(defDep * 1.55))} (+${fmt(Math.round(defDep * 0.55))})</strong></span>
+            </div>
+            <div class="casino-bet-input-row">
+              <input type="range" id="bk-dep-slider" class="casino-bet-slider" min="500" max="${maxDep}" step="100" value="${defDep}" />
+              <input type="number" id="bk-dep-input" class="casino-bet-num" min="500" max="${maxDep}" step="100" value="${defDep}" />
+            </div>
+            <div class="casino-chip-row">
+              <button type="button" class="casino-chip-btn" data-dep-chip="500">500</button>
+              <button type="button" class="casino-chip-btn" data-dep-chip="${Math.max(500, Math.floor((maxDep * 0.5) / 100) * 100)}">存一半</button>
+              <button type="button" class="casino-chip-btn allin" data-dep-chip="${maxDep}">存滿 ${maxDep.toLocaleString()}</button>
+            </div>
+          </div>
+        </div>`;
+        openTimedModal(
+          '📈 高息避稅護存金庫（總報酬 155%！）',
+          depHtml,
+          [
+            { text: '💎 確認存入享 155% 高息護存', cls: 'btn-gold', onClick: () => makeDep(parseInt(($('bk-dep-input') && $('bk-dep-input').value) || defDep, 10)) },
+            { text: '🚶 先留現金・離開', cls: 'btn-outline', onClick: returnFromBank }
+          ],
+          22,
+          returnFromBank
+        );
+        const sld = $('bk-dep-slider'), inp = $('bk-dep-input');
+        const syncDepPreview = (v) => {
+          const c = Math.max(500, Math.min(maxDep, Math.floor((Number(v) || 500) / 100) * 100));
+          if (sld) sld.value = String(c);
+          if (inp) inp.value = String(c);
+          if ($('bk-dep-lbl')) $('bk-dep-lbl').textContent = fmt(c);
+          if ($('bk-dep-ret')) $('bk-dep-ret').textContent = `${fmt(Math.round(c * 1.55))} (+${fmt(Math.round(c * 0.55))})`;
+        };
+        if (sld) sld.oninput = () => syncDepPreview(sld.value);
+        if (inp) inp.oninput = () => { const n = parseInt(inp.value, 10); if (Number.isFinite(n)) syncDepPreview(n); };
+        document.querySelectorAll('[data-dep-chip]').forEach(btn => {
+          btn.onclick = () => { SFX.click(); syncDepPreview(parseInt(btn.dataset.depChip, 10)); };
+        });
+        return;
+      }
+
+      // 3點：🛡️ 皇家全險理賠所（付 500 雙棟 4 回聖光罩＋2 層 65% 過路費理賠險＋1 次茶哩計次盾！）
+      if (bt.type === 'bank_insure') {
+        const myProps = Object.entries(state.boardState)
+          .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.destroyed && state.tiles[tid] && (state.tiles[tid].type === 'prop' || state.tiles[tid].type === 'prime_buff'))
+          .sort((a, b) => (((a[1].holyShieldTurns || 0) > 0 ? 1 : 0) - ((b[1].holyShieldTurns || 0) > 0 ? 1 : 0)) || ((state.tiles[b[0]].price || 3000) - (state.tiles[a[0]].price || 3000)));
+        if (myProps.length === 0) {
+          p.cash += 1000;
+          p.bankClaimShield = Math.min(4, (p.bankClaimShield || 0) + 2);
+          p.chaliShieldTurns = Math.min(6, (p.chaliShieldTurns || 0) + 1);
+          Board3D.spawnFloatingCash(p.id, 1000);
+          SFX.fanfare();
+          pushBroadcast('🛡️', `${p.name} 領取無房安心全險禮包 +1,000！`, '並獲贈【🛡️65% 理賠險 ×2】＋【🛡️茶哩計次盾 ×1】！', 'gain', 1000);
+          addLog(`🛡️ ${p.name} 無房投保領 +1,000、65% 理賠險 ×2 及茶哩盾 ×1！`);
+          returnFromBank();
+          return;
+        }
+        const targets = myProps.slice(0, 2);
+        const tNames = targets.map(([tid]) => state.tiles[tid].name).join('、');
+        const doInsure = () => {
+          if (p.cash < 500) { returnFromBank(); return; }
+          p.cash -= 500;
+          addToVault(250, false);
+          targets.forEach(([, bs]) => {
+            bs.holyShieldTurns = Math.max(bs.holyShieldTurns || 0, 4);
+            bs.justShielded = true;
+          });
+          p.bankClaimShield = Math.min(4, (p.bankClaimShield || 0) + 2);
+          p.chaliShieldTurns = Math.min(6, (p.chaliShieldTurns || 0) + 1);
+          Board3D.spawnFloatingCash(p.id, -500);
+          SFX.fanfare();
+          pushBroadcast('🛡️', `${p.name} 投保【皇家至尊全險】！`, `【${tNames}】4 回聖光罩 ＋ 65% 理賠險 ×2 ＋ 茶哩計次盾 ×1！`, 'gain', -500);
+          addLog(`🛡️ ${p.name} 花 500 投保皇家至尊全險：【${tNames}】4 回罩＋65% 理賠險 ×2＋茶哩盾 ×1！`);
+          returnFromBank();
+        };
+        if (p.isAI || devBotEnabled) {
+          if (p.cash >= 1200) doInsure(); else returnFromBank();
           return;
         }
         const btns = [];
-        if (p.cash >= discPrice) btns.push({ text: `🔨 7 折撿漏【${pickedT.name}】(${fmt(discPrice)})`, cls: 'btn-gold', onClick: doBuyFore });
-        btns.push({ text: '🚶 放棄法拍', cls: 'btn-outline', onClick: returnFromBank });
+        if (p.cash >= 500) btns.push({ text: `🛡️ 付 500 投保【${tNames}】＋65%理賠×2＋茶哩盾×1`, cls: 'btn-gold', onClick: doInsure });
+        btns.push({ text: '🚶 暫不投保', cls: 'btn-outline', onClick: returnFromBank });
         openTimedModal(
-          '🔨 法拍撿漏拍賣廳（中央銀行）',
-          `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">央行釋出優質標的 <strong>【${pickedT.name}】</strong>（原價 ${fmt(pickedT.price)}），限時 <strong>7 折法拍價 ${fmt(discPrice)}</strong>！</p></div>`,
+          '🛡️ 皇家全險理賠所（中央銀行）',
+          `<div class="bank-stage"><p style="font-size:13.2px;margin:0;line-height:1.58;">
+            只需 <strong>500 翊幣</strong> 一次享三重頂級守護：<br>
+            ① 最多 2 塊高價地 <strong>【${tNames}】</strong> 獲 <strong>4 回合🌟聖光保護罩</strong>；<br>
+            ② 獲得 <strong>【🛡️ 65% 過路費理賠險 ×2】</strong>（踩敵租自動返還 65% 現金）；<br>
+            ③ 加贈 <strong>【🛡️ 茶哩王計次盾 ×1 次】</strong>（可抵擋 1 次攻擊或過路費）！
+          </p></div>`,
           btns,
           20,
           returnFromBank
@@ -8113,30 +8499,108 @@ window.Game = (function () {
         return;
       }
 
-      // 5點：💎 黃金債券中心
+      // 4點：🔨 豪門不良法拍廳（3 選 1：55折奪抵押地/8折奪無罩空地｜6折無主贈Lv.1｜65折蛋黃奇觀或800傳說神話盲箱！）
+      if (bt.type === 'bank_foreclose') {
+        if ((p.frozenTurns || 0) > 0 || (p.creditTightenTurns || 0) > 0) {
+          if (!p.isAI && !devBotEnabled) {
+            Board3D.showBanner('🧊 資產凍結／信用緊縮期間無法參與法拍，請改選其他櫃台！');
+            openBankChooser();
+            return;
+          }
+          returnFromBank();
+          return;
+        }
+        const cands = getForecloseCandidates();
+        const buyCand = (c) => {
+          if (p.cash < c.price) { returnFromBank(); return; }
+          p.cash -= c.price;
+          if (c.kind === 'mystery_box') {
+            addToVault(Math.round(c.price * 0.5), false);
+            const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'legendary' || x.rarity === 'mythic') && x.id !== 'bread' && x.id !== 'stinky_poop');
+            const drawnIt = hiPool.length > 0 ? pickByTierProbs(hiPool, { legendary: 72, mythic: 28 }) : null;
+            if (drawnIt) addItemToPlayer(p, drawnIt.id);
+            Board3D.spawnFloatingCash(p.id, -c.price);
+            SFX.fanfare();
+            pushBroadcast('🎁', `${p.name} 標下央行查封盲箱！`, `開出稀有物資【${drawnIt ? drawnIt.name : '傳說道具'}】！`, 'gain', -c.price);
+            addLog(`🎁 ${p.name} 在法拍廳花 800 標下查封盲箱，獲得【${drawnIt ? drawnIt.name : '傳說道具'}】！`);
+            returnFromBank();
+            return;
+          }
+          if (c.kind === 'mort' || c.kind === 'opp_lv0') {
+            const oldBs = state.boardState[c.tile.id];
+            const oldOwner = (oldBs && oldBs.owner != null) ? state.players[oldBs.owner] : null;
+            if (oldOwner && !oldOwner.bankrupt) {
+              const comp = Math.round(c.price * (c.kind === 'opp_lv0' ? 0.80 : 0.50));
+              oldOwner.cash += comp;
+              Board3D.spawnFloatingCash(oldOwner.id, comp);
+            }
+            state.boardState[c.tile.id] = { owner: p.id, level: 0, mortgaged: false };
+            Board3D.refreshTile(c.tile.id, p.color, customTileImages[c.tile.id] || null, p.name, 0);
+          } else if (c.kind === 'unowned_lv1') {
+            addToVault(Math.round(c.price * 0.5), false);
+            state.boardState[c.tile.id] = { owner: p.id, level: 1, mortgaged: false };
+            Board3D.refreshTile(c.tile.id, p.color, customTileImages[c.tile.id] || null, p.name, 1);
+            Board3D.updateHouse(c.tile.id, 1, p.color);
+          } else {
+            addToVault(Math.round(c.price * 0.5), false);
+            state.boardState[c.tile.id] = { owner: p.id, level: 1, leaseStep: 0, justLeased: true, mortgaged: false, destroyed: false };
+            Board3D.refreshTile(c.tile.id, p.color, null, `${p.name}(永久)`, 1);
+            Board3D.updateHouse(c.tile.id, 1, p.color);
+          }
+          p.boughtAny = true;
+          Board3D.spawnFloatingCash(p.id, -c.price);
+          SFX.fanfare();
+          pushBroadcast('🔨', `${p.name} 在法拍廳搶下【${c.tile.name}】！`, `${c.tag}・僅花 ${fmt(c.price)}！`, 'gain', -c.price);
+          addLog(`🔨 ${p.name} 在央行法拍廳以 ${fmt(c.price)} 標下【${c.tile.name}】（${c.tag}）！`);
+          returnFromBank();
+        };
+        if (p.isAI || devBotEnabled) {
+          const affordable = cands.find(c => p.cash >= c.price + 800);
+          if (affordable) buyCand(affordable); else returnFromBank();
+          return;
+        }
+        const btns = cands.filter(c => p.cash >= c.price).map(c => ({
+          text: `🔨 ${fmt(c.price)} 搶標【${c.tile.icon || ''} ${c.tile.name}】(${c.tag})`,
+          cls: (c.kind === 'prime' || c.kind === 'mystery_box') ? 'btn-gold' : 'btn-primary',
+          onClick: () => buyCand(c)
+        }));
+        btns.push({ text: '🚶 放棄法拍', cls: 'btn-outline', onClick: returnFromBank });
+        const listHtml = cands.map(c => `<div style="padding:6px 8px;border-radius:8px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.4);margin-top:5px;font-size:12px;"><strong>${c.tile.icon || '🏠'} ${c.tile.name}</strong> — <span style="color:#fde047;">${c.tag}：${fmt(c.price)}</span></div>`).join('');
+        openTimedModal(
+          '🔨 豪門不良法拍廳・3 選 1（中央銀行）',
+          `<div class="bank-stage"><p style="font-size:13px;margin:0;">央行釋出 <strong>${cands.length} 筆精選豪門法拍</strong>（目前現金 ${fmt(p.cash)}）：</p>${listHtml}</div>`,
+          btns,
+          20,
+          returnFromBank
+        );
+        return;
+      }
+
+      // 5點：💎 主權黃金ETF（付 800 即配 +400，4 回合每回保底固定配息 +450 ＋ 全場過路費與扣稅 20% 分潤！）
       if (bt.type === 'bank_bond') {
         const buyBond = () => {
-          if (p.cash < 1000) { returnFromBank(); return; }
-          p.cash -= 1000;
-          addToVault(500, false);
-          p.bankBondTurns = Math.max(p.bankBondTurns || 0, 3);
+          if (p.cash < 800) { returnFromBank(); return; }
+          p.cash -= 800;
+          addToVault(400, false);
+          p.cash += 400; // 首期即配股息
+          p.bankBondTurns = Math.max(p.bankBondTurns || 0, 4);
           markFreshBuff(p, 'bankBondTurns');
-          Board3D.spawnFloatingCash(p.id, -1000);
+          Board3D.spawnFloatingCash(p.id, -400);
           SFX.fanfare();
-          pushBroadcast('💎', `${p.name} 認購 3 回合【黃金債券】！`, '期間全場任何過路費與扣稅皆自動分潤 10%（每回上限 2,000）！', 'gain', -1000);
-          addLog(`💎 ${p.name} 花 1,000 翊幣認購 3 回合央行黃金債券！`);
+          pushBroadcast('💎', `${p.name} 認購 4 回合【主權黃金ETF】！`, '即配息 +400（淨成本 400），4 回合每回保底 +450 再疊加全場過路費與稅 20% 分潤！', 'gain', -400);
+          addLog(`💎 ${p.name} 認購 4 回合主權黃金 ETF（淨成本 400，每回保底 +450＋全場 20% 分潤）！`);
           returnFromBank();
         };
         if (p.isAI || devBotEnabled) {
-          if (p.cash >= 2800 && (p.bankBondTurns || 0) === 0) buyBond(); else returnFromBank();
+          if (p.cash >= 1400 && (p.bankBondTurns || 0) === 0) buyBond(); else returnFromBank();
           return;
         }
         const btns = [];
-        if (p.cash >= 1000) btns.push({ text: '💎 付 1,000 翊幣認購黃金債券 (3回合)', cls: 'btn-gold', onClick: buyBond });
+        if (p.cash >= 800) btns.push({ text: '💎 付 800 認購（即配+400｜每回保底+450＋20%分潤）', cls: 'btn-gold', onClick: buyBond });
         btns.push({ text: '🚶 離開銀行', cls: 'btn-outline', onClick: returnFromBank });
         openTimedModal(
-          '💎 黃金債券中心（中央銀行）',
-          `<div class="bank-stage"><p style="font-size:13.5px;margin:0;">認購 <strong>3 回合黃金債券（1,000 翊幣）</strong>：期間場上任何玩家支付過路費或扣稅，你都會自動分潤 <strong>10%</strong>（每大回上限 2,000 翊幣）！</p></div>`,
+          '💎 主權黃金 ETF 中心（中央銀行）',
+          `<div class="bank-stage"><p style="font-size:13.2px;margin:0;line-height:1.58;">支付 <strong>800 翊幣</strong> 認購 <strong>4 回合主權黃金 ETF</strong>：<br>• 進場當下<strong>立刻退還首期息 +400</strong>（實質成本僅 <strong>400</strong>）！<br>• 4 回合內每回合末<strong>保底固定配息 +450</strong>（光保底 4 回就領 <strong>+1,800</strong>）！<br>• 再疊加全場過路費與扣稅 <strong>20% 自動分潤</strong>（每大回上限 2,500）！</p></div>`,
           btns,
           20,
           returnFromBank
@@ -8144,118 +8608,131 @@ window.Game = (function () {
         return;
       }
 
-      // 6點：🏛️ 央行利率決議廳
+      // 6點：🏛️ 貨幣核按鈕議廳（降息全場7折＋自升1級＋領800 OR 鷹派升息徵 >2,500 對手12%、70%歸己並鎖首富買建！）
       const doCutRate = () => {
         state.bankRateCutTurns = Math.max(state.bankRateCutTurns || 0, 2);
-        p.cash += 1000;
-        Board3D.spawnFloatingCash(p.id, 1000);
+        const upgList = Object.entries(state.boardState || {})
+          .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && !(bs.sealedTurns > 0) && (bs.level || 0) < 3 && state.tiles[tid] && state.tiles[tid].type === 'prop')
+          .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
+        let bonusTxt = '';
+        if (upgList.length > 0) {
+          const [uTid, uBs] = upgList[0];
+          uBs.level = Math.min(3, (uBs.level || 0) + 1);
+          Board3D.updateHouse(parseInt(uTid, 10), uBs.level, p.color);
+          Board3D.refreshTile(parseInt(uTid, 10), p.color, customTileImages[uTid] || null, p.name, uBs.level);
+          p.cash += 800;
+          Board3D.spawnFloatingCash(p.id, 800);
+          bonusTxt = `自家【${state.tiles[uTid].name}】免費直升 Lv.${uBs.level} 並領刺激金 +800！`;
+        } else {
+          p.cash += 1600;
+          Board3D.spawnFloatingCash(p.id, 1600);
+          bonusTxt = '提案人領取量化刺激金 +1,600 翊幣！';
+        }
         SFX.fanfare();
-        pushBroadcast('🏛️', `${p.name} 宣布央行降息刺激！`, '全場 2 回合蓋房費再打 8 折，提案人獲 +1,000 翊幣補助！', 'gain', 1000);
-        addLog(`🏛️ ${p.name} 在央行決議降息：全場 2 回合蓋房 8 折，並領 +1,000 翊幣！`);
+        pushBroadcast('📉', `${p.name} 啟動【央行降息量化寬鬆】！`, `全場 2 回合蓋房費打 7 折，且${bonusTxt}`, 'gain');
+        addLog(`📉 ${p.name} 在央行決議降息：全場 2 回合蓋房 7 折，${bonusTxt}`);
         returnFromBank();
       };
       const doRaiseRate = async () => {
-        const richTargets = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 6000);
+        const richTargets = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 2500).sort((a, b) => b.cash - a.cash);
         let myShareTotal = 0;
         if (richTargets.length === 0) {
-          p.cash += 800; Board3D.spawnFloatingCash(p.id, 800);
-          pushBroadcast('🏛️', `${p.name} 宣布央行升息！`, '無人現金超過 6,000 翊幣，改領央行津貼 +800 翊幣！', 'gain', 800);
+          p.cash += 1000; Board3D.spawnFloatingCash(p.id, 1000);
+          pushBroadcast('📈', `${p.name} 啟動央行鷹派升息！`, '無人現金超過 2,500 翊幣，改領央行津貼 +1,000 翊幣！', 'gain', 1000);
         } else {
+          const topRich = richTargets[0];
+          topRich.creditTightenTurns = Math.max(topRich.creditTightenTurns || 0, 1);
           await runSequentialSteps(richTargets.map(o => ({
-            playerId: o.id, tileId: o.pos, pauseMs: 800,
+            playerId: o.id, tileId: o.pos, pauseMs: 750,
             run: () => {
-              const tax8 = Math.round(o.cash * 0.08);
-              const half = Math.round(tax8 * 0.5);
-              o.cash -= tax8;
-              p.cash += half;
-              myShareTotal += half;
-              addToVault(tax8 - half, false);
-              Board3D.spawnFloatingCash(o.id, -tax8);
-              Board3D.spawnFloatingCash(p.id, half);
-              if (Board3D.playCoinArc) Board3D.playCoinArc(o.pos, p.pos, half);
-              pushBroadcast('🏛️', `央行升息抽銀根・${o.name} 繳稅 ${fmt(tax8)}`, `半數 (+${fmt(half)}) 進 ${p.name} 口袋、半數進聚富第`, 'loss', -tax8);
+              const tax12 = Math.round(o.cash * 0.12);
+              const myCut = Math.round(tax12 * 0.70);
+              o.cash -= tax12;
+              p.cash += myCut;
+              myShareTotal += myCut;
+              addToVault(tax12 - myCut, false);
+              Board3D.spawnFloatingCash(o.id, -tax12);
+              Board3D.spawnFloatingCash(p.id, myCut);
+              if (Board3D.playCoinArc) Board3D.playCoinArc(o.pos, p.pos, myCut);
+              const tightNote = o.id === topRich.id ? '（🔒並遭信用緊縮 1 回禁買禁蓋！）' : '';
+              pushBroadcast('📈', `央行鷹派升息・${o.name} 繳稅 ${fmt(tax12)}`, `70% (+${fmt(myCut)}) 歸 ${p.name} 口袋${tightNote}`, 'loss', -tax12);
             }
           })));
-          addLog(`🏛️ ${p.name} 在央行決議升息，共向富戶徵稅並進帳 +${fmt(myShareTotal)}！`);
+          addLog(`📈 ${p.name} 在央行發動鷹派升息，抽稅進帳 +${fmt(myShareTotal)}，並鎖定首富 ${topRich.name} 買地蓋房 1 回合！`);
         }
         SFX.fanfare();
         returnFromBank();
       };
       if (p.isAI || devBotEnabled) {
-        const richN = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 6000).length;
-        if (richN >= 1) doRaiseRate(); else doCutRate();
+        const richN = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 2500).length;
+        if (richN >= 2) doRaiseRate(); else doCutRate();
         return;
       }
       openTimedModal(
-        '🏛️ 央行利率決議廳（中央銀行）',
-        `<div class="bank-stage"><p style="font-size:13px;margin:0;">選擇本季央行貨幣政策：<br>• <strong>降息刺激</strong>：全場 2 回合蓋房費再打 <strong>8 折</strong> ＋ 自己領 <strong>+1,000 翊幣</strong><br>• <strong>升息抽銀根</strong>：向所有現金超過 <strong>6,000 翊幣</strong> 的對手各徵收 <strong>8% 金融稅</strong>（半進聚富第、半進自己口袋）</p></div>`,
+        '🏛️ 貨幣核按鈕議廳（中央銀行）',
+        `<div class="bank-stage"><p style="font-size:13px;margin:0;line-height:1.58;">選擇足以改變全場局勢的央行大招：<br>• <strong>📉 降息量化寬鬆</strong>：全場 2 回合蓋房費打 <strong>7 折</strong> ＋ 自家最高價未滿級地產<strong>免費直升 +1 級</strong> ＋ 領刺激金 <strong>+800</strong>（無可升直接領 <strong>+1,600</strong>）！<br>• <strong>📈 鷹派暴力升息</strong>：向所有現金 <strong>&gt; 2,500 翊幣</strong> 的對手各徵收 <strong>12% 金融稅</strong>（<strong>70% 歸你口袋</strong>、30% 進金庫），並鎖定<strong>首富買地蓋房 1 回合</strong>！</p></div>`,
         [
-          { text: '📉 降息刺激（全場蓋房8折＋領1,000）', cls: 'btn-gold', onClick: doCutRate },
-          { text: '📈 升息抽銀根（徵富戶 8% 金融稅）', cls: 'btn-danger', onClick: doRaiseRate }
+          { text: '📉 降息狂潮（7折＋自升1級＋領800）', cls: 'btn-gold', onClick: doCutRate },
+          { text: '📈 鷹派升息（抽富戶12%・70%歸己＋鎖首富）', cls: 'btn-danger', onClick: doRaiseRate }
         ],
         20,
         doCutRate
       );
     };
 
-    // 🏦 v12.8.0 移除擲骰隨機選台：改為「自主選擇面板」或「關閉面板直接點擊 3D 央行島櫃台」！
     const openBankChooser = () => {
       const myPropsNow = Object.entries(state.boardState || {})
         .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.destroyed && state.tiles[tid] && (state.tiles[tid].type === 'prop' || state.tiles[tid].type === 'prime_buff'))
-        .sort((a, b) => (((a[1].holyShieldTurns || 0) > 0 ? 1 : 0) - ((b[1].holyShieldTurns || 0) > 0 ? 1 : 0)) || ((state.tiles[b[0]].price || 2000) - (state.tiles[a[0]].price || 2000)));
-      const foreTarget = Object.entries(state.boardState || {})
-        .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && bs.mortgaged && state.tiles[tid] && state.tiles[tid].type === 'prop')
-        .map(([tid]) => state.tiles[tid])[0]
-        || state.tiles.filter(t => t.type === 'prop' && !t.isBranch && (!state.boardState[t.id] || state.boardState[t.id].owner == null)).sort((a, b) => (b.price || 0) - (a.price || 0))[0]
-        || null;
-      const richOppCnt = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 6000).length;
+        .sort((a, b) => (((a[1].holyShieldTurns || 0) > 0 ? 1 : 0) - ((b[1].holyShieldTurns || 0) > 0 ? 1 : 0)) || ((state.tiles[b[0]].price || 3000) - (state.tiles[a[0]].price || 3000)));
+      const myMortNow = getMyMortgagedList();
+      const myLv0Now = getMyLv0List();
+      const foreCands = getForecloseCandidates();
+      const richOppCnt = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 2500).length;
 
       const bankCardMeta = (bt) => {
         if (bt.type === 'bank_loan') {
           const busy = (p.bankLoanTurns || 0) > 0;
+          const mTop = myMortNow[0];
           return {
-            badge: busy ? `⏳ 欠貸剩${p.bankLoanTurns}回` : '+3,000 翊幣',
-            desc: busy ? `已有未結清貸款（剩 ${p.bankLoanTurns} 回扣還 ${fmt(p.bankLoanAmt)}），暫不可重複申貸` : '立即撥款 +3,000 翊幣，3 回合後自動扣還本息 3,600 翊幣',
-            warn: busy
+            badge: mTop ? '🔓35折解押｜補貼貸' : (busy ? (myLv0Now[0] ? '🏗️免費升Lv.1' : `⏳ 欠貸剩${p.bankLoanTurns}回`) : '+3,000僅還2,400'),
+            desc: '借 +3,000 僅還 2,400（送8折券×2）OR 35折解押／空地免費升 Lv.1',
+            warn: busy && !mTop && !myLv0Now[0]
           };
         }
         if (bt.type === 'bank_deposit') {
           const busy = (p.bankDepositTurns || 0) > 0;
-          const low = p.cash < 1500;
           return {
-            badge: busy ? `⏳ 定存剩${p.bankDepositTurns}回` : (low ? '⚠️ 需 1,500' : '3回返 135%'),
-            desc: busy ? `已有定存 ${fmt(p.bankDepositAmt)}（剩 ${p.bankDepositTurns} 回自動領回 135%）` : '存入 1,500 或 3,000 翊幣鎖定 3 回合，到期返還 135%',
-            warn: busy || low
+            badge: busy ? `⏳ 護存剩${p.bankDepositTurns}回` : '2回155%・當回配息',
+            desc: '自由滑桿存 500～6,000：本回末先領 +25%、下回末返 130%，存期免劫免稅、危急自動退本！',
+            warn: busy
           };
         }
         if (bt.type === 'bank_insure') {
-          const topT = myPropsNow[0] ? state.tiles[myPropsNow[0][0]] : null;
           return {
-            badge: topT ? (p.cash >= 800 ? '付 800｜4回罩' : '⚠️ 需 800') : '🎁 無房 +1,200',
-            desc: topT ? `為【${topT.name}】套上 4 回合聖光保護罩（免拆／免查封／免徵收）` : '名下尚無地產，直接領取央行無房安心補助 +1,200 翊幣',
-            warn: Boolean(topT && p.cash < 800)
+            badge: myPropsNow.length > 0 ? (p.cash >= 500 ? '500｜罩+65%×2+盾' : '⚠️ 需 500') : '🎁 +1,000+理賠×2+盾',
+            desc: '500 享雙棟 4 回聖光罩＋65% 過路費理賠險 ×2＋贈茶哩計次盾 ×1！',
+            warn: Boolean(myPropsNow.length > 0 && p.cash < 500)
           };
         }
         if (bt.type === 'bank_foreclose') {
-          const frz = (p.frozenTurns || 0) > 0;
-          const dp = foreTarget ? Math.round((foreTarget.price || 1500) * 0.7) : 0;
+          const frz = (p.frozenTurns || 0) > 0 || (p.creditTightenTurns || 0) > 0;
           return {
-            badge: frz ? '🧊 凍結禁買' : (foreTarget ? `7折 ${fmt(dp)}` : '💰 空場 +1,500'),
-            desc: frz ? '資產凍結期間禁止參與法拍購地' : (foreTarget ? `以原價 7 折撿漏【${foreTarget.name}】（原價 ${fmt(foreTarget.price)}）` : '目前無可法拍標的，改領央行紅利 +1,500 翊幣'),
-            warn: frz || Boolean(foreTarget && p.cash < dp)
+            badge: frz ? '🧊 凍結禁買' : `${foreCands.length} 標的 3 選 1`,
+            desc: frz ? '凍結／緊縮期間禁法拍' : foreCands.map(c => `${c.tile.name}(${c.tag})`).join('／'),
+            warn: frz
           };
         }
         if (bt.type === 'bank_bond') {
-          const low = p.cash < 1000;
+          const low = p.cash < 800;
           return {
-            badge: low ? '⚠️ 需 1,000' : '分潤 10%｜3回',
-            desc: '付 1,000 翊幣認購 3 回合黃金債券：全場過路費與扣稅自動分潤 10%',
+            badge: low ? '⚠️ 需 800' : '保底+450/回＋20%',
+            desc: '淨投入 400：4 回合每回保底固定配息 +450，再疊全場過路費與扣稅 20% 分潤！',
             warn: low
           };
         }
         return {
-          badge: richOppCnt > 0 ? `可徵 ${richOppCnt} 富戶` : '降息 +1,000',
-          desc: '二選一：降息（全場 2 回蓋房 8 折＋領 1,000）或升息徵現金 >6,000 對手 8% 稅',
+          badge: richOppCnt > 0 ? `抽 ${richOppCnt} 富戶12%` : '降息7折+升1級+800',
+          desc: '降息（蓋房7折＋自升1級＋領800）OR 升息抽 >2,500 對手 12%（70%歸己）鎖首富',
           warn: false
         };
       };
@@ -8263,15 +8740,15 @@ window.Game = (function () {
       openVenueTileChooser({
         realm: 'bank',
         themeCls: 'theme-bank',
-        title: '🏦 皇家中央銀行・自主挑選金融櫃台',
+        title: '🏦 皇家中央銀行 3.0・高息戰略金融中心',
         boardTitle: '🏦 皇家中央銀行：請直接點擊島上發光 3D 櫃台',
-        boardSub: '點擊西南浮空島上任一發光金融櫃台立刻前往辦理，或點「展開選擇面板」',
-        headerHtml: `<div style="font-size:12px;font-weight:900;color:#6ee7b7;">💰 目前持有：${fmt(p.cash)}｜自由選擇想辦理的金融業務</div>`,
+        boardSub: '點擊西南浮空島上任一發光金融櫃台立刻辦理，或點「展開選擇面板」',
+        headerHtml: `<div style="font-size:12px;font-weight:900;color:#6ee7b7;">💰 目前現金：${fmt(p.cash)}｜6 大高回報金融武器隨你調度！</div>`,
         tiles: bankTiles,
         colorHex: 0x10b981,
         renderCard: bankCardMeta,
         onSelect: (chosenTile) => {
-          addLog(`🏦 ${p.name} 自主選擇前往中央銀行【${chosenTile.name}】！`);
+          addLog(`🏦 ${p.name} 前往中央銀行【${chosenTile.name}】！`);
           resolveBankTile(chosenTile);
         },
         onLeave: () => {
@@ -8284,12 +8761,15 @@ window.Game = (function () {
 
     if (p.isAI || devBotEnabled) {
       let aiTarget = bankTiles.find(t => t.type === 'bank_rate') || bankTiles[0];
-      if (p.cash < 2500 && (p.bankLoanTurns || 0) === 0) aiTarget = bankTiles.find(t => t.type === 'bank_loan') || aiTarget;
-      else if (p.cash >= 5000 && (p.bankDepositTurns || 0) === 0) aiTarget = bankTiles.find(t => t.type === 'bank_deposit') || aiTarget;
-      else if (p.cash >= 2800 && (p.bankBondTurns || 0) === 0 && Math.random() < 0.5) aiTarget = bankTiles.find(t => t.type === 'bank_bond') || aiTarget;
-      else if (p.cash >= 2200 && Math.random() < 0.45) aiTarget = bankTiles.find(t => t.type === 'bank_insure') || aiTarget;
-      else if ((p.frozenTurns || 0) === 0 && p.cash >= 2500 && Math.random() < 0.45) aiTarget = bankTiles.find(t => t.type === 'bank_foreclose') || aiTarget;
-      addLog(`🏦 ${p.name}（AI）自主選擇前往中央銀行【${aiTarget.name}】！`);
+      const richN = state.players.filter(o => o.id !== p.id && !o.bankrupt && o.cash > 2500).length;
+      if (getMyMortgagedList().length > 0 && p.cash >= 1000) aiTarget = bankTiles.find(t => t.type === 'bank_loan') || aiTarget;
+      else if (p.cash < 2500 && (p.bankLoanTurns || 0) === 0) aiTarget = bankTiles.find(t => t.type === 'bank_loan') || aiTarget;
+      else if (p.cash >= 3000 && (p.bankDepositTurns || 0) === 0 && Math.random() < 0.50) aiTarget = bankTiles.find(t => t.type === 'bank_deposit') || aiTarget;
+      else if (p.cash >= 1400 && (p.bankBondTurns || 0) === 0 && Math.random() < 0.50) aiTarget = bankTiles.find(t => t.type === 'bank_bond') || aiTarget;
+      else if (richN >= 2 && Math.random() < 0.50) aiTarget = bankTiles.find(t => t.type === 'bank_rate') || aiTarget;
+      else if (p.cash >= 1200 && Math.random() < 0.45) aiTarget = bankTiles.find(t => t.type === 'bank_insure') || aiTarget;
+      else if ((p.frozenTurns || 0) === 0 && p.cash >= 2200) aiTarget = bankTiles.find(t => t.type === 'bank_foreclose') || aiTarget;
+      addLog(`🏦 ${p.name}（AI）前往中央銀行【${aiTarget.name}】！`);
       resolveBankTile(aiTarget);
       return;
     }
@@ -9544,8 +10024,9 @@ window.Game = (function () {
           let totalTribute = 0;
           state.players.forEach(o => {
             if (o.id === p.id || o.bankrupt) return;
-            if ((o.chaliShieldTurns || 0) > 0 || (o.trashShieldTurns || 0) > 0) {
-              addLog(`🛡️ ${o.name} 憑藉茶哩盾／垃圾桶護體免於財閥派息收割！`);
+            const _blkMh = consumePlayerShield(o);
+            if (_blkMh.blocked) {
+              addLog(`🛡️ ${o.name} 消耗 1 次${_blkMh.label}免於財閥派息收割（剩餘 ${_blkMh.remaining} 次）！`);
               return;
             }
             const cut = Math.max(600, Math.round(Math.max(0, o.cash) * 0.08));
@@ -10135,7 +10616,7 @@ window.Game = (function () {
   }
 
   // 🌐 v13.2.0 【萬界浮空樞紐・強制三選一觸發】：① 🎲 隨機盲抽浮空秘境（銀行／神廟／工坊／蛋黃VIP）｜② ⚔️ 直通決鬥競技場｜③ 🎰 直通皇家賭場（不可略過，必選其一！）
-  function openSkyHubModal(p, originPos, onFinish) {
+  function openSkyHubModal(p, originPos, onFinish, opts = {}) {
     if (!state || state.finished || !p || p.bankrupt) { if (onFinish) onFinish(); return; }
     const mySession = gameSessionId;
     const isRookie = Boolean(state.opts && state.opts.rookieMode);
@@ -10241,20 +10722,21 @@ window.Game = (function () {
       go: enterDrawnPrimeVip
     });
 
-    // AI 強制三選一（絕不略過！）
+    // AI 強制選擇（v14.6.0 融入 AI 個性偏好：賭徒愛賭場、拆遷愛競技場、囤地優先銀行／蛋黃VIP！）
     if (p.isAI || devBotEnabled) {
-      if (!isRookie && curD && curD.type === 'gambler' && p.cash >= 1000) {
-        addLog(`🌐 ${p.name}（AI）踩中萬界浮空樞紐，直接選擇前往【🎰 皇家不夜城賭場】！`);
+      const persona = p.aiPersona || 'tycoon';
+      if (!isRookie && ((curD && curD.type === 'gambler') || persona === 'gambler') && p.cash >= 1200 && Math.random() < 0.65) {
+        addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐直奔【🎰 皇家不夜城賭場】！`);
         enterCasinoFlow(p, originPos, onFinish);
         return;
       }
-      if (!isRookie && (hasInjury || Math.random() < 0.24)) {
-        addLog(`🌐 ${p.name}（AI）踩中萬界浮空樞紐，直接選擇前往【⚔️ 羅馬決鬥競技場】！`);
+      if (!isRookie && (hasInjury || (persona === 'raider' && Math.random() < 0.55) || Math.random() < 0.22)) {
+        addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐直奔【⚔️ 羅馬決鬥競技場】！`);
         enterArenaFlow(p, originPos, onFinish);
         return;
       }
       if (!isRookie && p.cash >= 2600 && Math.random() < 0.24) {
-        addLog(`🌐 ${p.name}（AI）踩中萬界浮空樞紐，直接選擇前往【🎰 皇家不夜城賭場】！`);
+        addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐直奔【🎰 皇家不夜城賭場】！`);
         enterCasinoFlow(p, originPos, onFinish);
         return;
       }
@@ -10335,11 +10817,14 @@ window.Game = (function () {
       tickNext();
     };
 
+    const isFreeDirect = Boolean(opts && opts.freeDirectPick);
+    const directPickFee = isFreeDirect ? 0 : 400;
+    const canPayDirect = p.cash >= directPickFee;
     const poolCardsHtml = drawPool.map((d, idx) => `
-      <div class="hub-draw-card" data-hub-draw-idx="${idx}">
-        <div class="hdc-name">${d.name}</div>
+      <button type="button" class="hub-draw-card" data-hub-draw-idx="${idx}" style="text-align:left;cursor:${canPayDirect ? 'pointer' : 'default'};" title="${isFreeDirect ? '⚡EX 特權：免費直接指定飛往此秘境！' : (canPayDirect ? '點擊花 400 翊幣直接指定飛往此秘境' : '現金不足 400（可使用下方免費隨機抽）')}">
+        <div class="hdc-name">${d.name} ${canPayDirect ? `<span style="font-size:10px;color:${isFreeDirect ? '#34d399' : '#fde047'};margin-left:4px;">${isFreeDirect ? '⚡EX免費直達' : '🎟️400直達'}</span>` : ''}</div>
         <div class="hdc-sub">${d.sub}</div>
-      </div>`).join('');
+      </button>`).join('');
 
     const directButtonsHtml = !isRookie ? `
       <div class="hub-direct-row">
@@ -10349,7 +10834,7 @@ window.Game = (function () {
 
     const bodyHtml = `
       <div class="casino-stage" style="border-color:#38bdf8;gap:9px;">
-        <div id="hub-draw-st" class="hub-draw-status">⚠️ 強制觸發（不可略過）：可「🎲 隨機抽秘境」或自行選擇直通「⚔️ 決鬥場 / 🎰 賭場」！</div>
+        <div id="hub-draw-st" class="hub-draw-status">🌐 免費「🎲 隨機抽秘境／⚔️ 決鬥場／🎰 賭場」，或直接點擊上方任一秘境卡片花 <strong>400 翊幣</strong> 精準直達！</div>
         <div class="hub-draw-pool">${poolCardsHtml}</div>
         <div class="hub-choice-stack">
           <button type="button" id="btn-hub-random-draw" class="btn btn-gold" style="width:100%;padding:11px 10px;font-size:14px;">🎲 隨機抽取上方浮空秘境 (${drawPool.length} 選 1)</button>
@@ -10369,6 +10854,31 @@ window.Game = (function () {
     if ($('btn-hub-random-draw')) $('btn-hub-random-draw').onclick = startRandomDraw;
     if ($('btn-hub-direct-arena')) $('btn-hub-direct-arena').onclick = goDirectArena;
     if ($('btn-hub-direct-casino')) $('btn-hub-direct-casino').onclick = goDirectCasino;
+    document.querySelectorAll('[data-hub-draw-idx]').forEach(el => {
+      el.onclick = () => {
+        if (hubLocked) return;
+        const dIdx = parseInt(el.dataset.hubDrawIdx, 10);
+        const chosen = drawPool[dIdx];
+        if (!chosen) return;
+        if (p.cash < directPickFee) {
+          SFX.alert();
+          Board3D.showBanner(`⚠️ 指定直飛需 ${fmt(directPickFee)}，可點下方免費隨機抽取！`);
+          return;
+        }
+        hubLocked = true;
+        lockAllHubBtns();
+        if (directPickFee > 0) {
+          p.cash -= directPickFee;
+          addToVault(directPickFee, true);
+          Board3D.spawnFloatingCash(p.id, -directPickFee);
+        }
+        SFX.fanfare();
+        closeModal();
+        pushBroadcast('🎟️', `${p.name} 指定直飛【${chosen.name}】！`, `於萬界樞紐支付 ${fmt(directPickFee)} 精準鎖定目標浮空島！`, 'event', -directPickFee);
+        addLog(`🎟️ ${p.name} 在萬界樞紐支付 ${fmt(directPickFee)} 指定直飛【${chosen.name}】！`);
+        chosen.go();
+      };
+    });
   }
 
     function resolveLanding(p) {
@@ -10859,7 +11369,11 @@ window.Game = (function () {
       const richTarget = state.players.filter(x => !x.bankrupt && x.id !== p.id).sort((a, b) => b.cash - a.cash)[0];
       SFX.alert();
       const dragRich = async () => {
-        if (richTarget && (richTarget.trashShieldTurns || 0) <= 0 && (richTarget.chaliShieldTurns || 0) <= 0) {
+        const _blkDr = richTarget ? consumePlayerShield(richTarget) : { blocked: false };
+        if (_blkDr.blocked) {
+          pushBroadcast('🛡️', `${richTarget.name} 的${_blkDr.label}擋下了深淵連坐！`, `消耗 1 次護盾免進小黑屋（剩餘 ${_blkDr.remaining} 次）`, 'gain');
+          addLog(`🛡️ ${richTarget.name} 消耗 1 次${_blkDr.label}擋下了深淵連坐（剩餘 ${_blkDr.remaining} 次）！`);
+        } else if (richTarget) {
           pushBroadcast('⛓️', `深淵連坐審判：拉首富 ${richTarget.name} 陪葬！`, `${p.name} 與翊幣首富 ${richTarget.name} 雙雙被拖進小黑屋！`, 'event');
           addLog(`⛓️ 深淵連坐！${p.name} 強行拉翊幣首富 ${richTarget.name} 一起進小黑屋！`);
           await sendToJail(richTarget);
@@ -10944,9 +11458,10 @@ window.Game = (function () {
       } else if (roll === 1 && alive.length >= 2) {
         const sorted = [...alive].sort((a, b) => b.cash - a.cash);
         const rich = sorted[0];
-        if ((rich.chaliShieldTurns || 0) > 0 || (rich.trashShieldTurns || 0) > 0) {
-          pushBroadcast('🛡️', `${rich.name} 的護盾擋下了惡魔劫富！`, '茶哩王盾牌／垃圾桶護體免疫本次地獄隨機攻擊！', 'gain');
-          addLog(`🛡️ ${rich.name} 的護盾擋下了惡魔劫富！`);
+        const _blkRob = consumePlayerShield(rich);
+        if (_blkRob.blocked) {
+          pushBroadcast('🛡️', `${rich.name} 的${_blkRob.label}擋下了惡魔劫富！`, `消耗 1 次護盾（剩餘 ${_blkRob.remaining} 次）`, 'gain');
+          addLog(`🛡️ ${rich.name} 消耗 1 次${_blkRob.label}擋下了惡魔劫富（剩餘 ${_blkRob.remaining} 次）！`);
         } else {
           const others = sorted.slice(1);
           const take = Math.min(1800, Math.max(0, rich.cash));
@@ -11163,8 +11678,14 @@ window.Game = (function () {
         const hasUnluckyTax = Boolean(curDeity && curDeity.type === 'unlucky');
         const hasLubanFree = Boolean(curDeity && curDeity.type === 'luban');
         const hasResonanceDisc = hasPrimeResonance(p.id);
+        if ((p.creditTightenTurns || 0) > 0) {
+          pushBroadcast('🏦', `${p.name} 受央行信用緊縮限制！`, `本回合無法購買空地【${tile.name}】！`, 'loss');
+          addLog(`🏦 ${p.name} 受央行鷹派升息信用緊縮限制，無法購買【${tile.name}】！`);
+          endTurn(); return;
+        }
         let buyPrice = hasEmperorDisc ? Math.round(tile.price * 0.5) : (hasWealthDisc ? Math.round(tile.price * 0.8) : (hasUnluckyTax ? Math.round(tile.price * 1.15) : tile.price));
         if (hasResonanceDisc) buyPrice = Math.round(buyPrice * 0.85);
+        if ((p.bankBuyDisc || 0) > 0) buyPrice = Math.round(buyPrice * 0.80);
         if (p.isAI) {
           if (p.cash >= buyPrice + 800) {
             buyTile(p, tile.id, buyPrice);
@@ -11317,7 +11838,17 @@ window.Game = (function () {
         rent = Math.round(rent * 1.50);
       }
 
-      // 1. 零消耗被動免疫與自動反彈（優先於所有消耗型道具彈窗，避免浪費免死金牌／黑卡！）
+      // 0. 🛡️ v14.8.0 若該地目前免租（已抵押／被查封／停戰／地主凍結等），直接平安通過絕不白白消耗任何計次護盾！
+      if (rent <= 0) {
+        addLog(`✨ ${p.name} 路過 ${owner.name} 的【${tile.name}】（目前免收過路費），不消耗護盾直接通過！`);
+        endTurn(); return;
+      }
+
+      // 1. 零消耗被動免疫與自動反彈（嚴格優先於消耗型計次護盾與道具彈窗，避免浪費護盾次數！）
+      if (p.fatherId === owner.id && p.fatherTurns > 0) {
+        addLog(`👨‍👦 ${p.name} 踩到乾爹 ${owner.name} 的地，零消耗免付過路費！`);
+        endTurn(); return;
+      }
       const deityRentCheck = getPlayerDeity(p.id);
       if (deityRentCheck && deityRentCheck.type === 'asura_god' && ((state.round || 1) % 2 === 0)) {
         let smashTxt = '免付過路費！';
@@ -11347,7 +11878,14 @@ window.Game = (function () {
         endTurn(); return;
       }
       if (deityRentCheck && deityRentCheck.type === 'underworld_judge' && rent > 0 && getNetWorth(owner) > getNetWorth(p)) {
-        const refl = Math.round(rent * 0.5);
+        const refl = Math.min(3500, Math.round(rent * 0.5));
+        const _blkOwUj = consumePlayerShield(owner);
+        if (_blkOwUj.blocked) {
+          SFX.fanfare();
+          pushBroadcast('⚖️', `${p.name}【審判冥王】免付過路費！`, `${owner.name} 消耗 1 次${_blkOwUj.label}擋下反判罰款（剩餘 ${_blkOwUj.remaining} 次）！`, 'gain');
+          addLog(`⚖️ ${p.name} 審判冥王免單，但 ${owner.name} 消耗 1 次${_blkOwUj.label}擋下反罰！`);
+          endTurn(); return;
+        }
         owner.cash -= refl;
         addToVault(refl, true);
         SFX.fanfare();
@@ -11361,17 +11899,12 @@ window.Game = (function () {
         Board3D.showBanner(`🧧 財神護體！${p.name} 過路費全免！`);
         endTurn(); return;
       }
-      if (p.chaliShieldTurns > 0) {
-        addLog(`🛡️ ${p.name} 觸發【茶哩王盾牌】，茶香護體過路費全免！`);
-        pushBroadcast('🛡️', `${p.name} 茶哩王盾牌顯靈！`, `免疫 ${tile.name} 過路費`, 'gain');
-        endTurn(); return;
-      }
-      if (p.trashShieldTurns > 0) {
-        addLog(`🗑️ ${p.name} 擁有垃圾桶護體，免疫 ${tile.name} 過路費！`);
-        endTurn(); return;
-      }
-      if (p.fatherId === owner.id && p.fatherTurns > 0) {
-        addLog(`👨‍👦 ${p.name} 踩到乾爹 ${owner.name} 的地，免付過路費！`);
+      const _blkRent = consumePlayerShield(p);
+      if (_blkRent.blocked) {
+        SFX.fanfare();
+        addLog(`🛡️ ${p.name} 消耗 1 次${_blkRent.label}，免疫 ${tile.name} 過路費（剩餘 ${_blkRent.remaining} 次）！`);
+        pushBroadcast('🛡️', `${p.name} ${_blkRent.label}擋下過路費！`, `免疫 ${tile.name} ${fmt(rent)}（消耗 1 次・剩餘 ${_blkRent.remaining} 次）`, 'gain');
+        renderHUD(); syncCloud();
         endTurn(); return;
       }
       if ((p.holyReflectShield || 0) > 0 && rent > 0) {
@@ -11385,10 +11918,20 @@ window.Game = (function () {
       }
       if (p.counterShield && rent > 0) {
         p.counterShield = false;
-        owner.cash -= rent;
-        p.cash += rent;
-        Board3D.showBanner(`🥊 宗聖回手掏反殺！地主反賠 ${fmt(rent)}！`);
-        addLog(`🥊 ${p.name} 觸發反殺護盾，反讓 ${owner.name} 倒賠 ${fmt(rent)}！`);
+        const capRefl = Math.min(4500, rent);
+        const _blkOwCs = consumePlayerShield(owner);
+        if (_blkOwCs.blocked) {
+          SFX.fanfare();
+          pushBroadcast('🥊', `${p.name} 觸發【宗聖回手掏】免單！`, `${owner.name} 消耗 1 次${_blkOwCs.label}擋下反殺賠款（剩餘 ${_blkOwCs.remaining} 次）！`, 'gain');
+          addLog(`🥊 ${p.name} 觸發宗聖回手掏免單，${owner.name} 消耗 1 次${_blkOwCs.label}擋下反賠！`);
+          endTurn(); return;
+        }
+        owner.cash -= capRefl;
+        p.cash += capRefl;
+        Board3D.spawnFloatingCash(owner.id, -capRefl);
+        Board3D.spawnFloatingCash(p.id, capRefl);
+        Board3D.showBanner(`🥊 宗聖回手掏反殺！免單並讓地主反賠 ${fmt(capRefl)}！`);
+        addLog(`🥊 ${p.name} 觸發反殺護盾，免單並反讓 ${owner.name} 倒賠 ${fmt(capRefl)}！`);
         checkBankruptcy(owner, endTurn); return;
       }
       if (p.middleFingerShield && rent > 0) {
@@ -11433,6 +11976,49 @@ window.Game = (function () {
 
       // 2. 🔴 神話道具即時觸發：背包持有【空白支票】或【財富轉移黑卡】時彈出選擇（顯示折後真實租金！）
       const blankCheckCost = Math.round((tile.price || 0) * (1 + 0.50 * (bs.level || 0)));
+      // 🤖 v14.6.0 AI 也會智慧動用神話卡【空白支票】與【財富轉移黑卡】！
+      if ((p.isAI || devBotEnabled) && !p._mythicRentAsked && Array.isArray(p.items)) {
+        const aiCanBC = tile.type === 'prop' && !(bs.holyShieldTurns > 0) && p.items.includes('blank_check') && p.cash >= blankCheckCost + 800 && ((bs.level || 0) >= 2 || rent >= 1800);
+        if (aiCanBC) {
+          p._mythicRentAsked = true;
+          const idxB = p.items.indexOf('blank_check');
+          if (idxB !== -1) p.items.splice(idxB, 1);
+          p.cash -= blankCheckCost; owner.cash += blankCheckCost;
+          bs.owner = p.id; bs.goldenPlot = false;
+          Board3D.refreshTile(tile.id, p.color, customTileImages[tile.id] || null, p.name, bs.level || 0);
+          if (bs.level > 0) Board3D.updateHouse(tile.id, bs.level, p.color);
+          Board3D.spawnFloatingCash(p.id, -blankCheckCost); Board3D.spawnFloatingCash(owner.id, blankCheckCost);
+          SFX.fanfare(); Board3D.shakeCamera(0.65, 0.3);
+          pushBroadcast('🧾', `${p.name}（AI）亮出神話【空白支票】！`, `免付過路費，支付 ${fmt(blankCheckCost)} 強行買斷【${tile.name}】！`, 'gain', -blankCheckCost);
+          addLog(`🧾 ${p.name}（AI）使用空白支票支付 ${fmt(blankCheckCost)} 強行買斷 ${owner.name} 的【${tile.name}】！`);
+          renderHUD(); syncCloud();
+          endTurn(); return;
+        }
+        const aiCanBlack = rent > 0 && p.items.includes('black_card') && (rent >= 1500 || rent >= p.cash * 0.45);
+        if (aiCanBlack) {
+          const victim = state.players.filter(o => o.id !== p.id && o.id !== owner.id && !o.bankrupt).sort((a, b) => b.cash - a.cash)[0];
+          if (victim) {
+            p._mythicRentAsked = true;
+            const idxK = p.items.indexOf('black_card');
+            if (idxK !== -1) p.items.splice(idxK, 1);
+            let finalPay = rent;
+            let shieldNote = '';
+            const _blkAiBk = consumePlayerShield(victim);
+            if (_blkAiBk.blocked || consumeDeathShield(victim)) {
+              finalPay = Math.round(rent * 0.5);
+              shieldNote = _blkAiBk.blocked ? `（${_blkAiBk.label}減半・剩${_blkAiBk.remaining}次）` : '（免死金牌減免50%）';
+            }
+            victim.cash -= finalPay; owner.cash += finalPay;
+            Board3D.spawnFloatingCash(victim.id, -finalPay); Board3D.spawnFloatingCash(owner.id, finalPay);
+            SFX.fanfare(); Board3D.shakeCamera(0.65, 0.3);
+            pushBroadcast('💳', `${p.name}（AI）刷出神話【財富轉移黑卡】！`, `嫁禍給 ${victim.name} 替付 ${fmt(finalPay)}${shieldNote}！`, 'event', -finalPay);
+            addLog(`💳 ${p.name}（AI）刷出黑卡嫁禍 ${victim.name} 代付 ${fmt(finalPay)} 給 ${owner.name}！`);
+            renderHUD(); syncCloud();
+            checkBankruptcy(victim, () => endTurn());
+            return;
+          }
+        }
+      }
       const hasBlankCheck = !p.isAI && !devBotEnabled && tile.type === 'prop' && !(bs.holyShieldTurns > 0) && Array.isArray(p.items) && p.items.includes('blank_check') && p.cash >= blankCheckCost;
       const hasBlackCard = !p.isAI && !devBotEnabled && rent > 0 && Array.isArray(p.items) && p.items.includes('black_card');
       if ((hasBlankCheck || hasBlackCard) && !p._mythicRentAsked) {
@@ -11455,7 +12041,7 @@ window.Game = (function () {
               Board3D.spawnFloatingCash(owner.id, blankCheckCost);
               SFX.fanfare();
               Board3D.shakeCamera(0.65, 0.3);
-              pushBroadcast('🧾', `${p.name} 亮出神話【空白支票】！`, `免付過路費，以原價 ${fmt(tile.price)} 強行連地帶房買斷【${tile.name}】！`, 'gain', -tile.price);
+              pushBroadcast('🧾', `${p.name} 亮出神話【空白支票】！`, `免付過路費，以 ${fmt(blankCheckCost)}（原價+建築50%）連地帶房買斷【${tile.name}】！`, 'gain', -blankCheckCost);
               addLog(`🧾 ${p.name} 使用空白支票以原價 ${fmt(tile.price)} 強行買斷 ${owner.name} 的【${tile.name} (Lv.${bs.level || 0})】！`);
               p._mythicRentAsked = false;
               renderHUD(); syncCloud();
@@ -11494,9 +12080,10 @@ window.Game = (function () {
                     if (idx !== -1) p.items.splice(idx, 1);
                     let finalPay = rent;
                     let shieldNote = '';
-                    if (o.chaliShieldTurns > 0 || consumeDeathShield(o)) {
+                    const _blkBc = consumePlayerShield(o);
+                    if (_blkBc.blocked || consumeDeathShield(o)) {
                       finalPay = Math.round(rent * 0.5);
-                      shieldNote = '（護盾減免50%）';
+                      shieldNote = _blkBc.blocked ? `（${_blkBc.label}減半・剩${_blkBc.remaining}次）` : '（免死金牌減免50%）';
                     }
                     o.cash -= finalPay;
                     owner.cash += finalPay;
@@ -11548,7 +12135,8 @@ window.Game = (function () {
               title: `🛡️ 踩中 ${owner.name} 的【${tile.name}】`,
               desc: `本次需支付過路費 <strong>${fmt(rent)}</strong>，是否使用防禦道具免付本次過路費？`,
               allowFreePass: true,
-              allowDeathShield: true
+              allowDeathShield: true,
+              rentAmount: rent
             },
             (usedName) => {
               p._defenseRentAsked = false;
@@ -11573,6 +12161,14 @@ window.Game = (function () {
           p.lastPaid = finalRent;
           p.stats.rentPaid += finalRent;
           payBankBondDividends(finalRent, p.id);
+          if ((p.bankClaimShield || 0) > 0 && finalRent >= 300) {
+            p.bankClaimShield--;
+            const reimburse = Math.round(finalRent * 0.65);
+            p.cash += reimburse;
+            Board3D.spawnFloatingCash(p.id, reimburse);
+            pushBroadcast('🛡️', `${p.name}【皇家銀行理賠險】生效！`, `央行自動理賠返還 65% 過路費 +${fmt(reimburse)}（剩餘 ${p.bankClaimShield} 層）！`, 'gain', reimburse);
+            addLog(`🛡️ ${p.name} 的【皇家銀行理賠險】理賠返還 65% (+${fmt(reimburse)})！`);
+          }
           if (SFX.payTiered) SFX.payTiered(finalRent); else SFX.pay();
           if (state.worldline === 'commune') {
             addToVault(finalRent, false);
@@ -11619,7 +12215,7 @@ window.Game = (function () {
         checkBankruptcy(p, () => {
         const allowBuyout = Boolean(state.opts.buyout);
         const buyoutCost = Math.round((tile.price + (bs.level || 0) * tile.price * 0.5) * 1.5);
-        if (!p.bankrupt && allowBuyout && !bs.mortgaged && !p.isAI && p.cash >= buyoutCost) {
+        if (!p.bankrupt && allowBuyout && !bs.mortgaged && !(bs.holyShieldTurns > 0) && !(p.frozenTurns > 0) && !(p.creditTightenTurns > 0) && !p.isAI && p.cash >= buyoutCost) {
           openTimedModal(
             `🏢 強制收購：${tile.name}`,
             `<p>是否花費 <strong>${fmt(buyoutCost)}</strong>（1.5 倍現值）從 ${owner.name} 手中霸氣買斷這塊地？</p>`,
@@ -11682,6 +12278,7 @@ window.Game = (function () {
 
   function buyTile(p, tileId, cost) {
     p.cash -= cost;
+    if ((p.bankBuyDisc || 0) > 0) p.bankBuyDisc--;
     p.boughtAny = true;
     state.boardState[tileId] = { owner: p.id, level: 0, mortgaged: false };
     SFX.build();
@@ -11709,7 +12306,9 @@ window.Game = (function () {
     if (!bs || bs.owner !== p.id || tile.type === 'prime_buff' || (bs.level || 0) >= 3) return;
     const cost = getUpgradeCost(tile, bs.level + 1);
     if (p.cash < cost) return;
+    if ((p.creditTightenTurns || 0) > 0) { Board3D.showBanner('🏦 央行信用緊縮期間，本回合暫停蓋房！'); return false; }
     p.cash -= cost;
+    if ((p.bankBuyDisc || 0) > 0) p.bankBuyDisc--;
     bs.level++;
     SFX.build();
     Board3D.updateHouse(tileId, bs.level, p.color);
@@ -11754,15 +12353,42 @@ window.Game = (function () {
       return;
     }
     p._doubleBonusPending = false;
+    const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
+    // ⛓️ v14.5.0 記下被關進小黑屋前的主圈原位置（優先取外島入口格 _returnToMainTile），出獄後平滑返回原位！
+    if (p.preJailPos == null) {
+      let originTile = p._returnToMainTile != null ? p._returnToMainTile : p.pos;
+      const oObj = state.tiles[originTile];
+      if (!oObj || oObj.isBranch) originTile = 0;
+      p.preJailPos = originTile;
+    }
     p._returnToMainTile = null;
     if (p.stats) p.stats.jailVisits = (p.stats.jailVisits || 0) + 1;
     Board3D.shakeCamera(0.65, 0.3);
-    const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
     p.pos = jailIdx;
     p.inJail = 2;
     emitActionLive({ type: 'jail_enter', playerId: p.id, playerName: p.name });
     await Board3D.animateEnterJail(p.id);
     Board3D.syncPlayers(state.players);
+  }
+
+  // 🔓 v14.5.0 統一出獄釋放函式：自動平滑飛回「被關進去前的原位置」，不再留在小黑屋門口！
+  async function releaseFromJail(p, opts = {}) {
+    if (!state || !p) return;
+    p.inJail = 0;
+    p.courtBailTurns = 0;
+    const jailIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'jail'));
+    const rawPre = p.preJailPos;
+    p.preJailPos = null;
+    const targetTile = (typeof rawPre === 'number' && state.tiles[rawPre] && !state.tiles[rawPre].isBranch)
+      ? rawPre
+      : jailIdx;
+    if (targetTile !== p.pos) {
+      const destName = state.tiles[targetTile] ? state.tiles[targetTile].name : `#${targetTile}`;
+      addLog(`🌀 ${p.name} 離開小黑屋，已返回入獄前位置【#${targetTile} ${destName}】！`);
+      await teleportPlayerSmooth(p, targetTile, { colorHex: 0x38bdf8, fast: Boolean(opts.fast) });
+    } else {
+      Board3D.syncPlayers(state.players);
+    }
   }
 
   async function sendToOffice(p, turns = 1, oneDieAfter = false) {
@@ -11900,6 +12526,19 @@ window.Game = (function () {
   // ========== 破產自救變現流程 ==========
   function checkBankruptcy(p, onDone) {
     if (p.cash >= 0) { onDone(); return; }
+    // 📈 v14.8.0 央行避稅護存緊急保命：負債時優先自動解約退還存款本金，避免抱著大額存款被迫抵押破產！
+    if ((p.bankDepositTurns || 0) > 0 && (p.bankDepositAmt || 0) > 0) {
+      const rescueAmt = p.bankDepositAmt;
+      p.bankDepositAmt = 0;
+      p.bankDepositTurns = 0;
+      p.cash += rescueAmt;
+      SFX.coin();
+      Board3D.spawnFloatingCash(p.id, rescueAmt);
+      pushBroadcast('🏦', `${p.name} 央行護存自動解約保命！`, `緊急退還定存本金 +${fmt(rescueAmt)} 抵銷負債！`, 'gain', rescueAmt);
+      addLog(`🏦 ${p.name} 觸發危機保命，自動解約退還央行存款本金 +${fmt(rescueAmt)}！`);
+      renderHUD(); syncCloud();
+      if (p.cash >= 0) { onDone(); return; }
+    }
     if (!p._skipHourglass && Array.isArray(p.items) && p.items.includes('time_hourglass') && p.turnSnapshot) {
       const doRewind = () => {
         const idx = p.items.indexOf('time_hourglass');
@@ -12017,7 +12656,7 @@ window.Game = (function () {
     p._doubleBonusPending = false;
     p._returnToMainTile = null;
     p.pendingExam = false;
-    p.inJail = 0; p.courtBailTurns = 0;
+    p.inJail = 0; p.courtBailTurns = 0; p.preJailPos = null; p.stepPenaltyNext = 0;
     p.officeTurns = 0;
     p.companyTurns = 0;
     p.vaultCooldownTurns = 0;
@@ -12118,7 +12757,7 @@ window.Game = (function () {
     try {
       return await window.EVENT_ENGINE.executeEvent({
         state, customTileImages, devBotEnabled,
-        addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, pushLiveViewAnim,
+        addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, consumePlayerShield, pushLiveViewAnim,
         consumeGambleCharm, fmt, getNetWorth, getPlayerDeity, giveRandomItem,
         hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
         openModal, openTimedModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
@@ -12139,7 +12778,7 @@ window.Game = (function () {
       window.ITEM_ENGINE.useItemFlow({
         state, customTileImages, addLog, addToVault, calcRent, doRollDice,
         emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer, pickOtherPlayer, isGroupMonopoly,
-        pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff
+        pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal
       }, p, slotIdx);
     } catch (err) {
       const itId = p && p.items ? p.items[slotIdx] : '?';
@@ -12306,8 +12945,7 @@ window.Game = (function () {
     const freshSet = new Set(Array.isArray(p._freshTurnBuffs) ? p._freshTurnBuffs : []);
     p._freshTurnBuffs = [];
     if (p.noPantsTurns > 0 && !freshSet.has('noPantsTurns')) p.noPantsTurns--;
-    if (p.trashShieldTurns > 0 && !freshSet.has('trashShieldTurns')) p.trashShieldTurns--;
-    if (p.chaliShieldTurns > 0 && !freshSet.has('chaliShieldTurns')) p.chaliShieldTurns--;
+    // 🛡️ v14.5.0 茶哩王盾牌與垃圾桶護體全面改為【計次制】，不再於回合末自動扣除！
     if (p.deityImmuneTurns > 0 && !freshSet.has('deityImmuneTurns')) p.deityImmuneTurns--;
     if (p.halfRentTurns > 0 && !freshSet.has('halfRentTurns')) p.halfRentTurns--;
     if (p.banItemTurns > 0 && !freshSet.has('banItemTurns')) p.banItemTurns--;
@@ -12315,21 +12953,37 @@ window.Game = (function () {
     if (p.frozenTurns > 0 && !freshSet.has('frozenTurns')) p.frozenTurns--;
     if ((p.trapImmuneTurns || 0) > 0 && !freshSet.has('trapImmuneTurns')) p.trapImmuneTurns--;
     if ((p.vaultCooldownTurns || 0) > 0 && !freshSet.has('vaultCooldownTurns')) p.vaultCooldownTurns--;
+    if ((p.hubPassCooldown || 0) > 0 && !freshSet.has('hubPassCooldown')) p.hubPassCooldown--;
+    if ((p.creditTightenTurns || 0) > 0 && !freshSet.has('creditTightenTurns')) p.creditTightenTurns--;
     if ((p.legFractureTurns || 0) > 0 && !freshSet.has('legFractureTurns')) p.legFractureTurns--;
     if ((p.internalInjuryTurns || 0) > 0 && !freshSet.has('internalInjuryTurns')) p.internalInjuryTurns--;
     if ((p.wristSprainTurns || 0) > 0 && !freshSet.has('wristSprainTurns')) p.wristSprainTurns--;
-    // 🏦 v12.0.0 皇家中央銀行：債券倒數、定存到期 135% 返還、融資貸款到期自動扣還
-    if ((p.bankBondTurns || 0) > 0 && !freshSet.has('bankBondTurns')) p.bankBondTurns--;
-    if ((p.bankDepositTurns || 0) > 0 && !freshSet.has('bankDepositTurns')) {
+    // 🏦 v14.8.0 皇家中央銀行：主權 ETF 每回保底 +450 配息 ＋ 避稅護存當回末先配 +25%、下回末領 130%（總報酬 155%）！
+    if ((p.bankBondTurns || 0) > 0 && !freshSet.has('bankBondTurns')) {
+      p.cash += 450;
+      Board3D.spawnFloatingCash(p.id, 450);
+      addLog(`💎 ${p.name} 的【主權黃金ETF】回合保底配息入帳 +450 翊幣！`);
+      p.bankBondTurns--;
+    }
+    if ((p.bankDepositTurns || 0) > 0 && (p.bankDepositAmt || 0) > 0) {
       p.bankDepositTurns--;
-      if (p.bankDepositTurns <= 0 && (p.bankDepositAmt || 0) > 0) {
-        const payOut = Math.round(p.bankDepositAmt * 1.35);
+      if (p.bankDepositTurns > 0) {
+        // 第 1 回合末（含存入當回合末）：先派發 +25% 利息現金流！
+        const int1 = Math.round(p.bankDepositAmt * 0.25);
+        p.cash += int1;
+        SFX.coin();
+        Board3D.spawnFloatingCash(p.id, int1);
+        pushBroadcast('📈', `${p.name} 央行護存首期配息 +${fmt(int1)}！`, `下回合末將連本帶利返還 130% (${fmt(Math.round(p.bankDepositAmt * 1.30))})！`, 'gain', int1);
+        addLog(`📈 ${p.name} 的央行避稅護存派發首期 25% 利息 (+${fmt(int1)})，剩 1 回合到期！`);
+      } else {
+        // 第 2 回合末：返還本息 130%（含首期 25% 累計共 155% 總報酬！）
+        const payOut = Math.round(p.bankDepositAmt * 1.30);
         p.bankDepositAmt = 0;
         p.cash += payOut;
         SFX.fanfare();
         Board3D.spawnFloatingCash(p.id, payOut);
-        pushBroadcast('📈', `${p.name} 央行定存到期！`, `本息 135% 自動入帳 +${fmt(payOut)}！`, 'gain', payOut);
-        addLog(`📈 ${p.name} 的央行高利定存到期，獲得本息 135% (+${fmt(payOut)})！`);
+        pushBroadcast('📈', `${p.name} 央行護存滿期領回 130%！`, `本息自動入帳 +${fmt(payOut)}（累計總報酬 155%）！`, 'gain', payOut);
+        addLog(`📈 ${p.name} 的央行避稅護存滿期返還 130% (+${fmt(payOut)}，累計總報酬 155%)！`);
       }
     }
     if ((p.bankLoanTurns || 0) > 0 && !freshSet.has('bankLoanTurns')) {
@@ -13522,18 +14176,19 @@ window.Game = (function () {
     };
     syncCloud();
 
+    const validChoices = (uiCfg && Array.isArray(uiCfg.options) && uiCfg.options.length > 0)
+      ? uiCfg.options.map(o => o.value)
+      : ['up', 'down'];
+    const fallbackChoice = (uiCfg && uiCfg.defaultChoice) ? uiCfg.defaultChoice : null;
+
     const finishVote = () => {
       if (finished) return;
       finished = true;
       activeCryptoVoteCb = null;
-    activeArenaActionsCb = null;
-    lastShownArenaPhaseKey = '';
-    activeCourtActionsCb = null;
-    lastShownCourtId = '';
       if (waitTimer) { clearInterval(waitTimer); waitTimer = null; }
       if (state) state.cryptoVote = null;
       voterIds.forEach(vid => {
-        if (!votes[vid]) votes[vid] = Math.random() < 0.5 ? 'up' : 'down';
+        if (!votes[vid]) votes[vid] = fallbackChoice || validChoices[Math.floor(Math.random() * validChoices.length)];
       });
       closeModal();
       syncCloud();
@@ -13544,7 +14199,7 @@ window.Game = (function () {
       const votedCnt = voterIds.filter(vid => Boolean(votes[vid])).length;
       const el = document.getElementById('cv-wait-cnt');
       const tm = document.getElementById('cv-wait-sec');
-      if (el) el.textContent = `${votedCnt} / ${voterIds.length} 位線上玩家已完成投票`;
+      if (el) el.textContent = `${votedCnt} / ${voterIds.length} 位線上玩家已完成表決`;
       if (tm) tm.textContent = `${secLeft}s`;
       if (votedCnt >= voterIds.length) finishVote();
     };
@@ -13553,7 +14208,7 @@ window.Game = (function () {
       if (finished || !allCryptoVotes || !allCryptoVotes[voteId]) return;
       const remoteMap = allCryptoVotes[voteId];
       voterIds.forEach(vid => {
-        if (remoteMap[vid] === 'up' || remoteMap[vid] === 'down') votes[vid] = remoteMap[vid];
+        if (validChoices.includes(remoteMap[vid])) votes[vid] = remoteMap[vid];
       });
       updateWaitUI();
     };
@@ -13587,23 +14242,32 @@ window.Game = (function () {
       return;
     }
     lastShownCryptoVoteId = cv.id;
-    const castOnline = (choice) => {
-      Network.submitCryptoVote(cv.id, viewerId, choice).catch(() => {});
-      Board3D.showBanner(`🗳️ 已投【${choice === 'up' ? '📈 看漲' : '📉 看跌'}】，等待開盤揭曉！`);
-    };
     const ui = cv.ui || {};
+    const optList = (Array.isArray(ui.options) && ui.options.length > 0)
+      ? ui.options
+      : [
+          { value: 'up',   label: ui.upLabel || '📈 投「漲」(暴漲 +15%)', cls: 'btn-success' },
+          { value: 'down', label: ui.downLabel || '📉 投「跌」(暴跌 -15%)', cls: 'btn-danger' }
+        ];
+    const castOnline = (choice, labelTxt) => {
+      Network.submitCryptoVote(cv.id, viewerId, choice).catch(() => {});
+      const lbl = labelTxt || (optList.find(o => o.value === choice)?.label) || choice;
+      Board3D.showBanner(`🗳️ 已選擇【${lbl}】，等待開盤揭曉！`);
+    };
+    const defaultVal = ui.defaultChoice || (Math.random() < 0.5 ? optList[0].value : optList[optList.length - 1].value);
     openTimedModal(
       ui.title || '🗳️ 幣圈高倍合約・全場多空投票！',
       `<div class="crypto-panel">
         <div class="crypto-secret-badge">${ui.badge || `🔒 【${cv.triggerName}】已秘密建立高倍合約（方向與倉位保密中）`}</div>
-        <p style="font-size:13.5px;margin:4px 0;">${ui.prompt || '請投票決定這波幣價是暴漲還是暴跌（佔 40% 權重）：'}</p>
+        <p style="font-size:13px;line-height:1.55;margin:4px 0;">${ui.prompt || '請投票決定這波幣價是暴漲還是暴跌（佔 40% 權重）：'}</p>
       </div>`,
-      [
-        { text: ui.upLabel || '📈 投「漲」(暴漲 +15%)', cls: 'btn-success', onClick: () => castOnline('up') },
-        { text: ui.downLabel || '📉 投「跌」(暴跌 -15%)', cls: 'btn-danger', onClick: () => castOnline('down') }
-      ],
+      optList.map(opt => ({
+        text: opt.label,
+        cls: opt.cls || 'btn-primary',
+        onClick: () => castOnline(opt.value, opt.label)
+      })),
       16,
-      () => castOnline(Math.random() < 0.5 ? 'up' : 'down')
+      () => castOnline(defaultVal)
     );
   }
 
@@ -13751,7 +14415,7 @@ window.Game = (function () {
           <div class="rules-card accent-cyan">
             <div class="rules-card-head"><span>🌐 萬界浮空樞紐（清盤門控）</span><span class="rules-card-tag">強制三選一</span></div>
             <div class="rules-card-body"><ul>
-              <li>32／40 格全圖僅 <strong>4 座門</strong>（👼1＋😈1＋<strong>🌐樞紐 2</strong>）、60 格僅 <strong>5 座門</strong>（🌐3），把 85%–90% 主圈土地留給買地蓋房！</li>
+              <li>32 格 <strong>4 座門</strong>（👼1＋😈1＋🌐2）、40 格 <strong>6 座門</strong>（🌐4）、60 格 <strong>8 座門</strong>（👼2＋😈2＋🌐4），且路過樞紐可花 300 順路繞進八島！，把 85%–90% 主圈土地留給買地蓋房！</li>
               <li>踩中萬界樞紐<strong>強制擇一觸發（不可略過）</strong>：① <strong>🎲 隨機盲抽秘境</strong>（銀行／神廟／道具工坊／蛋黃 VIP）｜② <strong>⚔️ 直接進決鬥競技場</strong>｜③ <strong>🎰 直接進皇家賭場</strong>。</li>
               <li>所有外島結算完畢皆會<strong>平滑飛返原主圈格</strong>，照常繼續買空地、蓋房或收租！</li>
             </ul></div>
@@ -13767,7 +14431,7 @@ window.Game = (function () {
           <div class="rules-card accent-red">
             <div class="rules-card-head"><span>😈 惡魔・地獄熔岩域（東島 5 格）</span><span class="rules-card-tag">高風險高回報</span></div>
             <div class="rules-card-body"><ul>
-              <li>📜<strong>血之契約</strong>（拿 +4,500＋2 卡背 3 回惡魔印 OR 付 1,000 脫身）｜🔥<strong>業火光環</strong>（路過燒對手 800、回合末自損 500）。</li>
+              <li>📜<strong>血之契約</strong>（拿 +2,600＋1 卡背 3 回惡魔印 OR 付 1,000 脫身）｜🔥<strong>業火光環</strong>（路過燒對手 800、回合末自損 500）。</li>
               <li>⛓️<strong>深淵連坐</strong>（與首富同進小黑屋 1 回）｜🌋<strong>等價交換</strong>（自拆 1 級換火球炸敵房或蛋黃房）｜🎲<strong>混沌輪盤</strong>（全場亂鬥）。</li>
               <li><strong>永久稱號 😈煉獄不死鳥</strong>：小黑屋交保金永久半價（500→250／法院傳票 1,000→500）。</li>
             </ul></div>
@@ -13779,7 +14443,7 @@ window.Game = (function () {
             <div class="rules-card-head"><span>🏯 正北：聚富第・本島（帝王皇宮）</span><span class="rules-card-tag">島主：翊比丫丫</span></div>
             <div class="rules-card-body"><ul>
               <li>踩中主圈角位<strong>✨ 聚富第</strong>直飛正北帝王皇宮自選 4 座豪門殿堂（3 回冷卻，冷卻中領 +800）；<strong>👑 第 10 回合彩蛋</strong>：島主翊比丫丫盛大天降並發放與聚富第獎池同額的【🧧 翊比丫丫紅包】（不扣原金庫）全場隨機瓜分！</li>
-              <li><strong>🎡 豪門開箱</strong>：穩健 20%–60% 轉盤 OR 🔥 豪賭鑰匙（4–6 點抱走 <strong>80% 保底 +3,000</strong>）。</li>
+              <li><strong>🎡 豪門開箱</strong>：穩健 20%–60% 轉盤 OR 🔥 豪賭鑰匙（4–6 點抱走 <strong>55% 保底 +1,800（上限 6,500）</strong>）。</li>
               <li><strong>🔨 黑市拍賣</strong>：5 折起標（線上 6 折直購）蛋黃奇觀或無主傳奇地（附贈 Lv.1 屋）。</li>
               <li><strong>👑 霸道併購</strong>：地皮原價 1× 免建築費強買敵地 OR 全場收割 8%＋自家每棟房 +400。</li>
               <li><strong>💎 奇蹟重鑄</strong>：免費升 1 級＋3 回雙租聖光罩 OR <strong>2,200 復活／2 選 1 蛋黃奇觀</strong>！</li>
@@ -13832,17 +14496,16 @@ window.Game = (function () {
             <div class="rules-card-body"><ul>
               <li>進場免擲骰，自主挑選 6 座賭台（1–5 號台 100～ALL-IN；6 號 VIP 台 1,000～ALL-IN，輸金 50% 入聚富第）：</li>
               <li><strong>1 拉霸</strong> 777 ×4｜<strong>2 21點</strong> 黑傑克 ×2.5｜<strong>3 輪盤</strong> 紅黑 ×2／幸運 0 ×5｜<strong>4 骰寶</strong> 大小 ×2／豹子 ×4｜<strong>5 龍虎</strong> 和局退本送道具｜<strong>6 VIP 輪</strong> 頭獎 ×3／雙道具／分金庫。</li>
-              <li><strong>🎰賭神＋👑凱旋門雙疊</strong>：勝率 <strong>+35%</strong>、輸錢退 <strong>65% 本金</strong>、贏錢額外領最高 <strong>+2,200 翊幣</strong>（押 ≥1,000 領滿額；低於 1,000 上限不超過下注額）！</li>
+              <li><strong>🎰賭神＋👑凱旋門雙疊</strong>：勝率 <strong>+35%</strong>、輸錢退 <strong>65% 本金</strong>、贏錢額外領最高 <strong>+1,300 翊幣</strong>（押 ≥1,000 領滿額；低於 1,000 上限不超過下注額）！</li>
             </ul></div>
           </div>
           <div class="rules-card accent-emerald">
             <div class="rules-card-head"><span>🏦 西南：皇家中央銀行（6 櫃台）</span><span class="rules-card-tag">自主任選金融服務</span></div>
             <div class="rules-card-body"><ul>
-              <li><strong>1 信用融資</strong>：立即領 +3,000，3 回合後自動扣還 3,600（同時限 1 筆）。</li>
-              <li><strong>2 高利定存</strong>：鎖存 1,500／3,000 滿 3 回合返還 <strong>135%</strong>。</li>
-              <li><strong>3 皇家保險</strong>：800 為最高價地套 4 回合🌟聖光保護罩（免拆／免封／免徵）。</li>
-              <li><strong>4 法拍撿漏</strong>：7 折搶買抵押地或無主高價地｜<strong>5 黃金債券</strong>：1,000 持 3 回分潤全場過路費與扣稅 10%。</li>
-              <li><strong>6 央行利率</strong>：降息（全場 2 回蓋房 ×0.8＋領 1,000）或升息（富豪現金 &gt; 6,000 各徵 8%）。</li>
+              <li><strong>1 白金補貼貸＆解押</strong>：借 <strong>+3,000（3 回僅還 2,400）</strong>附買建 8 折券 ×2 OR <strong>35 折解押</strong>／免費升級空地 Lv.1！</li>
+              <li><strong>2 高息避稅護存</strong>：自由滑桿存 500～6,000，<strong>本回末先配 +25%、下回末返 130%（總計 155%）</strong>，免劫免稅且危急自動退本！</li>
+              <li><strong>3 皇家全險</strong>：付 500 雙棟 4 回罩＋<strong>65% 理賠險 ×2＋茶哩盾 ×1</strong>｜<strong>4 不良法拍</strong>：3 選 1（55 折抵押／8 折無罩空地／6 折贈 Lv.1／65 折蛋黃或 800 盲箱）。</li>
+              <li><strong>5 主權黃金 ETF</strong>：淨投入 400，<strong>4 回合每回保底 +450 ＋ 全場 20% 分潤</strong>｜<strong>6 貨幣核按鈕</strong>：降息 7 折＋自升 1 級＋領 800 OR 升息抽 &gt;2,500 對手 12%（70% 歸己）鎖首富！</li>
             </ul></div>
           </div>`;
       }
@@ -13889,7 +14552,7 @@ window.Game = (function () {
         <div class="rules-card accent-emerald">
           <div class="rules-card-head"><span>🛡️ 過路費防禦優先序（絕不浪費卡）</span><span class="rules-card-tag">嚴格 1 → 6</span></div>
           <div class="rules-card-body"><ul>
-            <li><strong>① 零消耗被動免疫／反殺</strong>：修羅雙數霸體 → 黃金天帝 → 審判冥王 → 財神 → 茶哩盾 → 垃圾桶護體 → 乾爹 → 反饋盾 → 反殺盾 → 兩根中指。</li>
+            <li><strong>① 零消耗被動免疫／反殺</strong>：修羅雙數霸體 → 黃金天帝 → 審判冥王 → 財神 → 茶哩盾(計次) → 垃圾桶護體(計次) → 乾爹 → 反饋盾 → 反殺盾 → 兩根中指。</li>
             <li><strong>② ⚡ 戰神雷公</strong>：過路費減半並 65% 落雷拆房。</li>
             <li><strong>③ 🔴 神話卡</strong>（空白支票／黑卡）→ <strong>④ 主動盾</strong>（免費通行／免死金牌）→ <strong>⑤ 求饒盾 3 折</strong> → <strong>⑥ 實際扣款</strong>。</li>
           </ul></div>
@@ -13897,7 +14560,7 @@ window.Game = (function () {
         <div class="rules-card accent-gold">
           <div class="rules-card-head"><span>⛓️ 禁閉規則 ＆ 👻 破產幽靈復仇</span><span class="rules-card-tag">出局也能玩</span></div>
           <div class="rules-card-body"><ul>
-            <li><strong>小黑屋</strong>：擲豹子越獄或繳 500 交保（😈地獄半價 250；法院傳票加倍至 1,000）；<strong>強制加班</strong>於血汗公司跳過 1 回；<strong>教務處</strong>禁交保。</li>
+            <li><strong>小黑屋</strong>：擲豹子越獄、繳 500 交保（😈地獄半價 250；法院傳票加倍至 1,000）或刑滿出獄，皆會<strong>自動返回入獄前原位置</strong>！<strong>強制加班</strong>於血汗公司跳過 1 回；<strong>教務處</strong>禁交保。</li>
             <li><strong>👻 幽靈復仇</strong>：破產玩家每 2 大回合可對任一存活者施放 <strong>拖後腿 (-1步)</strong>、<strong>神助攻 (+1步)</strong> 或 <strong>吹冷風 (吸 300 進聚富第)</strong>！</li>
           </ul></div>
         </div>
@@ -13981,7 +14644,7 @@ window.Game = (function () {
     const ITEM_CATS = {
       attack:  new Set(['zhewei_fist', 'haircut', 'iphone6', 'curry_bat', 'shop_seal', 'force_buy', 'credit_card', 'water_meter', 'court_summons', 'fingers']),
       defense: new Set(['glasses', 'chali_shield', 'free_pass', 'death_shield', 'gamble_charm']),
-      move:    new Set(['scooter', 'hotpot', 'remote_dice', 'magnet', 'swap_pos', 'triple_dice']),
+      move:    new Set(['scooter', 'hotpot', 'remote_dice', 'magnet', 'swap_pos', 'triple_dice', 'portal_pass']),
       economy: new Set(['agenda', 'rent_double', 'free_build', 'double_salary', 'wealth_box', 'vault_siphon', 'fate_shuffle']),
       trap:    new Set(['pigeon', 'exam', 'bread', 'roadblock', 'landmine', 'banana_peel', 'stinky_poop']),
       mythic:  new Set(['any_door', 'blank_check', 'black_card', 'time_hourglass', 'golden_plot'])
@@ -14250,7 +14913,7 @@ window.Game = (function () {
             { icon: '💸', title: '扣稅格（智商稅 10%／奢侈稅 12%）', badge: '停下觸發・無上限', rarity: 'common', body: '• 智商稅 <code>max(800, 現金×10%)</code>、奢侈稅 <code>max(600, 現金×12%)</code>（70% 入金庫）。免疫順序：免稅世界線 → 黃金天帝 → 聖光保險庫 → 天使稱號 8 折 → 免死金牌。' },
             { icon: '⛓️', title: '小黑屋 ／ 🚨 強制加班 ／ 🏫 教務處', badge: '禁閉與探監規則', rarity: 'common', body: '• 小黑屋交保 <strong>500</strong>（地獄稱號 250；法院傳票加倍至 1,000）或擲豹子越獄；強制加班入血汗公司跳過 1 回；教務處無法交保（⏳時空女神免疫）。' },
             { icon: '🌀', title: '4 座交通傳送門（公車／卡車／任意門／高鐵）', badge: '可買收租＋雙門瞬移', rarity: 'rare', body: '• 空地價 2,000；對手踩中依持有門數收 <strong>600 / 1,200 / 2,200 / 3,800</strong>；停自家門且持 ≥2 座可免費瞬移至另一座自家門！' },
-            { icon: '🌐', title: '動態區域傳送門・萬界浮空樞紐', badge: '每 4 回移位・清盤門控', rarity: 'mythic', body: '• 32／40 格僅 <strong>4 座門</strong>（👼1＋😈1＋🌐2）、60 格僅 <strong>5 座門</strong>（🌐3）。踩中萬界樞紐<strong>強制三選一</strong>（盲抽秘境／直通決鬥場／直通賭場），結束皆返原格繼續買地！' }
+            { icon: '🌐', title: '動態區域傳送門・萬界浮空樞紐', badge: '每 4 回移位・清盤門控', rarity: 'mythic', body: '• 32 格 <strong>4 座門</strong>（👼1＋😈1＋🌐2）、40 格 <strong>6 座門</strong>（🌐4）、60 格 <strong>8 座門</strong>（👼2＋😈2＋🌐4），且路過萬界樞紐可花 300 啟動星門牽引！。踩中萬界樞紐<strong>強制三選一</strong>（盲抽秘境／直通決鬥場／直通賭場），結束皆返原格繼續買地！' }
           ];
           return `<div class="enc-summary-bar" style="grid-column:1/-1;background:rgba(56,189,248,0.16);border-color:#38bdf8;">🗺️ <strong>主圈 8 大特殊地塊與動態傳送門觸發條件一覽</strong></div>` + specialTileGuide.map(st => `
             <div class="enc-card r-${st.rarity}">
@@ -14309,7 +14972,7 @@ window.Game = (function () {
           <div class="enc-card r-rare" style="${cardStyle}">
             <div class="enc-card-head"><div class="enc-card-icon">💰</div><div><div class="enc-card-title">4. 發薪日、扣稅格 ＆ 經濟追趕排程</div><span class="enc-card-badge">無金額上限</span></div></div>
             <div class="enc-card-body" style="line-height:1.58;">
-              • <strong>發薪日</strong>：<code>基準(32格 2,500/3,800｜40格 3,000/4,500｜60格 3,800/5,500) × (通膨/終局 1.5) × (國王雙薪 2) × (雙薪券 2) + 🏦儲備庫(3,000+金庫10%) + ⚖️雙域(500) + 落後補助(1,500)</code>。<br>
+              • <strong>發薪日</strong>：<code>基準(32格 1,800/2,600｜40格 2,200/3,200｜60格 2,600/3,800) × (通膨/終局 1.5) × (國王雙薪 2) × (雙薪券 2) + 🏦儲備庫(1,600+金庫5%上限800) + ⚖️雙域(500) + 落後補助(1,500)</code>。<br>
               • <strong>扣稅優先級</strong>：🎉免稅世界 → ☀️黃金天帝 → 🛡️聖光保險庫（全免）→ 👼天使稱號 8 折 → 🛡️免死金牌 → <code>max(格價, 10%/12%)</code>。
             </div>
           </div>`;
@@ -14319,11 +14982,11 @@ window.Game = (function () {
           <div class="enc-card r-legendary" style="${cardStyle}">
             <div class="enc-card-head"><div class="enc-card-icon">📈</div><div><div class="enc-card-title">5. 皇家賭場、四大賭博 ＆ 四大幣圈合約完整公式</div><span class="enc-card-badge">全場互動・雙重疊加</span></div></div>
             <div class="enc-card-body" style="line-height:1.6;">
-              • <strong>🎰 賭博雙重疊加</strong>：🎰賭神（賭場勝率 +20%、賭博事件 +15%、賭場輸退 50%、聚富第轉盤 40%–60%、贏 +1,000）＋ 👑凱旋門（勝率 +15%、贏 +1,200、每回 +600、賭場輸退 25%）＝ <strong>+35% 勝率／押≥1,000 領滿 +2,200（低注封頂為下注額）／輸退 65% 本金</strong>；🌧️衰神則全遊戲正向事件與賭台勝率 <strong>-10%</strong>。<br>
+              • <strong>🎰 賭博雙重疊加</strong>：🎰賭神（賭場勝率 +20%、賭博事件 +15%、賭場輸退 50%、聚富第轉盤 40%–60%、贏 +600）＋ 👑凱旋門（勝率 +15%、贏 +700、每回 +400、賭場輸退 25%）＝ <strong>+35% 勝率／押≥1,000 領滿 +1,300（低注封頂為下注額）／輸退 65% 本金</strong>；🌧️衰神則全遊戲正向事件與賭台勝率 <strong>-10%</strong>。<br>
               • <strong>📈 #36 幣圈高倍合約（👑傳說・4-4-2 權重）</strong>：勝率 ＝ <code>槓桿分(5x:32%～10x:4%) + 同向投票比例×40% + 市場隨機 10% + 賭神/凱旋門</code>（5%–95%；🍀護符 100%）；損益 ＝ <code>倉位 × 15% × 槓桿</code>（7x 以上看錯穿倉）。<br>
               • <strong>📊 #42 低倍長線合約（💎稀有）</strong>：2x–4x 槓桿分 38%/34%/30% ＋ 投票 40% ＋ 隨機 10%，損益 ＝ <code>倉位 × 10% × 槓桿</code>（不穿倉）。<br>
               • <strong>🐶 #43 土狗幣合約（💜史詩）</strong>：起飛率 ＝ <code>25% + 50% × 喊單票比</code>；起飛 <code>多+200% / 空-120%</code>（跟投 500 賺 +750），歸零 <code>空+150% / 多-95%</code>（砸盤各領 +400）。<br>
-              • <strong>🦁 #44 貔貅盤（💜史詩）</strong>：檢舉 &gt; 50% 抄家罰莊家 1,500＋小黑屋（檢舉者各 +500）；否則上車者各被割 <strong>15% 現金（最低 600・無上限）</strong>。
+              • <strong>🦁 #44 貔貅盤 2.0（💜史詩・4 選 1）</strong>：非觸發玩家 4 選 1——🚀追多吃肉（有空軍分 +850，無空軍遭割 12%）、📉大膽做空（抄家 +1,100，失敗 -12%）、🚔實名舉報（按人數算抄家率、成功領 900+600/人數 重獎，但會遭圍扁使下回步數 -2～-3）、🍉吃瓜觀眾（免損免賺）！
             </div>
           </div>`;
       }
@@ -14351,14 +15014,14 @@ window.Game = (function () {
         <div class="enc-card r-epic" style="${cardStyle}border-color:#10b981;">
           <div class="enc-card-head"><div class="enc-card-icon">🏦</div><div><div class="enc-card-title">8. 皇家中央銀行（6 櫃台）＆ 羅馬決鬥競技場（6 擂台）</div><span class="enc-card-badge">八島星環</span></div></div>
           <div class="enc-card-body" style="line-height:1.58;">
-            • <strong>🏦 中央銀行</strong>：融資 +3,000（3 回還 3,600）｜135% 3 回定存｜800 購 4 回聖光保險｜7 折法拍｜1,000 黃金債券（分潤過路費與稅 10%，每回上限 2,000）｜升降息。<br>
+            • <strong>🏦 中央銀行 2.0</strong>：白金低息貸(+2,500還2,700＋8折券)／4折解押｜2回 135% 避稅護存金庫｜600 雙棟聖光罩＋50%理賠險｜2選1法拍(含Lv.1與蛋黃)｜淨400主權ETF(4回分潤15%)｜降息75折+自升1級 vs 鷹派升息10%+鎖首富買建。<br>
             • <strong>⚔️ 決鬥競技場</strong>：觀眾先押注（上限 4,000・贏 1.5×／輸 0.5×）→ 雙方秘密三招／猜拳 → 敗者真實傷勢（骨折／暈厥／內傷／挫傷／建築震塌），勝者全傷治癒並獲護盾。
           </div>
         </div>
         <div class="enc-card r-legendary" style="${cardStyle}border-color:#06b6d4;">
           <div class="enc-card-head"><div class="enc-card-icon">🏯</div><div><div class="enc-card-title">9. 正北【🏯 聚富第本島】＆ 正南【⚒️ 道具工坊】＆ 【⚖️ 法院傳票】</div><span class="enc-card-badge">島主：翊比丫丫</span></div></div>
           <div class="enc-card-body" style="line-height:1.58;">
-            • <strong>🏯 聚富第本島（3 回冷卻・冷卻中領 +800）</strong>：豪門開箱（轉盤 vs 80% 豪賭保底 +3,000）｜黑市 5 折拍賣（線上 6 折直購）｜原價 1× 併購或全場收割 8%＋每房 +400｜免費升＋雙租聖光罩或 2,200 復活／2 選 1 蛋黃奇觀。<br>
+            • <strong>🏯 聚富第本島（3 回冷卻・冷卻中領 +800）</strong>：豪門開箱（轉盤 vs 55% 豪賭保底 +1,800（上限 6,500））｜黑市 5 折拍賣（線上 6 折直購）｜原價 1× 併購或全場收割 8%＋每房 +400｜免費升＋雙租聖光罩或 2,200 復活／2 選 1 蛋黃奇觀。<br>
             • <strong>⚒️ 道具工坊（樞紐盲抽進入）</strong>：2 合 1 熔爐（70% 傳說／30% 神話 3 選 1，可煉金毀翔）｜800 超頻 EX（全 34 張）｜免費工匠拉桿（12% 抽神話）｜65% 典當（EX 補 +400，防套利）或 1,200 複製（主動上限 +1）。<br>
             • <strong>⚖️ 法院傳票（👑 3,000）</strong>：被告二選一——① 付現金 <strong>15%（無上限・EX 25%）</strong>和解；② 進小黑屋 2 回（交保 1,000；⏳時空女神免牢）＋封最高地 2 回（EX 3 回；🌟王座免封），原告領 +1,000。
           </div>
@@ -14897,7 +15560,54 @@ window.Game = (function () {
       if (activeArenaActionsCb && roomData.arenaActions) activeArenaActionsCb(roomData.arenaActions);
       if (activeCourtActionsCb && roomData.courtActions) activeCourtActionsCb(roomData.courtActions);
       if ((roomData.meta.status === 'playing' || roomData.meta.status === 'finished') && roomData.gameState) {
-        const remoteState = normalizeState(roomData.gameState);
+        // 📡 v14.6.0 還原輕量化同步封包：從 staticMeta 補回靜態地塊與頭像 Base64，並還原動態傳送門座標！
+        const rawGs = roomData.gameState;
+        const sm = roomData.staticMeta || null;
+        if (!Array.isArray(rawGs.tiles) || rawGs.tiles.length === 0) {
+          if (sm && Array.isArray(sm.tiles) && sm.tiles.length > 0) {
+            rawGs.tiles = JSON.parse(JSON.stringify(sm.tiles));
+          } else if (state && Array.isArray(state.tiles) && state.tiles.length > 0) {
+            rawGs.tiles = JSON.parse(JSON.stringify(state.tiles));
+          } else {
+            rawGs.tiles = GAME_DATA.buildBranchingMap((rawGs.opts && rawGs.opts.boardSize) || 60);
+          }
+        }
+        if (rawGs.portalMap && Array.isArray(rawGs.tiles)) {
+          const pm = rawGs.portalMap;
+          const richTids = rawGs.tiles.filter(t => t && t.realm === 'rich').map(t => t.id);
+          const hellTids = rawGs.tiles.filter(t => t && t.realm === 'hell').map(t => t.id);
+          const bankTids = rawGs.tiles.filter(t => t && t.realm === 'bank').map(t => t.id);
+          const templeTids = rawGs.tiles.filter(t => t && t.realm === 'temple').map(t => t.id);
+          const wsTids = rawGs.tiles.filter(t => t && t.realm === 'workshop').map(t => t.id);
+          const primeTids = rawGs.tiles.filter(t => t && t.realm === 'prime').map(t => t.id);
+          const casinoTids = rawGs.tiles.filter(t => t && t.realm === 'casino').map(t => t.id);
+          const arenaTids = rawGs.tiles.filter(t => t && t.realm === 'arena').map(t => t.id);
+          rawGs.tiles.forEach(t => {
+            if (!t) return;
+            delete t.realmPortal; delete t.hubPortal;
+          });
+          (pm.rich || []).forEach(id => {
+            const t = rawGs.tiles[id];
+            if (t) t.realmPortal = { realm: 'rich', name: '👼 天使・富豪聖域', desc: '落點必進！完成聖光奇蹟後返回原格繼續買地／結算！', tileIds: richTids };
+          });
+          (pm.hell || []).forEach(id => {
+            const t = rawGs.tiles[id];
+            if (t) t.realmPortal = { realm: 'hell', name: '😈 惡魔・地獄熔岩域', desc: '落點必進！完成地獄事件後返回原格繼續買地／結算！', tileIds: hellTids };
+          });
+          (pm.hub || []).forEach(id => {
+            const t = rawGs.tiles[id];
+            if (t) t.hubPortal = { name: '🌐 萬界浮空樞紐', desc: '隨機抽取或指定飛往八大浮空特區！', bankIds: bankTids, templeIds: templeTids, workshopIds: wsTids, primeIds: primeTids, casinoIds: casinoTids, arenaIds: arenaTids };
+          });
+        }
+        if (Array.isArray(rawGs.players)) {
+          rawGs.players.forEach((pl, i) => {
+            if (!pl || pl.avatar) return;
+            if (sm && Array.isArray(sm.avatars) && sm.avatars[i]) pl.avatar = sm.avatars[i];
+            else if (state && state.players && state.players[i] && state.players[i].avatar) pl.avatar = state.players[i].avatar;
+            else pl.avatar = GAME_DATA.DEFAULT_AVATARS[i % 10];
+          });
+        }
+        const remoteState = normalizeState(rawGs);
         const remoteSeq = remoteState.turnSeq || 0;
         const upd = roomData.updatedAt || 0;
 
@@ -15024,8 +15734,6 @@ window.Game = (function () {
                 } else if (a.type === 'teleport') {
                   const tpPl = state.players[a.playerId];
                   const savedTp = tpPl ? tpPl.pos : a.toPos;
-                  if (tpPl && a.fromPos != null) tpPl.pos = a.fromPos;
-                  Board3D.syncPlayers(state.players);
                   if (Board3D.animatePlayerTeleport) {
                     await Board3D.animatePlayerTeleport(a.playerId, a.fromPos, a.toPos, { colorHex: a.colorHex || 0x38bdf8 });
                   }
@@ -15199,6 +15907,7 @@ window.Game = (function () {
     if ($('btn-changelog-lobby')) $('btn-changelog-lobby').onclick = () => openChangelog(true);
     if ($('btn-theme-game')) $('btn-theme-game').onclick = toggleTheme;
     $('btn-encyclopedia-lobby').onclick = openEncyclopedia;
+    if ($('btn-tour-lobby')) $('btn-tour-lobby').onclick = () => { SFX.click(); openQuickTourModal(0); };
     if ($('btn-rules-jump')) {
       $('btn-rules-jump').onclick = () => {
         SFX.click();
@@ -15457,15 +16166,14 @@ window.Game = (function () {
           btns.push({
             text: `💰 繳 ${fmt(bailFee)} 交保出獄並擲骰`,
             cls: 'btn-gold',
-            onClick: () => {
+            onClick: async () => {
               curP.cash -= bailFee;
               addToVault(bailFee, true);
-              curP.inJail = 0; curP.courtBailTurns = 0;
               SFX.coin();
               Board3D.spawnFloatingCash(curP.id, -bailFee);
-              pushBroadcast('🔓', `${curP.name} 繳交 ${fmt(bailFee)} 交保出獄！`, '立刻離開小黑屋並正常擲骰前進！', 'info', -bailFee);
+              pushBroadcast('🔓', `${curP.name} 繳交 ${fmt(bailFee)} 交保出獄！`, '返回入獄前原位並立刻擲骰前進！', 'info', -bailFee);
               addLog(`🔓 ${curP.name} 繳交 ${fmt(bailFee)} 交保金離開小黑屋！`);
-              Board3D.syncPlayers(state.players);
+              await releaseFromJail(curP, { fast: true });
               renderHUD(); syncCloud();
               doRollDice();
             }
@@ -15499,6 +16207,7 @@ window.Game = (function () {
     if ($('mix-bgm-vol')) $('mix-bgm-vol').oninput = (e) => { SFX.setBgmVolume((parseInt(e.target.value, 10) || 0) / 100); syncAudioUI(); };
     if ($('mix-sfx-on')) $('mix-sfx-on').onchange = (e) => { SFX.setSfxEnabled(e.target.checked); syncAudioUI(); };
     if ($('mix-sfx-vol')) $('mix-sfx-vol').oninput = (e) => { SFX.setSfxVolume((parseInt(e.target.value, 10) || 0) / 100); syncAudioUI(); };
+    if ($('mix-bgm-track')) $('mix-bgm-track').onchange = (e) => { if (SFX.setBgmTrackPref) SFX.setBgmTrackPref(e.target.value); SFX.ensureBgmStarted(); syncAudioUI(); Board3D.showBanner('🎼 已切換背景音樂曲風！'); };
 
     if ($('btn-vault-info')) {
       $('btn-vault-info').onclick = () => {
@@ -15782,7 +16491,8 @@ window.Game = (function () {
       const inActiveGame = Boolean(state && !state.finished && $('game-hud') && !$('game-hud').classList.contains('hidden'));
       const footerBtns = [
         { text: '📜 規則速查', cls: 'btn-gold', onClick: () => openRulesModal('basics') },
-        { text: '📖 圖鑑 (44事件/40道具)', cls: 'btn-primary', onClick: openEncyclopedia },
+        { text: '🧭 新手引導', cls: 'btn-outline', onClick: () => openQuickTourModal(0) },
+        { text: '📖 圖鑑 (44事件/41道具)', cls: 'btn-primary', onClick: openEncyclopedia },
         { text: '📢 更新公告', cls: 'btn-outline', onClick: () => openChangelog(false) }
       ];
       if (inActiveGame) {

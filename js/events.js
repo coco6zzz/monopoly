@@ -6,7 +6,7 @@ window.EVENT_ENGINE = (function () {
   async function executeEvent(ctx, ev, p, done) {
     const {
       state, customTileImages, devBotEnabled,
-      addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, pushLiveViewAnim,
+      addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, consumePlayerShield, pushLiveViewAnim,
       consumeGambleCharm, fmt, getNetWorth, getPlayerDeity, giveRandomItem,
       hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
       openModal, openTimedModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
@@ -320,7 +320,11 @@ window.EVENT_ENGINE = (function () {
       }
       case 20: // 你啦你啦我生氣
         pickOtherPlayer(p, '💢 選 1 人當出氣筒', (t) => {
-          if (t && t.trashShieldTurns <= 0 && t.chaliShieldTurns <= 0) {
+          const _blk20 = (t && typeof consumePlayerShield === 'function') ? consumePlayerShield(t) : { blocked: false };
+          if (_blk20.blocked) {
+            pushBroadcast('🛡️', `${t.name} 的${_blk20.label}擋下了出氣筒攻擊！`, `消耗 1 次護盾（剩餘 ${_blk20.remaining} 次）`, 'gain');
+            addLog(`🛡️ ${t.name} 消耗 1 次${_blk20.label}擋下了 ${p.name} 的出氣筒攻擊（剩餘 ${_blk20.remaining} 次）！`);
+          } else if (t) {
             if (t.items.length > 0) {
               const sn = t.items.pop(); addItemToPlayer(p, sn);
               const sDef = GAME_DATA.ITEMS.find(x => x.id === sn);
@@ -524,7 +528,7 @@ window.EVENT_ENGINE = (function () {
           others.forEach(o => o.cash += each);
           addLog(`🗑️ ${p.name} 狂奔灑出 ${fmt(share)}（每人分得 ${fmt(each)}），獲得 1 回合垃圾桶護體！`);
         }
-        p.trashShieldTurns = 2; if (markFreshBuff) markFreshBuff(p, 'trashShieldTurns');
+        p.trashShieldTurns = Math.min(5, (p.trashShieldTurns || 0) + 2);
         Board3D.syncPlayers(state.players);
         done(); return;
       }
@@ -1107,7 +1111,9 @@ window.EVENT_ENGINE = (function () {
       case 40: { // 🧊 【🔴神話】資產凍結令：指定 1 名對手凍結 2 回合（茶哩盾縮短為 1 回合）！
         const freezeTarget = (t) => {
           if (!t) { done(); return; }
-          const dur = (t.chaliShieldTurns || 0) > 0 ? 1 : 2;
+          const _blk40 = (typeof consumePlayerShield === 'function') ? consumePlayerShield(t) : { blocked: false };
+          const dur = _blk40.blocked ? 1 : 2;
+          if (_blk40.blocked) addLog(`🛡️ ${t.name} 消耗 1 次${_blk40.label}將凍結縮短為 1 回合（剩餘 ${_blk40.remaining} 次）！`);
           t.frozenTurns = Math.max(t.frozenTurns || 0, dur);
           SFX.alert();
           pushBroadcast('🧊', `${p.name} 簽發神話【資產凍結令】！`, `${t.name} 遭凍結 ${dur} 回合：禁收租、禁買地、禁蓋房、禁購物與打工！`, 'loss');
@@ -1559,7 +1565,7 @@ window.EVENT_ENGINE = (function () {
         return;
       }
 
-      case 44: { // 🦁 v10.7.0 貔貅盤（只進不出・💜史詩）：莊家秘密設局割韭菜 vs 全場玩家防詐檢舉抄家！
+      case 44: { // 🦁 v14.5.0 貔貅盤 2.0（四方心理博弈）：追多吃肉 vs 大膽做空 vs 實名舉報（按舉報人數算成功率＋被扁步數扣減＋重獎）vs 吃瓜觀眾！
         const others = state.players.filter(o => o.id !== p.id && !o.bankrupt);
         if (others.length === 0) {
           p.cash += 800; Board3D.spawnFloatingCash(p.id, 800);
@@ -1572,58 +1578,126 @@ window.EVENT_ENGINE = (function () {
           addToVault(setupCost, true);
           Board3D.spawnFloatingCash(p.id, -setupCost);
 
-          const buyers = [], reporters = [];
+          const longs = [], shorts = [], reporters = [], watchers = [];
           Object.entries(voteMap || {}).forEach(([pidStr, choice]) => {
             const vp = state.players[parseInt(pidStr, 10)];
-            if (!vp || vp.bankrupt) return;
-            if (choice === 'up') buyers.push(vp);
-            else reporters.push(vp);
+            if (!vp || vp.bankrupt || vp.id === p.id) return;
+            if (choice === 'long') longs.push(vp);
+            else if (choice === 'short') shorts.push(vp);
+            else if (choice === 'report') reporters.push(vp);
+            else watchers.push(vp);
           });
 
-          const totalV = buyers.length + reporters.length;
-          const busted = totalV > 0 && (reporters.length > totalV / 2);
+          const activeN = longs.length + shorts.length + reporters.length;
+          if (activeN === 0) {
+            p.cash += 400;
+            Board3D.spawnFloatingCash(p.id, 400);
+            SFX.coin();
+            pushBroadcast('🍉', `貔貅盤流局！全場都是吃瓜觀眾！`, `${p.name} 設局無人上鉤，退還一半宣發費 +400 翊幣（淨虧 400）！`, 'info', 400);
+            addLog(`🍉 ${p.name} 設貔貅盤但全員吃瓜無人參與，退半宣發費 400 翊幣！`);
+            renderHUD(); syncCloud();
+            checkBankruptcy(p, done);
+            return;
+          }
+
+          const reportCnt = reporters.length;
+          const bustProb = reportCnt > 0
+            ? Math.min(0.95, reportCnt * 0.30 + (reportCnt / activeN) * 0.35)
+            : 0;
+          const bustPct = Math.round(bustProb * 100);
+          const busted = reportCnt > 0 && (Math.random() < bustProb);
           const lines = [];
+
+          // 🤕 實名舉報會被莊家／多軍圍扁：下回步數 -2（≥2 多軍群毆則 -3 步；有計次護盾可擋下並消耗 1 次！）
+          const beatPen = longs.length >= 2 ? 3 : 2;
+          const beatNotes = [];
+          reporters.forEach(vp => {
+            const blkBeat = (typeof consumePlayerShield === 'function') ? consumePlayerShield(vp) : { blocked: false };
+            if (blkBeat.blocked) {
+              beatNotes.push(`🛡️${vp.name}(${blkBeat.label}擋下圍扁・剩${blkBeat.remaining}次)`);
+            } else {
+              vp.stepPenaltyNext = Math.min(4, (vp.stepPenaltyNext || 0) + beatPen);
+              beatNotes.push(`🤕${vp.name}(實名遭扁下回-${beatPen}步)`);
+            }
+          });
 
           if (busted) {
             const fine = 1500;
             p.cash -= fine;
             addToVault(fine, true);
             Board3D.spawnFloatingCash(p.id, -fine);
+
+            const bountyEach = Math.round(900 + 600 / Math.max(1, reportCnt));
             reporters.forEach(vp => {
-              vp.cash += 500;
-              Board3D.spawnFloatingCash(vp.id, 500);
-              lines.push(`🚔${vp.name}(檢舉+500 翊幣)`);
+              vp.cash += bountyEach;
+              Board3D.spawnFloatingCash(vp.id, bountyEach);
+              lines.push(`🚔${vp.name}(舉報獎金+${fmt(bountyEach)})`);
             });
-            buyers.forEach(vp => lines.push(`🤑${vp.name}(逃過一劫)`));
+            shorts.forEach(vp => {
+              vp.cash += 1100;
+              Board3D.spawnFloatingCash(vp.id, 1100);
+              lines.push(`📉${vp.name}(做空大賺+1,100)`);
+            });
+            longs.forEach(vp => {
+              const loss = Math.min(1200, Math.max(400, Math.round(Math.max(0, vp.cash) * 0.10)));
+              vp.cash -= loss;
+              addToVault(loss, true);
+              Board3D.spawnFloatingCash(vp.id, -loss);
+              lines.push(`🚀${vp.name}(追多踩雷-${fmt(loss)})`);
+            });
+            watchers.forEach(vp => lines.push(`🍉${vp.name}(吃瓜+0)`));
+
             SFX.alert();
-            pushBroadcast('🚔', `貔貅盤被抄家！莊家 ${p.name} 鋃鐺入獄！`, `檢舉過半 (${reporters.length}/${totalV})！沒收 -1,500 翊幣 並送進小黑屋 1 回合！`, 'loss', -fine);
-            addLog(`🚔 ${p.name} 設貔貅盤被全場檢舉抄家（${reporters.length}/${totalV}），重罰 1,500 翊幣 並進小黑屋！`);
+            pushBroadcast('🚔', `貔貅盤被抄家！莊家 ${p.name} 鋃鐺入獄！`, `實名舉報 ${reportCnt}/${activeN} 人（抄家率 ${bustPct}%）成功！罰莊家 -1,500 並進小黑屋 1 回；舉報者各領 +${fmt(bountyEach)}、空軍 +1,100！`, 'loss', -fine);
+            addLog(`🚔 ${p.name} 的貔貅盤被抄家（${reportCnt}/${activeN} 舉報=${bustPct}%），罰 1,500 並進小黑屋 1 回！${lines.join('｜')}`);
             if (!ctx.isSandbox) {
               await sendToJail(p);
               if (p.inJail > 0) p.inJail = 1;
             }
           } else {
-            let totalHarvest = 0;
-            buyers.forEach(vp => {
-              const cut = Math.max(600, Math.round(Math.max(0, vp.cash) * 0.15));
-              vp.cash -= cut;
-              totalHarvest += cut;
-              Board3D.spawnFloatingCash(vp.id, -cut);
-              lines.push(`🩸${vp.name}(被割-${fmt(cut)})`);
-            });
-            reporters.forEach(vp => lines.push(`🚔${vp.name}(平安脫身)`));
-            if (totalHarvest > 0) {
-              p.cash += totalHarvest;
-              Board3D.spawnFloatingCash(p.id, totalHarvest);
+            let dealerGain = 0;
+            if (shorts.length > 0) {
+              let shortPool = 0;
+              shorts.forEach(vp => {
+                const cut = Math.min(1600, Math.max(600, Math.round(Math.max(0, vp.cash) * 0.12)));
+                vp.cash -= cut;
+                shortPool += cut;
+                Board3D.spawnFloatingCash(vp.id, -cut);
+                lines.push(`📉${vp.name}(軋空爆倉-${fmt(cut)})`);
+              });
+              longs.forEach(vp => {
+                vp.cash += 850;
+                Board3D.spawnFloatingCash(vp.id, 850);
+                lines.push(`🚀${vp.name}(追多吃肉+850)`);
+              });
+              dealerGain = Math.max(1000, Math.round(shortPool * 0.65));
+            } else {
+              longs.forEach(vp => {
+                const cut = Math.min(1500, Math.max(500, Math.round(Math.max(0, vp.cash) * 0.12)));
+                vp.cash -= cut;
+                dealerGain += cut;
+                Board3D.spawnFloatingCash(vp.id, -cut);
+                lines.push(`🚀${vp.name}(關門割韭-${fmt(cut)})`);
+              });
+              if (dealerGain === 0 && reporters.length > 0) {
+                dealerGain = 900;
+              }
+            }
+            reporters.forEach(vp => lines.push(`🚔${vp.name}(舉報落空)`));
+            watchers.forEach(vp => lines.push(`🍉${vp.name}(吃瓜+0)`));
+
+            if (dealerGain > 0) {
+              p.cash += dealerGain;
+              Board3D.spawnFloatingCash(p.id, dealerGain);
             }
             SFX.fanfare();
-            pushBroadcast('🦁', `貔貅盤收割成功！莊家 ${p.name} 狂割 +${fmt(totalHarvest)}！`, `${buyers.length} 人貪心上車只進不出，檢舉未過半 (${reporters.length}/${totalV})！`, 'gain', totalHarvest);
-            addLog(`🦁 ${p.name} 的貔貅盤成功收割 ${buyers.length} 名玩家，豪奪 +${fmt(totalHarvest)}！`);
+            const modeNote = shorts.length > 0 ? '空軍遭軋爆，多軍與莊家分食吃肉' : '無空軍可軋，莊家關門放狗割爆多軍';
+            pushBroadcast('🦁', `貔貅盤暴拉收網！莊家 ${p.name} 進帳 +${fmt(dealerGain)}！`, `${modeNote}（實名舉報 ${reportCnt}/${activeN} 人・抄家率 ${bustPct}% 未命中）！`, 'gain', dealerGain);
+            addLog(`🦁 ${p.name} 的貔貅盤收割成功（+${fmt(dealerGain)}｜抄家率 ${bustPct}% 未中）：${lines.join('｜')}`);
           }
           renderHUD(); syncCloud();
 
-          // 若其他玩家被割到負債，AI 自動破產結算
-          buyers.forEach(vp => {
+          [...longs, ...shorts].forEach(vp => {
             if (vp.cash < 0 && (vp.isAI || devBotEnabled || ctx.isSandbox)) {
               checkBankruptcy(vp, () => {});
             }
@@ -1631,41 +1705,48 @@ window.EVENT_ENGINE = (function () {
 
           if (ctx.isSandbox || devBotEnabled) { checkBankruptcy(p, done); return; }
 
-          const totV = Math.max(1, totalV);
-          const upPct = Math.round((buyers.length / totV) * 100);
           const revealHtml = `
             <div class="crypto-panel">
               <div style="text-align:center;font-size:15px;font-weight:900;color:${busted ? '#f87171' : '#facc15'};">
-                ${busted ? `🚔 鏈上警察抄家！莊家 ${p.name} 進小黑屋！` : `🦁 貔貅盤收割成功！只進不出關門放狗！`}
+                ${busted ? `🚔 鏈上警察抄家！莊家 ${p.name} 進小黑屋！` : `🦁 貔貅盤暴拉收網！${shorts.length > 0 ? '空軍爆倉・多軍吃肉！' : '關門放狗割韭菜！'}`}
               </div>
-              <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
+              <div style="font-size:12.2px;line-height:1.62;background:rgba(15,23,42,0.68);padding:9px 10px;border-radius:9px;">
                 <div>🎭 <strong>幕後莊家</strong>：${p.name}（宣發成本 -800 翊幣）</div>
-                <div>⚖️ <strong>防詐檢舉結果</strong>：檢舉 ${reporters.length} 人 vs 上車 ${buyers.length} 人（${busted ? '檢舉過半・抄家成功' : '未過半・收割成功'}）</div>
-                <div>👥 <strong>全場結算明細</strong>：${lines.join('｜')}</div>
-                <div>💵 <strong>${p.name} 結算後翊幣</strong>：<strong>${fmt(p.cash)}</strong></div>
-              </div>
-              <div class="crypto-vote-bar">
-                <div class="crypto-vote-up" style="width:${Math.max(18, upPct)}%;">🤑 上車 ${buyers.length}</div>
-                <div class="crypto-vote-down" style="width:${Math.max(18, 100 - upPct)}%;">🚔 檢舉 ${reporters.length}</div>
+                <div>📊 <strong>四方站隊</strong>：🚀追多 ${longs.length} ｜ 📉做空 ${shorts.length} ｜ 🚔實名舉報 ${reportCnt} ｜ 🍉吃瓜 ${watchers.length}</div>
+                <div>⚖️ <strong>舉報抄家率</strong>：<strong>${bustPct}%</strong> → ${busted ? '<strong style="color:#34d399;">抄家成功！</strong>' : '<strong style="color:#f87171;">舉報失敗！</strong>'}</div>
+                ${beatNotes.length > 0 ? `<div>🥊 <strong>實名圍扁結算</strong>：${beatNotes.join('｜')}</div>` : ''}
+                <div>👥 <strong>資金結算明細</strong>：${lines.join('｜')}</div>
+                <div>💵 <strong>${p.name} 結算後現金</strong>：<strong>${fmt(p.cash)}</strong></div>
               </div>
             </div>`;
-          openTimedModal('🦁 貔貅盤事件・全場收網揭曉', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
+          openTimedModal('🦁 貔貅盤・四方博弈收網揭曉', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
         };
+
+        const hpVoteOptions = [
+          { value: 'long',   label: '🚀 追多吃肉', cls: 'btn-gold' },
+          { value: 'short',  label: '📉 大膽做空', cls: 'btn-primary' },
+          { value: 'report', label: '🚔 實名舉報（會被扁）', cls: 'btn-danger' },
+          { value: 'watch',  label: '🍉 吃瓜觀眾（不參與）', cls: 'btn-outline' }
+        ];
 
         const runHoneypotVote = () => {
           const aiVotes = {}, humanVoters = [];
           others.forEach(o => {
-            if (o.isAI || ctx.isSandbox || devBotEnabled) aiVotes[o.id] = Math.random() < 0.55 ? 'up' : 'down';
-            else humanVoters.push(o);
+            if (o.isAI || ctx.isSandbox || devBotEnabled) {
+              const r = Math.random();
+              aiVotes[o.id] = r < 0.35 ? 'long' : (r < 0.60 ? 'short' : (r < 0.85 ? 'report' : 'watch'));
+            } else {
+              humanVoters.push(o);
+            }
           });
           if (humanVoters.length === 0) { settleHoneypot(aiVotes); return; }
           if (typeof Network !== 'undefined' && Network.isOnline && Network.isOnline() && typeof collectOnlineCryptoVotes === 'function') {
             collectOnlineCryptoVotes(p, humanVoters, aiVotes, (v) => settleHoneypot(v), {
-              title: '🦁 神秘百倍新幣限時私募（疑似貔貅盤！）',
-              badge: `⚠️ 【${p.name}】發起神秘新幣募集：要上車還是檢舉？`,
-              prompt: '檢舉超過半數可抄家領 +500 翊幣；若檢舉未過半，所有「🤑 貪心上車」的玩家將被割走 15% 翊幣（最低 600 翊幣・無上限）！',
-              upLabel: '🤑 貪心上車搶百倍',
-              downLabel: '🚔 識破騙局・檢舉！'
+              title: '🦁 神秘新幣開盤（疑似貔貅盤！請 4 選 1）',
+              badge: `⚠️ 【${p.name}】發起神秘百倍新幣：你要追多、做空、實名舉報還是吃瓜？`,
+              prompt: '• 🚀 追多吃肉：有空軍時同分爆倉紅利 +850，無空軍則遭莊家關門割 12%！<br>• 📉 大膽做空：抄家成功爽賺 +1,100，失敗遭軋空 -12%！<br>• 🚔 實名舉報：依舉報人數計抄家率（成功領 900+600/人數 重獎，但實名會被圍扁使下回步數 -2～-3！）<br>• 🍉 吃瓜觀眾：不參與事件，安全旁觀！',
+              options: hpVoteOptions,
+              defaultChoice: 'watch'
             });
             return;
           }
@@ -1675,14 +1756,23 @@ window.EVENT_ENGINE = (function () {
             if (idx >= humanVoters.length) { settleHoneypot(votes); return; }
             const voter = humanVoters[idx++];
             openTimedModal(
-              `🦁 神秘新幣表決：請【${voter.name}】決定`,
-              `<div class="crypto-panel"><div class="crypto-secret-badge">⚠️ ${p.name} 發起神秘百倍新幣（疑似只進不出貔貅盤！）</div><p style="font-size:13px;margin:4px 0;"><strong>${voter.name}</strong>：檢舉過半可抄家領 +500 翊幣，未過半上車者將被割走 15% 翊幣！</p></div>`,
-              [
-                { text: '🤑 貪心上車搶百倍', cls: 'btn-gold', onClick: () => { votes[voter.id] = 'up'; nextV(); } },
-                { text: '🚔 識破騙局・檢舉！', cls: 'btn-danger', onClick: () => { votes[voter.id] = 'down'; nextV(); } }
-              ],
-              15,
-              () => { votes[voter.id] = Math.random() < 0.5 ? 'up' : 'down'; nextV(); }
+              `🦁 神秘新幣表決：請【${voter.name}】4 選 1`,
+              `<div class="crypto-panel">
+                <div class="crypto-secret-badge">⚠️ ${p.name} 發起神秘百倍新幣（疑似只進不出貔貅盤！）</div>
+                <p style="font-size:12.5px;line-height:1.55;margin:4px 0;">
+                  • <strong>🚀 追多吃肉</strong>：有空軍時分食爆倉紅利 <strong>+850</strong>；無空軍則遭莊家關門割 <strong>12%</strong>。<br>
+                  • <strong>📉 大膽做空</strong>：抄家成功賺 <strong>+1,100</strong>；抄家失敗遭軋空 <strong>-12%</strong>。<br>
+                  • <strong>🚔 實名舉報</strong>：舉報人數越多抄家率越高，成功領 <strong>900+600/人數</strong> 重獎，但會被莊家／多軍圍扁使<strong>下回步數 -2～-3 步</strong>！<br>
+                  • <strong>🍉 吃瓜觀眾</strong>：安全旁觀，免損免賺！
+                </p>
+              </div>`,
+              hpVoteOptions.map(opt => ({
+                text: opt.label,
+                cls: opt.cls,
+                onClick: () => { votes[voter.id] = opt.value; nextV(); }
+              })),
+              18,
+              () => { votes[voter.id] = 'watch'; nextV(); }
             );
           };
           nextV();
@@ -1705,13 +1795,17 @@ window.EVENT_ENGINE = (function () {
         }
 
         const hpBtns = [];
-        if (p.cash >= 800) hpBtns.push({ text: '🦁 花 800 翊幣 設貔貅盤割韭菜！', cls: 'btn-danger', onClick: runHoneypotVote });
+        if (p.cash >= 800) hpBtns.push({ text: '🦁 花 800 翊幣 設貔貅盤開割！', cls: 'btn-danger', onClick: runHoneypotVote });
         hpBtns.push({ text: '😇 良心發幣不作惡 (+800 翊幣)', cls: 'btn-success', onClick: chooseHonest });
         openTimedModal(
-          `🦁 貔貅盤（只進不出）・莊家抉擇（僅 ${p.name} 可見）`,
+          `🦁 貔貅盤（四方心理博弈）・莊家抉擇（僅 ${p.name} 可見）`,
           `<div class="crypto-panel">
-            <div class="crypto-secret-badge">🔒 設局割韭菜（高風險高報酬）或 良心發幣穩領 800 翊幣</div>
-            <p style="font-size:13px;line-height:1.55;margin:4px 0;">• <strong>🦁 設貔貅盤（花 800 翊幣 宣發）</strong>：若全場檢舉未過半，所有貪心上車者各被割 <strong>15% 翊幣（最低 600 翊幣・無上限）</strong>進你口袋！<br>• <strong>🚔 翻車風險</strong>：若超過半數玩家選擇檢舉，你將被沒收 <strong>1,500 翊幣</strong> 並關進小黑屋 1 回合！</p>
+            <div class="crypto-secret-badge">🔒 設局割韭菜（四方心理戰）或 良心發幣穩領 800 翊幣</div>
+            <p style="font-size:12.8px;line-height:1.58;margin:4px 0;">
+              • <strong>🦁 設貔貅盤（花 800 翊幣宣發）</strong>：其餘玩家將 4 選 1（🚀追多／📉做空／🚔實名舉報／🍉吃瓜）！<br>
+              • <strong>💰 收割回報</strong>：舉報失敗時，有空軍就軋爆空軍（抽成 65% 保底 +1,000），無空軍則關門放狗全割多軍 12%！<br>
+              • <strong>🚔 翻車風險</strong>：實名舉報人數越多抄家率越高，一旦被抄將罰 <strong>-1,500 翊幣</strong>並進小黑屋 1 回（但舉報者也會被圍扁扣下回步數！）。
+            </p>
           </div>`,
           hpBtns,
           25,

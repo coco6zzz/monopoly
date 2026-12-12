@@ -11,6 +11,8 @@ window.SFX = (function () {
   let bgmStep = 0;
   let bgmTempoMs = 250;
   let bgmTheme = 'classic';
+  let bgmTrackPref = localStorage.getItem('monopoly_bgm_pref') || 'auto'; // 'auto' | 'classic' | 'cyber' | 'tropical' | 'xianxia'
+  let lastMapTheme = 'classic';
   let bgmStarted = false;
 
   // 從 localStorage 載入設定
@@ -200,7 +202,7 @@ window.SFX = (function () {
       localStorage.setItem('monopoly_sfx_vol', String(sfxVol));
     },
     getSettings() {
-      return { bgmEnabled, bgmVol, sfxEnabled, sfxVol };
+      return { bgmEnabled, bgmVol, sfxEnabled, sfxVol, bgmTrackPref, bgmTheme };
     },
     ensureBgmStarted() {
       if (bgmEnabled && !bgmTimer) startBgm();
@@ -216,7 +218,17 @@ window.SFX = (function () {
     },
     setBgmTheme(themeId) {
       const mapAlias = { nangong: 'cyber', tropical: 'tropical', classic: 'classic', cyber: 'cyber', xianxia: 'xianxia' };
-      bgmTheme = mapAlias[themeId] || 'classic';
+      lastMapTheme = mapAlias[themeId] || 'classic';
+      bgmTheme = (bgmTrackPref && bgmTrackPref !== 'auto') ? bgmTrackPref : lastMapTheme;
+    },
+    setBgmTrackPref(pref) {
+      const valid = ['auto', 'classic', 'cyber', 'tropical', 'xianxia'];
+      bgmTrackPref = valid.includes(pref) ? pref : 'auto';
+      try { localStorage.setItem('monopoly_bgm_pref', bgmTrackPref); } catch (_) {}
+      bgmTheme = bgmTrackPref === 'auto' ? lastMapTheme : bgmTrackPref;
+    },
+    getBgmTrackPref() {
+      return bgmTrackPref;
     },
     ghost() {
       // 👻 破產幽靈干擾音效（詭譎下滑幽靈音）
