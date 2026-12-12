@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.4.0';
+  const APP_VERSION = 'v15.4.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.4.1',
+      date: '2026-12-12',
+      title: 'v15.4.1 🔧 緊急修復：解決 K 線圖空白沒畫面（js/extras.js 函式作用域錯位）＋ 首幀精準對齊！',
+      items: [
+        '🔧 徹底修復投資事件 K 線畫面全黑空白的元兇：v15.4.0 封裝時 mountKlineChart / stopAllKlineCharts 被誤插進 getLocalSaveMeta() 內部，導致 js/extras.js 匯出報錯並讓 GAME_EXTRAS 未載入；現已移回模組最外層正確匯出（同步恢復 K 線圖、2D 雷達、自動存檔、生涯戰績與快捷鍵 100% 正常運作）！',
+        '✨ K 線掛載補上首幀 requestAnimationFrame 尺寸重算，確保彈窗剛開啟時在電腦與手機都能以最清晰的實際寬度立即畫出完整蠟燭圖、均線、成交量與即時跳動走勢！'
+      ]
+    },
     {
       version: 'v15.4.0',
       date: '2026-12-12',
