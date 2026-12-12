@@ -2040,10 +2040,14 @@ window.Game = (function () {
           const vltTables = state.tiles.filter(t => t.realm === 'vault_island').length;
           const wsTables = state.tiles.filter(t => t.realm === 'workshop').length;
           const hubGates = state.tiles.filter(t => t.hubPortal).length;
-          if (richN < 1 || hellN < 1 || casTables !== 6 || temTables !== 6 || bnkTables !== 6 || arnTables !== 6 || vltTables !== 4 || wsTables !== 4 || hubGates < 2) {
-            throw new Error(`八島規模異常 rich=${richN}, hell=${hellN}, six=${casTables}/${temTables}/${bnkTables}/${arnTables}, vlt=${vltTables}, ws=${wsTables}, hub=${hubGates}`);
+          const expectRift = hasFeat('rift');
+          const expectHub = hasAnyHubIsland();
+          const riftOk = expectRift ? (richN >= 1 && hellN >= 1) : (richN === 0 && hellN === 0);
+          const hubOk = expectHub ? (hubGates >= 2) : (hubGates === 0);
+          if (!riftOk || !hubOk || casTables !== 6 || temTables !== 6 || bnkTables !== 6 || arnTables !== 6 || vltTables !== 4 || wsTables !== 4) {
+            throw new Error(`八島／門控異常 riftOk=${riftOk}(${richN}/${hellN}), hubOk=${hubOk}(${hubGates}), islands=${casTables}/${temTables}/${bnkTables}/${arnTables}/${vltTables}/${wsTables}`);
           }
-          return `八島3D規模皆正常・方案1清盤門控：天堂${richN}＋地獄${hellN}＋萬界樞紐${hubGates}（共${richN + hellN + hubGates}座）`;
+          return `八島資料完整＋模組門控精準：裂隙門 ${riftN} 座（${expectRift ? '已啟用' : '已關閉'}）｜萬界樞紐 ${hubGates} 座（${expectHub ? '已啟用' : '已關閉'}）`;
         });
       } finally {
         state = bakState;
@@ -3196,10 +3200,17 @@ window.Game = (function () {
 
   // ========== 彈窗工具 ==========
   // 🗺️ v9.2.0 統一「可收回面板＋直接點擊 3D 棋盤選格」控制器
+  function isTilePickerOpen() {
+    const bar = $('tile-pick-bar');
+    return Boolean(bar && !bar.classList.contains('hidden'));
+  }
+
   function closeTilePickerUI() {
+    const wasOpen = isTilePickerOpen();
     Board3D.stopTilePickMode();
     const bar = $('tile-pick-bar');
     if (bar) bar.classList.add('hidden');
+    if (wasOpen && state && !state.finished) renderHUD();
   }
 
   function openTilePicker({ title = '🗺️ 選擇目標格', subtitle = '直接點擊棋盤發光格，或展開清單選擇', validTileIds = [], colorHex = 0xfbbf24, btnCls = 'btn-gold', renderLabel = null, onPick = null, onCancel = null, allowCancel = true }) {
@@ -3217,6 +3228,7 @@ window.Game = (function () {
         if ($('tpb-title')) $('tpb-title').textContent = title;
         if ($('tpb-sub')) $('tpb-sub').textContent = subtitle;
         bar.classList.remove('hidden');
+        if (state && !state.finished) renderHUD();
         const toggleBtn = $('tpb-toggle-list');
         const cancelBtn = $('tpb-cancel');
         if (toggleBtn) { toggleBtn.textContent = '📋 展開清單'; toggleBtn.onclick = () => { SFX.click(); openListModal(); }; }
@@ -9221,7 +9233,6 @@ window.Game = (function () {
       return chosen;
     };
 
-    const isRookie = Boolean(state && state.opts && state.opts.rookieMode);
     const curD = p ? getPlayerDeity(p.id) : null;
     const isGambler = Boolean(curD && curD.type === 'gambler');
     const isUnlucky = Boolean(curD && curD.type === 'unlucky');
@@ -9233,7 +9244,7 @@ window.Game = (function () {
     // 貨架 3：史詩(50%) / 傳說(50%)
     const s3 = { item: pickFromRarities([Math.random() < 0.50 ? 'epic' : 'legendary']), discount: false, sold: false };
     // 貨架 4：🔥 特惠／限量神話位（v13.4.0 神話率升至 10%｜賭神 18%｜新手與衰神 0%）
-    const mythicChance = (!hasFeat('mythic') || isRookie || isUnlucky) ? 0 : (isGambler ? 0.18 : 0.10);
+    const mythicChance = (!hasFeat('mythic') || isUnlucky) ? 0 : (isGambler ? 0.18 : 0.10);
     const r4 = Math.random();
     let s4;
     if (r4 < mythicChance) {
@@ -12624,7 +12635,6 @@ window.Game = (function () {
   function openSkyHubModal(p, originPos, onFinish, opts = {}) {
     if (!state || state.finished || !p || p.bankrupt) { if (onFinish) onFinish(); return; }
     const mySession = gameSessionId;
-    const isRookie = Boolean(state.opts && state.opts.rookieMode);
     const hasCharm = hasGambleCharm(p);
     const primeFee = hasCharm ? 2200 : 3000;
     const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
@@ -14309,6 +14319,7 @@ window.Game = (function () {
                   p.cash -= buyoutCost;
                   owner.cash += buyoutCost;
                   bs.owner = p.id;
+                  bs.goldenPlot = false;
                   p.boughtAny = true;
                   Board3D.refreshTile(tile.id, p.color, customTileImages[tile.id] || null, p.name, (state.boardState[tile.id] && state.boardState[tile.id].level) || 0);
                   if (bs.level > 0) Board3D.updateHouse(tile.id, bs.level, p.color);
@@ -14942,7 +14953,7 @@ window.Game = (function () {
 
   // ========== 10 大道具使用流程 ==========
   function useItemFlow(p, slotIdx) {
-    if (!window.ITEM_ENGINE || inCasinoFlow || inTempleFlow || inBankFlow || inArenaFlow || inVaultIslandFlow || inWorkshopFlow || inShopFlow) return;
+    if (!window.ITEM_ENGINE || inCasinoFlow || inTempleFlow || inBankFlow || inArenaFlow || inVaultIslandFlow || inWorkshopFlow || inShopFlow || isTilePickerOpen()) return;
     try {
       window.ITEM_ENGINE.useItemFlow({
         state, customTileImages, addLog, addToVault, calcRent, doRollDice,
@@ -16303,12 +16314,14 @@ window.Game = (function () {
             me.cash -= giveCash;
             target.cash += giveCash;
             wantBs.owner = me.id;
+            wantBs.goldenPlot = false;
             Board3D.refreshTile(wantTid, me.color, customTileImages[wantTid] || null, me.name, wantBs.level || 0);
             if (wantBs.level > 0) Board3D.updateHouse(wantTid, wantBs.level, me.color);
             let swapTxt = '';
             if (giveTid >= 0 && state.boardState[giveTid] && state.boardState[giveTid].owner === me.id) {
               const gBs = state.boardState[giveTid];
               gBs.owner = target.id;
+              gBs.goldenPlot = false;
               Board3D.refreshTile(giveTid, target.color, customTileImages[giveTid] || null, target.name, gBs.level || 0);
               if (gBs.level > 0) Board3D.updateHouse(giveTid, gBs.level, target.color);
               swapTxt = `＋【${state.tiles[giveTid].name}】`;
@@ -16538,12 +16551,14 @@ window.Game = (function () {
       buyerP.cash -= pt.giveCash;
       sellerP.cash += pt.giveCash;
       wantBs.owner = buyerP.id;
+      wantBs.goldenPlot = false;
       Board3D.refreshTile(pt.wantTid, buyerP.color, customTileImages[pt.wantTid] || null, buyerP.name, wantBs.level || 0);
       if (wantBs.level > 0) Board3D.updateHouse(pt.wantTid, wantBs.level, buyerP.color);
       let swapTxt = '';
       if (pt.giveTid >= 0 && state.boardState[pt.giveTid] && state.boardState[pt.giveTid].owner === buyerP.id) {
         const gBs = state.boardState[pt.giveTid];
         gBs.owner = sellerP.id;
+        gBs.goldenPlot = false;
         Board3D.refreshTile(pt.giveTid, sellerP.color, customTileImages[pt.giveTid] || null, sellerP.name, gBs.level || 0);
         if (gBs.level > 0) Board3D.updateHouse(pt.giveTid, gBs.level, sellerP.color);
         swapTxt = `＋【${state.tiles[pt.giveTid].name}】`;
@@ -17988,8 +18003,8 @@ window.Game = (function () {
             rawGs.tiles = GAME_DATA.buildBranchingMap((rawGs.opts && rawGs.opts.boardSize) || 60);
           }
         }
-        if (rawGs.portalMap && Array.isArray(rawGs.tiles)) {
-          const pm = rawGs.portalMap;
+        if ((rawGs.portalMap || rawGs._slim) && Array.isArray(rawGs.tiles)) {
+          const pm = rawGs.portalMap || {};
           const richTids = rawGs.tiles.filter(t => t && t.realm === 'rich').map(t => t.id);
           const hellTids = rawGs.tiles.filter(t => t && t.realm === 'hell').map(t => t.id);
           const bankTids = rawGs.tiles.filter(t => t && t.realm === 'bank').map(t => t.id);
@@ -18320,6 +18335,80 @@ window.Game = (function () {
       }
     };
     updateRoundSuggestion(lobbyPlayers.length);
+    // 📲 v15.9.4 跨平台 PWA 獨立 App 一鍵安裝（Android Chrome 原生喚起 / iOS Safari 與內建瀏覽器圖文指引）
+    let deferredInstallPrompt = null;
+    const isRunningAsInstalledApp = () => {
+      try {
+        return Boolean(
+          (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) ||
+          window.navigator.standalone === true
+        );
+      } catch (_) { return false; }
+    };
+    const refreshInstallBtnVisibility = () => {
+      const btn = $('btn-install-app-lobby');
+      if (!btn) return;
+      btn.classList.toggle('hidden', isRunningAsInstalledApp());
+    };
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      refreshInstallBtnVisibility();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      refreshInstallBtnVisibility();
+      Board3D.showBanner('🎉 已成功安裝【翊幣大富翁】至桌面，下次直接點圖示全螢幕開玩！');
+    });
+    refreshInstallBtnVisibility();
+    if ($('btn-install-app-lobby')) {
+      $('btn-install-app-lobby').onclick = async () => {
+        SFX.click();
+        if (deferredInstallPrompt) {
+          try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+              deferredInstallPrompt = null;
+              refreshInstallBtnVisibility();
+              SFX.fanfare();
+            }
+          } catch (_) {}
+          return;
+        }
+        const ua = navigator.userAgent || '';
+        const isIOS = /iPhone|iPad|iPod/i.test(ua);
+        const isInAppBrowser = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+        let guideHtml = '';
+        if (isInAppBrowser) {
+          guideHtml = `<div style="font-size:13.5px;line-height:1.65;">
+            <p style="margin:0 0 8px;">偵測到你目前正在 <strong>LINE／IG／FB 內建瀏覽器</strong>開啟，內建瀏覽器無法直接安裝到桌面：</p>
+            <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);">
+              1️⃣ 點選畫面角落的 <strong>「⋮」或「⋯」選單</strong><br>
+              2️⃣ 選擇 <strong>「以預設瀏覽器開啟（Chrome / Safari）」</strong><br>
+              3️⃣ 切換後再點大廳 <strong>「📲 安裝 App」</strong> 即可一鍵安裝成全螢幕獨立 App！
+            </div>
+          </div>`;
+        } else if (isIOS) {
+          guideHtml = `<div style="font-size:13.5px;line-height:1.65;">
+            <p style="margin:0 0 8px;">iPhone / iPad 只要 2 步就能加入桌面變成 <strong>無網址列獨立全螢幕 App</strong>：</p>
+            <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);">
+              1️⃣ 點擊 Safari 下方工具列中央的 <strong>「分享 ⬆️」</strong> 按鈕<br>
+              2️⃣ 往下滑找到並點選 <strong>「加入主畫面 ➕」</strong> → 按右上角 <strong>「新增」</strong> 即可完成！
+            </div>
+          </div>`;
+        } else {
+          guideHtml = `<div style="font-size:13.5px;line-height:1.65;">
+            <p style="margin:0 0 8px;">將【翊幣大富翁】安裝為 <strong>全螢幕獨立 App（無瀏覽器工具列、之後更新免重裝）</strong>：</p>
+            <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);">
+              <strong>🤖 Android 手機（Chrome）</strong>：點右上角 <strong>「⋮」</strong> → 點選 <strong>「安裝應用程式」</strong>（或「加到主畫面」）。<br>
+              <strong>🖥️ 電腦（Chrome / Edge）</strong>：點網址列右側的 <strong>「安裝 ⊕」</strong> 圖示即可建立桌面獨立視窗！
+            </div>
+          </div>`;
+        }
+        openModal('📲 安裝【翊幣大富翁】為獨立 App', guideHtml, [{ text: '✅ 我知道了', cls: 'btn-gold' }], true);
+      };
+    }
     if ($('btn-fullscreen-lobby')) $('btn-fullscreen-lobby').onclick = toggleFullscreen;
     if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
     if ($('btn-scale-down-lobby')) $('btn-scale-down-lobby').onclick = () => adjustUiScale(-10);
@@ -18627,7 +18716,7 @@ window.Game = (function () {
 
     // 遊戲內 HUD 按鈕
     $('btn-roll').onclick = () => {
-      if (!state || state.finished || isBusy || inCasinoFlow || inTempleFlow || inBankFlow || inArenaFlow || inVaultIslandFlow || inWorkshopFlow || inShopFlow) return;
+      if (!state || state.finished || isBusy || inCasinoFlow || inTempleFlow || inBankFlow || inArenaFlow || inVaultIslandFlow || inWorkshopFlow || inShopFlow || isTilePickerOpen()) return;
       const meClick = state.players[viewerId];
       if (meClick && meClick.bankrupt) {
         if ((meClick.ghostCooldown || 0) === 0) openGhostHauntModal(meClick);
@@ -18843,7 +18932,7 @@ window.Game = (function () {
     };
     if ($('btn-side-hustle')) {
       $('btn-side-hustle').onclick = () => {
-        if (!state || state.finished || isBusy) return;
+        if (!state || state.finished || isBusy || isTilePickerOpen()) return;
         const me = state.players[viewerId];
         if (!me || me.bankrupt || state.turnIndex !== me.id) {
           Board3D.showBanner('⚠️ 僅限輪到自己回合擲骰前打工！');
@@ -19277,6 +19366,7 @@ window.Game = (function () {
       GAME_EXTRAS.bindKeyboardShortcuts({
         onRoll: () => {
           if (!state || state.finished) return false;
+          if (isTilePickerOpen()) return false;
           if ($('modal-overlay') && !$('modal-overlay').classList.contains('hidden')) return false;
           if ($('drawer-overlay') && !$('drawer-overlay').classList.contains('hidden')) return false;
           const btn = $('btn-roll');
@@ -19300,6 +19390,7 @@ window.Game = (function () {
         },
         onItemSlot: (idx) => {
           if (!state || state.finished) return false;
+          if (isTilePickerOpen()) return false;
           if ($('modal-overlay') && !$('modal-overlay').classList.contains('hidden')) return false;
           const slots = $('item-slots');
           if (!slots || !slots.children[idx]) return false;

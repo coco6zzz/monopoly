@@ -644,6 +644,7 @@ window.ITEM_ENGINE = (function () {
                   if (oldOwner) { oldOwner.cash += cost; applyDemonLoot(oldOwner); }
                   bs.owner = p.id;
                   bs.mortgaged = false;
+                  bs.goldenPlot = false;
                   SFX.build();
                   Board3D.updateHouse(tid, bs.level || 0, p.color);
                   Board3D.refreshTile(tid, p.color, customTileImages[tid] || null, p.name, bs.level || 0);

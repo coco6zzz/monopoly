@@ -156,6 +156,22 @@ window.SFX = (function () {
     }
   }
 
+  // 🔋 v15.9.3 切到背景／手機鎖屏自動暫停 BGM 與掛起 AudioContext（省電且防止回前台爆出積壓雜音！）
+  let pausedByVisibility = false;
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        pausedByVisibility = Boolean(bgmTimer);
+        stopBgm();
+        if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+      } else {
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        if (pausedByVisibility && bgmEnabled) startBgm();
+        pausedByVisibility = false;
+      }
+    });
+  }
+
   function unlock() {
     const c = ensureCtx();
     if (c && bgmEnabled && !bgmTimer) {

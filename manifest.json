@@ -1,23 +1,41 @@
 {
+  "id": "./",
   "name": "社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版",
   "short_name": "翊幣大富翁",
+  "description": "2–10 人連線 3D 派對大富翁：南工街 × 聚富第 × 八大浮空外島，支援單機與線上即時對戰。",
+  "lang": "zh-Hant",
   "start_url": "./index.html",
-  "display": "fullscreen",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "background_color": "#0b1120",
   "theme_color": "#0b1120",
   "orientation": "any",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
   "icons": [
     {
-      "src": "icons/icon-192.svg",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "icons/icon-512.svg",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

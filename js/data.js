@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.9.2';
+  const APP_VERSION = 'v15.9.4';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,27 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.9.4',
+      date: '2026-12-12',
+      title: 'v15.9.4 📲 完整安卓／iOS 獨立 App 安裝升級（WebAPK ＋ PWABuilder 轉 APK 100% 就緒）！',
+      items: [
+        '🖼️ 新增高解析度標準 PNG 圖示（icons/icon-192.png、icons/icon-512.png）與安卓專用自適應遮罩圖示（icons/icon-maskable-512.png），全面滿足 Android Chrome WebAPK、PWABuilder 一鍵打包 .apk 與 iPhone 主畫面圖示規範！',
+        '📲 大廳頂部新增【📲 安裝 App】快捷按鈕：安卓／電腦 Chrome 點擊直接喚起系統原生安裝視窗（無瀏覽器網址列、支援自動更新），iPhone／iPad 與 LINE 內建瀏覽器點擊自動彈出 2 步安裝指引；已安裝進入獨立 App 模式時會自動隱藏按鈕保持畫面整潔！',
+        '📦 升級 manifest.json（補齊 id、scope、display_override、categories 與三組 PNG 圖示）與 sw.js 離線預快取，離線啟動同樣顯示完整 App 圖示！'
+      ]
+    },
+    {
+      version: 'v15.9.3',
+      date: '2026-12-12',
+      title: 'v15.9.3 ✨ 完美度終極精修：3D 選格鎖防重入 ＋ 線上極簡傳送門同步 ＋ 切背景自動靜音省電 ＋ 黃金地段轉手規範！',
+      items: [
+        '🔒 修復 3D 選格模式（任意門／歐兜賣／遙控骰子／陷阱／地產策略卡）展開期間仍可誤點底部「擲骰／打工／道具」與鍵盤快捷鍵的防重入漏洞，選格期間全面鎖定底部操作列、完成或取消後即時解鎖！',
+        '📡 修復線上多人「極簡經典模式（0 傳送門）」下 Firebase RTDB 自動移除空陣列導致遠端客戶端漏清舊傳送門的潛在 Bug，確保全房傳送門狀態 100% 一致！',
+        '🔊 升級音效引擎背景省電保護（visibilitychange）：手機切換 App、鎖屏或電腦切出分頁時自動暫停背景音樂與 Web Audio，回到畫面瞬間平滑恢復且零雜音爆音！',
+        '🌟 統一地權轉移規範：強制徵收令、強制買斷、財閥併購與協商交易轉移土地所有權時自動清除舊黃金地段標記（維持每人最多 1 塊黃金地段公平性）；事件 #38 神話小男孩升級專屬重爆音效（SFX.explosion）；開發者核心系統實測適配極簡／自訂模組模式零誤報！'
+      ]
+    },
     {
       version: 'v15.9.2',
       date: '2026-12-12',

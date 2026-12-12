@@ -246,7 +246,7 @@ window.Network = (function () {
     const playersArr = Array.isArray(stateObj.players) ? stateObj.players : [];
 
     // 1. 提取動態傳送門座標索引（體積僅 ~60 bytes！）
-    const portalMap = { rich: [], hell: [], rift: [], hub: [] };
+    const portalMap = { _v: 1, rich: [], hell: [], rift: [], hub: [] };
     tilesArr.forEach(t => {
       if (!t) return;
       if (t.realmPortal && t.realmPortal.realm === 'rift') portalMap.rift.push(t.id);

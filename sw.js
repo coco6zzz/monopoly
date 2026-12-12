@@ -1,25 +1,28 @@
 /**
  * =========================================================
- * PWA Service Worker (v15.9.2)
+ * PWA Service Worker (v15.9.4)
  * 策略：Network-First（HTML 強制 no-cache 繞過瀏覽器舊快取，離線再讀快取），確保 GitHub Pages 每次更新即時生效！
  * =========================================================
  */
-const CACHE_NAME = 'monopoly-3d-shell-v15.9.2';
+const CACHE_NAME = 'monopoly-3d-shell-v15.9.4';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './css/style.css?v=v15.9.2',
-  './js/config.js?v=v15.9.2',
-  './js/data.js?v=v15.9.2',
-  './js/audio.js?v=v15.9.2',
-  './js/board3d.js?v=v15.9.2',
-  './js/network.js?v=v15.9.2',
-  './js/deities.js?v=v15.9.2',
-  './js/items.js?v=v15.9.2',
-  './js/events.js?v=v15.9.2',
-  './js/extras.js?v=v15.9.2',
-  './js/game.js?v=v15.9.2',
+  './css/style.css?v=v15.9.4',
+  './js/config.js?v=v15.9.4',
+  './js/data.js?v=v15.9.4',
+  './js/audio.js?v=v15.9.4',
+  './js/board3d.js?v=v15.9.4',
+  './js/network.js?v=v15.9.4',
+  './js/deities.js?v=v15.9.4',
+  './js/items.js?v=v15.9.4',
+  './js/events.js?v=v15.9.4',
+  './js/extras.js?v=v15.9.4',
+  './js/game.js?v=v15.9.4',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
   './icons/icon-192.svg',
   './icons/icon-512.svg',
   './icons/island-lord-yibi.jpg'

@@ -1274,7 +1274,7 @@ window.EVENT_ENGINE = (function () {
               names.push(reallyDestroyed ? `${tObj.name}(永久破壞)` : `${tObj.name}(🛡️裝甲碎裂倖免)`);
             });
           }
-          SFX.alert();
+          if (SFX.explosion) SFX.explosion(); else SFX.alert();
           Board3D.shakeCamera(0.95, 0.5);
           pushBroadcast('☢️', `${p.name} 對 ${opp.name} 投下神話【小男孩】！`, names.length > 0 ? `【${names.join('、')}】建築全數夷為平地！` : '目標建築受聖光罩保護倖免！', 'loss');
           addLog(`☢️ ${p.name} 引爆小男孩轟炸 ${opp.name}：${names.join('、') || '全數受聖光罩保護'}！`);
@@ -1283,13 +1283,6 @@ window.EVENT_ENGINE = (function () {
         };
 
         if (p.isAI || devBotEnabled) { nukeRival(targetOpps[0]); return; }
-        const btns = targetOpps.map(entry => ({
-          text: entry.houses.length > 0
-            ? `☢️ 轟炸 ${entry.opp.name}（${entry.houses.slice(0, 3).map(x => `${x.tObj.name}Lv.${x.bs.level}`).join('、')}）`
-            : `☢️ 炸毀 ${entry.opp.name} 的蛋黃房（${entry.primes.slice(0, 2).map(x => x.tObj.name).join('、')}）`,
-          cls: 'btn-danger',
-          onClick: () => nukeRival(entry)
-        }));
         if (openPlayerPickerModal) {
           openPlayerPickerModal(
             '☢️ 【🔴神話】小男孩：選擇戰術核爆目標',
