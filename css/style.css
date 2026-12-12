@@ -7087,3 +7087,169 @@ body.dark-theme .rp-bag-btn.is-opened {
 #spectator-mirror-body [draggable] {
   pointer-events: none !important;
 }
+
+/* =========================================================
+   v15.7.0 👤 直立式玩家頭像點名小卡 ＋ 🎡 補齊賭博／擲筊互動演出舞台
+   ========================================================= */
+.vplayer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 54vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.vplayer-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: var(--surface-card);
+  border: 1.8px solid var(--border-subtle);
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  touch-action: manipulation;
+}
+.vplayer-card:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: #f59e0b;
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.24);
+}
+.vplayer-av {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2.5px solid #f59e0b;
+  background: var(--surface-subtle);
+}
+.vplayer-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.vplayer-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vplayer-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--text-main);
+}
+.vplayer-money {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+.vplayer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-sub);
+}
+.vplayer-tag-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+  font-weight: 800;
+  font-size: 10px;
+}
+.vplayer-tag-chip.shield { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); }
+.vplayer-tag-chip.warn   { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
+
+/* 🎡 事件 #37 皇家幸運輪盤 3 扇區 */
+.royal-wheel-disc {
+  width: 214px;
+  height: 214px;
+  border-radius: 50%;
+  border: 4px solid #facc15;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.45);
+  background: conic-gradient(
+    #10b981 0deg 144deg,
+    #3b82f6 144deg 252deg,
+    #dc2626 252deg 360deg
+  );
+  position: relative;
+  transition: transform 2.2s cubic-bezier(0.14, 0.86, 0.22, 1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 🃏 德州撲克／骰子／Bingo／擲筊 動畫舞台 */
+.mini-anim-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: radial-gradient(circle at center, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.98));
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  color: #f8fafc;
+}
+.mini-anim-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.mini-anim-card {
+  width: 68px;
+  height: 92px;
+  border-radius: 11px;
+  border: 2px solid #facc15;
+  background: linear-gradient(155deg, #1e293b, #0f172a);
+  color: #fef08a;
+  font-size: 26px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s ease, background 0.22s ease;
+}
+.mini-anim-card.is-reveal {
+  background: linear-gradient(155deg, #fffef9, #fde68a);
+  color: #1e293b;
+  transform: scale(1.08);
+}
+.mini-anim-die {
+  width: 78px;
+  height: 78px;
+  border-radius: 16px;
+  border: 2.5px solid #facc15;
+  background: linear-gradient(145deg, #f59e0b, #b45309);
+  color: #ffffff;
+  font-size: 38px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.55);
+}
+.mini-anim-die.is-spin { animation: dieSpinPulse 0.16s ease-in-out infinite alternate; }
+@keyframes dieSpinPulse {
+  from { transform: scale(0.92) rotate(-8deg); }
+  to   { transform: scale(1.10) rotate(8deg); }
+}
+.bwa-pair {
+  display: flex;
+  gap: 18px;
+  font-size: 42px;
+}
+.bwa-cup { transition: transform 0.2s ease; display: inline-block; }
+.bwa-cup.is-toss { animation: dieSpinPulse 0.14s ease-in-out infinite alternate; }

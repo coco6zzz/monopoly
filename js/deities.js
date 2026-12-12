@@ -28,8 +28,9 @@ window.DEITY_ENGINE = (function () {
     const playerPosSet = new Set((playersList || []).filter(pl => !pl.bankrupt).map(pl => pl.pos));
     const forbiddenTypes = new Set(['go', 'jail', 'gotojail', 'vault']);
 
-    const isSafe = (t, minDist) => {
+    const isSafe = (t, minDist, allowEarly = false) => {
       if (!t || t.id === 0) return false;
+      if (!allowEarly && t.id <= 12) return false;
       if (forbiddenTypes.has(t.type)) return false;
       if (t.realmPortal || t.primePortal || t.casinoPortal || t.templePortal || t.bankPortal || t.arenaPortal || t.workshopPortal || t.hubPortal) return false;
       if (playerPosSet.has(t.id)) return false;
@@ -42,8 +43,9 @@ window.DEITY_ENGINE = (function () {
       return true;
     };
 
-    let candidates = mainTiles.filter(t => isSafe(t, 5));
-    if (candidates.length === 0) candidates = mainTiles.filter(t => isSafe(t, 3));
+    let candidates = mainTiles.filter(t => isSafe(t, 5, false));
+    if (candidates.length === 0) candidates = mainTiles.filter(t => isSafe(t, 3, false));
+    if (candidates.length === 0) candidates = mainTiles.filter(t => isSafe(t, 3, true));
     if (candidates.length === 0) candidates = mainTiles.filter(t => t.id !== 0 && !forbiddenTypes.has(t.type));
     if (candidates.length === 0) return 1;
     return candidates[Math.floor(Math.random() * candidates.length)].id;

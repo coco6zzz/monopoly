@@ -692,84 +692,140 @@ window.EVENT_ENGINE = (function () {
         done(); return;
       }
 
-      case 34: { // 🎰 地下德州撲克（1,000 翊幣 / 1,800 翊幣 / 4,000 翊幣，55% ×2 倍，45% 沒收）
-        const runPoker = (bet, useCharm = false) => {
-          if (bet <= 0 || p.cash < bet) { addLog(`🎰 ${p.name} 選擇放棄德州撲克。`); done(); return; }
+      case 34: { // 🎰 v15.7.0 地下德州撲克（雙牌蓋牌翻牌對決動畫！）
+        if (p.cash < 1000) { pushBroadcast('🃏', `${p.name} 現金不足 1,000`, '無法上桌地下德州撲克！', 'info'); done(); return; }
+        const playPoker = (stake, useCharm = false) => {
           if (useCharm) consumeGambleCharm(p);
-          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const win = useCharm || (Math.random() < Math.min(0.85, (isGamblerEv ? 0.70 : (isUnluckyEv ? 0.45 : 0.55)) + (hasPrimeBuff(p.id, 'gamble_luck') ? 0.15 : 0)));
-          if (win) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 700 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 600 : 0);
-            p.cash += bet + gBonus;
-            SFX.fanfare();
-            Board3D.spawnFloatingCash(p.id, bet + gBonus);
-            pushBroadcast('🎰', `${p.name} 德州撲克大勝！`, `押注 ${fmt(bet)} 翻倍狂賺${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', bet + gBonus);
-            addLog(`🎰 ${p.name} 德州撲克獲勝，淨賺 ${fmt(bet)}！`);
-          } else {
-            p.cash -= bet;
-            addToVault(bet, true);
-            SFX.alert();
-            Board3D.spawnFloatingCash(p.id, -bet);
-            pushBroadcast('💸', `${p.name} 德州撲克翻車！`, `籌碼全數匯入聚富第！`, 'loss', -bet);
-            addLog(`🎰 ${p.name} 德州撲克落敗，痛失 ${fmt(bet)}！`);
-          }
-          syncCloud();
-          checkBankruptcy(p, done);
+          p.cash -= stake;
+          Board3D.spawnFloatingCash(p.id, -stake);
+          const isGam = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+          const isUnl = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
+          const hasArch = hasPrimeBuff(p.id, 'gamble_luck');
+          const winP = useCharm ? 1.0 : Math.min(0.92, Math.max(0.25, 0.55 + (isGam ? 0.15 : 0) + (hasArch ? 0.15 : 0) - (isUnl ? 0.10 : 0)));
+          const win = Math.random() < winP;
+          const finish34 = () => {
+            if (win) {
+              const gBonus = (hasArch ? 700 : 0) + (isGam ? 600 : 0);
+              const gain = stake * 2 + gBonus;
+              p.cash += gain;
+              Board3D.spawnFloatingCash(p.id, gain);
+              SFX.fanfare();
+              pushBroadcast('🃏', `${p.name} 德州撲克通殺全桌！`, `押 ${fmt(stake)} 贏得 +${fmt(gain)}！`, 'gain', gain);
+              addLog(`🃏 ${p.name} 在地下德州撲克押 ${fmt(stake)} 勝出，贏得 +${fmt(gain)}！`);
+            } else {
+              addToVault(stake, true);
+              SFX.pay();
+              pushBroadcast('🃏', `${p.name} 德州撲克慘遭反殺！`, `押注 ${fmt(stake)} 全數沒收進聚富第！`, 'loss', -stake);
+              addLog(`🃏 ${p.name} 在地下德州撲克押 ${fmt(stake)} 落敗。`);
+            }
+            renderHUD(); syncCloud();
+            checkBankruptcy(p, done);
+          };
+          if (p.isAI || devBotEnabled || ctx.isSandbox) { finish34(); return; }
+          const myHand = win ? ['♠️A', '♥️A'] : ['♣️7', '♦️2'];
+          const dHand = win ? ['♦️K', '♣️Q'] : ['♠️A', '♦️K'];
+          openModal(
+            '🃏 地下德州撲克・攤牌對決！',
+            `<div class="mini-anim-stage">
+              <div style="font-size:12px;color:#94a3b8;">底池下注：${fmt(stake)}</div>
+              <div class="mini-anim-row">
+                <div style="text-align:center;"><div style="font-size:11px;margin-bottom:4px;">你的底牌</div><div id="pk-my" class="mini-anim-card">🂠</div></div>
+                <div style="font-size:20px;font-weight:900;color:#facc15;">VS</div>
+                <div style="text-align:center;"><div style="font-size:11px;margin-bottom:4px;">莊家底牌</div><div id="pk-dl" class="mini-anim-card">🂠</div></div>
+              </div>
+              <div id="pk-st" style="font-size:13px;font-weight:900;color:#fde047;">🃏 正在掀開雙方底牌...</div>
+            </div>`,
+            [],
+            false
+          );
+          SFX.shuffle();
+          setTimeout(() => {
+            const c1 = document.getElementById('pk-my');
+            if (c1) { c1.classList.add('is-reveal'); c1.innerHTML = `<span style="font-size:18px;">${myHand[0]}</span><span style="font-size:18px;">${myHand[1]}</span>`; }
+            SFX.click();
+          }, 420);
+          setTimeout(() => {
+            const c2 = document.getElementById('pk-dl'), st = document.getElementById('pk-st');
+            if (c2) { c2.classList.add('is-reveal'); c2.innerHTML = `<span style="font-size:18px;">${dHand[0]}</span><span style="font-size:18px;">${dHand[1]}</span>`; }
+            if (st) st.textContent = win ? '🎉 口袋對 A 完勝！收割底池！' : '💥 莊家 AK 壓制！底池遭沒收！';
+            setTimeout(() => { closeModal(); finish34(); }, 650);
+          }, 980);
         };
-        if (p.isAI || devBotEnabled) {
-          runPoker(p.cash >= 2500 ? 1000 : 0, hasGambleCharm(p));
-          return;
-        }
-        const hasC = hasGambleCharm(p);
-        const bets = [1000, 2500, 4000].filter(b => p.cash >= b);
-        const btns = bets.map(b => ({ text: `💰 下注 ${fmt(b)}`, cls: 'btn-gold', onClick: () => runPoker(b, false) }));
-        if (hasC && bets.length > 0) btns.unshift({ text: `🍀 賭神護符必勝 (${fmt(bets[bets.length - 1])})`, cls: 'btn-primary', onClick: () => runPoker(bets[bets.length - 1], true) });
-        btns.push({ text: '見好就收（放棄）', cls: 'btn-outline', onClick: () => runPoker(0) });
-        openTimedModal('🎰 地下德州撲克（55% 翻倍）', '<p style="font-size:14px;">選擇你的下注籌碼：贏了直接 <strong>×2 倍</strong>，輸了籌碼全進聚富第！</p>', btns, 25, () => runPoker(0));
+        if (p.isAI || devBotEnabled || ctx.isSandbox) { if (p.cash >= 2200) playPoker(1000, hasGambleCharm(p)); else done(); return; }
+        const pBtns = [1000, 1800, 4000].filter(v => p.cash >= v).map(v => ({ text: `🃏 下注 ${fmt(v)}（贏翻倍）`, cls: v >= 4000 ? 'btn-danger' : 'btn-gold', onClick: () => playPoker(v, false) }));
+        if (hasGambleCharm(p) && p.cash >= 1000) pBtns.unshift({ text: `🍀 賭神護符必贏（押 ${fmt(Math.min(4000, p.cash >= 4000 ? 4000 : (p.cash >= 1800 ? 1800 : 1000)))}）`, cls: 'btn-primary', onClick: () => playPoker(p.cash >= 4000 ? 4000 : (p.cash >= 1800 ? 1800 : 1000), true) });
+        pBtns.push({ text: '🚶 棄牌離開', cls: 'btn-outline', onClick: done });
+        openTimedModal('🃏 地下德州撲克（55% 翻倍 ×2）', '<p style="font-size:13.5px;">選擇上桌籌碼與莊家攤牌比大小（勝率 55%，吃賭神與凱旋門加成）：</p>', pBtns, 20, done);
         return;
       }
-      case 35: { // 🎲 莊家比大小（1,500 翊幣 / 3,000 翊幣，4-5點 ×2、6點 ×3+道具、1-3點沒收）
-        const runHiLo = (bet, useCharm = false) => {
-          if (bet <= 0 || p.cash < bet) { addLog(`🎲 ${p.name} 放棄莊家比大小。`); done(); return; }
+      case 35: { // 🎲 v15.7.0 莊家比大小（立體骰子高速滾動停格動畫！）
+        if (p.cash < 1500) { pushBroadcast('🎲', `${p.name} 現金不足 1,500`, '無法參與莊家比大小！', 'info'); done(); return; }
+        const playHighLow = (stake, useCharm = false) => {
           if (useCharm) consumeGambleCharm(p);
-          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          let roll = useCharm ? 6 : Math.min(6, Math.floor(Math.random() * 6) + 1 + (isGamblerEv ? 1 : 0));
-          if (!useCharm && hasPrimeBuff(p.id, 'gamble_luck') && roll === 3 && Math.random() < 0.90) roll = 4;
-          if (!useCharm && !isGamblerEv && isUnluckyEv && Math.random() < 0.60) roll = Math.max(1, roll - 1);
-          if (roll === 6) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 700 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 600 : 0);
-            const winAmt = bet * 2 + gBonus;
-            p.cash += winAmt;
-            const it = giveRandomItem(p);
-            SFX.fanfare();
-            Board3D.spawnFloatingCash(p.id, winAmt);
-            pushBroadcast('🎲', `${p.name} 擲出 6 點大暴擊！`, `×3 倍抱走並獲贈【${it.name}】！`, 'gain', winAmt);
-            addLog(`🎲 ${p.name} 比大小擲出 6 點，淨賺 ${fmt(winAmt)}＋道具【${it.name}】！`);
-          } else if (roll >= 4) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 700 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 600 : 0);
-            p.cash += bet + gBonus;
-            SFX.coin();
-            Board3D.spawnFloatingCash(p.id, bet + gBonus);
-            pushBroadcast('🎲', `${p.name} 擲出 ${roll} 點大獲全勝！`, `籌碼 ×2 倍帶走${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', bet + gBonus);
-            addLog(`🎲 ${p.name} 比大小擲出 ${roll} 點，淨賺 ${fmt(bet)}！`);
-          } else {
-            p.cash -= bet;
-            addToVault(bet, true);
-            SFX.alert();
-            Board3D.spawnFloatingCash(p.id, -bet);
-            pushBroadcast('🎲', `${p.name} 只擲出 ${roll} 點！`, `籌碼被莊家沒收進聚富第！`, 'loss', -bet);
-            addLog(`🎲 ${p.name} 比大小擲出 ${roll} 點，痛失 ${fmt(bet)}！`);
-          }
-          syncCloud();
-          checkBankruptcy(p, done);
+          p.cash -= stake;
+          Board3D.spawnFloatingCash(p.id, -stake);
+          const isGam = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+          const isUnl = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
+          const hasArch = hasPrimeBuff(p.id, 'gamble_luck');
+          const roll = useCharm ? 6 : (Math.random() < (0.50 + (isGam ? 0.15 : 0) + (hasArch ? 0.15 : 0) - (isUnl ? 0.10 : 0)) ? (Math.random() < 0.34 ? 6 : (Math.random() < 0.5 ? 5 : 4)) : (Math.floor(Math.random() * 3) + 1));
+          const finish35 = () => {
+            if (roll === 6) {
+              const gBonus = (hasArch ? 700 : 0) + (isGam ? 600 : 0);
+              const gain = stake * 3 + gBonus;
+              p.cash += gain;
+              const gift = giveRandomItem(p);
+              Board3D.spawnFloatingCash(p.id, gain);
+              SFX.fanfare();
+              pushBroadcast('🎲', `${p.name} 擲出 6 點豹皇！`, `獲得 3 倍獎金 +${fmt(gain)} ＋【${gift ? gift.name : '道具'}】！`, 'gain', gain);
+              addLog(`🎲 ${p.name} 莊家比大小擲出 6 點，抱走 +${fmt(gain)} 與【${gift ? gift.name : '道具'}】！`);
+            } else if (roll >= 4) {
+              const gBonus = (hasArch ? 700 : 0) + (isGam ? 600 : 0);
+              const gain = stake * 2 + gBonus;
+              p.cash += gain;
+              Board3D.spawnFloatingCash(p.id, gain);
+              SFX.fanfare();
+              pushBroadcast('🎲', `${p.name} 擲出 ${roll} 點大勝！`, `獲得 2 倍獎金 +${fmt(gain)}！`, 'gain', gain);
+              addLog(`🎲 ${p.name} 莊家比大小擲出 ${roll} 點，贏得 +${fmt(gain)}！`);
+            } else {
+              addToVault(stake, true);
+              SFX.pay();
+              pushBroadcast('🎲', `${p.name} 擲出 ${roll} 點落敗！`, `押注 ${fmt(stake)} 沒收進聚富第！`, 'loss', -stake);
+              addLog(`🎲 ${p.name} 莊家比大小擲出 ${roll} 點落敗，損失 ${fmt(stake)}。`);
+            }
+            renderHUD(); syncCloud();
+            checkBankruptcy(p, done);
+          };
+          if (p.isAI || devBotEnabled || ctx.isSandbox) { finish35(); return; }
+          openModal(
+            '🎲 莊家比大小・擲骰開獎！',
+            `<div class="mini-anim-stage">
+              <div style="font-size:12px;color:#94a3b8;">押注：${fmt(stake)}（4–5點 ×2｜6點 ×3+道具｜1–3點沒收）</div>
+              <div id="ev35-die" class="mini-anim-die is-spin">🎲</div>
+              <div id="ev35-st" style="font-size:13px;font-weight:900;color:#fde047;">🎲 骰盅高速搖晃中...</div>
+            </div>`,
+            [],
+            false
+          );
+          SFX.dice();
+          let tCnt = 0;
+          const iv = setInterval(() => {
+            tCnt++;
+            const dEl = document.getElementById('ev35-die');
+            if (dEl) dEl.textContent = String((tCnt % 6) + 1);
+            if (tCnt >= 9) {
+              clearInterval(iv);
+              const st = document.getElementById('ev35-st');
+              if (dEl) { dEl.classList.remove('is-spin'); dEl.textContent = String(roll); }
+              if (st) st.textContent = roll === 6 ? '🔥 6 點豹皇大爆發（×3＋道具）！' : (roll >= 4 ? `🎉 開出 ${roll} 點大勝（×2）！` : `💥 開出 ${roll} 點小！押注沒收！`);
+              setTimeout(() => { closeModal(); finish35(); }, 650);
+            }
+          }, 95);
         };
-        if (p.isAI || devBotEnabled) { runHiLo(p.cash >= 2500 ? 1500 : 0, hasGambleCharm(p)); return; }
-        const hasC = hasGambleCharm(p);
-        const bets = [1500, 3000].filter(b => p.cash >= b);
-        const btns = bets.map(b => ({ text: `🎲 下注 ${fmt(b)}`, cls: 'btn-gold', onClick: () => runHiLo(b, false) }));
-        if (hasC && bets.length > 0) btns.unshift({ text: `🍀 賭神護符必出 6 點 (${fmt(bets[bets.length - 1])})`, cls: 'btn-primary', onClick: () => runHiLo(bets[bets.length - 1], true) });
-        btns.push({ text: '不賭（放棄）', cls: 'btn-outline', onClick: () => runHiLo(0) });
-        openTimedModal('🎲 莊家比大小', '<p style="font-size:14px;">擲出 <strong>4–5 點</strong> 贏 ×2 倍、<strong>6 點</strong> 暴擊 ×3 倍＋送道具、<strong>1–3 點</strong> 籌碼沒收！</p>', btns, 25, () => runHiLo(0));
+        if (p.isAI || devBotEnabled || ctx.isSandbox) { if (p.cash >= 2800) playHighLow(1500, hasGambleCharm(p)); else done(); return; }
+        const b35 = [1500, 3000].filter(v => p.cash >= v).map(v => ({ text: `🎲 押 ${fmt(v)} 擲骰比大小`, cls: v >= 3000 ? 'btn-danger' : 'btn-gold', onClick: () => playHighLow(v, false) }));
+        if (hasGambleCharm(p) && p.cash >= 1500) b35.unshift({ text: `🍀 賭神護符必出 6 點（押 ${fmt(p.cash >= 3000 ? 3000 : 1500)}）`, cls: 'btn-primary', onClick: () => playHighLow(p.cash >= 3000 ? 3000 : 1500, true) });
+        b35.push({ text: '🚶 放棄離開', cls: 'btn-outline', onClick: done });
+        openTimedModal('🎲 莊家比大小（6點 ×3＋道具）', '<p style="font-size:13.5px;">擲 1 顆單骰：<strong>4–5 點贏 ×2</strong>、<strong>6 點贏 ×3＋隨機道具</strong>、<strong>1–3 點沒收</strong>！</p>', b35, 20, done);
         return;
       }
       case 36: { // 📈 v10.6.0 幣圈高倍合約 2.0：秘密開單（不開單／做多／做空＋5-10x槓桿＋翊幣%倉位拖拉條）→ 全場其他玩家＆AI投票漲跌（平票隨機）→ 全場公布損益！
@@ -1049,47 +1105,83 @@ window.EVENT_ENGINE = (function () {
         refreshPreview();
         return;
       }
-      case 37: { // 🎡 皇家幸運輪盤（2,000 翊幣，40% 拿 3,200 翊幣、30% 拿 1,800 翊幣、30% 歸零）
-        const runRoulette = (play, useCharm = false) => {
-          const cost = 1500;
-          if (!play || p.cash < cost) { addLog(`🎡 ${p.name} 放棄皇家幸運輪盤。`); done(); return; }
-          if (useCharm) consumeGambleCharm(p);
-          const isGamblerEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
-          const r = useCharm ? 0.1 : Math.random();
-          const arch37 = hasPrimeBuff(p.id, 'gamble_luck') ? 0.15 : 0;
-          if (r < Math.min(0.75, (isGamblerEv ? 0.55 : (isUnluckyEv ? 0.30 : 0.40)) + arch37)) {
-            const gBonus = (hasPrimeBuff(p.id, 'gamble_luck') ? 700 : 0) + ((getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler') ? 600 : 0);
-            p.cash += 3000 + gBonus;
-            SFX.fanfare();
-            Board3D.spawnFloatingCash(p.id, 3000 + gBonus);
-            pushBroadcast('🎡', `${p.name} 幸運輪盤中大獎 3,200 翊幣！`, `扣除門票淨賺 ${fmt(1700 + gBonus)}${gBonus ? '（含賭博加成 +' + fmt(gBonus) + '）' : ''}！`, 'gain', 3000 + gBonus);
-            addLog(`🎡 ${p.name} 轉中皇家幸運輪盤大獎，淨賺 3,000 翊幣！`);
-          } else if (r < Math.min(0.95, (isGamblerEv ? 0.85 : (isUnluckyEv ? 0.60 : 0.70)) + arch37)) {
-            p.cash += 500;
-            SFX.coin();
-            Board3D.spawnFloatingCash(p.id, 500);
-            pushBroadcast('🎡', `${p.name} 幸運輪盤保底領 1,800 翊幣！`, '小賺 500 翊幣！', 'gain', 500);
-            addLog(`🎡 ${p.name} 轉中幸運輪盤保底獎，淨賺 500 翊幣！`);
-          } else {
-            p.cash -= cost;
-            addToVault(cost, true);
-            SFX.alert();
-            Board3D.spawnFloatingCash(p.id, -cost);
-            pushBroadcast('🎡', `${p.name} 幸運輪盤銘謝惠顧！`, '1,500 翊幣 門票匯入聚富第！', 'loss', -cost);
-            addLog(`🎡 ${p.name} 幸運輪盤槓龜，損失 2,000 翊幣！`);
-          }
-          syncCloud();
-          checkBankruptcy(p, done);
-        };
-        if (p.isAI || devBotEnabled) { runRoulette(p.cash >= 3000, hasGambleCharm(p)); return; }
-        const hasC = hasGambleCharm(p);
-        const btns = [];
-        if (p.cash >= 1500) {
-          if (hasC) btns.push({ text: '🍀 賭神護符必中 3,200 翊幣！', cls: 'btn-primary', onClick: () => runRoulette(true, true) });
-          btns.push({ text: '🎡 花 2,000 翊幣 轉一次！', cls: 'btn-gold', onClick: () => runRoulette(true, false) });
+      case 37: { // 🎡 v15.7.0 皇家幸運輪盤（實體 3 扇區旋轉大輪盤＋線上唯讀同步！）
+        if (p.cash < 2000) {
+          pushBroadcast('🎡', `${p.name} 現金不足 2,000 翊幣`, '無法參與皇家幸運輪盤！', 'info');
+          done(); return;
         }
-        btns.push({ text: '離開（放棄）', cls: 'btn-outline', onClick: () => runRoulette(false) });
-        openTimedModal('🎡 皇家幸運輪盤', '<p style="font-size:14px;">門票 <strong>2,000 翊幣</strong>：<strong>40%</strong> 抱走 3,200 翊幣、<strong>30%</strong> 保底領 1,800 翊幣、<strong>30%</strong> 槓龜！</p>', btns, 25, () => runRoulette(false));
+        const runRoyalWheel = (useCharm = false) => {
+          if (useCharm) consumeGambleCharm(p);
+          p.cash -= 2000;
+          Board3D.spawnFloatingCash(p.id, -2000);
+          const isGam = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
+          const isUnl = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
+          const hasArch = hasPrimeBuff(p.id, 'gamble_luck');
+          const winCut = useCharm ? 1.0 : Math.min(0.85, Math.max(0.20, 0.40 + (isGam ? 0.15 : 0) + (hasArch ? 0.15 : 0) - (isUnl ? 0.10 : 0)));
+          const r = Math.random();
+          const tier = r < winCut ? 'jackpot' : (r < Math.min(0.95, winCut + 0.30) ? 'mid' : 'zero');
+          const degMap = { jackpot: 72, mid: 198, zero: 306 };
+          const lblMap = { jackpot: '💎 頭獎 +3,200', mid: '💰 回本 +1,800', zero: '💀 歸零沒收' };
+
+          const finish37 = () => {
+            if (tier === 'jackpot') {
+              const gBonus = (hasArch ? 700 : 0) + (isGam ? 600 : 0);
+              const gain = 3200 + gBonus;
+              p.cash += gain;
+              Board3D.spawnFloatingCash(p.id, gain);
+              SFX.fanfare();
+              pushBroadcast('🎡', `${p.name} 皇家幸運輪盤中頭獎！`, `爽領 +${fmt(gain)}（淨賺 +${fmt(gain - 2000)}）！`, 'gain', gain);
+              addLog(`🎡 ${p.name} 皇家幸運輪盤轉中頭獎 +${fmt(gain)}！`);
+            } else if (tier === 'mid') {
+              p.cash += 1800;
+              Board3D.spawnFloatingCash(p.id, 1800);
+              SFX.coin();
+              pushBroadcast('🎡', `${p.name} 皇家幸運輪盤小回本！`, '領回 +1,800 翊幣（淨虧 200）！', 'info', 1800);
+              addLog(`🎡 ${p.name} 皇家幸運輪盤轉中小獎，領回 +1,800 翊幣。`);
+            } else {
+              addToVault(2000, true);
+              SFX.alert();
+              pushBroadcast('🎡', `${p.name} 皇家幸運輪盤歸零！`, '投入的 2,000 翊幣全數匯入聚富第！', 'loss', -2000);
+              addLog(`🎡 ${p.name} 皇家幸運輪盤轉中歸零，損失 2,000 翊幣進聚富第！`);
+            }
+            renderHUD(); syncCloud();
+            checkBankruptcy(p, done);
+          };
+
+          if (p.isAI || devBotEnabled || ctx.isSandbox) { finish37(); return; }
+
+          const wHtml = `
+            <div class="vault-wheel-wrap">
+              <div class="vault-wheel-stage">
+                <div class="vault-wheel-pointer"></div>
+                <div id="ev37-disc" class="royal-wheel-disc">
+                  <div class="wheel-spoke-item" style="transform: rotate(72deg) translate(0, -68px) rotate(-72deg);"><span style="font-size:20px;">💎</span><span class="wheel-spoke-lbl">+3,200</span></div>
+                  <div class="wheel-spoke-item" style="transform: rotate(198deg) translate(0, -68px) rotate(-198deg);"><span style="font-size:20px;">💰</span><span class="wheel-spoke-lbl">+1,800</span></div>
+                  <div class="wheel-spoke-item" style="transform: rotate(306deg) translate(0, -68px) rotate(-306deg);"><span style="font-size:20px;">💀</span><span class="wheel-spoke-lbl">歸零</span></div>
+                  <div class="vault-wheel-hub">🎡</div>
+                </div>
+              </div>
+              <div id="ev37-st" style="font-size:13px;font-weight:900;color:var(--accent-gold);">🎡 皇家幸運輪盤高速旋轉中...</div>
+            </div>`;
+          openModal('🎡 皇家幸運輪盤・開獎中！', wHtml, [], false);
+          const rot = 360 * 5 + (360 - degMap[tier]);
+          SFX.dice();
+          setTimeout(() => {
+            const disc = document.getElementById('ev37-disc');
+            if (disc) disc.style.transform = `rotate(${rot}deg)`;
+          }, 40);
+          if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'wheel', discId: 'ev37-disc', statusId: 'ev37-st', rot, durMs: 2200, spinText: '🎡 皇家幸運輪盤高速旋轉中...', endText: `🎯 停在：【${lblMap[tier]}】！` });
+          setTimeout(() => {
+            const st = document.getElementById('ev37-st');
+            if (st) st.textContent = `🎯 停在：【${lblMap[tier]}】！`;
+            setTimeout(() => { closeModal(); finish37(); }, 650);
+          }, 2250);
+        };
+        if (p.isAI || devBotEnabled || ctx.isSandbox) { if (p.cash >= 3500) runRoyalWheel(hasGambleCharm(p)); else done(); return; }
+        const b37 = [{ text: '🎡 投入 2,000 翊幣 啟動皇家輪盤！', cls: 'btn-gold', onClick: () => runRoyalWheel(false) }];
+        if (hasGambleCharm(p)) b37.unshift({ text: '🍀 消耗賭神護符必中頭獎 (+3,200)！', cls: 'btn-primary', onClick: () => runRoyalWheel(true) });
+        b37.push({ text: '🚶 放棄不轉', cls: 'btn-outline', onClick: done });
+        openTimedModal('🎡 皇家幸運輪盤（入場費 2,000 翊幣）', '<p style="font-size:13.5px;">投入 <strong>2,000 翊幣</strong> 轉動皇家大輪盤：<strong>40% 中頭獎 +3,200</strong>｜<strong>30% 拿回 +1,800</strong>｜<strong>30% 歸零</strong>！</p>', b37, 20, done);
         return;
       }
       case 38: { // ☢️ 【🔴神話】小男孩：指定任 1 位對手，夷平其最多 3 塊最高等級主圈地產（或永久炸毀 2 棟蛋黃房）！
