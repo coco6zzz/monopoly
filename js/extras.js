@@ -364,7 +364,7 @@ window.GAME_EXTRAS = (function () {
 
       // 動態傳送門高亮外框
       if (t.hubPortal || t.realmPortal) {
-        ctx.strokeStyle = t.hubPortal ? '#38bdf8' : (t.realmPortal.realm === 'rich' ? '#fde047' : '#ef4444');
+        ctx.strokeStyle = t.hubPortal ? '#38bdf8' : (t.realmPortal.realm === 'rift' ? '#f472b6' : (t.realmPortal.realm === 'rich' ? '#fde047' : '#ef4444'));
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(px, py, 5.2, 0, Math.PI * 2); ctx.stroke();
       }

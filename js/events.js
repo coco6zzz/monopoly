@@ -290,8 +290,18 @@ window.EVENT_ENGINE = (function () {
         })), { isSandbox: ctx.isSandbox });
         p.banItemTurns = 1; if (markFreshBuff) markFreshBuff(p, 'banItemTurns'); done(); return;
       }
-      case 16: // 抱樹吧你
-        p.hugTreeTurns = 1; p.cash += 1000; p.freePassShield = (p.freePassShield || 0) + 1; Board3D.spawnFloatingCash(p.id, 1000); Board3D.syncPlayers(state.players); pushBroadcast('🌳', `${p.name} 去【抱樹冷靜】1 回合！`, '暫停行動與收租 1 回合，領療癒金 +1,000 翊幣＋免租通行證 1 層！', 'event', 1000); addLog(`🌳 ${p.name} 去抱樹冷靜 1 回合，領取 1,000 翊幣 療癒金＋免租通行證 1 次！`); done(); return;
+      case 16: { // 🌳 v15.1.0 抱樹冷靜（記錄原主圈位置，期滿觸發「偷順聚寶盆 vs 舉報／誣衊法院傳票」心理博弈！）
+        const hugOriginObj = state.tiles[p.pos];
+        p.preHugPos = (hugOriginObj && !hugOriginObj.isBranch) ? p.pos : (p._returnToMainTile != null ? p._returnToMainTile : 0);
+        p.hugTreeTurns = 1;
+        p.cash += 1000;
+        p.freePassShield = (p.freePassShield || 0) + 1;
+        Board3D.spawnFloatingCash(p.id, 1000);
+        Board3D.syncPlayers(state.players);
+        pushBroadcast('🌳', `${p.name} 前往中央【聚寶盆發財樹】抱樹冷靜！`, '領療癒金 +1,000＋免費通行盾 ×1；下回合抱樹期滿將開啟「偷摸獎池 vs 舉報」心理戰！', 'event', 1000);
+        addLog(`🌳 ${p.name} 去中央聚寶盆發財樹抱樹 1 回合（原格 #${p.preHugPos}），領 +1,000 與免費通行盾 ×1！`);
+        done(); return;
+      }
       case 17: // 廁所是你的歸宿
         pushBroadcast('🚽', `${p.name} 觸發【廁所是你的歸宿】！`, '進小黑屋蹲 1 回合，出獄後下次擲骰額外 +3 步！', 'loss');
         await sendToJail(p); if (p.inJail > 0) p.inJail = 1; p.bonusRoll = 3; done(); return;

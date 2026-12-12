@@ -63,6 +63,18 @@ window.ITEM_ENGINE = (function () {
         false,
         briefTxt
       );
+      // 😈 v15.0.0 惡魔陣營永久被動【深淵魔紋 Lv.1/2/3】：使用攻擊型道具鎖定對手時額外掠奪 +300/+500/+700 翊幣！
+      if (targetPlayer && targetPlayer.id !== p.id && !targetPlayer.bankrupt && p.faction === 'demon' && (p.factionLevel || 0) > 0) {
+        const atkBonus = [0, 300, 500, 700][Math.min(3, p.factionLevel)] || 300;
+        const stealAmt = Math.min(atkBonus, Math.max(0, targetPlayer.cash));
+        if (stealAmt > 0) {
+          targetPlayer.cash -= stealAmt;
+          p.cash += stealAmt;
+          Board3D.spawnFloatingCash(targetPlayer.id, -stealAmt);
+          Board3D.spawnFloatingCash(p.id, stealAmt);
+          addLog(`😈 ${p.name}【惡魔魔紋 Lv.${p.factionLevel}】發動！攻擊道具額外掠奪 ${targetPlayer.name} +${fmt(stealAmt)}！`);
+        }
+      }
       if (targetPlayer && targetPlayer.id !== p.id && !ctx.isSandbox && Board3D.focusTargetSmooth) {
         Board3D.focusTargetSmooth({ playerId: targetPlayer.id, tileId: targetPlayer.pos, waitMs: 520 });
       }

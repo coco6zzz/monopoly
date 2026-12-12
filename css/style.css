@@ -6216,3 +6216,266 @@ body.dark-theme .log-compact-item.log-hl {
 }
 .lord-welcome-name  { color: var(--accent-gold) !important; }
 .lord-welcome-quote { color: var(--text-main) !important; }
+
+/* =========================================================
+   v15.0.0 ⚖️ 神魔雙界裂隙門 ＆ 陣營成長卡片樣式（亮暗雙主題高對比）
+   ========================================================= */
+.rift-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  border: 2px solid var(--border-subtle);
+  color: var(--text-main);
+}
+.rift-fate-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.rift-fate-card {
+  position: relative;
+  padding: 12px 10px;
+  border-radius: 13px;
+  text-align: center;
+  border: 2px solid var(--border-subtle);
+  background: var(--surface-card);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, opacity 0.22s ease;
+}
+.rift-fate-card.angel-card {
+  border-color: rgba(217, 119, 6, 0.55);
+  background: linear-gradient(155deg, rgba(254, 243, 199, 0.42), var(--surface-card));
+}
+.rift-fate-card.demon-card {
+  border-color: rgba(220, 38, 38, 0.55);
+  background: linear-gradient(155deg, rgba(254, 202, 202, 0.34), var(--surface-card));
+}
+html.dark-theme .rift-fate-card.angel-card,
+body.dark-theme .rift-fate-card.angel-card {
+  background: linear-gradient(155deg, rgba(250, 204, 21, 0.16), rgba(20, 30, 56, 0.94));
+}
+html.dark-theme .rift-fate-card.demon-card,
+body.dark-theme .rift-fate-card.demon-card {
+  background: linear-gradient(155deg, rgba(239, 68, 68, 0.20), rgba(24, 15, 36, 0.95));
+}
+.rift-fate-card.is-lit {
+  transform: scale(1.04);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.65);
+  border-color: #facc15 !important;
+}
+.rift-fate-card.is-win {
+  transform: scale(1.05);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.85);
+  border-color: #38bdf8 !important;
+}
+.rift-fate-card.is-dim {
+  opacity: 0.42;
+  transform: scale(0.96);
+}
+.rift-card-icon { font-size: 32px; line-height: 1.15; }
+.rift-card-title { font-size: 13.5px; font-weight: 900; margin-top: 4px; color: var(--text-main); }
+.rift-card-sub { font-size: 11.2px; color: var(--text-sub); margin-top: 3px; line-height: 1.42; }
+.faction-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.faction-pill.angel {
+  background: var(--accent-gold-bg);
+  color: var(--accent-gold);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+}
+.faction-pill.demon {
+  background: var(--accent-red-bg);
+  color: var(--accent-red);
+  border: 1px solid rgba(220, 38, 38, 0.48);
+}
+
+/* =========================================================
+   v15.1.0 🎨 全站主畫面 → 遊戲 HUD → 彈窗整體質感美化（亮暗雙主題兼顧＋安卓零卡頓）
+   ========================================================= */
+.lobby-card {
+  border: 1.5px solid var(--border-subtle);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+html.dark-theme .lobby-card,
+body.dark-theme .lobby-card {
+  background: linear-gradient(165deg, rgba(18, 28, 56, 0.94), rgba(11, 18, 38, 0.96)) !important;
+  border-color: rgba(250, 204, 21, 0.42);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.62), 0 0 28px rgba(250, 204, 21, 0.12);
+}
+.lobby-header {
+  position: relative;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+.lobby-title h1 {
+  letter-spacing: 0.4px;
+  text-shadow: 0 2px 10px rgba(217, 119, 6, 0.20);
+}
+.sub-panel {
+  border-radius: 14px;
+  border: 1.5px solid var(--border-subtle);
+  background: var(--surface-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.player-setup-row,
+.seat-card {
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.player-setup-row:hover,
+.seat-card:hover {
+  border-color: rgba(217, 119, 6, 0.55);
+}
+.seat-card.ready {
+  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
+}
+
+.pill-badge {
+  border: 1.5px solid var(--border-subtle);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+.vault-jackpot-pill {
+  background: linear-gradient(135deg, #fef08a, #f59e0b) !important;
+  color: #3b1d04 !important;
+  border: 1.5px solid #fde047 !important;
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.42) !important;
+  animation: vaultGlowPulse 2.8s ease-in-out infinite;
+}
+@keyframes vaultGlowPulse {
+  0%, 100% { box-shadow: 0 4px 14px rgba(245, 158, 11, 0.38); }
+  50%      { box-shadow: 0 4px 22px rgba(250, 204, 21, 0.72); }
+}
+
+.player-dock {
+  border: 1.8px solid rgba(217, 119, 6, 0.55) !important;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+html.dark-theme .player-dock,
+body.dark-theme .player-dock {
+  background: linear-gradient(160deg, rgba(19, 30, 58, 0.94), rgba(11, 19, 38, 0.96)) !important;
+  border-color: rgba(250, 204, 21, 0.52) !important;
+}
+.player-dock.faction-angel .my-avatar {
+  box-shadow: 0 0 0 2.5px #facc15, 0 0 16px rgba(250, 204, 21, 0.72);
+}
+.player-dock.faction-demon .my-avatar {
+  box-shadow: 0 0 0 2.5px #ef4444, 0 0 16px rgba(239, 68, 68, 0.75);
+}
+.item-slot {
+  position: relative;
+  border-radius: 11px !important;
+  border: 1.5px solid var(--border-subtle);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.item-slot:not(.empty):hover {
+  transform: translateY(-2px);
+  border-color: #f59e0b;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
+}
+.item-slot-key {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  opacity: 0.65;
+  color: var(--text-sub);
+  pointer-events: none;
+}
+.item-slot.r-common    { border-top: 3px solid #94a3b8; }
+.item-slot.r-rare      { border-top: 3px solid #38bdf8; }
+.item-slot.r-epic      { border-top: 3px solid #a855f7; }
+.item-slot.r-legendary { border-top: 3px solid #f59e0b; }
+.item-slot.r-mythic    { border-top: 3px solid #ef4444; }
+.btn-roll {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid rgba(254, 240, 138, 0.75) !important;
+  box-shadow: 0 6px 20px rgba(217, 119, 6, 0.45) !important;
+  letter-spacing: 0.4px;
+}
+.btn-roll:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -75%;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.36), transparent);
+  animation: rollBtnShine 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes rollBtnShine {
+  0%   { left: -75%; }
+  45%  { left: 130%; }
+  100% { left: 130%; }
+}
+
+.modal-card {
+  border: 1.8px solid rgba(217, 119, 6, 0.50) !important;
+}
+.modal-header {
+  background: linear-gradient(135deg, var(--accent-gold-bg), transparent 72%);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.gig-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gig-card {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-card);
+  border: 1.8px solid var(--border-subtle);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: transform 0.13s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  touch-action: manipulation;
+}
+.gig-card:hover {
+  transform: translateY(-1px);
+  border-color: #f59e0b;
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.18);
+}
+.gig-card.tier-mid  { border-color: rgba(2, 132, 199, 0.55); }
+.gig-card.tier-high { border-color: rgba(217, 119, 6, 0.65); }
+.gig-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.gig-card-title {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: var(--text-main);
+}
+.gig-card-pay {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 900;
+  background: var(--accent-emerald-bg);
+  color: var(--accent-emerald);
+  border: 1px solid rgba(5, 150, 105, 0.30);
+}
+.gig-card-sub {
+  font-size: 11.8px;
+  color: var(--text-sub);
+  line-height: 1.45;
+}
