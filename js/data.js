@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.7.2';
+  const APP_VERSION = 'v15.7.3';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,15 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.7.3',
+      date: '2026-12-12',
+      title: 'v15.7.3 📱 手機豎屏全站彈窗與面板防擠壓、防裁切終極排版修復！',
+      items: [
+        '📱 徹底修復手機豎屏面板擠壓與右側按鈕被裁切的問題（如開發者控制台的事件／神明／蛋黃房列、交易與設定面板）：為所有彈窗內的 <select> 與 <input> 補上 min-width: 0 與 max-width: 100%，並於手機豎屏自動啟用彈性換行（下拉選單獨佔寬度、操作按鈕整齊橫排且不直向折字），徹底杜絕按鈕被擠出右邊界！',
+        '📐 優化手機豎屏彈窗邊距、分頁標籤列與直立道具／玩家小卡的緊湊間距，並鎖定彈窗內容區橫向不溢出（overflow-x: hidden），讓所有面板在窄螢幕手機上皆完整清晰顯示！'
+      ]
+    },
     {
       version: 'v15.7.2',
       date: '2026-12-12',

@@ -7268,3 +7268,119 @@ body.device-mobile-landscape .hud-left-rail .btn-dev-float {
   right: auto !important;
   transform: none !important;
 }
+
+/* =========================================================
+   v15.7.3 📱 手機豎屏全站彈窗／面板防擠壓、防右側裁切終極修復
+   ========================================================= */
+/* 全站通用：防止 flex 容器內的 <select> / <input> 因長選項撐爆父層把右側按鈕擠出畫面 */
+.modal-card,
+.modal-body,
+.dev-section,
+.dev-pane {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.modal-body {
+  overflow-x: hidden !important;
+}
+.modal-body select,
+.modal-body input[type="text"],
+.modal-body input[type="number"],
+.dev-section select,
+.dev-section input {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  text-overflow: ellipsis;
+}
+.modal-body .inline-row {
+  min-width: 0;
+  max-width: 100%;
+}
+.modal-body .inline-row > .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 手機豎屏 & 窄螢幕（≤ 540px）：下拉選單＋多按鈕列自動換行，按鈕整齊橫排絕不折字或超出邊界！ */
+@media (max-width: 540px) {
+  .modal-card {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: 90dvh !important;
+  }
+  .modal-body {
+    padding: 10px 12px !important;
+  }
+  .modal-footer {
+    padding: 8px 12px !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .dev-section {
+    padding: 9px 10px !important;
+    overflow: hidden;
+  }
+  .dev-section .inline-row {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .dev-section .inline-row > select {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+  .dev-section .inline-row > .btn {
+    flex: 1 1 auto !important;
+    min-width: 72px;
+    padding: 6px 10px !important;
+    white-space: nowrap !important;
+    text-align: center;
+  }
+  .dev-tabs-bar {
+    display: grid !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 4px !important;
+  }
+  .dev-tab-btn {
+    padding: 6px 3px !important;
+    font-size: 11px !important;
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dev-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+  .dev-grid .btn {
+    padding: 7px 6px !important;
+    font-size: 11.5px !important;
+    white-space: normal !important;
+    line-height: 1.28;
+  }
+  .vitem-card,
+  .vplayer-card {
+    padding: 8px 9px !important;
+    gap: 8px !important;
+  }
+  .vitem-cta {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+  .forge-bag-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+body.device-mobile-portrait .dev-section .inline-row {
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+body.device-mobile-portrait .dev-section .inline-row > select {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+}
+body.device-mobile-portrait .dev-section .inline-row > .btn {
+  flex: 1 1 auto !important;
+  white-space: nowrap !important;
+}
