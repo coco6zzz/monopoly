@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.8.0';
+  const APP_VERSION = 'v15.8.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.8.1',
+      date: '2026-12-12',
+      title: 'v15.8.1 🖥️📱📲 三端設備專屬排版優化：修復 PC 橫屏彈窗過度拉寬 ＋ 手機橫屏緊湊雙欄排版！',
+      items: [
+        '🖥️ 徹底修復 PC 電腦橫屏彈窗被拉成全螢幕扁長條的 Bug：移除誤蓋掉 .modal-card 寬度上限的全域 max-width: 100%，將一般地契／事件／道具彈窗恢復為精緻黃金寬度（540px），圖鑑／規則／開發者控制台／結算稱號牆自動啟用專屬寬版（680px），層次俐落美觀！',
+        '📲 新增【手機橫屏（device-mobile-landscape）】專屬低高度緊湊排版：自動縮減彈窗頭尾內距、K 線圖與輪盤高度，並將直立道具卡／玩家點名卡於橫屏自動升級為 2 欄並排，善用寬螢幕且一屏看完整個互動面板免狂滑！',
+        '📱 完整保留【手機豎屏（device-mobile-portrait）】防擠壓、下拉選單自動換行與按鈕不裁切保護，三種設備（PC 寬屏／手機豎屏／手機橫屏）各自擁有專屬最佳比例！'
+      ]
+    },
     {
       version: 'v15.8.0',
       date: '2026-12-12',

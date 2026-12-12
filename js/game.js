@@ -3505,6 +3505,12 @@ window.Game = (function () {
     modalSessionId++;
     $('modal-title').textContent = title;
     $('modal-body').innerHTML = htmlBody;
+    const mCardEl = $('modal-card');
+    if (mCardEl) {
+      const tStr = String(title || '');
+      const isWideModal = /圖鑑|規則速查|開發者|頒獎典禮|戰報分享卡|更新公告|榮譽戰績榜|系統設定|遊戲設定/.test(tStr);
+      mCardEl.classList.toggle('modal-wide', isWideModal);
+    }
     const footer = $('modal-footer');
     footer.innerHTML = '';
     buttons.forEach(b => {

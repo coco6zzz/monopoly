@@ -7273,7 +7273,6 @@ body.device-mobile-landscape .hud-left-rail .btn-dev-float {
    v15.7.3 📱 手機豎屏全站彈窗／面板防擠壓、防右側裁切終極修復
    ========================================================= */
 /* 全站通用：防止 flex 容器內的 <select> / <input> 因長選項撐爆父層把右側按鈕擠出畫面 */
-.modal-card,
 .modal-body,
 .dev-section,
 .dev-pane {
@@ -7404,4 +7403,127 @@ body.device-mobile-portrait .dev-section .inline-row > .btn {
   opacity: 0.45;
   text-decoration: line-through;
   cursor: not-allowed;
+}
+
+/* =========================================================
+   v15.8.1 🖥️📱📲 三端設備專屬彈窗比例與橫豎屏精細排版系統
+   ========================================================= */
+/* 預設與 PC 電腦寬屏：精緻黃金比例，絕不拉成全螢幕扁長條！ */
+.modal-card {
+  width: min(540px, calc(100vw - 24px)) !important;
+  max-width: 540px !important;
+  max-height: min(86vh, 88dvh) !important;
+  box-sizing: border-box;
+}
+.modal-card.modal-wide {
+  width: min(680px, calc(100vw - 24px)) !important;
+  max-width: 680px !important;
+}
+#status-inspect-overlay .modal-card {
+  width: min(460px, calc(100vw - 20px)) !important;
+  max-width: 460px !important;
+}
+#battle-log-overlay .modal-card {
+  width: min(580px, calc(100vw - 20px)) !important;
+  max-width: 580px !important;
+}
+
+/* 🖥️ PC 寬屏強化（body.device-pc） */
+body.device-pc .modal-card {
+  width: min(540px, 92vw) !important;
+  max-width: 540px !important;
+}
+body.device-pc .modal-card.modal-wide {
+  width: min(700px, 92vw) !important;
+  max-width: 700px !important;
+}
+body.device-pc .modal-footer {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 📱 手機豎屏專屬（body.device-mobile-portrait） */
+body.device-mobile-portrait .modal-card,
+body.device-mobile-portrait .modal-card.modal-wide,
+body.device-mobile-portrait #status-inspect-overlay .modal-card,
+body.device-mobile-portrait #battle-log-overlay .modal-card {
+  width: calc(100vw - 16px) !important;
+  max-width: 480px !important;
+  max-height: 90dvh !important;
+}
+body.device-mobile-portrait .modal-body {
+  padding: 10px 12px !important;
+}
+body.device-mobile-portrait .modal-footer {
+  padding: 8px 12px !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+}
+
+/* 📲 手機橫屏專屬（body.device-mobile-landscape：矮螢幕高效率緊湊排版！） */
+body.device-mobile-landscape .modal-card {
+  width: min(560px, calc(100vw - 36px)) !important;
+  max-width: 560px !important;
+  max-height: 92dvh !important;
+}
+body.device-mobile-landscape .modal-card.modal-wide {
+  width: min(680px, calc(100vw - 36px)) !important;
+  max-width: 680px !important;
+}
+body.device-mobile-landscape .modal-header {
+  padding: 7px 13px !important;
+}
+body.device-mobile-landscape .modal-header h3 {
+  font-size: 14px !important;
+}
+body.device-mobile-landscape .modal-body {
+  padding: 8px 13px !important;
+  gap: 6px !important;
+}
+body.device-mobile-landscape .modal-footer {
+  padding: 6px 13px !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+}
+body.device-mobile-landscape .modal-footer .btn {
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+}
+body.device-mobile-landscape .deed-banner {
+  padding: 8px 12px !important;
+}
+body.device-mobile-landscape .deed-body {
+  padding: 8px 10px !important;
+}
+body.device-mobile-landscape .kline-canvas {
+  height: 124px !important;
+}
+body.device-mobile-landscape .vault-wheel-stage {
+  transform: scale(0.82);
+  margin: -14px 0 !important;
+}
+/* 橫屏善用寬度：直立道具小卡與玩家點名小卡自動改為雙欄並排！ */
+body.device-mobile-landscape .vitem-list,
+body.device-mobile-landscape .vplayer-list {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  max-height: 54dvh !important;
+}
+body.device-mobile-landscape .vitem-card,
+body.device-mobile-landscape .vplayer-card {
+  padding: 6px 8px !important;
+  gap: 7px !important;
+}
+body.device-mobile-landscape .vitem-icon,
+body.device-mobile-landscape .vplayer-av {
+  width: 34px !important;
+  height: 34px !important;
+}
+body.device-mobile-landscape .vitem-name,
+body.device-mobile-landscape .vplayer-name {
+  font-size: 12px !important;
+}
+body.device-mobile-landscape .vitem-desc {
+  font-size: 10.5px !important;
 }
