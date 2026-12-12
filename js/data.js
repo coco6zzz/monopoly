@@ -224,7 +224,7 @@ window.GAME_DATA = (function () {
   const ITEMS = [
     {
       id: 'pigeon', rarity: 'common', name: '蛋黃鴿', type: '干擾/防禦', target: 'any_or_self',
-      desc: '對自己用：原地躺平領 +450 翊幣 並獲 1 回合「路障／香蕉皮免疫」（防白嫖套利）；對敵人用：隨機放 1 位對手鴿子跳過下回合並順搶 500 翊幣 違約金！',
+      desc: '對自己用：原地躺平領 +450 翊幣 並獲 1 回合「路障／香蕉皮免疫」（防白嫖套利）；對敵人用：指定放 1 位對手鴿子跳過下回合並順搶 500 翊幣 違約金！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#ffeaa7" stroke="#d35400" stroke-width="3"/><circle cx="32" cy="24" r="10" fill="#fdcb6e"/><polygon points="40,24 52,27 40,30" fill="#e17055"/><circle cx="35" cy="22" r="2.5" fill="#2d3436"/></svg>'
     },
     {
@@ -244,7 +244,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'iphone6', rarity: 'rare', name: '消失的iphone6', type: '破壞', target: 'other',
-      desc: '隨機「偷取」1 位對手身上的 1 個非詛咒道具進自己背包；若對方無道具，直接搶走 1,000 翊幣！',
+      desc: '指定「偷取」1 位對手身上的 1 個非詛咒道具進自己背包；若對方無道具，直接搶走 1,000 翊幣！',
       svg: '<svg viewBox="0 0 64 64"><rect x="18" y="8" width="28" height="48" rx="5" fill="#636e72" stroke="#2d3436" stroke-width="3"/><rect x="22" y="15" width="20" height="32" fill="#74b9ff" opacity="0.5"/><circle cx="32" cy="51" r="2.5" fill="#dfe6e9"/><line x1="14" y1="50" x2="50" y2="14" stroke="#ff7675" stroke-width="4"/></svg>'
     },
     {
@@ -254,12 +254,12 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'haircut', rarity: 'rare', name: '國王理髮卷', type: '拆遷', target: 'other',
-      desc: '強制剃頭！隨機挑選 1 位其他玩家，將他最高等級建築剪掉 1 級（有蛋黃房時 35% 機率改炸毀 1 棟蛋黃房）；若無房則剪掉 15% 翊幣進聚富第。',
+      desc: '強制剃頭！指定挑選 1 位其他玩家，將他最高等級建築剪掉 1 級（有蛋黃房時 35% 機率改炸毀 1 棟蛋黃房）；若無房則剪掉 15% 翊幣進聚富第。',
       svg: '<svg viewBox="0 0 64 64"><circle cx="20" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><circle cx="44" cy="44" r="8" fill="none" stroke="#e17055" stroke-width="4"/><line x1="24" y1="38" x2="46" y2="12" stroke="#636e72" stroke-width="4"/><line x1="40" y1="38" x2="18" y2="12" stroke="#636e72" stroke-width="4"/></svg>'
     },
     {
       id: 'exam', rarity: 'rare', name: '爆氣英文考卷', type: '互動陷阱', target: 'other',
-      desc: '隨機丟給 1 位其他玩家！他下回合前須答爆笑英文題，答錯罰 800 翊幣 並進小黑屋！',
+      desc: '指定丟給 1 位其他玩家！他下回合前須答爆笑英文題，答錯罰 800 翊幣 並進小黑屋！',
       svg: '<svg viewBox="0 0 64 64"><rect x="12" y="8" width="40" height="48" rx="4" fill="#fff" stroke="#d63031" stroke-width="3"/><text x="32" y="34" text-anchor="middle" font-size="22" font-weight="900" fill="#d63031">F-</text><line x1="18" y1="44" x2="46" y2="44" stroke="#b2bec3" stroke-width="3"/></svg>'
     },
     {
@@ -269,7 +269,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'bread', rarity: 'common', name: '被捶爆的麵包', type: '干擾控制', target: 'other',
-      desc: '隨機硬塞進 1 位對手嘴裡！對方下回合限單骰＋禁道具，且你順手獲得 500 翊幣 賠償費！',
+      desc: '指定硬塞進 1 位對手嘴裡！對方下回合限單骰＋禁道具，且你順手獲得 500 翊幣 賠償費！',
       svg: '<svg viewBox="0 0 64 64"><ellipse cx="32" cy="38" rx="26" ry="11" fill="#e1b12c" stroke="#8c5a11" stroke-width="3"/><path d="M16 35 L24 41 L32 33 L42 42 L49 36" fill="none" stroke="#8c5a11" stroke-width="3"/><text x="32" y="24" text-anchor="middle" font-size="16">💥</text></svg>'
     },
     {
@@ -294,7 +294,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'curry_bat', rarity: 'epic', name: '咖哩大棒', type: '擊飛控制', target: 'other',
-      desc: '濃郁咖哩重擊！隨機將 1 位對手一棒打飛 5 格、下回合限單骰，再把對方打掉 1,000 翊幣 進你口袋！',
+      desc: '濃郁咖哩重擊！指定將 1 位對手一棒打飛 5 格、下回合限單骰，再把對方打掉 1,000 翊幣 進你口袋！',
       svg: '<svg viewBox="0 0 64 64"><line x1="14" y1="50" x2="48" y2="16" stroke="#d35400" stroke-width="11" stroke-linecap="round"/><line x1="14" y1="50" x2="22" y2="42" stroke="#2d3436" stroke-width="9" stroke-linecap="round"/><circle cx="48" cy="16" r="7" fill="#f39c12" stroke="#b7791f" stroke-width="2.5"/></svg>'
     },
     {
@@ -324,17 +324,17 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'credit_card', rarity: 'epic', name: '信用卡盜刷', type: '經濟反制', target: 'other',
-      desc: '直接盜刷全場翊幣首富完整 12% 翊幣（最低 500 翊幣・無上限）匯入自己口袋！',
+      desc: '指定 1 位對手盜刷完整 12% 翊幣（最低 500 翊幣・無上限）匯入自己口袋！',
       svg: '<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="5" fill="#1e293b" stroke="#fbbf24" stroke-width="3"/><rect x="8" y="24" width="48" height="7" fill="#fbbf24"/><rect x="15" y="36" width="14" height="5" rx="2" fill="#38bdf8"/></svg>'
     },
     {
       id: 'rent_double', rarity: 'rare', name: '租金翻倍券', type: '地產增益', target: 'self',
-      desc: '強化你名下最高價地產，接下來 4 回合該地過路費直接 ×2 倍！',
+      desc: '點選你名下任一地產，接下來 4 回合該地過路費直接 ×2 倍！',
       svg: '<svg viewBox="0 0 64 64"><rect x="10" y="12" width="44" height="40" rx="8" fill="#fef08a" stroke="#d97706" stroke-width="3"/><text x="32" y="40" text-anchor="middle" font-size="24" font-weight="900" fill="#b45309">×2</text></svg>'
     },
     {
       id: 'shop_seal', rarity: 'rare', name: '強制封店貼條', type: '地產攻防', target: 'other',
-      desc: '查封對手最高價地產 3 回合（無法收租與蓋房），並對地主開出 600 翊幣 違規罰單進聚富第！',
+      desc: '點選對手任一地產查封 3 回合（無法收租與蓋房），並對地主開出 600 翊幣 違規罰單進聚富第！',
       svg: '<svg viewBox="0 0 64 64"><rect x="10" y="22" width="44" height="20" rx="3" fill="#ef4444" stroke="#7f1d1d" stroke-width="3" transform="rotate(-14 32 32)"/><text x="32" y="37" text-anchor="middle" font-size="14" font-weight="900" fill="#fff" transform="rotate(-14 32 32)">封條</text></svg>'
     },
     {
@@ -354,7 +354,7 @@ window.GAME_DATA = (function () {
     },
     {
       id: 'water_meter', rarity: 'epic', name: '查水表通報', type: '派對搞怪', target: 'other',
-      desc: '精準鎖定全場首富（排除自己）送進小黑屋配合調查 1 回合，並強制查扣 1,000 翊幣 進聚富第！',
+      desc: '指定 1 位對手送進小黑屋配合調查 1 回合，並強制查扣 1,000 翊幣 進聚富第！',
       svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="#38bdf8" stroke="#0369a1" stroke-width="4"/><path d="M32 34 L42 24" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="34" r="3" fill="#0f172a"/></svg>'
     },
     {
@@ -473,7 +473,7 @@ window.GAME_DATA = (function () {
     { id: 40, rarity: 'mythic', icon: '🧊', name: '資產凍結令', desc: '【🔴神話】指定 1 名對手進入「資產凍結」2 回合：期間禁收租、禁買地、禁蓋房、禁商店購物、禁打工與法拍黑市，但踩別人地照常付錢（茶哩盾可縮短為 1 回合）！' },
     { id: 41, rarity: 'mythic', icon: '🧧', name: '請神符・天界降臨', desc: '【🔴神話】二選一：任選 1 位正面神明附身自己（4–5 回合並驅散惡神）；或隨機降下惡神（窮神／衰神）到場上最多 2 位對手身上！' },
     { id: 42, rarity: 'rare', icon: '📊', name: '幣圈低倍長線合約', desc: '穩健長線秘密開單（僅自己可見）：選不開單／做多／做空、2x–4x 槓桿與 10%–100% 翊幣倉位！由全場玩家與電腦投票牛熊（4-4-2 穩健權重：2x/3x/4x 槓桿分 38%/34%/30%），波動 ±10%×槓桿不穿倉！' },
-    { id: 43, rarity: 'epic', icon: '🐶', name: '土狗幣合約', desc: '極端迷因幣秘密開單（做多衝土狗／做空砸盤，10%–100% 倉位）！全場其他玩家與電腦表決【🚀 喊單拉盤跟投 500 翊幣（起飛賺 +750 翊幣）】或【📉 倒貨砸盤（歸零領 +400 翊幣）】：起飛 +200%（做空 -120% 穿倉）、歸零 -95%（做空 +150%）！' },
+    { id: 43, rarity: 'epic', icon: '🐶', name: '土狗幣合約', desc: '極端迷因幣秘密開單（做多衝土狗／做空砸盤，10%–100% 倉位）！全場其他玩家與電腦表決【🚀 喊單拉盤跟投 500 翊幣（起飛賺 +750 翊幣）】或【📉 倒貨砸盤（歸零領 +400 翊幣）】：起飛 +140%（做空 -120% 穿倉）、歸零 -95%（做空 +120%）！' },
     { id: 44, rarity: 'epic', icon: '🦁', name: '貔貅盤（只進不出）', desc: '【莊家設局 × 四方博弈】莊家可花 800 設貔貅盤或良心發幣領 +800！其餘玩家 4 選 1：🚀追多吃肉（有空軍時同分爆倉紅利 +850，無空軍則遭莊家關門割 12%）、📉大膽做空（抄家成功賺 +1,100，失敗被軋爆 -12%）、🚔實名舉報（依舉報人數計抄家率，成功領 900+600/人數 重獎，但實名會被莊家／多軍圍扁使下回步數 -2～-3！）、🍉吃瓜觀眾（安全旁觀免損免賺）！' }
   ];
 
@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.9.0';
+  const APP_VERSION = 'v15.9.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,17 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.9.1',
+      date: '2026-12-12',
+      title: 'v15.9.1 🛡️ 深度體檢 10 項全面修復：3D 選格防崩潰 ＋ 8 秒土地拍賣實裝 ＋ 全站文案數值 100% 一致！',
+      items: [
+        '🔴 修復關閉任一外島後點擊 3D 棋盤報錯（raycaster 遇到隱藏地塊 null 崩潰）的致命 Bug，極簡模式與自訂模組長按查地契、3D 選格擺陷阱與選地產 100% 穩定流暢！',
+        '🔨 實裝接通「8 秒土地拍賣」：單機模式勾選土地拍賣時，放棄購買空地將真正啟動 8 秒快閃拍賣競標！',
+        '🛡️ 補齊 4 項邊界保護：① 關賭場時賭神不再把玩家傳送進隱藏賭場；② 地圖編輯器開放匯入 60 格 JSON；③ 返回大廳自動清理紅包同步回呼並重繪大廳 3D 預覽；④ 對人道具點開頭像點名小卡後新增「取消」按鈕可反悔保留道具！',
+        '📖 全站文案與實作數值 100% 對齊：土狗幣合約統一標示平衡版 +140% / +120%、賭神進賭場彈窗修正為 +600、10 款開放指定對象的道具圖鑑與簡述全面同步，並更新規則速查與公式頁的 7 處歷史舊數值（65% 典當／155% 護存／全 35 種 EX／第 5 回 +1,200／蛋黃房每回收益／紀元神數值／裂隙門數量）！'
+      ]
+    },
     {
       version: 'v15.9.0',
       date: '2026-12-12',
@@ -2956,9 +2967,9 @@ window.GAME_DATA = (function () {
       glasses:        '3 回合踩敵地過路費打 5 折',
       agenda:         '全場 3 回合立法：蓋房半價 / 租金 ×2 / 發薪 ×2',
       fingers:        '下次踩敵地免租並拆 1 級房（無房罰地主 1,200）',
-      iphone6:        '隨機偷 1 張非詛咒道具（無道具改搶 1,000）',
+      iphone6:        '指定對手偷 1 張非詛咒道具（無道具改搶 1,000）',
       scooter:        '自選前方 1–12 格衝刺，沿途嚇唬對手各掉 500',
-      haircut:        '隨機剪對手最高房 1 級（或 35% 炸蛋黃 / 剪 15% 現金）',
+      haircut:        '指定對手剪最高房 1 級（或 35% 炸蛋黃 / 剪 15% 現金）',
       exam:           '逼對手下回英文補考（答錯罰 800 進小黑屋）',
       hotpot:         '步數 ×2，停下震退前後 2 格對手 3 格並罰 800',
       bread:          '塞給對手：下回限單骰＋禁道具，自己領 +500',
@@ -2972,13 +2983,13 @@ window.GAME_DATA = (function () {
       magnet:         '吸對手到自己格（自家地直接收租，否則吸 600）',
       swap_pos:       '與對手互換位置並搶 10% 現金（踩自家地再收租）',
       free_pass:      '踩敵地時可自選免付過路費 1 次',
-      credit_card:    '盜刷現金首富 12% 翊幣（保底 500）',
-      rent_double:    '自家最高價地產 4 回合過路費 ×2',
-      shop_seal:      '查封對手最高價地 3 回（停租停建）並罰地主 600',
+      credit_card:    '指定對手盜刷 12% 翊幣（保底 500）',
+      rent_double:    '點選自家地產 4 回合過路費 ×2',
+      shop_seal:      '點選對手地產查封 3 回（停租停建）並罰 600',
       free_build:     '名下 1 塊未滿級主圈地免費升 +1 級（最高 Lv.3）',
       force_buy:      '原價 6 折強徵對手 1 塊 Lv.2 以下地產',
       banana_peel:    '前方 1–8 格放香蕉皮，踩中罰 600 並多滑 3 格',
-      water_meter:    '檢舉總資產首富罰 1,000 並進小黑屋 1 回',
+      water_meter:    '指定對手檢舉罰 1,000 並進小黑屋 1 回',
       fate_shuffle:   '全場道具重洗（自己先抽）並領 +1,000 紅利',
       triple_dice:    '接下來 3 回合擲 3 顆骰子（最高 18 步）',
       double_salary:  '下次經過或踩中起點發薪 ×2 倍',

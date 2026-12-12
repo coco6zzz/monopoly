@@ -206,7 +206,7 @@ window.ITEM_ENGINE = (function () {
                       }
                       renderHUD(); syncCloud();
                     };
-                    if (pickOtherPlayer) pickOtherPlayer(p, '🕊️ 蛋黃鴿：指定 1 位對手放鴿子', runPigeonOn);
+                    if (pickOtherPlayer) pickOtherPlayer(p, '🕊️ 蛋黃鴿：指定 1 位對手放鴿子', runPigeonOn, { allowCancel: true });
                     else runPigeonOn(pickRandomOtherPlayer(p));
                   }
                 }
@@ -252,7 +252,7 @@ window.ITEM_ENGINE = (function () {
                 }
                 renderHUD(); syncCloud();
               };
-              if (pickOtherPlayer) pickOtherPlayer(p, '👊 傳說【喆威鐵拳】：指定 1 位對手重擊', runFistOn);
+              if (pickOtherPlayer) pickOtherPlayer(p, '👊 傳說【喆威鐵拳】：指定 1 位對手重擊', runFistOn, { allowCancel: true });
               else runFistOn(pickRandomOtherPlayer(p));
             }
             else if (it.id === 'time_hourglass') {
@@ -351,7 +351,7 @@ window.ITEM_ENGINE = (function () {
                 bread: `🍞 ${exTag}被捶爆的麵包：指定 1 位對手限單骰禁道具`,
                 curry_bat: `🏏 ${exTag}咖哩大棒：指定 1 位對手一棒打飛`
               };
-              if (pickOtherPlayer) pickOtherPlayer(p, pickTitleMap[it.id] || `🎯 指定【${it.name}】目標`, runTargetedItemOn);
+              if (pickOtherPlayer) pickOtherPlayer(p, pickTitleMap[it.id] || `🎯 指定【${it.name}】目標`, runTargetedItemOn, { allowCancel: true });
               else runTargetedItemOn(pickRandomOtherPlayer(p));
             } else if (it.id === 'remote_dice') {
                 if (p.isAI) {
@@ -421,7 +421,7 @@ window.ITEM_ENGINE = (function () {
                     renderHUD(); syncCloud();
                   });
                 };
-                if (pickOtherPlayer) pickOtherPlayer(p, `🧲 ${exTag}強力磁鐵：指定 1 位對手吸到你面前`, runMagnetOn);
+                if (pickOtherPlayer) pickOtherPlayer(p, `🧲 ${exTag}強力磁鐵：指定 1 位對手吸到你面前`, runMagnetOn, { allowCancel: true });
                 else runMagnetOn(pickRandomOtherPlayer(p));
               } else if (it.id === 'swap_pos') {
                 const runSwapOn = (t) => {
@@ -459,7 +459,7 @@ window.ITEM_ENGINE = (function () {
                   addLog(`🔄 ${p.name} 發動乾坤大挪移指定與 ${t.name} 互換位置，共奪得 ${fmt(realSw)}！`);
                   renderHUD(); syncCloud();
                 };
-                if (pickOtherPlayer) pickOtherPlayer(p, `🔄 ${exTag}乾坤大挪移：指定 1 位對手互換位置並洗劫`, runSwapOn);
+                if (pickOtherPlayer) pickOtherPlayer(p, `🔄 ${exTag}乾坤大挪移：指定 1 位對手互換位置並洗劫`, runSwapOn, { allowCancel: true });
                 else runSwapOn(pickRandomOtherPlayer(p));
               } else if (it.id === 'free_pass') {
                 consume();
@@ -488,7 +488,7 @@ window.ITEM_ENGINE = (function () {
                   }
                   renderHUD(); syncCloud();
                 };
-                if (pickOtherPlayer) pickOtherPlayer(p, `💳 ${exTag}信用卡盜刷：指定 1 位對手盜刷轉帳`, runCardOn);
+                if (pickOtherPlayer) pickOtherPlayer(p, `💳 ${exTag}信用卡盜刷：指定 1 位對手盜刷轉帳`, runCardOn, { allowCancel: true });
                 else {
                   const othersCc = state.players.filter(o => o.id !== p.id && !o.bankrupt).sort((a, b) => b.cash - a.cash);
                   runCardOn(othersCc[0] || null);
@@ -715,7 +715,7 @@ window.ITEM_ENGINE = (function () {
                   }
                   renderHUD(); syncCloud();
                 };
-                if (pickOtherPlayer) pickOtherPlayer(p, `💧 ${exTag}查水表通報：指定 1 位對手補稅進小黑屋`, runWaterMeterOn);
+                if (pickOtherPlayer) pickOtherPlayer(p, `💧 ${exTag}查水表通報：指定 1 位對手補稅進小黑屋`, runWaterMeterOn, { allowCancel: true });
                 else {
                   const rankedOthers = state.players.filter(o => o.id !== p.id && !o.bankrupt).sort((a, b) => (getNetWorth ? getNetWorth(b) - getNetWorth(a) : b.cash - a.cash));
                   runWaterMeterOn(rankedOthers[0] || null);
@@ -815,7 +815,7 @@ window.ITEM_ENGINE = (function () {
                     triggerCourtSummons(p, t, isOverclocked);
                   }
                 };
-                if (pickOtherPlayer) pickOtherPlayer(p, `⚖️ 傳說【${exTag}法院傳票】：指定 1 位對手提告`, runSummonsOn);
+                if (pickOtherPlayer) pickOtherPlayer(p, `⚖️ 傳說【${exTag}法院傳票】：指定 1 位對手提告`, runSummonsOn, { allowCancel: true });
                 else runSummonsOn(pickRandomOtherPlayer(p));
                 return;
               } else if (it.id === 'portal_pass') {

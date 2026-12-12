@@ -8097,7 +8097,7 @@ window.Board3D = (function () {
             -((startY - rect.top) / rect.height) * 2 + 1
           );
           raycaster.setFromCamera(mouse, camera);
-          const hits = raycaster.intersectObjects(tileMeshes);
+          const hits = raycaster.intersectObjects(tileMeshes.filter(Boolean));
           if (hits.length > 0) {
             const tid = hits[0].object.userData.tileId;
             dragging = false;
@@ -8153,7 +8153,8 @@ window.Board3D = (function () {
           -((cy - rect.top) / rect.height) * 2 + 1
         );
         raycaster.setFromCamera(mouse, camera);
-        const pickTargets = tilePickGroup ? [...tileMeshes, ...tilePickGroup.children] : tileMeshes;
+        const validTileMeshes = tileMeshes.filter(Boolean);
+        const pickTargets = tilePickGroup ? [...validTileMeshes, ...tilePickGroup.children] : validTileMeshes;
         const hits = raycaster.intersectObjects(pickTargets);
         const validHit = hits.find(h => h && h.object && h.object.userData && h.object.userData.tileId != null);
         if (validHit) {

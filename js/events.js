@@ -1674,7 +1674,7 @@ window.EVENT_ENGINE = (function () {
 
           if (isWin) SFX.fanfare(); else SFX.alert();
           const dirLbl = dir === 'long' ? '🚀 衝土狗做多' : '📉 空土狗砸盤';
-          const outcomeLbl = isMoon ? '🚀 百倍土狗起飛 (+200%)' : '💀 土狗項目歸零 (-95%)';
+          const outcomeLbl = isMoon ? '🚀 百倍土狗起飛 (+140%)' : '💀 土狗項目歸零 (-95%)';
           pushBroadcast('🐶', `土狗幣開盤！${outcomeLbl}`, `${p.name}【${dirLbl}】${delta >= 0 ? '狂賺 +' + fmt(delta) : '慘虧 -' + fmt(Math.abs(delta))}｜起飛率 ${moonProb}%`, delta >= 0 ? 'gain' : 'loss', delta);
           addLog(`🐶 土狗幣揭曉：${p.name} 秘密【${dirLbl} ${pct}% (${fmt(margin)})】，${pumpVotes}人拉盤 vs ${dumpVotes}人砸盤（起飛率 ${moonProb}%）→ ${outcomeLbl}，損益 ${delta >= 0 ? '+' : '-'}${fmt(Math.abs(delta))}！`);
           renderHUD(); syncCloud();
@@ -1710,7 +1710,7 @@ window.EVENT_ENGINE = (function () {
               dir,
               lev: 8,
               outcome: isMoon ? 'moon' : 'rug',
-              bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+200%)！' : '💀 土狗項目原地歸零 (-95%)！',
+              bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+140%)！' : '💀 土狗項目原地歸零 (-95%)！',
               onDone: () => { if (isMoon) { if (SFX.klineMoon) SFX.klineMoon(); } else { if (SFX.klineCrash) SFX.klineCrash(); Board3D.shakeCamera(0.65, 0.30); } }
             });
           }
@@ -1768,8 +1768,8 @@ window.EVENT_ENGINE = (function () {
             <div class="kline-box"><canvas id="kline-open-43" class="kline-canvas"></canvas></div>
             <div class="crypto-secret-badge">🔒 土狗幣極端波動（僅你可見）：開倉後全場玩家可跟著喊單拉盤或砸盤！</div>
             <div class="crypto-dir-row">
-              <button type="button" id="cf3-long" class="crypto-dir-btn active-long">🚀 衝土狗做多 (+200% / -95%)</button>
-              <button type="button" id="cf3-short" class="crypto-dir-btn">📉 空土狗做空 (+150% / -120%)</button>
+              <button type="button" id="cf3-long" class="crypto-dir-btn active-long">🚀 衝土狗做多 (+140% / -95%)</button>
+              <button type="button" id="cf3-short" class="crypto-dir-btn">📉 空土狗做空 (+120% / -120%)</button>
             </div>
             <div class="crypto-slider-box">
               <div class="crypto-slider-head"><span>💰 投入倉位（翊幣 ${fmt(p.cash)}）</span><strong id="cf3-pct-lbl" style="color:#38bdf8;">30%</strong></div>
@@ -1799,7 +1799,7 @@ window.EVENT_ENGINE = (function () {
           const l = pickedDir === 'long' ? Math.round(m * 0.95) : Math.round(m * 1.2);
           const elP = document.getElementById('cf3-pct-lbl'), elW = document.getElementById('cf3-win'), elL = document.getElementById('cf3-lose');
           if (elP) elP.textContent = `${pickedPct}%（${fmt(m)}）`;
-          if (elW) elW.textContent = `+${fmt(w)} (${pickedDir === 'long' ? '+200%' : '+150%'})`;
+          if (elW) elW.textContent = `+${fmt(w)} (${pickedDir === 'long' ? '+140%' : '+120%'})`;
           if (elL) elL.textContent = `-${fmt(l)} (${pickedDir === 'long' ? '-95%' : '-120%'})`;
         };
         const bL3 = document.getElementById('cf3-long'), bS3 = document.getElementById('cf3-short'), rP3 = document.getElementById('cf3-pct-range');
