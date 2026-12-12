@@ -433,6 +433,11 @@ window.SFX = (function () {
     overclockCharge() {
       [320, 440, 587, 784, 1046, 1396, 1760].forEach((f, i) => tone(f, 0.09, 'sawtooth', 0.10, i * 0.055));
       tone(2093, 0.22, 'sine', 0.14, 0.42);
+    },
+    // 🔔 v15.9.0 輪到自己回合的清脆雙音提示
+    turnStart() {
+      tone(659.25, 0.11, 'sine', 0.13, 0);
+      tone(987.77, 0.18, 'triangle', 0.14, 0.09);
     }
   };
 })();

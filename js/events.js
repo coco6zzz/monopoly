@@ -9,7 +9,7 @@ window.EVENT_ENGINE = (function () {
       addItemToPlayer, addLog, addToVault, askUseDefense, checkBankruptcy, consumePlayerShield, pushLiveViewAnim,
       consumeGambleCharm, fmt, getNetWorth, getPlayerDeity, giveRandomItem,
       hasGambleCharm, hasPrimeBuff, isBadDeity, isGroupMonopoly,
-      openModal, openTimedModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
+      openModal, openTimedModal, openPlayerPickerModal, closeModal, collectOnlineCryptoVotes, pickOtherPlayer, pickSafeDeityTile, pushBroadcast,
       renderHUD, resolveLanding, sendToJail, sendToOffice, syncCloud,
       setLastPlayedActionId, destroyPrimeTile, attachDeityWithRules, teleportPlayerSmooth, swapPlayersSmooth, runSequentialSteps, markFreshBuff
     } = ctx;
@@ -209,7 +209,7 @@ window.EVENT_ENGINE = (function () {
         });
         return;
       case 11: state.truceTurns = 1; p.cash += 900; Board3D.spawnFloatingCash(p.id, 900); SFX.coin(); pushBroadcast('❄️', `${p.name} 觸發【寒冬送暖】！`, '全場休戰免過路費 1 回合，觸發者領暖冬津貼 +900 翊幣！', 'gain', 1500); addLog(`❄️ 寒冬送暖！全場休戰免租 1 回合，${p.name} 領取 1,500 翊幣 暖冬津貼！`); done(); return;
-      case 12: { // 🎯 v12.9.1 bingo答對了（精準 50/50 單雙機率 ＋ 完整接入賭神／凱旋門／衰神連動與一致點數顯示！）
+      case 12: { // 🎯 v15.9.0 bingo答對了（霓虹數字球開獎動畫＋線上旁觀同步＋賭神／凱旋門／衰神連動！）
         const resolveGuess = (wantOdd) => {
           const isGam12 = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'gambler');
           const hasArch12 = hasPrimeBuff(p.id, 'gamble_luck');
@@ -217,36 +217,73 @@ window.EVENT_ENGINE = (function () {
           const ok = Math.random() < winProb;
           const oddRolls = [3, 5, 7, 9, 11];
           const evenRolls = [2, 4, 6, 8, 10, 12];
-          const needOddRoll = ok ? wantOdd : !wantOdd;
-          const rollPool = needOddRoll ? oddRolls : evenRolls;
+          const rollPool = (ok ? wantOdd : !wantOdd) ? oddRolls : evenRolls;
           const roll = rollPool[Math.floor(Math.random() * rollPool.length)];
-          if (ok) {
-            const gBonus12 = (hasArch12 ? 700 : 0) + (isGam12 ? 600 : 0);
-            const totalWin12 = 1200 + gBonus12;
-            p.cash += totalWin12;
-            Board3D.spawnFloatingCash(p.id, totalWin12);
-            const it12 = giveRandomItem(p);
-            SFX.fanfare();
-            const bNote12 = gBonus12 ? `（含賭博加成 +${fmt(gBonus12)}）` : '';
-            Board3D.showBanner(`🎯 擲出 ${roll} 點猜中！爽領 ${fmt(totalWin12)}＋道具！`);
-            pushBroadcast('🎯', `${p.name} Bingo 猜中（${roll} 點）！`, `爽領 +${fmt(totalWin12)}${bNote12} 與【${it12 ? it12.name : '隨機道具'}】！`, 'gain', totalWin12);
-            addLog(`🎯 ${p.name} 在 Bingo 擲出 ${roll} 點猜中，領取 ${fmt(totalWin12)}＋道具【${it12 ? it12.name : '道具'}】！`);
-          } else {
-            p.cash -= 600;
-            addToVault(600, true);
-            Board3D.spawnFloatingCash(p.id, -600);
-            SFX.pay();
-            Board3D.showBanner(`😅 擲出 ${roll} 點猜錯！罰款 600 翊幣 進聚富第！`);
-            pushBroadcast('😅', `${p.name} Bingo 猜錯（${roll} 點）`, '繳交 600 翊幣 進聚富第！', 'loss', -600);
-            addLog(`😅 ${p.name} 在 Bingo 擲出 ${roll} 點猜錯，罰款 600 翊幣 進聚富第！`);
-          }
-          checkBankruptcy(p, done);
+
+          const finish12 = () => {
+            if (ok) {
+              const gBonus12 = (hasArch12 ? 700 : 0) + (isGam12 ? 600 : 0);
+              const totalWin12 = 1200 + gBonus12;
+              p.cash += totalWin12;
+              Board3D.spawnFloatingCash(p.id, totalWin12);
+              const it12 = giveRandomItem(p);
+              SFX.fanfare();
+              const bNote12 = gBonus12 ? `（含賭博加成 +${fmt(gBonus12)}）` : '';
+              Board3D.showBanner(`🎯 開出 ${roll} 號球猜中！爽領 ${fmt(totalWin12)}＋道具！`);
+              pushBroadcast('🎯', `${p.name} Bingo 猜中（${roll} 號）！`, `爽領 +${fmt(totalWin12)}${bNote12} 與【${it12 ? it12.name : '隨機道具'}】！`, 'gain', totalWin12);
+              addLog(`🎯 ${p.name} 在 Bingo 開出 ${roll} 號猜中，領取 ${fmt(totalWin12)}＋道具【${it12 ? it12.name : '道具'}】！`);
+            } else {
+              p.cash -= 600;
+              addToVault(600, true);
+              Board3D.spawnFloatingCash(p.id, -600);
+              SFX.pay();
+              Board3D.showBanner(`😅 開出 ${roll} 號球猜錯！罰款 600 翊幣 進聚富第！`);
+              pushBroadcast('🎯', `${p.name} Bingo 猜錯（${roll} 號）！`, '繳交 600 翊幣 進聚富第！', 'loss', -600);
+              addLog(`🎯 ${p.name} 在 Bingo 開出 ${roll} 號猜錯，損失 600 翊幣進聚富第。`);
+            }
+            renderHUD(); syncCloud();
+            checkBankruptcy(p, done);
+          };
+
+          if (p.isAI || devBotEnabled || ctx.isSandbox) { finish12(); return; }
+          const endTxt12 = ok ? `🎉 開出 ${roll} 號（${roll % 2 ? '單數' : '雙數'}）Bingo 猜中！` : `😅 開出 ${roll} 號（${roll % 2 ? '單數' : '雙數'}）差一點！`;
+          openModal(
+            '🎯 Bingo 霓虹球開獎中！',
+            `<div class="mini-anim-stage">
+              <div style="font-size:12px;color:#94a3b8;">你的預測：<strong>${wantOdd ? '🔴 單數 (3/5/7/9/11)' : '🔵 雙數 (2/4/6/8/10/12)'}</strong></div>
+              <div id="ev12-ball" class="mini-anim-die is-spin" style="border-radius:50%;">?</div>
+              <div id="ev12-st" style="font-size:13px;font-weight:900;color:#fde047;">🎯 霓虹開獎球高速轉動中...</div>
+            </div>`,
+            [],
+            false
+          );
+          if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'die_roll', dieId: 'ev12-ball', statusId: 'ev12-st', finalVal: String(roll), pool: ['2','3','4','5','6','7','8','9','10','11','12'], endText: endTxt12 });
+          SFX.dice();
+          let tCnt = 0;
+          const iv = setInterval(() => {
+            tCnt++;
+            const bEl = document.getElementById('ev12-ball');
+            if (bEl) bEl.textContent = String((tCnt % 11) + 2);
+            if (tCnt >= 9) {
+              clearInterval(iv);
+              const st = document.getElementById('ev12-st');
+              if (bEl) { bEl.classList.remove('is-spin'); bEl.textContent = String(roll); }
+              if (st) st.textContent = endTxt12;
+              setTimeout(() => { closeModal(); finish12(); }, 650);
+            }
+          }, 90);
         };
-        if (p.isAI || devBotEnabled) { resolveGuess(Math.random() < 0.5); return; }
-        openTimedModal('🎯 bingo答對了', '<p>猜下一擲點數總和是單數還是雙數？</p>', [
-          { text: '猜單數', cls: 'btn-gold', onClick: () => resolveGuess(true) },
-          { text: '猜雙數', cls: 'btn-primary', onClick: () => resolveGuess(false) }
-        ], 25, () => resolveGuess(true));
+        if (p.isAI || devBotEnabled || ctx.isSandbox) { resolveGuess(Math.random() < 0.5); return; }
+        openTimedModal(
+          '🎯 Bingo 答對了！猜單數還是雙數？',
+          '<p style="font-size:13.5px;">預測下一顆開獎球為單數或雙數！猜中領 <strong>+1,200 翊幣 ＋ 1 個隨機道具</strong>，猜錯罰 <strong>600 翊幣</strong> 進聚富第！</p>',
+          [
+            { text: '🔴 猜單數 (3,5,7,9,11)', cls: 'btn-danger', onClick: () => resolveGuess(true) },
+            { text: '🔵 猜雙數 (2,4,6,8,10,12)', cls: 'btn-primary', onClick: () => resolveGuess(false) }
+          ],
+          20,
+          () => resolveGuess(Math.random() < 0.5)
+        );
         return;
       }
       case 13: { // 翊起來嗨（安全限制於主圈・逐位飛升前進並發紅包，一個完再換下一個）
@@ -738,6 +775,7 @@ window.EVENT_ENGINE = (function () {
             [],
             false
           );
+          if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'poker_flip', myId: 'pk-my', dlId: 'pk-dl', statusId: 'pk-st', myHand, dHand, endText: win ? '🎉 口袋對 A 完勝！收割底池！' : '💥 莊家 AK 壓制！底池遭沒收！' });
           SFX.shuffle();
           setTimeout(() => {
             const c1 = document.getElementById('pk-my');
@@ -806,6 +844,7 @@ window.EVENT_ENGINE = (function () {
             [],
             false
           );
+          if (pushLiveViewAnim) pushLiveViewAnim({ kind: 'die_roll', dieId: 'ev35-die', statusId: 'ev35-st', finalVal: String(roll), pool: ['1','2','3','4','5','6'], endText: roll === 6 ? '🔥 6 點豹皇大爆發（×3＋道具）！' : (roll >= 4 ? `🎉 開出 ${roll} 點大勝（×2）！` : `💥 開出 ${roll} 點小！押注沒收！`) });
           SFX.dice();
           let tCnt = 0;
           const iv = setInterval(() => {
@@ -1244,7 +1283,29 @@ window.EVENT_ENGINE = (function () {
           cls: 'btn-danger',
           onClick: () => nukeRival(entry)
         }));
-        openTimedModal('☢️ 【🔴神話】小男孩：選擇戰術核爆目標', '<p style="font-size:13.5px;">指定任 1 位對手，將其名下最高等級的最多 3 塊主圈地產建築全數夷為 Lv.0（若無主圈房則永久摧毀最多 2 棟蛋黃房）：</p>', btns, 25, () => nukeRival(targetOpps[0]));
+        if (openPlayerPickerModal) {
+          openPlayerPickerModal(
+            '☢️ 【🔴神話】小男孩：選擇戰術核爆目標',
+            '點擊下方玩家頭像小卡，夷平其最多 3 塊最高等級主圈建築（若無主圈房則永久炸毀最多 2 棟蛋黃房）！',
+            targetOpps.map(x => x.opp),
+            (chosenOpp) => {
+              const entry = targetOpps.find(x => x.opp.id === (chosenOpp && chosenOpp.id)) || targetOpps[0];
+              nukeRival(entry);
+            },
+            {
+              ctaText: '☢️ 投彈核爆',
+              timedSec: 25,
+              onTimeout: () => nukeRival(targetOpps[0]),
+              extraTagFn: (o) => {
+                const ent = targetOpps.find(x => x.opp.id === o.id);
+                if (!ent) return '';
+                return `🏠${ent.houses.length}棟高樓｜👑${ent.primes.length}蛋黃`;
+              }
+            }
+          );
+        } else {
+          nukeRival(targetOpps[0]);
+        }
         return;
       }
 
