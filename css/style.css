@@ -7253,3 +7253,18 @@ body.dark-theme .rp-bag-btn.is-opened {
 }
 .bwa-cup { transition: transform 0.2s ease; display: inline-block; }
 .bwa-cup.is-toss { animation: dieSpinPulse 0.14s ease-in-out infinite alternate; }
+
+/* 🔧 v15.7.2 修復手機端舊版 bottom 位移把 .hud-left-rail 內的 #barrage-dock 與 .btn-dev-float 推出螢幕頂端的 Bug！ */
+body.device-mobile-portrait .hud-left-rail > *,
+body.device-mobile-portrait .hud-left-rail #barrage-dock,
+body.device-mobile-portrait .hud-left-rail .btn-dev-float,
+body.device-mobile-landscape .hud-left-rail > *,
+body.device-mobile-landscape .hud-left-rail #barrage-dock,
+body.device-mobile-landscape .hud-left-rail .btn-dev-float {
+  position: relative !important;
+  top: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: auto !important;
+  transform: none !important;
+}

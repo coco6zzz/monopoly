@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.7.1';
+  const APP_VERSION = 'v15.7.2';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,14 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.7.2',
+      date: '2026-12-12',
+      title: 'v15.7.2 🔧 緊急修復：解決手機端【🛠️ 開發者】與【💬 吐槽】按鈕被舊版 CSS 推到螢幕頂端消失的 Bug！',
+      items: [
+        '🔧 徹底修復手機豎屏／橫屏下【🛠️ 開發者】與【💬 吐槽】按鈕看不見的問題：提高 .hud-left-rail 子元件在手機模式下的 CSS 權重，清除舊版殘留的 bottom: 218px / 192px 位移（原本在 position: relative 下會把按鈕往上推出螢幕外），現在左側工具列【🗺️ 雷達 → 💬 聊天 → 💬 吐槽 → 🛠️ 開發者】100% 整齊顯示！'
+      ]
+    },
     {
       version: 'v15.7.1',
       date: '2026-12-12',
