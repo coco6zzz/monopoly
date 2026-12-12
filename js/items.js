@@ -716,6 +716,13 @@ window.ITEM_ENGINE = (function () {
                 );
                 addLog(`🎫 ${p.name} 使用【${exTag}萬界星門通行券】原地開啟萬界浮空樞紐！`);
                 if (typeof openSkyHubModal === 'function' && !ctx.isSandbox) {
+                  if (ctx.hasAnyHubIsland && !ctx.hasAnyHubIsland()) {
+                    p.cash += 1200;
+                    Board3D.spawnFloatingCash(p.id, 1200);
+                    pushBroadcast('🎫', `${p.name} 兌換【萬界星門通行券】！`, '本局未開啟外島樞紐，自動兌換現金 +1,200 翊幣！', 'gain', 1200);
+                    renderHUD(); syncCloud();
+                    return;
+                  }
                   openSkyHubModal(p, p.pos, () => {
                     renderHUD();
                     syncCloud();

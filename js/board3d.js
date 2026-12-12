@@ -676,7 +676,26 @@ window.Board3D = (function () {
     });
   }
 
-  function buildBoard(tiles) {
+  let activeBoardFeatures = null;
+  function isBoardFeatOn(k) {
+    if (!activeBoardFeatures) return true;
+    return activeBoardFeatures[k] !== false;
+  }
+  function isRealmVisible3D(realm) {
+    if (!realm || realm === 'main') return true;
+    if (realm === 'rich' || realm === 'hell') return isBoardFeatOn('rift');
+    if (realm === 'prime') return isBoardFeatOn('prime');
+    if (realm === 'casino') return isBoardFeatOn('casino');
+    if (realm === 'temple') return isBoardFeatOn('temple') && isBoardFeatOn('deities');
+    if (realm === 'bank') return isBoardFeatOn('bank');
+    if (realm === 'arena') return isBoardFeatOn('arena');
+    if (realm === 'vault_island') return isBoardFeatOn('vault_island');
+    if (realm === 'workshop') return isBoardFeatOn('workshop');
+    return true;
+  }
+
+  function buildBoard(tiles, enabledFeatures = null) {
+    activeBoardFeatures = enabledFeatures ? { ...enabledFeatures } : null;
     mapTiles = tiles;
     mainRingCount = tiles.filter(t => !t.isBranch).length || tiles.length;
     sideCount = mainRingCount >= 50 ? 15 : (mainRingCount >= 40 ? 11 : 9);
@@ -938,7 +957,7 @@ window.Board3D = (function () {
     richSign.position.set(0, 12.2, 0);
     richSign.scale.set(10.8, 1.82, 1);
     angelRealm.add(richSign);
-    boardGroup.add(angelRealm);
+    if (isRealmVisible3D('rich')) boardGroup.add(angelRealm);
 
     // ========== 東側：😈 v15.0.0 地獄火山煉獄（黑曜熔岩裂縫盤＋4鎖鏈懸吊赤紅魔核＋旋轉火焰五芒星陣＋4座噴火魔龍尖塔＋公轉碎石！） ==========
     const demonRealm = new THREE.Group();
@@ -1072,7 +1091,7 @@ window.Board3D = (function () {
     hellSign.position.set(0, 12.2, 0);
     hellSign.scale.set(10.8, 1.82, 1);
     demonRealm.add(hellSign);
-    boardGroup.add(demonRealm);
+    if (isRealmVisible3D('hell')) boardGroup.add(demonRealm);
 
     // ========== 西北側：🎰 v14.2.0 動態皇家不夜城賭場浮空島（16 閃爍霓虹跑馬燈＋旋轉巨型輪盤＋5層反向籌碼巨塔＋公轉骰子金幣＋搖擺霓虹拱門！） ==========
     const casinoRealm = new THREE.Group();
@@ -1202,7 +1221,7 @@ window.Board3D = (function () {
     casinoSign.position.set(0, 9.4, 0);
     casinoSign.scale.set(10.6, 1.8, 1);
     casinoRealm.add(casinoSign);
-    boardGroup.add(casinoRealm);
+    if (isRealmVisible3D('casino')) boardGroup.add(casinoRealm);
 
     // ========== 東北側：🏛️ v14.2.0 遠古神廟（神秘宏偉・太古玄武岩階梯金字塔＋8座巨石陣＋幽光火盆＋三重青銅渾天儀＋浮空符文碎石！） ==========
     const templeRealm = new THREE.Group();
@@ -1351,7 +1370,7 @@ window.Board3D = (function () {
     templeSign.position.set(0, 11.4, 0);
     templeSign.scale.set(10.8, 1.85, 1);
     templeRealm.add(templeSign);
-    boardGroup.add(templeRealm);
+    if (isRealmVisible3D('temple')) boardGroup.add(templeRealm);
 
     // ========== 西南側：🏦 v14.2.0 動態皇家中央銀行・金融特區（旋轉金庫大門＋8柱羅馬穹頂＋4座金條塔全息環＋6塊公轉金條＋雙星環巨幣！） ==========
     const bankRealm = new THREE.Group();
@@ -1484,7 +1503,7 @@ window.Board3D = (function () {
     bankSign.position.set(0, 10.8, 0);
     bankSign.scale.set(10.8, 1.85, 1);
     bankRealm.add(bankSign);
-    boardGroup.add(bankRealm);
+    if (isRealmVisible3D('bank')) boardGroup.add(bankRealm);
 
     // ========== 東南側：⚔️ v15.3.0 史詩羅馬大競技場浮空島（黑曜熔岩浮島＋12 拱門雙層圓形鬥獸場看台＋淨空決鬥沙地符陣＋4 聖火台＋8 羅馬軍旗＋高空巨劍戰盾聖環！） ==========
     const arenaRealm = new THREE.Group();
@@ -1661,7 +1680,7 @@ window.Board3D = (function () {
     arenaSign.position.set(0, 13.6, 0);
     arenaSign.scale.set(10.6, 1.82, 1);
     arenaRealm.add(arenaSign);
-    boardGroup.add(arenaRealm);
+    if (isRealmVisible3D('arena')) boardGroup.add(arenaRealm);
 
     // ========== 正北側：🏯 v15.3.0 聚富第・本島（浮空紫禁鎏金天宮＋4道發光液態金瀑＋飛簷重閣＋帝王牌坊＋九芒金輪王座＆島主翊比丫丫！） ==========
     const northSouthR = outerR + 3.2;
@@ -2018,7 +2037,7 @@ window.Board3D = (function () {
     vaultIslandSign.position.set(0, 15.2, -2.2);
     vaultIslandSign.scale.set(11.8, 1.95, 1);
     vaultRealm.add(vaultIslandSign);
-    boardGroup.add(vaultRealm);
+    if (isRealmVisible3D('vault_island')) boardGroup.add(vaultRealm);
 
     // ========== 正南側：⚒️ v14.1.0 萬界道具工坊（蒸汽魔導鍛造聖城・雙環實體齒輪＋4 座特斯拉電弧塔＋熾熱高爐鐵砧＋動態神匠戰錘！） ==========
     const wsRealm = new THREE.Group();
@@ -2174,7 +2193,7 @@ window.Board3D = (function () {
     wsSign.position.set(0, 11.4, 0);
     wsSign.scale.set(11.4, 1.9, 1);
     wsRealm.add(wsSign);
-    boardGroup.add(wsRealm);
+    if (isRealmVisible3D('workshop')) boardGroup.add(wsRealm);
 
     // 3b. v7.3.0: 移除外島能量橋與強光，改在主圈「天堂／地獄／蛋黃VIP」觸發地塊本身加上高辨識度 3D 特效！
     syncPortalBeacons(tiles);
@@ -2315,6 +2334,7 @@ window.Board3D = (function () {
 
     // 建立每塊土地（依所在邊自動旋轉朝外，四條街轉過去都正面好讀！）
     tiles.forEach((tile, idx) => {
+      if (!isRealmVisible3D(tile && tile.realm)) { tileMeshes.push(null); return; }
       const pos = getTileCoords(idx);
       const geo = new THREE.BoxGeometry(tileSize - 0.06, 0.36, tileSize - 0.06);
       const tex = makeTileTexture(tile, null, null);
@@ -2407,7 +2427,7 @@ window.Board3D = (function () {
     buildAllTileLandmarks(tiles);
     // 👑 v15.1.0 蛋黃區【白玉鎏金浮空雲橋環道】
     const pRingTiles = tiles.filter(t => t && t.realm === 'prime');
-    if (pRingTiles.length >= 3) {
+    if (isRealmVisible3D('prime') && pRingTiles.length >= 3) {
       const avgPR = pRingTiles.reduce((s, t) => s + Math.hypot(t.x || 0, t.z || 0), 0) / pRingTiles.length;
       const pDeck = new THREE.Mesh(
         new THREE.RingGeometry(Math.max(5.8, avgPR - 1.75), avgPR + 1.85, 48),
@@ -4542,6 +4562,7 @@ window.Board3D = (function () {
     const perSide = sideCount - 1;
     const offset = 3.45;
     tiles.forEach((tile, idx) => {
+      if (!isRealmVisible3D(tile && tile.realm)) return;
       if (tile.realm === 'rich' || tile.realm === 'hell' || tile.realm === 'casino' || tile.realm === 'temple' || tile.realm === 'bank' || tile.realm === 'arena' || tile.realm === 'workshop' || tile.realm === 'vault_island') {
         const pos = getTileCoords(idx);
         const centerRef = islandCenters && islandCenters[tile.realm];
@@ -9138,7 +9159,7 @@ window.Board3D = (function () {
   }
 
   function syncPrimeOwners(boardState, players) {
-    if (!boardGroup || !Array.isArray(mapTiles) || !boardState || !Array.isArray(players)) return;
+    if (!boardGroup || !Array.isArray(mapTiles) || !boardState || !Array.isArray(players) || !isRealmVisible3D('prime')) return;
     const pTiles = mapTiles.filter(t => t && t.type === 'prime_buff');
     const sig = pTiles.map(t => {
       const bs = boardState[t.id];

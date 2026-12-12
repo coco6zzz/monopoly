@@ -285,11 +285,21 @@ window.GAME_EXTRAS = (function () {
   }
 
   // ---------------- 4. 🗺️ 可收合 2D 迷你星環雷達 ----------------
-  function getRadarTransform(canvas, tiles) {
+  function isMinimapRealmOn(stateObj, realm) {
+    if (!realm || realm === 'main') return true;
+    const f = stateObj && stateObj.opts && stateObj.opts.features;
+    if (!f) return true;
+    if (realm === 'rich' || realm === 'hell') return f.rift !== false;
+    if (realm === 'prime') return f.prime !== false;
+    if (realm === 'temple') return f.temple !== false && f.deities !== false;
+    return f[realm] !== false;
+  }
+
+  function getRadarTransform(canvas, tiles, stateObj = null) {
     const w = canvas.width, h = canvas.height;
-    let maxAbs = 45;
+    let maxAbs = 24;
     (tiles || []).forEach(t => {
-      if (t && typeof t.x === 'number' && typeof t.z === 'number') {
+      if (t && isMinimapRealmOn(stateObj, t.realm) && typeof t.x === 'number' && typeof t.z === 'number') {
         maxAbs = Math.max(maxAbs, Math.abs(t.x) + 6, Math.abs(t.z) + 6);
       }
     });
@@ -313,7 +323,7 @@ window.GAME_EXTRAS = (function () {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const { cx, cy, scale } = getRadarTransform(canvas, stateObj.tiles);
+    const { cx, cy, scale } = getRadarTransform(canvas, stateObj.tiles, stateObj);
     const toPx = (x, z) => [cx + x * scale, cy + z * scale];
 
     // 八座外島底盤標示
@@ -328,6 +338,7 @@ window.GAME_EXTRAS = (function () {
       { id: 'arena',        col: 'rgba(249,115,22,0.28)', border: '#fb923c', icon: '⚔️' }
     ];
     realms.forEach(rm => {
+      if (!isMinimapRealmOn(stateObj, rm.id)) return;
       const rt = stateObj.tiles.filter(t => t && t.realm === rm.id);
       if (rt.length === 0) return;
       const ax = rt.reduce((s, t) => s + (t.x || 0), 0) / rt.length;
@@ -344,8 +355,9 @@ window.GAME_EXTRAS = (function () {
 
     // 主圈與內圈蛋黃地塊
     stateObj.tiles.forEach((t, idx) => {
-      if (!t || typeof t.x !== 'number' || typeof t.z !== 'number') return;
+      if (!t || !isMinimapRealmOn(stateObj, t.realm) || typeof t.x !== 'number' || typeof t.z !== 'number') return;
       if (t.realm !== 'main' && t.realm !== 'prime') return;
+      if (!isMinimapRealmOn(stateObj, t.realm)) return;
       const [px, py] = toPx(t.x, t.z);
       const bs = stateObj.boardState && stateObj.boardState[idx];
       let fill = t.realm === 'prime' ? '#f59e0b' : 'rgba(226,232,240,0.45)';
@@ -405,13 +417,14 @@ window.GAME_EXTRAS = (function () {
     const rect = canvas.getBoundingClientRect();
     const rx = ((evt.clientX - rect.left) / Math.max(1, rect.width)) * canvas.width;
     const ry = ((evt.clientY - rect.top) / Math.max(1, rect.height)) * canvas.height;
-    const { cx, cy, scale } = getRadarTransform(canvas, stateObj.tiles);
+    const { cx, cy, scale } = getRadarTransform(canvas, stateObj.tiles, stateObj);
     const wx = (rx - cx) / scale;
     const wz = (ry - cy) / scale;
 
     // 優先檢測是否點中八座外島中心
     const realmList = ['vault_island', 'workshop', 'rich', 'hell', 'casino', 'temple', 'bank', 'arena'];
     for (const rid of realmList) {
+      if (!isMinimapRealmOn(stateObj, rid)) continue;
       const rt = stateObj.tiles.filter(t => t && t.realm === rid);
       if (rt.length === 0) continue;
       const ax = rt.reduce((s, t) => s + (t.x || 0), 0) / rt.length;

@@ -2362,6 +2362,119 @@ window.Game = (function () {
   }
 
   // Firebase RTDB 會自動移除空陣列與空物件，讀取雲端狀態時必須補回預設結構
+  // 🎛️ v15.8.0 單一真相玩法模組開關系統（嚴格 100% 隔離：關哪個就從 3D 海面、傳送門、面板、雷達與抽卡池徹底消失！）
+  const FEATURE_KEYS = [
+    'rift', 'prime', 'casino', 'bank', 'temple', 'arena', 'workshop', 'vault_island',
+    'deities', 'gamble_events', 'mythic'
+  ];
+  const GAMBLE_EVENT_IDS = new Set([12, 21, 34, 35, 36, 37, 42, 43, 44]);
+
+  function normalizeFeatures(raw, isRookieFallback = false) {
+    const out = {};
+    FEATURE_KEYS.forEach(k => {
+      if (raw && typeof raw[k] === 'boolean') out[k] = raw[k];
+      else out[k] = !isRookieFallback;
+    });
+    if (!out.deities) out.temple = false;
+    return out;
+  }
+
+  function hasFeat(key) {
+    if (!state || !state.opts) return true;
+    const f = state.opts.features;
+    if (!f || typeof f[key] !== 'boolean') return true;
+    if (key === 'temple') return Boolean(f.temple && f.deities);
+    return Boolean(f[key]);
+  }
+
+  function hasAnyHubIsland() {
+    return Boolean(
+      hasFeat('bank') ||
+      (hasFeat('temple') && hasFeat('deities')) ||
+      hasFeat('workshop') ||
+      hasFeat('prime') ||
+      hasFeat('casino') ||
+      hasFeat('arena')
+    );
+  }
+
+  function getEnabledItemPool(extraFilter = null) {
+    const allowMythic = hasFeat('mythic');
+    const allowHub = hasAnyHubIsland();
+    const allowGamble = hasFeat('casino') || hasFeat('gamble_events');
+    let pool = GAME_DATA.ITEMS.filter(it => {
+      if (!it || it.id === 'bread' || it.id === 'stinky_poop') return false;
+      if (!allowMythic && it.rarity === 'mythic') return false;
+      if (!allowHub && it.id === 'portal_pass') return false;
+      if (!allowGamble && it.id === 'gamble_charm') return false;
+      return true;
+    });
+    if (typeof extraFilter === 'function') {
+      const sub = pool.filter(extraFilter);
+      if (sub.length > 0) return sub;
+    }
+    if (pool.length === 0) {
+      pool = GAME_DATA.ITEMS.filter(it => it && it.id !== 'bread' && it.id !== 'stinky_poop' && it.rarity !== 'mythic');
+    }
+    return pool;
+  }
+
+  function getEnabledEventPool() {
+    const allowMythic = hasFeat('mythic');
+    const allowGamble = hasFeat('gamble_events');
+    const allowPrime = hasFeat('prime');
+    const allowDeities = hasFeat('deities');
+    const pool = GAME_DATA.EVENTS.filter(ev => {
+      if (!ev) return false;
+      if (!allowMythic && ev.rarity === 'mythic') return false;
+      if (!allowGamble && GAMBLE_EVENT_IDS.has(ev.id)) return false;
+      if (!allowPrime && ev.id === 31) return false;
+      if (!allowDeities && ev.id === 41) return false;
+      return true;
+    });
+    return pool.length > 0 ? pool : GAME_DATA.EVENTS.filter(ev => ev && ev.rarity === 'common');
+  }
+
+  function readLobbyFeatures() {
+    const raw = {};
+    FEATURE_KEYS.forEach(k => {
+      const el = $(`opt-feat-${k}`);
+      raw[k] = el ? Boolean(el.checked) : true;
+    });
+    return normalizeFeatures(raw, false);
+  }
+
+  function syncLobbyFeatureDeps() {
+    const dEl = $('opt-feat-deities');
+    const tEl = $('opt-feat-temple');
+    const tWrap = $('wrap-feat-temple');
+    const isLockedByHost = Network.isOnline() && !Network.isHost();
+    if (dEl && tEl) {
+      const dOn = Boolean(dEl.checked);
+      if (!dOn) tEl.checked = false;
+      tEl.disabled = isLockedByHost || !dOn;
+      if (tWrap) tWrap.classList.toggle('is-dep-off', !dOn);
+    }
+    const feats = readLobbyFeatures();
+    const onCnt = FEATURE_KEYS.filter(k => feats[k]).length;
+    const sumEl = $('feat-active-summary');
+    if (sumEl) {
+      if (onCnt === 0) sumEl.textContent = '（🌱 純極簡經典 0/11 項）';
+      else if (onCnt === FEATURE_KEYS.length) sumEl.textContent = `（👑 全開 ${onCnt}/${FEATURE_KEYS.length} 項）`;
+      else sumEl.textContent = `（🎛️ 自訂開啟 ${onCnt}/${FEATURE_KEYS.length} 項）`;
+    }
+    const rkEl = $('opt-rookie-mode');
+    if (rkEl) rkEl.checked = (onCnt === 0);
+  }
+
+  function applyLobbyFeatureSet(mapObj) {
+    FEATURE_KEYS.forEach(k => {
+      const el = $(`opt-feat-${k}`);
+      if (el && typeof mapObj[k] === 'boolean') el.checked = mapObj[k];
+    });
+    syncLobbyFeatureDeps();
+  }
+
   function normalizeState(s) {
     if (!s) return s;
     // 修復 Firebase RTDB 會把數字鍵物件轉成含 null 的陣列，統一洗回乾淨物件
@@ -2375,6 +2488,8 @@ window.Game = (function () {
       return out;
     };
     s.boardState = cleanMap(s.boardState);
+    if (!s.opts) s.opts = {};
+    s.opts.features = normalizeFeatures(s.opts.features, Boolean(s.opts.rookieMode));
     if (s.islandLordArrived == null) s.islandLordArrived = false;
     if (s.lordDecreeLastRound == null) s.lordDecreeLastRound = 0;
     if (!Array.isArray(s.netWorthHistory)) s.netWorthHistory = [];
@@ -2667,9 +2782,9 @@ window.Game = (function () {
   }
 
   function giveRandomItem(player) {
-    const drawPool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread' && it.id !== 'stinky_poop');
+    const drawPool = getEnabledItemPool();
     const item = pickByTierProbs(drawPool, GAME_DATA.ITEM_TIER_PROBS) || drawPool[0];
-    addItemToPlayer(player, item.id);
+    if (item) addItemToPlayer(player, item.id);
     return item;
   }
 
@@ -3829,7 +3944,8 @@ window.Game = (function () {
       fastStart: false,
       auction: Boolean($('opt-auction') && $('opt-auction').checked),
       rookieMode: Boolean($('opt-rookie-mode') && $('opt-rookie-mode').checked),
-      worldline: Boolean($('opt-rookie-mode') && $('opt-rookie-mode').checked) ? false : $('opt-worldline').checked,
+      features: readLobbyFeatures(),
+      worldline: Boolean($('opt-worldline') && $('opt-worldline').checked),
       roles: false
     };
 
@@ -3935,7 +4051,7 @@ window.Game = (function () {
       droppedBananas: {}, // { tileId: true }
       roadblocks: {},    // { tileId: true }
       landmines: {},     // { tileId: true }
-      deities: initDeitiesForMap(baseMap, boardSize, players),
+      deities: (opts.features && opts.features.deities === false) ? [] : initDeitiesForMap(baseMap, boardSize, players),
       vault: 1000,
       round: 1,
       turnIndex: 0,
@@ -4175,7 +4291,7 @@ window.Game = (function () {
     updateDevFloatBtn();
     Board3D.clearVictoryPodium();
     Board3D.setMapTheme(state.mapTheme || 'classic');
-    Board3D.buildBoard(state.tiles);
+    Board3D.buildBoard(state.tiles, state.opts && state.opts.features);
     Board3D.setWeather('clear');
     if (SFX.setBgmTheme) SFX.setBgmTheme(state.mapTheme || 'classic');
     if (SFX.setBgmTempo) SFX.setBgmTempo(250);
@@ -4865,8 +4981,8 @@ window.Game = (function () {
     // ⚖️ v15.0.0 神魔雙界裂隙門 ＋ 萬界浮空樞紐配置：
     // 32格：2 座裂隙門 + 2 座樞紐｜40格：2 座裂隙門 + 4 座樞紐｜60格：4 座裂隙門 + 4 座樞紐！
     const sepDist = N >= 50 ? 6 : 4;
-    const riftCnt = N >= 50 ? 4 : 2;
-    const hubCnt = N >= 38 ? 4 : 2;
+    const riftCnt = hasFeat('rift') ? (N >= 50 ? 4 : 2) : 0;
+    const hubCnt = hasAnyHubIsland() ? (N >= 38 ? 4 : 2) : 0;
     const placedRich = [], placedHell = [], placedRifts = [], placedHubs = [];
 
     for (let rfI = 0; rfI < riftCnt; rfI++) {
@@ -4913,6 +5029,7 @@ window.Game = (function () {
         ...placedHubs.map(h => `🌐#${h.id}`)
       ].filter(Boolean).join('｜');
       SFX.fanfare();
+      if (placedRifts.length === 0 && placedHubs.length === 0) return;
       pushBroadcast('🌀', `第 ${state.round} 回合・區域傳送門全面移位！`, `傳送門已隨機刷新位置（${pSummary}），可於【📋 面板 → 📡 場上】查看！`, 'event');
       addLog(`🌀 第 ${state.round} 回合區域傳送門隨機刷新！${pSummary}（下次刷新：第 ${state.nextPortalRefreshRound} 回合）`);
       syncCloud();
@@ -5791,7 +5908,7 @@ window.Game = (function () {
   function pickSafeDeityTile(tilesList, existingDeities = [], playersList = []) { return DEITY_ENGINE.pickSafeDeityTile(state, tilesList, existingDeities, playersList); }
   function spawnUniqueDeity(tilesList, existingDeities = [], playersList = [], forceMode = null) { return DEITY_ENGINE.spawnUniqueDeity({ state, pickWeighted, addLog }, tilesList, existingDeities, playersList, forceMode); }
   function initDeitiesForMap(tilesList, boardSize, playersList = []) { return DEITY_ENGINE.initDeitiesForMap({ state, pickWeighted, addLog }, tilesList, boardSize, playersList); }
-  function refreshIdleDeitiesOnNewRound() { return DEITY_ENGINE.refreshIdleDeitiesOnNewRound({ state, pickWeighted, addLog }); }
+  function refreshIdleDeitiesOnNewRound() { if (!hasFeat('deities')) return; return DEITY_ENGINE.refreshIdleDeitiesOnNewRound({ state, pickWeighted, addLog }); }
 
   // 💠 v11.0.0 紀元神明單雙回合觸發引擎（附身當下立刻依當下大回合單／雙數觸發，同大回合不重複觸發！）
   function triggerEpochDeityEffect(p, d, phase = 'turn') {
@@ -8958,7 +9075,7 @@ window.Game = (function () {
   }
 
   function generateShopStock(p) {
-    const sellable = GAME_DATA.ITEMS.filter(it => it.id !== 'stinky_poop' && it.id !== 'bread');
+    const sellable = getEnabledItemPool();
     const usedIds = new Set();
     const pickFromRarities = (rarList) => {
       let pool = sellable.filter(it => rarList.includes(it.rarity) && !usedIds.has(it.id));
@@ -8981,7 +9098,7 @@ window.Game = (function () {
     // 貨架 3：史詩(50%) / 傳說(50%)
     const s3 = { item: pickFromRarities([Math.random() < 0.50 ? 'epic' : 'legendary']), discount: false, sold: false };
     // 貨架 4：🔥 特惠／限量神話位（v13.4.0 神話率升至 10%｜賭神 18%｜新手與衰神 0%）
-    const mythicChance = (isRookie || isUnlucky) ? 0 : (isGambler ? 0.18 : 0.10);
+    const mythicChance = (!hasFeat('mythic') || isRookie || isUnlucky) ? 0 : (isGambler ? 0.18 : 0.10);
     const r4 = Math.random();
     let s4;
     if (r4 < mythicChance) {
@@ -10990,7 +11107,7 @@ window.Game = (function () {
           returnFromVaultIsland(true);
           return;
         }
-        const availPrime = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
+        const availPrime = hasFeat('prime') ? state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed))) : [];
         const unownedTop = state.tiles.filter(t => t.type === 'prop' && !t.isBranch && (!state.boardState[t.id] || state.boardState[t.id].owner == null)).sort((a, b) => (b.price || 0) - (a.price || 0));
         const targetItem = availPrime.length > 0
           ? { kind: 'prime', tile: availPrime[Math.floor(Math.random() * availPrime.length)], basePrice: 3000 }
@@ -11218,7 +11335,7 @@ window.Game = (function () {
       const myUp = Object.entries(state.boardState || {})
         .filter(([tid, bs]) => bs && bs.owner === p.id && !bs.mortgaged && !(bs.sealedTurns > 0) && (bs.level || 0) < 3 && state.tiles[tid] && state.tiles[tid].type === 'prop')
         .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
-      const primeCands = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || state.boardState[t.id].owner == null || state.boardState[t.id].destroyed));
+      const primeCands = hasFeat('prime') ? state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || state.boardState[t.id].owner == null || state.boardState[t.id].destroyed)) : [];
 
       const doLandKing = () => {
         if (myUp.length > 0 && (p.frozenTurns || 0) === 0) {
@@ -11372,7 +11489,8 @@ window.Game = (function () {
     };
 
     const pickFromPool = (rarities, count = 3) => {
-      const pool = GAME_DATA.ITEMS.filter(x => rarities.includes(x.rarity) && x.id !== 'bread' && x.id !== 'stinky_poop');
+      const adjRarities = hasFeat('mythic') ? rarities : rarities.map(r => r === 'mythic' ? 'legendary' : r);
+      const pool = getEnabledItemPool(x => adjRarities.includes(x.rarity));
       return [...pool].sort(() => Math.random() - 0.5).slice(0, count);
     };
 
@@ -11550,7 +11668,7 @@ window.Game = (function () {
           const toRemove = [idxA, idxB].sort((a, b) => b - a);
           toRemove.forEach(i => { if (i >= 0 && i < p.items.length) { decrementOverclock(p, p.items[i]); p.items.splice(i, 1); } });
           const isUnl = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
-          const isMythicRoll = Math.random() < (isUnl ? 0.20 : 0.30);
+          const isMythicRoll = hasFeat('mythic') && (Math.random() < (isUnl ? 0.20 : 0.30));
           const picks = pickFromPool(isMythicRoll ? ['mythic'] : ['legendary'], 3);
           await playWorkshopForgeAnim([defA, defB], isMythicRoll, false);
           if (!state || state.finished || mySession !== gameSessionId) return;
@@ -12441,16 +12559,17 @@ window.Game = (function () {
       );
     };
 
-    // 🎲 盲抽秘境池（均等機率抽出 1 座）
-    const drawPool = [
-      {
+    // 🎲 v15.8.0 嚴格依開啟模組動態組裝秘境池與直達鈕（沒勾選的特區絕不出現在面板中！）
+    const drawPool = [];
+    if (hasFeat('bank')) {
+      drawPool.push({
         id: 'bank',
         name: '🏦 皇家中央銀行',
-        sub: (p.bankLoanTurns || 0) > 0 ? `欠貸剩${p.bankLoanTurns}回｜6櫃台自選` : '融資／135%定存／保險／法拍／債券',
+        sub: (p.bankLoanTurns || 0) > 0 ? `欠貸剩${p.bankLoanTurns}回｜6櫃台自選` : '融資／155%護存／全險／法拍／ETF',
         go: () => enterBankFlow(p, originPos, onFinish)
-      }
-    ];
-    if (!isRookie) {
+      });
+    }
+    if (hasFeat('temple') && hasFeat('deities')) {
       drawPool.push({
         id: 'temple',
         name: '🏛️ 遠古神廟',
@@ -12458,41 +12577,58 @@ window.Game = (function () {
         go: () => enterTempleFlow(p, originPos, onFinish)
       });
     }
-    drawPool.push({
-      id: 'workshop',
-      name: '⚒️ 萬界道具工坊',
-      sub: hasPoop ? '✨ 可煉金毀翔！｜鍛造／超頻／拉桿' : '2合1熔爐／超頻EX／免費拉桿／典當',
-      go: () => enterWorkshopFlow(p, originPos, onFinish)
-    });
-    drawPool.push({
-      id: 'prime',
-      name: '👑 黃金蛋黃 VIP',
-      sub: isFrozen ? '凍結中（改領+300禮）' : (availPrimes.length > 0 ? `${fmt(primeFee)} 抽永久房（剩${availPrimes.length}棟）` : '已滿（補領+600）'),
-      go: enterDrawnPrimeVip
-    });
+    if (hasFeat('workshop')) {
+      drawPool.push({
+        id: 'workshop',
+        name: '⚒️ 萬界道具工坊',
+        sub: hasPoop ? '✨ 可煉金毀翔！｜鍛造／超頻／轉盤' : '2合1熔爐／超頻EX／免費轉盤／典當',
+        go: () => enterWorkshopFlow(p, originPos, onFinish)
+      });
+    }
+    if (hasFeat('prime')) {
+      drawPool.push({
+        id: 'prime',
+        name: '👑 黃金蛋黃 VIP',
+        sub: isFrozen ? '凍結中（改領+300禮）' : (availPrimes.length > 0 ? `${fmt(primeFee)} 抽永久房（剩${availPrimes.length}棟）` : '已滿（補領+600）'),
+        go: enterDrawnPrimeVip
+      });
+    }
+    const allowArena = hasFeat('arena');
+    const allowCasino = hasFeat('casino');
 
-    // AI 強制選擇（v14.6.0 融入 AI 個性偏好：賭徒愛賭場、拆遷愛競技場、囤地優先銀行／蛋黃VIP！）
+    if (drawPool.length === 0 && !allowArena && !allowCasino) {
+      p.cash += 500; Board3D.spawnFloatingCash(p.id, 500); SFX.coin();
+      if (onFinish) onFinish();
+      return;
+    }
+
     if (p.isAI || devBotEnabled) {
       const persona = p.aiPersona || 'tycoon';
-      if (!isRookie && ((curD && curD.type === 'gambler') || persona === 'gambler') && p.cash >= 1200 && Math.random() < 0.65) {
+      if (allowCasino && (((curD && curD.type === 'gambler') || persona === 'gambler') && p.cash >= 1200 && Math.random() < 0.65 || (drawPool.length === 0 && !allowArena))) {
         addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐直奔【🎰 皇家不夜城賭場】！`);
         enterCasinoFlow(p, originPos, onFinish);
         return;
       }
-      if (!isRookie && (hasInjury || (persona === 'raider' && Math.random() < 0.55) || Math.random() < 0.22)) {
+      if (allowArena && ((hasInjury || (persona === 'raider' && Math.random() < 0.55) || Math.random() < 0.22) || (drawPool.length === 0 && !allowCasino))) {
         addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐直奔【⚔️ 羅馬決鬥競技場】！`);
         enterArenaFlow(p, originPos, onFinish);
         return;
       }
-      if (!isRookie && p.cash >= 2600 && Math.random() < 0.24) {
+      if (allowCasino && p.cash >= 2600 && Math.random() < 0.24) {
         addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐直奔【🎰 皇家不夜城賭場】！`);
         enterCasinoFlow(p, originPos, onFinish);
         return;
       }
-      const picked = drawPool[Math.floor(Math.random() * drawPool.length)];
-      pushBroadcast('🌐', `${p.name}（AI）啟動萬界樞紐隨機抽取！`, `抽中前往【${picked.name}】！`, 'event');
-      addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐隨機抽中【${picked.name}】！`);
-      picked.go();
+      if (drawPool.length > 0) {
+        const picked = drawPool[Math.floor(Math.random() * drawPool.length)];
+        pushBroadcast('🌐', `${p.name}（AI）啟動萬界樞紐隨機抽取！`, `抽中前往【${picked.name}】！`, 'event');
+        addLog(`🌐 ${p.name}（AI）在萬界浮空樞紐隨機抽中【${picked.name}】！`);
+        picked.go();
+      } else if (allowArena) {
+        enterArenaFlow(p, originPos, onFinish);
+      } else {
+        enterCasinoFlow(p, originPos, onFinish);
+      }
       return;
     }
 
@@ -12503,7 +12639,7 @@ window.Game = (function () {
     };
 
     const goDirectArena = () => {
-      if (hubLocked) return;
+      if (hubLocked || !allowArena) return;
       hubLocked = true;
       lockAllHubBtns();
       closeModal();
@@ -12513,7 +12649,7 @@ window.Game = (function () {
     };
 
     const goDirectCasino = () => {
-      if (hubLocked) return;
+      if (hubLocked || !allowCasino) return;
       hubLocked = true;
       lockAllHubBtns();
       closeModal();
@@ -12522,9 +12658,23 @@ window.Game = (function () {
       enterCasinoFlow(p, originPos, onFinish);
     };
 
-    // 🎲 跑馬燈隨機盲抽動畫（均等機率抽出 1 座秘境島立刻傳送！）
     const startRandomDraw = () => {
       if (hubLocked) return;
+      if (drawPool.length === 0) {
+        if (allowCasino && allowArena) { if (Math.random() < 0.5) goDirectCasino(); else goDirectArena(); }
+        else if (allowCasino) goDirectCasino();
+        else if (allowArena) goDirectArena();
+        return;
+      }
+      if (drawPool.length === 1) {
+        hubLocked = true;
+        lockAllHubBtns();
+        closeModal();
+        const onlyOne = drawPool[0];
+        pushBroadcast('🌐', `${p.name} 從萬界樞紐直飛【${onlyOne.name}】！`, '本局僅開啟此秘境島，直接傳送前往！', 'event');
+        onlyOne.go();
+        return;
+      }
       hubLocked = true;
       lockAllHubBtns();
       const chosenIdx = Math.floor(Math.random() * drawPool.length);
@@ -12567,29 +12717,32 @@ window.Game = (function () {
     };
 
     const isFreeDirect = Boolean(opts && opts.freeDirectPick);
-    const directPickFee = isFreeDirect ? 0 : 400;
+    const directPickFee = (isFreeDirect || drawPool.length === 1) ? 0 : 400;
     const canPayDirect = p.cash >= directPickFee;
     const poolCardsHtml = drawPool.map((d, idx) => `
-      <button type="button" class="hub-draw-card" data-hub-draw-idx="${idx}" style="text-align:left;cursor:${canPayDirect ? 'pointer' : 'default'};" title="${isFreeDirect ? '⚡EX 特權：免費直接指定飛往此秘境！' : (canPayDirect ? '點擊花 400 翊幣直接指定飛往此秘境' : '現金不足 400（可使用下方免費隨機抽）')}">
-        <div class="hdc-name">${d.name} ${canPayDirect ? `<span style="font-size:10px;color:${isFreeDirect ? '#34d399' : '#fde047'};margin-left:4px;">${isFreeDirect ? '⚡EX免費直達' : '🎟️400直達'}</span>` : ''}</div>
+      <button type="button" class="hub-draw-card" data-hub-draw-idx="${idx}" style="text-align:left;cursor:${canPayDirect ? 'pointer' : 'default'};">
+        <div class="hdc-name">${d.name} ${canPayDirect ? `<span style="font-size:10px;color:${directPickFee === 0 ? '#34d399' : '#fde047'};margin-left:4px;">${directPickFee === 0 ? '⚡免費直達' : '🎟️400直達'}</span>` : ''}</div>
         <div class="hdc-sub">${d.sub}</div>
       </button>`).join('');
 
-    const directButtonsHtml = !isRookie ? `
-      <div class="hub-direct-row">
-        <button type="button" id="btn-hub-direct-arena" class="btn btn-danger" style="padding:10px 8px;font-size:13px;">⚔️ 直接進決鬥場${hasInjury ? ' (勝可治傷)' : ''}</button>
-        <button type="button" id="btn-hub-direct-casino" class="btn btn-primary" style="padding:10px 8px;font-size:13px;">🎰 直接進賭場${(curD && curD.type === 'gambler') ? ' (賭神!)' : ''}</button>
-      </div>` : '';
+    const directBtns = [];
+    if (allowArena) directBtns.push(`<button type="button" id="btn-hub-direct-arena" class="btn btn-danger" style="padding:10px 8px;font-size:13px;">⚔️ 直接進決鬥場${hasInjury ? ' (勝可治傷)' : ''}</button>`);
+    if (allowCasino) directBtns.push(`<button type="button" id="btn-hub-direct-casino" class="btn btn-primary" style="padding:10px 8px;font-size:13px;">🎰 直接進賭場${(curD && curD.type === 'gambler') ? ' (賭神!)' : ''}</button>`);
+    const directButtonsHtml = directBtns.length > 0 ? `<div class="hub-direct-row">${directBtns.join('')}</div>` : '';
+
+    const randomBtnHtml = drawPool.length >= 2
+      ? `<button type="button" id="btn-hub-random-draw" class="btn btn-gold" style="width:100%;padding:11px 10px;font-size:14px;">🎲 隨機抽取上方浮空秘境 (${drawPool.length} 選 1)</button>`
+      : (drawPool.length === 1 ? `<button type="button" id="btn-hub-random-draw" class="btn btn-gold" style="width:100%;padding:11px 10px;font-size:14px;">🚀 免費前往【${drawPool[0].name}】</button>` : '');
 
     const bodyHtml = `
       <div class="casino-stage" style="border-color:#38bdf8;gap:9px;">
-        <div id="hub-draw-st" class="hub-draw-status">🌐 免費「🎲 隨機抽秘境／⚔️ 決鬥場／🎰 賭場」，或直接點擊上方任一秘境卡片花 <strong>400 翊幣</strong> 精準直達！</div>
-        <div class="hub-draw-pool">${poolCardsHtml}</div>
+        <div id="hub-draw-st" class="hub-draw-status">🌐 請選擇本局已開啟的浮空特區前往${drawPool.length >= 2 ? '（點擊秘境卡可花 <strong>400 翊幣</strong> 精準直達）' : ''}：</div>
+        ${drawPool.length > 0 ? `<div class="hub-draw-pool">${poolCardsHtml}</div>` : ''}
         <div class="hub-choice-stack">
-          <button type="button" id="btn-hub-random-draw" class="btn btn-gold" style="width:100%;padding:11px 10px;font-size:14px;">🎲 隨機抽取上方浮空秘境 (${drawPool.length} 選 1)</button>
+          ${randomBtnHtml}
           ${directButtonsHtml}
         </div>
-        <div style="font-size:11px;color:#94a3b8;text-align:center;">完成外島事件返回原主圈格後，仍可正常購買空地／蓋房／收租（超時自動隨機抽取）</div>
+        <div style="font-size:11px;color:#94a3b8;text-align:center;">完成外島事件返回原主圈格後，仍可正常購買空地／蓋房／收租</div>
       </div>`;
 
     openTimedModal(
@@ -13395,6 +13548,19 @@ window.Game = (function () {
     }
 
     if (tile.type === 'vault') {
+      if (!hasFeat('vault_island')) {
+        const winAmt = Math.max(RULES.VAULT_MIN_FLOOR, Math.round(state.vault || RULES.VAULT_MIN_FLOOR));
+        p.cash += winAmt;
+        state.vault = RULES.VAULT_MIN_FLOOR;
+        Board3D.updateVaultCounter(state.vault);
+        Board3D.spawnFloatingCash(p.id, winAmt);
+        SFX.fanfare();
+        pushBroadcast('🏯', `${p.name} 踩中聚富第・獨吞獎池！`, `直接抱走累積獎池 +${fmt(winAmt)}（經典獎池模式）！`, 'gain', winAmt);
+        addLog(`🏯 ${p.name} 踩中聚富第，直接抱走獎池 +${fmt(winAmt)}！`);
+        renderHUD(); syncCloud();
+        endTurn();
+        return;
+      }
       enterVaultIslandFlow(p, p.pos, endTurn);
       return;
     }
@@ -14499,7 +14665,8 @@ window.Game = (function () {
 
   // ========== 27 張事件卡系統（含 3D 抽卡翻牌動畫＋收藏卡展示） ==========
   async function triggerRandomEvent(p) {
-    const ev = pickByTierProbs(GAME_DATA.EVENTS, GAME_DATA.EVENT_TIER_PROBS) || GAME_DATA.EVENTS[0];
+    const evPool = getEnabledEventPool();
+    const ev = pickByTierProbs(evPool, GAME_DATA.EVENT_TIER_PROBS) || evPool[0];
     p.stats.events++;
     SFX.fanfare();
     const evTitle = `[${getRarityMeta(ev.rarity).name}] ${ev.name}`;
@@ -14621,7 +14788,7 @@ window.Game = (function () {
       window.ITEM_ENGINE.useItemFlow({
         state, customTileImages, addLog, addToVault, calcRent, doRollDice,
         emitFx, endTurn, fmt, openModal, openTimedModal, pickRandomOtherPlayer, pickOtherPlayer, isGroupMonopoly,
-        pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal
+        pushBroadcast, renderHUD, syncCloud, sendToJail, giveRandomItem, getNetWorth, resolveLanding, restoreTurnSnapshot, openTilePicker, destroyPrimeTile, teleportPlayerSmooth, swapPlayersSmooth, markFreshBuff, getBaseStartSalary, triggerCourtSummons, hasPrimeBuff, consumePlayerShield, openSkyHubModal, hasAnyHubIsland
       }, p, slotIdx);
     } catch (err) {
       const itId = p && p.items ? p.items[slotIdx] : '?';
@@ -15286,13 +15453,13 @@ window.Game = (function () {
         resetTurnActionRecap();
       }
       // 👑 v13.8.1 第 10 大回合開始彩蛋：恭迎聚富第島主・翊比丫丫盛大降臨 ＋ 翊比丫丫紅包全場瓜分（全體觸發完畢後才正式切給玩家 1 操作！）
-      if (state.round >= 10 && !state.islandLordArrived) {
+      if (hasFeat('vault_island') && state.round >= 10 && !state.islandLordArrived) {
         await triggerIslandLordArrivalEgg(false);
         if (!state || state.finished || mySession !== gameSessionId) {
           turnEnding = false;
           return;
         }
-      } else if (state.round >= 15 && state.round % 5 === 0 && state.islandLordArrived && (state.lordDecreeLastRound || 0) < state.round) {
+      } else if (hasFeat('vault_island') && state.round >= 15 && state.round % 5 === 0 && state.islandLordArrived && (state.lordDecreeLastRound || 0) < state.round) {
         // 👑 v14.0.0 第 15／20／25… 回合：聚富第島主降臨後常駐治世敕令！
         await triggerIslandLordDecree(false);
       }
@@ -15889,14 +16056,18 @@ window.Game = (function () {
         else pAvail++;
       });
 
+      const secPortals = (hasFeat('rift') || hasAnyHubIsland())
+        ? `<div class="radar-sec-title"><span>🌀 區域傳送門（動態隨機）</span><span>第 ${nextRef} 回合移位</span></div>${portalRows}` : '';
+      const secDeities = hasFeat('deities')
+        ? `<div class="radar-sec-title"><span>🧧 場上神明狀態</span><span>共 ${(state.deities || []).length} 位</span></div>${deityRows}` : '';
+      const secPrime = hasFeat('prime')
+        ? `<div class="radar-sec-title"><span>👑 蛋黃區現況</span><span>可抽 ${pAvail}｜已持有 ${pOwned}｜已毀 ${pDead}</span></div>` : '';
       body.innerHTML = `
-        <div class="radar-sec-title"><span>🌀 區域傳送門（動態隨機）</span><span>第 ${nextRef} 回合移位</span></div>
-        ${portalRows}
-        <div class="radar-sec-title"><span>🧧 場上神明狀態</span><span>共 ${(state.deities || []).length} 位</span></div>
-        ${deityRows}
+        ${secPortals}
+        ${secDeities}
         <div class="radar-sec-title"><span>💣 地上陷阱與掉落物</span><span>共 ${traps.length} 處</span></div>
         ${trapRows}
-        <div class="radar-sec-title"><span>👑 蛋黃區現況</span><span>可抽 ${pAvail}｜已持有 ${pOwned}｜已毀 ${pDead}</span></div>`;
+        ${secPrime}`;
 
       body.querySelectorAll('[data-focus-tid]').forEach(btn => {
         btn.onclick = () => {
@@ -17332,7 +17503,10 @@ window.Game = (function () {
   const SETTING_IDS = [
     'opt-board-size', 'opt-map-theme', 'opt-start-cash', 'opt-win-mode', 'opt-custom-rounds', 'opt-turn-timer', 'opt-rookie-mode', 'opt-auction', 'opt-buyout',
     'opt-independent-view',
-    'opt-worldline', 'opt-dev-mode'
+    'opt-worldline', 'opt-dev-mode',
+    'opt-feat-rift', 'opt-feat-prime', 'opt-feat-casino', 'opt-feat-bank', 'opt-feat-temple',
+    'opt-feat-arena', 'opt-feat-workshop', 'opt-feat-vault_island', 'opt-feat-deities',
+    'opt-feat-gamble_events', 'opt-feat-mythic'
   ];
 
   function collectLobbySettings() {
@@ -17353,6 +17527,7 @@ window.Game = (function () {
       if (el.type === 'checkbox') el.checked = Boolean(s[id]);
       else el.value = String(s[id]);
     });
+    syncLobbyFeatureDeps();
   }
 
   function updateHostLobbyPermissions() {
@@ -17366,6 +17541,8 @@ window.Game = (function () {
       const el = $(id);
       if (el) el.disabled = locked;
     });
+    ['btn-feat-all-on', 'btn-feat-all-off'].forEach(id => { if ($(id)) $(id).disabled = locked; });
+    syncLobbyFeatureDeps();
     document.querySelectorAll('.preset-btn').forEach(b => { b.disabled = locked; });
     const startBtn = $('btn-start-game');
     if (startBtn) {
@@ -18109,6 +18286,51 @@ window.Game = (function () {
       });
     });
 
+    // 🎛️ v15.8.0 大廳自訂玩法模組開關連動與快捷按鈕
+    const pushLobbySettingsIfHost = () => {
+      if (Network.isOnline() && Network.isHost()) {
+        Network.updateRoomSettings(collectLobbySettings()).catch(() => {});
+      }
+    };
+    const ALL_FEATS_ON  = Object.fromEntries(FEATURE_KEYS.map(k => [k, true]));
+    const ALL_FEATS_OFF = Object.fromEntries(FEATURE_KEYS.map(k => [k, false]));
+    const LIGHT_FEATS   = {
+      rift: false, prime: false, casino: true, bank: true, temple: false, arena: false,
+      workshop: true, vault_island: true, deities: false, gamble_events: true, mythic: false
+    };
+
+    FEATURE_KEYS.forEach(k => {
+      const el = $(`opt-feat-${k}`);
+      if (el) el.addEventListener('change', () => { syncLobbyFeatureDeps(); pushLobbySettingsIfHost(); });
+    });
+    if ($('opt-rookie-mode')) {
+      $('opt-rookie-mode').addEventListener('change', (e) => {
+        if (e.target.checked) {
+          applyLobbyFeatureSet(ALL_FEATS_OFF);
+          if ($('opt-worldline')) $('opt-worldline').checked = false;
+        } else {
+          applyLobbyFeatureSet(ALL_FEATS_ON);
+        }
+        pushLobbySettingsIfHost();
+      });
+    }
+    if ($('btn-feat-all-on')) $('btn-feat-all-on').onclick = () => {
+      if (Network.isOnline() && !Network.isHost()) return;
+      SFX.click();
+      applyLobbyFeatureSet(ALL_FEATS_ON);
+      pushLobbySettingsIfHost();
+      Board3D.showBanner('👑 已全開全部 11 項萬界玩法模組！');
+    };
+    if ($('btn-feat-all-off')) $('btn-feat-all-off').onclick = () => {
+      if (Network.isOnline() && !Network.isHost()) return;
+      SFX.click();
+      applyLobbyFeatureSet(ALL_FEATS_OFF);
+      if ($('opt-worldline')) $('opt-worldline').checked = false;
+      pushLobbySettingsIfHost();
+      Board3D.showBanner('🌱 已關閉所有外島與異界模組，切換為【純極簡經典大富翁】！');
+    };
+    syncLobbyFeatureDeps();
+
     // 一鍵開局模式預設按鈕
     document.querySelectorAll('.preset-btn').forEach(btn => {
       btn.onclick = () => {
@@ -18122,14 +18344,24 @@ window.Game = (function () {
           setVal('opt-start-cash', '6000');
           setVal('opt-win-mode', 'rounds-15');
           setVal('opt-turn-timer', '60');
-          setChk('opt-rookie-mode', true);
           setChk('opt-auction', false);
           setChk('opt-buyout', false);
           setChk('opt-worldline', false);
+          applyLobbyFeatureSet(ALL_FEATS_OFF);
           if ($('custom-rounds-wrap')) $('custom-rounds-wrap').style.display = 'none';
-          Board3D.showBanner('🌱 已套用【新手精簡模式】！已關閉世界線、紀元神明與賭場/神廟');
+          Board3D.showBanner('🌱 已套用【極簡經典大富翁】！純買地蓋房收租，零外島、零神明、零干擾');
+        } else if (mode === 'light') {
+          setVal('opt-board-size', '32');
+          setVal('opt-start-cash', '6000');
+          setVal('opt-win-mode', 'rounds-20');
+          setVal('opt-turn-timer', '45');
+          setChk('opt-auction', true);
+          setChk('opt-buyout', false);
+          setChk('opt-worldline', false);
+          applyLobbyFeatureSet(LIGHT_FEATS);
+          if ($('custom-rounds-wrap')) $('custom-rounds-wrap').style.display = 'none';
+          Board3D.showBanner('🎲 已套用【輕量派對版】！保留銀行／賭場／工坊／本島，關閉神魔、神明、蛋黃與紅卡');
         } else if (mode === 'speed') {
-          setChk('opt-rookie-mode', false);
           setVal('opt-board-size', '32');
           setVal('opt-start-cash', '9000');
           setVal('opt-win-mode', 'rounds-15');
@@ -18137,8 +18369,9 @@ window.Game = (function () {
           setChk('opt-auction', true);
           setChk('opt-buyout', true);
           setChk('opt-worldline', true);
+          applyLobbyFeatureSet(ALL_FEATS_ON);
           if ($('custom-rounds-wrap')) $('custom-rounds-wrap').style.display = 'none';
-          Board3D.showBanner('⚡ 已套用【15分鐘極速局】預設！');
+          Board3D.showBanner('⚡ 已套用【15分全開極速局】預設！');
         } else if (mode === 'chaos') {
           setVal('opt-board-size', '40');
           setVal('opt-start-cash', '6000');
@@ -18147,7 +18380,8 @@ window.Game = (function () {
           setChk('opt-auction', true);
           setChk('opt-buyout', true);
           setChk('opt-worldline', true);
-          Board3D.showBanner('😈 已套用【純互害修羅場】預設！');
+          applyLobbyFeatureSet(ALL_FEATS_ON);
+          Board3D.showBanner('😈 已套用【全開修羅場】預設！');
         } else if (mode === 'tycoon') {
           setVal('opt-board-size', '60');
           setVal('opt-start-cash', '4500');
@@ -18155,11 +18389,10 @@ window.Game = (function () {
           setVal('opt-turn-timer', '45');
           setChk('opt-auction', true);
           setChk('opt-buyout', false);
+          applyLobbyFeatureSet(ALL_FEATS_ON);
           Board3D.showBanner('🏗️ 已套用【硬核房產大亨】預設！');
         }
-        if (Network.isOnline() && Network.isHost()) {
-          Network.updateRoomSettings(collectLobbySettings()).catch(() => {});
-        }
+        pushLobbySettingsIfHost();
       };
     });
 

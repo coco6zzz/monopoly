@@ -7384,3 +7384,24 @@ body.device-mobile-portrait .dev-section .inline-row > .btn {
   flex: 1 1 auto !important;
   white-space: nowrap !important;
 }
+
+/* =========================================================
+   v15.8.0 🎛️ 大廳自訂玩法模組開關面板樣式
+   ========================================================= */
+.feature-picker-box {
+  background: var(--surface-subtle);
+  border: 1.5px solid rgba(56, 189, 248, 0.36);
+  border-radius: 12px;
+  padding: 9px 11px;
+}
+.feat-sec-label {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--accent-gold);
+  margin-bottom: 5px;
+}
+.feat-toggles-grid .toggle-chip.is-dep-off {
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
