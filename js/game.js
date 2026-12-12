@@ -3465,6 +3465,7 @@ window.Game = (function () {
   }
 
   function closeModal() {
+    if (window.GAME_EXTRAS && GAME_EXTRAS.stopAllKlineCharts) GAME_EXTRAS.stopAllKlineCharts();
     modalSessionId++;
     clearModalTimer();
     stopAvatarLibListener();
@@ -4027,6 +4028,12 @@ window.Game = (function () {
     turnEnding = false;
     inCasinoFlow = false;
     inTempleFlow = false;
+    inShopFlow = false;
+    inBankFlow = false;
+    inArenaFlow = false;
+    inVaultIslandFlow = false;
+    inWorkshopFlow = false;
+    inLordArrivalFlow = false;
     inBankFlow = false;
     inArenaFlow = false;
     inVaultIslandFlow = false;
@@ -5332,8 +5339,7 @@ window.Game = (function () {
       Board3D.syncPlayers(state.players);
       renderHUD();
       syncCloud();
-      isBusy = false;
-      proceedActiveTurn();
+      setTimeout(() => { if (state && !state.finished && mySession === gameSessionId) endTurn(); }, 550);
     };
 
     if (others.length === 0) {
@@ -7228,6 +7234,102 @@ window.Game = (function () {
     });
   }
 
+  // 🧧 v15.4.0 方案 A：島主【翊比丫丫搶紅包互動舞台】（人數 + 2 袋｜嚴格由財富榜總資產最少者先搶｜單機／AI／線上全同步！）
+  let activeRedPacketCb = null;
+  let lastRedPacketSyncKey = '';
+
+  function buildRedPacketStageHtml(rp, myId, secLeft = null, revealAll = false) {
+    const order = rp.order || [];
+    const curTurnPid = (!revealAll && rp.curIdx < order.length) ? order[rp.curIdx] : null;
+    const isMyPick = !revealAll && curTurnPid === myId && !rp.done;
+    const curPl = curTurnPid != null && state && state.players ? state.players[curTurnPid] : null;
+
+    const orderHtml = order.map((pid, idx) => {
+      const pl = state && state.players ? state.players[pid] : null;
+      const doneCls = idx < rp.curIdx || revealAll ? 'is-done' : (idx === rp.curIdx ? 'is-now' : '');
+      return `<span class="rp-order-pill ${doneCls}">${idx + 1}. ${pl ? pl.name : '玩家'}${idx < rp.curIdx ? ' ✓' : ''}</span>`;
+    }).join('');
+
+    const maxOpenedAmt = rp.bags.reduce((m, b) => (b.openedBy != null && b.amount > m) ? b.amount : m, 0);
+    const bagsHtml = rp.bags.map((bag, bIdx) => {
+      const opened = bag.openedBy != null;
+      const showUnpicked = !opened && revealAll;
+      const isKing = opened && bag.amount === maxOpenedAmt && maxOpenedAmt > 0 && (revealAll || rp.done);
+      const canClick = isMyPick && !opened;
+      const ownerPl = opened && state && state.players ? state.players[bag.openedBy] : null;
+      if (opened) {
+        return `<button type="button" class="rp-bag-btn is-opened ${isKing ? 'is-king' : ''}" disabled>
+          <div style="font-size:18px;">${isKing ? '👑' : '🧧'}</div>
+          <div class="rp-bag-amt">+${fmt(bag.amount)}</div>
+          <div class="rp-bag-owner">${ownerPl ? ownerPl.name : '玩家'}${isKing ? '・手氣王' : ''}</div>
+        </button>`;
+      }
+      if (showUnpicked) {
+        return `<button type="button" class="rp-bag-btn is-unpicked" disabled>
+          <div style="font-size:15px;">🙈 未抽中</div>
+          <div class="rp-bag-amt">${fmt(bag.amount)}</div>
+          <div class="rp-bag-owner">差點點到！</div>
+        </button>`;
+      }
+      return `<button type="button" class="rp-bag-btn ${canClick ? 'can-pick' : ''}" data-rp-bag="${bIdx}" ${canClick ? '' : 'disabled'}>
+        <div class="rp-bag-seal">福</div>
+        <div class="rp-bag-blessing">${bag.blessing || '暴富'}</div>
+        <div style="font-size:10px;opacity:0.86;">#${bIdx + 1} 紅包袋</div>
+      </button>`;
+    }).join('');
+
+    const promptTxt = revealAll
+      ? `🎉 全員搶包完畢！剩餘 2 個未選紅包已同步揭曉（👑 本屆手氣王：<strong>${rp.kingName || '-'}</strong>）`
+      : (isMyPick
+        ? `🔥 輪到你 <strong>${curPl ? curPl.name : ''}</strong> 搶紅包！點擊下方任一封口紅包袋立刻撕開${secLeft != null ? `（剩 ${secLeft} 秒）` : ''}！`
+        : `⏳ 正由財富榜第 ${rp.curIdx + 1} 順位 <strong>${curPl ? curPl.name : ''}</strong> 挑紅包中${secLeft != null ? `（${secLeft}s）` : ''}...`);
+
+    return `
+      <div class="lord-welcome-banner" style="margin-bottom:8px;">
+        ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="聚富第島主・翊比丫丫">` : ''}
+        <div class="lord-welcome-text">
+          <div class="lord-welcome-name">👑 島主・翊比丫丫親發【🧧 搶紅包互動舞台】</div>
+          <div class="lord-welcome-quote">財富榜<strong>總資產最少者第 1 順位先挑</strong>！共擺出 <strong>${rp.bags.length} 個紅包袋</strong>（原聚富第獎池一毛不扣）！</div>
+        </div>
+      </div>
+      <div class="rp-order-strip">${orderHtml}</div>
+      <div style="text-align:center;font-size:12.8px;font-weight:900;color:var(--accent-gold);margin-bottom:4px;">${promptTxt}</div>
+      <div class="rp-bags-grid">${bagsHtml}</div>`;
+  }
+
+  function checkRedPacketSyncForMe(allRpPicks) {
+    if (!state || state.finished || !state.redPacketSync) {
+      if (lastRedPacketSyncKey) { lastRedPacketSyncKey = ''; }
+      return;
+    }
+    const rp = state.redPacketSync;
+    if (rp.hostUid && rp.hostUid === Network.getUid()) return; // 房主／發起端由主流程控制畫面
+    const key = `${rp.id}:${rp.curIdx}:${rp.done ? 1 : 0}:${(rp.bags || []).map(b => b.openedBy == null ? '-' : b.openedBy).join(',')}`;
+    if (key === lastRedPacketSyncKey) return;
+    lastRedPacketSyncKey = key;
+
+    const curPid = !rp.done && rp.curIdx < (rp.order || []).length ? rp.order[rp.curIdx] : null;
+    const alreadyPicked = Boolean(allRpPicks && allRpPicks[rp.id] && allRpPicks[rp.id][viewerId] != null);
+    const html = buildRedPacketStageHtml(rp, alreadyPicked ? -1 : viewerId, null, Boolean(rp.done));
+    openModal(
+      '👑 恭迎島主降臨・🧧 全場搶紅包直播！',
+      html,
+      rp.done ? [{ text: '🎉 謝過島主（關閉）', cls: 'btn-gold' }] : [],
+      Boolean(rp.done)
+    );
+    const body = $('modal-body');
+    if (body && !rp.done && curPid === viewerId && !alreadyPicked) {
+      body.querySelectorAll('[data-rp-bag]').forEach(btn => {
+        btn.onclick = () => {
+          SFX.click();
+          const bIdx = parseInt(btn.dataset.rpBag, 10);
+          body.querySelectorAll('[data-rp-bag]').forEach(x => { x.disabled = true; });
+          if (Network.submitRedPacketPick) Network.submitRedPacketPick(rp.id, viewerId, bIdx).catch(() => {});
+        };
+      });
+    }
+  }
+
   async function triggerIslandLordArrivalEgg(isDevPreview = false) {
     if (!state || state.finished) return;
     const mySession = gameSessionId;
@@ -7240,32 +7342,52 @@ window.Game = (function () {
     closeModal();
 
     state.islandLordArrived = true;
-    // 總紅包金額 ＝ 當下聚富第獎池金額（完全不扣除原本的 state.vault！）
-    // 紅包總額比照當下聚富第獎池（上限 8,000 防後期巨額通膨，且完全不扣除原本的 state.vault！）
     const totalPool = Math.min(8000, Math.max(1000, Math.round(state.vault || 1000)));
-    const shares = splitYibiRedPacket(totalPool, alive);
-    const kingShare = shares.find(s => s.isLuckyKing) || shares[0];
+    // 📉 嚴格依財富榜「總資產由少到多」排定搶紅包順位（總資產相同時現金較少者先搶！）
+    const orderedPlayers = [...alive].sort((a, b) => (getNetWorth(a) - getNetWorth(b)) || (a.cash - b.cash));
 
-    // 同步線上所有玩家播放島主天降動畫與紅包瓜分！
-    emitActionLive({
-      type: 'island_lord_arrival',
+    // 🧧 方案 A：生成「人數 + 2」個紅包袋（內藏 1 個超級手氣王大獎＋數個中高獎＋趣味小獎，隨機洗牌！）
+    const bagCount = orderedPlayers.length + 2;
+    const blessings = ['暴富', '手氣王', '翻身', '翊比庇佑', '橫財', '大吉', '發麻了', '穩贏', '財神到', '開運', '天選', '歐皇'];
+    const rawWeights = [];
+    for (let i = 0; i < bagCount; i++) {
+      if (i === 0) rawWeights.push(2.45 + Math.random() * 0.45); // 1 袋超級大獎
+      else if (i === 1) rawWeights.push(1.55 + Math.random() * 0.35); // 1 袋二獎
+      else rawWeights.push(0.45 + Math.random() * 0.95);
+    }
+    const wTot = rawWeights.reduce((s, w) => s + w, 0) || 1;
+    const targetBagSum = Math.round(totalPool * (bagCount / Math.max(1, orderedPlayers.length)));
+    const bagAmounts = rawWeights.map(w => Math.max(250, Math.round((w / wTot) * targetBagSum / 50) * 50));
+    // Fisher-Yates 洗牌打散紅包袋位置
+    for (let i = bagAmounts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bagAmounts[i], bagAmounts[j]] = [bagAmounts[j], bagAmounts[i]];
+    }
+
+    const rpId = 'rp_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const rpState = {
+      id: rpId,
+      hostUid: Network.isOnline() ? Network.getUid() : '',
       totalPool,
-      shares: shares.map(s => ({ playerId: s.playerId, name: s.name, amount: s.amount, isLuckyKing: s.isLuckyKing }))
-    });
+      order: orderedPlayers.map(pl => pl.id),
+      curIdx: 0,
+      done: false,
+      kingName: '',
+      bags: bagAmounts.map((amt, i) => ({ amount: amt, blessing: blessings[i % blessings.length], openedBy: null }))
+    };
 
+    emitActionLive({ type: 'island_lord_arrival', totalPool, shares: [] });
     if (SFX.lordArrival) SFX.lordArrival(); else SFX.fanfare();
     pushBroadcast(
       '👑',
       '恭迎聚富第島主・翊比丫丫降臨！',
-      `第 ${state.round} 回合彩蛋觸發！島主自掏腰包發放【🧧 翊比丫丫紅包】共 ${fmt(totalPool)}（比照聚富第獎池金額，不動用原金庫！）由全場 ${alive.length} 位存活玩家隨機瓜分！`,
+      `島主自掏腰包擺出 ${bagCount} 個【🧧 翊比丫丫紅包袋】！依財富榜由最少錢的【${orderedPlayers[0].name}】第 1 順位開搶！`,
       'gain',
-      totalPool,
-      false,
-      `島主降臨自掏腰包發放與金庫同額紅包 ${fmt(totalPool)} 全場瓜分`
+      totalPool
     );
-    addLog(`👑 【第 ${state.round} 回合彩蛋】恭迎聚富第島主・翊比丫丫降臨！發放總額 ${fmt(totalPool)}【🧧 翊比丫丫紅包】（原聚富第獎池 ${fmt(state.vault)} 完整保留）由全場 ${alive.length} 人隨機瓜分！`);
+    addLog(`👑 【第 ${state.round} 回合彩蛋】恭迎聚富第島主・翊比丫丫降臨！開啟【🧧 搶紅包互動舞台】（共 ${bagCount} 袋，由最少錢的 ${orderedPlayers[0].name} 先搶）！`);
 
-    // 1. 3D 島主自高空盤旋降落至正北皇宮王座 ＋ 全螢幕恭迎橫幅與紅包雨！
+    // 1. 播放 3D 島主天降動畫
     if (Board3D.playIslandLordArrivalAnim) {
       await Board3D.playIslandLordArrivalAnim(GAME_DATA.ISLAND_LORD_YIBI_FACE, totalPool);
     } else if (Board3D.setIslandLordVisible) {
@@ -7273,68 +7395,145 @@ window.Game = (function () {
     }
     if (!state || state.finished || mySession !== gameSessionId) { inLordArrivalFlow = false; return; }
 
-    // 2. 每位存活玩家當下依序觸發領取【🧧 翊比丫丫紅包】（先移鏡目標 → 金幣飛弧 → 跳錢 → 播報）
+    // 2. 逐位互動搶紅包（單機真人親點 / AI 動畫挑選 / 線上遠端即時搶包！）
     const vaultIslandTid = Math.max(0, state.tiles.findIndex(t => t.realm === 'vault_island'));
-    await runSequentialSteps(shares.map(sh => ({
-      playerId: sh.playerId,
-      tileId: state.players[sh.playerId] ? state.players[sh.playerId].pos : 0,
-      pauseMs: 850,
-      run: () => {
-        const targetPl = state.players[sh.playerId];
-        if (!targetPl || targetPl.bankrupt) return;
-        targetPl.cash += sh.amount;
-        if (sh.isLuckyKing) { if (!targetPl.stats) targetPl.stats = {}; targetPl.stats.luckyKingCount = (targetPl.stats.luckyKingCount || 0) + 1; SFX.fanfare(); } else SFX.coin();
-        if (Board3D.playCoinArc) Board3D.playCoinArc(vaultIslandTid, targetPl.pos, sh.amount);
-        Board3D.spawnFloatingCash(targetPl.id, sh.amount);
-        pushBroadcast(
-          sh.isLuckyKing ? '👑' : '🧧',
-          `翊比丫丫紅包・${targetPl.name}${sh.isLuckyKing ? '（👑手氣王！）' : ''}`,
-          `喜獲島主親發紅包 +${fmt(sh.amount)}！`,
-          'gain',
-          sh.amount,
-          false,
-          `第 ${state.round} 回合島主降臨紅包瓜分`
-        );
-        addLog(`🧧 ${targetPl.name} 拆開【翊比丫丫紅包】獲得 +${fmt(sh.amount)}${sh.isLuckyKing ? '（👑 手氣王！）' : ''}！`);
-        renderHUD();
-      }
-    })));
-    if (!state || state.finished || mySession !== gameSessionId) { inLordArrivalFlow = false; return; }
+    const pickedShares = [];
 
-    if (turnActionRecap.length > 0) {
-      recordTurnToHistory(null, turnActionRecap, null, `👑 第 ${state.round} 回合彩蛋・恭迎聚富第島主降臨`);
-      resetTurnActionRecap();
+    for (let step = 0; step < orderedPlayers.length; step++) {
+      if (!state || state.finished || mySession !== gameSessionId) break;
+      rpState.curIdx = step;
+      const actor = orderedPlayers[step];
+      const availIndices = rpState.bags.map((b, i) => b.openedBy == null ? i : -1).filter(i => i >= 0);
+      if (availIndices.length === 0) break;
+
+      if (Network.isOnline()) {
+        state.redPacketSync = JSON.parse(JSON.stringify(rpState));
+        syncCloud();
+      }
+
+      let chosenIdx = availIndices[Math.floor(Math.random() * availIndices.length)];
+
+      if (devBotEnabled) {
+        // 機器人壓測模式直接速抽
+      } else if (actor.isAI) {
+        openModal('👑 島主降臨・🧧 全場搶紅包！', buildRedPacketStageHtml(rpState, -1, null, false), [], false);
+        const body = $('modal-body');
+        for (let k = 0; k < 4; k++) {
+          if (!state || state.finished || mySession !== gameSessionId) break;
+          const scanI = availIndices[Math.floor(Math.random() * availIndices.length)];
+          if (body) {
+            body.querySelectorAll('[data-rp-bag]').forEach(el => el.classList.toggle('is-scanning', parseInt(el.dataset.rpBag, 10) === scanI));
+          }
+          SFX.click();
+          await new Promise(r => setTimeout(r, 165));
+        }
+      } else if (Network.isOnline() && actor.id !== viewerId) {
+        // 等待遠端真人於紅包牆點選（10 秒逾時自動代抽）
+        chosenIdx = await new Promise((resRemote) => {
+          let settled = false;
+          let sec = 10;
+          let iv = null;
+          const finishR = (bIdx) => {
+            if (settled) return;
+            settled = true;
+            activeRedPacketCb = null;
+            if (iv) { clearInterval(iv); iv = null; }
+            const cleanIdx = availIndices.includes(bIdx) ? bIdx : availIndices[Math.floor(Math.random() * availIndices.length)];
+            resRemote(cleanIdx);
+          };
+          activeRedPacketCb = (allPicks) => {
+            if (settled || !allPicks || !allPicks[rpId]) return;
+            const picked = allPicks[rpId][actor.id];
+            if (picked != null) finishR(parseInt(picked, 10));
+          };
+          const drawWait = () => openModal('👑 島主降臨・🧧 全場搶紅包！', buildRedPacketStageHtml(rpState, -1, sec, false), [], false);
+          drawWait();
+          iv = setInterval(() => {
+            sec--;
+            if (sec <= 0) finishR(-1);
+            else drawWait();
+          }, 1000);
+        });
+      } else {
+        // 本機真人（單機輪流或線上輪到自己）：親手點紅包袋撕開！（10 秒倒數）
+        chosenIdx = await new Promise((resPick) => {
+          let settled = false;
+          let sec = 10;
+          let iv = null;
+          const finishP = (bIdx) => {
+            if (settled) return;
+            settled = true;
+            if (iv) { clearInterval(iv); iv = null; }
+            resPick(availIndices.includes(bIdx) ? bIdx : availIndices[Math.floor(Math.random() * availIndices.length)]);
+          };
+          const drawPick = () => {
+            openModal('👑 島主降臨・🧧 全場搶紅包！', buildRedPacketStageHtml(rpState, actor.id, sec, false), [], false);
+            const body = $('modal-body');
+            if (body) {
+              body.querySelectorAll('[data-rp-bag]').forEach(btn => {
+                btn.onclick = () => { SFX.click(); finishP(parseInt(btn.dataset.rpBag, 10)); };
+              });
+            }
+          };
+          drawPick();
+          iv = setInterval(() => {
+            sec--;
+            if (sec <= 0) finishP(-1);
+            else drawPick();
+          }, 1000);
+        });
+      }
+
+      if (!state || state.finished || mySession !== gameSessionId) break;
+      const bag = rpState.bags[chosenIdx];
+      bag.openedBy = actor.id;
+      actor.cash += bag.amount;
+      pickedShares.push({ playerId: actor.id, name: actor.name, amount: bag.amount, bagIdx: chosenIdx });
+
+      SFX.coin();
+      if (Board3D.playCoinArc) Board3D.playCoinArc(vaultIslandTid, actor.pos, bag.amount);
+      Board3D.spawnFloatingCash(actor.id, bag.amount);
+      addLog(`🧧 ${actor.name}（第 ${step + 1} 順位）撕開 #${chosenIdx + 1} 紅包袋，喜獲 +${fmt(bag.amount)}！`);
+      renderHUD();
+      if (!devBotEnabled) {
+        openModal('👑 島主降臨・🧧 全場搶紅包！', buildRedPacketStageHtml(rpState, -1, null, false), [], false);
+        await new Promise(r => setTimeout(r, 620));
+      }
     }
-    syncCloud();
+
+    if (!state || state.finished || mySession !== gameSessionId) {
+      if (state) state.redPacketSync = null;
+      inLordArrivalFlow = false;
+      return;
+    }
+
+    // 3. 揭曉剩餘 2 袋未抽中紅包 ＋ 頒發 👑 手氣王！
+    const kingRec = [...pickedShares].sort((a, b) => b.amount - a.amount)[0] || null;
+    if (kingRec) {
+      rpState.kingName = kingRec.name;
+      const kPl = state.players[kingRec.playerId];
+      if (kPl) {
+        if (!kPl.stats) kPl.stats = {};
+        kPl.stats.luckyKingCount = (kPl.stats.luckyKingCount || 0) + 1;
+      }
+      SFX.fanfare();
+      pushBroadcast('👑', `翊比丫丫搶紅包落幕・手氣王：${kingRec.name}！`, `以 +${fmt(kingRec.amount)} 稱霸本屆手氣王！`, 'gain', kingRec.amount);
+      addLog(`👑 【翊比丫丫搶紅包】本屆手氣王：${kingRec.name}（+${fmt(kingRec.amount)}）！`);
+    }
+    rpState.curIdx = orderedPlayers.length;
+    rpState.done = true;
+
+    if (Network.isOnline()) {
+      state.redPacketSync = JSON.parse(JSON.stringify(rpState));
+      syncCloud();
+    }
     renderHUD();
 
-    // 3. 顯示【🧧 翊比丫丫紅包開獎榜】確認彈窗，完成後才正式開始第 10 回合玩家 1 的操作！
     if (!devBotEnabled) {
-      const sortedShares = [...shares].sort((a, b) => b.amount - a.amount);
-      const rowsHtml = sortedShares.map(sh => `
-        <div class="redpacket-row ${sh.isLuckyKing ? 'is-king' : ''}">
-          <div class="redpacket-player">
-            ${sh.avatar ? `<img src="${sh.avatar}" alt="${sh.name}">` : ''}
-            <span>${sh.name}</span>
-            ${sh.isLuckyKing ? '<span class="redpacket-king-tag">👑 手氣王</span>' : ''}
-          </div>
-          <div class="redpacket-amt">+${fmt(sh.amount)}</div>
-        </div>`).join('');
-      const modalHtml = `
-        <div class="lord-welcome-banner" style="margin-bottom:8px;">
-          ${GAME_DATA.ISLAND_LORD_YIBI_FACE ? `<img class="lord-avatar-img" src="${GAME_DATA.ISLAND_LORD_YIBI_FACE}" alt="聚富第島主・翊比丫丫">` : ''}
-          <div class="lord-welcome-text">
-            <div class="lord-welcome-name">👑 恭迎聚富第島主・翊比丫丫 降臨本島！</div>
-            <div class="lord-welcome-quote">「本島主駕到！自掏腰包發放與聚富第金庫同額的 <strong style="color:#fde047;">${fmt(totalPool)}</strong> 紅包給全場隨機瓜分（原金庫 ${fmt(state.vault)} 一毛未少）！」</div>
-          </div>
-        </div>
-        <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:4px;">🧧 翊比丫丫紅包開獎榜（本回手氣王：${kingShare ? kingShare.name : ''}）</div>
-        <div class="redpacket-board">${rowsHtml}</div>
-      `;
       await new Promise((resolve) => {
         openTimedModal(
-          '👑 恭迎島主降臨・🧧 翊比丫丫紅包全場瓜分！',
-          modalHtml,
+          '👑 島主搶紅包開獎・未選紅包全揭曉！',
+          buildRedPacketStageHtml(rpState, -1, null, true),
           [{ text: isDevPreview ? '✅ 結束預覽' : `🎉 謝過島主・開始第 ${state.round} 回合操作！`, cls: 'btn-gold', onClick: resolve }],
           12,
           resolve
@@ -7342,6 +7541,12 @@ window.Game = (function () {
       });
     }
 
+    if (state) state.redPacketSync = null;
+    activeRedPacketCb = null;
+    if (turnActionRecap.length > 0) {
+      recordTurnToHistory(null, turnActionRecap, null, `👑 第 ${state.round} 回合彩蛋・島主搶紅包`);
+      resetTurnActionRecap();
+    }
     inLordArrivalFlow = false;
     isBusy = false;
     clearBroadcastFeed();
@@ -9799,7 +10004,7 @@ window.Game = (function () {
       if (loser.id === p.id) {
         const fee = Math.min(400, Math.max(0, loser.cash));
         if (fee > 0) {
-          loser.cash -= fee;
+          const realFeeA = Math.min(fee, Math.max(0, loser.cash)); loser.cash -= realFeeA;
           Board3D.spawnFloatingCash(loser.id, -fee);
           if (winnerObj && !winnerObj.bankrupt) {
             winnerObj.cash += fee;
@@ -9830,7 +10035,7 @@ window.Game = (function () {
       // arena_bounty: 改為繳納 800 翊幣角鬥賠償給勝者（不再拆毀辛苦蓋好的建築等級！）
       const comp = Math.min(800, Math.max(0, loser.cash));
       if (comp > 0) {
-        loser.cash -= comp;
+        const realCompA = Math.min(comp, Math.max(0, loser.cash)); loser.cash -= realCompA;
         Board3D.spawnFloatingCash(loser.id, -comp);
         if (winnerObj && !winnerObj.bankrupt) {
           winnerObj.cash += comp;
@@ -10129,7 +10334,7 @@ window.Game = (function () {
           lines.push(`🎉 ${sp.name} 押中 ${fmt(stake)} → 領回 ${fmt(stake + halfAmt)}（淨賺 +${fmt(halfAmt)}）`);
           addLog(`💰 競技場觀眾押注：${sp.name} 押 ${fmt(stake)} 命中，領回 ${fmt(stake + halfAmt)}（淨賺 +${fmt(halfAmt)}）！`);
         } else {
-          sp.cash -= halfAmt; // 領回 stake * 0.5 → 淨損 -stake * 0.5
+          const realHalfA = Math.min(halfAmt, Math.max(0, sp.cash)); sp.cash -= realHalfA; // 領回 stake * 0.5 → 淨損 -stake * 0.5
           addToVault(Math.round(halfAmt * 0.5), false);
           Board3D.spawnFloatingCash(sp.id, -halfAmt);
           lines.push(`💸 ${sp.name} 押 ${fmt(stake)} 失利 → 剩回 ${fmt(stake - halfAmt)}（淨損 -${fmt(halfAmt)}）`);
@@ -12770,6 +12975,7 @@ window.Game = (function () {
         let buyPrice = hasEmperorDisc ? Math.round(tile.price * 0.5) : (hasWealthDisc ? Math.round(tile.price * 0.8) : (hasUnluckyTax ? Math.round(tile.price * 1.15) : tile.price));
         if (hasResonanceDisc) buyPrice = Math.round(buyPrice * 0.85);
         if ((p.bankBuyDisc || 0) > 0) buyPrice = Math.round(buyPrice * 0.80);
+        buyPrice = Math.max(Math.round(tile.price * 0.30), buyPrice);
         if (p.isAI) {
           if (p.cash >= buyPrice + 800) {
             buyTile(p, tile.id, buyPrice);
@@ -12959,11 +13165,7 @@ window.Game = (function () {
         addLog(`👹 ${p.name} 的修羅神雙數霸體生效：${smashTxt}`);
         endTurn(); return;
       }
-      if (deityRentCheck && deityRentCheck.type === 'golden_emperor' && rent > 0) {
-        const beforeGe = rent;
-        rent = Math.max(100, Math.round(rent * 0.20));
-        addLog(`☀️ ${p.name} 受【黃金天帝】庇護，過路費 ${fmt(beforeGe)} 驟降至 2 折 (${fmt(rent)})！`);
-      }
+
       if (deityRentCheck && deityRentCheck.type === 'underworld_judge' && rent > 0 && getNetWorth(owner) > getNetWorth(p)) {
         const refl = Math.min(3500, Math.round(rent * 0.5));
         const _blkOwUj = consumePlayerShield(owner);
@@ -13040,6 +13242,13 @@ window.Game = (function () {
           addLog(`🖕 ${p.name} 觸發兩根中指，拒付 ${tile.name} 過路費並反罰 ${owner.name} 1,200 翊幣！`);
           checkBankruptcy(owner, endTurn); return;
         }
+      }
+
+      // ☀️ v15.4.0 黃金天帝 2 折（嚴格置於免單護盾與反殺盾之後，絕不白燒茶哩盾也不砍自己反殺金額！）
+      if (deityRentCheck && deityRentCheck.type === 'golden_emperor' && rent > 0) {
+        const beforeGe = rent;
+        rent = Math.max(100, Math.round(rent * 0.20));
+        addLog(`☀️ ${p.name} 受【黃金天帝】庇護，過路費 ${fmt(beforeGe)} 驟降至 2 折 (${fmt(rent)})！`);
       }
 
       // 戰神雷公：過路費減半並 50% 落雷劈降 1 級（受聖光保護罩保護！）
@@ -14012,7 +14221,7 @@ window.Game = (function () {
     }
 
     // ⏱️ 0. 神話事件【時間暫停懷錶】：立刻獲得 1 個完整的額外回合（重置單回合豹子上限，不重複扣神明與護盾）！
-    if (p.extraFullTurn && !p.bankrupt && (p.inJail || 0) === 0 && (p.officeTurns || 0) === 0) {
+    if (p.extraFullTurn && !p.bankrupt && (p.inJail || 0) === 0 && (p.officeTurns || 0) === 0 && (p.companyTurns || 0) === 0 && (p.hugTreeTurns || 0) === 0 && (p.orangeTurns || 0) === 0) {
       p.extraFullTurn = false;
       p._doubleBonusPending = false;
       p._doubleBonusUsed = false;
@@ -14039,7 +14248,7 @@ window.Game = (function () {
     }
 
     // 🔥 1. 先判定豹子額外行動：若符合條件，直接保留同一玩家再行動 1 次，絕不重複扣除神明扣錢與護盾回合！
-    if (p._doubleBonusPending && !p.bankrupt && (p.inJail || 0) === 0 && (p.officeTurns || 0) === 0 && (p.skipTurns || 0) === 0 && (p.hugTreeTurns || 0) === 0 && (p.orangeTurns || 0) === 0) {
+    if (p._doubleBonusPending && !p.bankrupt && (p.inJail || 0) === 0 && (p.officeTurns || 0) === 0 && (p.companyTurns || 0) === 0 && (p.skipTurns || 0) === 0 && (p.hugTreeTurns || 0) === 0 && (p.orangeTurns || 0) === 0) {
       p._doubleBonusPending = false;
       SFX.fanfare();
       pushBroadcast('🎲', `🔥 ${p.name} 豹子連發！`, '立刻獲得額外 1 次擲骰行動機會！', 'gain');
@@ -16910,6 +17119,7 @@ window.Game = (function () {
       if (activeCryptoVoteCb && roomData.cryptoVotes) activeCryptoVoteCb(roomData.cryptoVotes);
       if (activeArenaActionsCb && roomData.arenaActions) activeArenaActionsCb(roomData.arenaActions);
       if (activeCourtActionsCb && roomData.courtActions) activeCourtActionsCb(roomData.courtActions);
+      if (activeRedPacketCb && roomData.redPacketPicks) activeRedPacketCb(roomData.redPacketPicks);
       if ((roomData.meta.status === 'playing' || roomData.meta.status === 'finished') && roomData.gameState) {
         // 📡 v14.6.0 還原輕量化同步封包：從 staticMeta 補回靜態地塊與頭像 Base64，並還原動態傳送門座標！
         const rawGs = roomData.gameState;
@@ -17002,6 +17212,7 @@ window.Game = (function () {
         // 🪟 v12.6.2 嚴格遠端彈窗優先序：① 競技場即時互動 ＞ ② 幣圈即時投票 ＞ ③ 協商交易提案 ＞ ④ 全場結算播報
         checkArenaSyncForMe(roomData.arenaActions);
         checkCourtSummonsForMe(roomData.courtActions);
+        checkRedPacketSyncForMe(roomData.redPacketPicks);
         checkCryptoVoteForMe(roomData.cryptoVotes);
         checkPendingTradeForMe();
         if (!firstEnter && state.turnRecapSummary) showRemoteTurnRecapIfNeeded(state.turnRecapSummary);
@@ -17253,12 +17464,9 @@ window.Game = (function () {
     };
     updateRoundSuggestion(lobbyPlayers.length);
     if ($('btn-fullscreen-lobby')) $('btn-fullscreen-lobby').onclick = toggleFullscreen;
-    if ($('btn-fullscreen-game')) if ($('btn-fullscreen-game')) $('btn-fullscreen-game').onclick = toggleFullscreen;
     if ($('btn-audio-lobby')) $('btn-audio-lobby').onclick = () => { SFX.click(); openAudioSettingsModal(); };
     if ($('btn-scale-down-lobby')) $('btn-scale-down-lobby').onclick = () => adjustUiScale(-10);
     if ($('btn-scale-up-lobby')) $('btn-scale-up-lobby').onclick = () => adjustUiScale(10);
-    if ($('btn-scale-down-game')) if ($('btn-scale-down-game')) $('btn-scale-down-game').onclick = () => adjustUiScale(-10);
-    if ($('btn-scale-up-game')) if ($('btn-scale-up-game')) $('btn-scale-up-game').onclick = () => adjustUiScale(10);
     if ($('btn-changelog-lobby')) $('btn-changelog-lobby').onclick = () => openChangelog(true);
     if ($('btn-theme-game')) $('btn-theme-game').onclick = toggleTheme;
     $('btn-encyclopedia-lobby').onclick = openEncyclopedia;
@@ -17690,7 +17898,6 @@ window.Game = (function () {
         Board3D.showBanner(next ? '🎥 已開啟【自動跟隨鏡頭】（每回合自動追蹤操作者）！' : '🎥 已關閉【自動跟隨鏡頭】（自由視角模式）！');
       };
     }
-    if ($('btn-cam-active')) if ($('btn-cam-active')) $('btn-cam-active').onclick = focusActivePlayer;
     if ($('btn-turn-focus')) $('btn-turn-focus').onclick = focusActivePlayer;
 
     if ($('btn-cam-me')) {

@@ -55,7 +55,324 @@ window.GAME_EXTRAS = (function () {
   function getLocalSaveMeta() {
     const data = loadLocalGame();
     if (!data) return null;
+    // ========== 📈 v15.4.0 真實金融蠟燭圖 K 線互動引擎（開單即時跳動＆止盈爆倉線連動 ＋ 結算真實走勢動畫！） ==========
+  let activeKlineTimers = [];
+  function stopAllKlineCharts() {
+    while (activeKlineTimers.length > 0) {
+      const id = activeKlineTimers.pop();
+      clearInterval(id);
+    }
+  }
+
+  function mountKlineChart(canvasOrId, opts = {}) {
+    const canvas = typeof canvasOrId === 'string' ? document.getElementById(canvasOrId) : canvasOrId;
+    if (!canvas || !canvas.getContext) return null;
+    const ctx = canvas.getContext('2d');
+    const symbol = opts.symbol || 'YIBI/USDT';
+    const mode = opts.mode || 'live'; // 'live' | 'settle'
+    const basePrice = Number(opts.basePrice || 100);
+    const volScale = Number(opts.volatility || 0.025);
+    const maxVisible = 34;
+
+    // 狀態物件（支援開單面板切換多空／槓桿即時更新參考線！）
+    const cfg = {
+      dir: opts.dir || 'long',
+      lev: Number(opts.lev || 5),
+      pctMove: Number(opts.pctMove || 0.15),
+      outcome: opts.outcome || 'bull', // 'bull' | 'bear' | 'moon' | 'rug' | 'busted' | 'flat'
+      bannerText: opts.bannerText || ''
+    };
+
+    // 先產生 20 根歷史 K 棒（帶微趨勢與真實上下影線、成交量）
+    const bars = [];
+    let pCur = basePrice * (0.94 + Math.random() * 0.08);
+    for (let i = 0; i < 20; i++) {
+      const drift = (basePrice - pCur) * 0.22;
+      const open = pCur;
+      const delta = drift + (Math.random() - 0.49) * basePrice * volScale;
+      const close = Math.max(basePrice * 0.2, open + delta);
+      const wickHi = Math.max(open, close) + Math.random() * basePrice * volScale * 0.75;
+      const wickLo = Math.max(basePrice * 0.1, Math.min(open, close) - Math.random() * basePrice * volScale * 0.75);
+      const vol = 20 + Math.abs(close - open) / Math.max(0.001, basePrice * volScale) * 55 + Math.random() * 25;
+      bars.push({ o: open, h: wickHi, l: wickLo, c: close, v: vol });
+      pCur = close;
+    }
+    const entryPrice = bars[bars.length - 1].c;
+
+    // 結算走勢腳本：先 3 根盤整試探，接著 11 根放量突破／暴跌／歸零／抄家！
+    const settleScript = [];
+    if (mode === 'settle') {
+      const steps = 14;
+      let targetMult = 1.0;
+      if (cfg.outcome === 'moon') targetMult = 2.45;
+      else if (cfg.outcome === 'bull') targetMult = 1.18 + Math.min(0.45, Math.abs(cfg.pctMove) * 0.6);
+      else if (cfg.outcome === 'bear') targetMult = Math.max(0.42, 0.82 - Math.min(0.35, Math.abs(cfg.pctMove) * 0.5));
+      else if (cfg.outcome === 'rug') targetMult = 0.08;
+      else if (cfg.outcome === 'busted') targetMult = 0.14;
+      else targetMult = 1.01;
+
+      const targetPrice = entryPrice * targetMult;
+      let simP = entryPrice;
+      for (let s = 0; s < steps; s++) {
+        const prog = (s + 1) / steps;
+        let nextC = simP;
+        if (s < 3) {
+          // 誘多／誘空假動作！
+          const fakeDir = (cfg.outcome === 'bear' || cfg.outcome === 'rug' || cfg.outcome === 'busted') ? 1 : -1;
+          nextC = simP * (1 + fakeDir * (0.015 + Math.random() * 0.025));
+        } else {
+          const remSteps = Math.max(1, steps - s);
+          const pull = (targetPrice - simP) / remSteps;
+          const jitter = (Math.random() - 0.5) * Math.abs(targetPrice - entryPrice) * (prog > 0.75 ? 0.06 : 0.14);
+          nextC = Math.max(entryPrice * 0.03, simP + pull * (prog > 0.55 ? 1.22 : 0.92) + jitter);
+        }
+        if (s === steps - 1) nextC = targetPrice;
+        const bodyAmp = Math.abs(nextC - simP);
+        const hi = Math.max(simP, nextC) + bodyAmp * (0.2 + Math.random() * 0.45) + entryPrice * 0.008;
+        const lo = Math.max(entryPrice * 0.02, Math.min(simP, nextC) - bodyAmp * (0.2 + Math.random() * 0.45) - entryPrice * 0.008);
+        const vol = 35 + (s >= 3 ? 65 * prog : 20) + Math.random() * 30;
+        settleScript.push({ o: simP, h: hi, l: lo, c: nextC, v: vol });
+        simP = nextC;
+      }
+    }
+
+    const fmtPrice = (v) => {
+      if (basePrice < 1) return '$' + v.toFixed(4);
+      if (basePrice < 100) return '$' + v.toFixed(2);
+      return '$' + Math.round(v).toLocaleString();
+    };
+
+    const draw = (revealDone = false) => {
+      if (!document.body.contains(canvas)) return false;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cssW = canvas.clientWidth || 340;
+      const cssH = canvas.clientHeight || 156;
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const W = cssW, H = cssH;
+      const padL = 8, padR = 58, padT = 22, padB = 18;
+      const chartW = Math.max(80, W - padL - padR);
+      const chartH = Math.max(60, H - padT - padB);
+      const volH = Math.round(chartH * 0.22);
+      const priceH = chartH - volH - 6;
+
+      // 專業交易所深邃背景 + 細緻網格
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#0a1020');
+      bgGrad.addColorStop(1, '#111a30');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      const vis = bars.slice(-maxVisible);
+      let minP = Infinity, maxP = -Infinity, maxV = 1;
+      vis.forEach(b => {
+        if (b.l < minP) minP = b.l;
+        if (b.h > maxP) maxP = b.h;
+        if (b.v > maxV) maxV = b.v;
+      });
+      // 把開倉線／爆倉線納入視窗範圍（live 模式）
+      const liqDist = cfg.lev >= 7 ? Math.min(0.14, 0.9 / Math.max(1, cfg.lev)) : Math.min(0.18, 1.0 / Math.max(1, cfg.lev));
+      const tpPrice = cfg.dir === 'long' ? entryPrice * (1 + liqDist * 1.1) : entryPrice * (1 - liqDist * 1.1);
+      const liqPrice = cfg.dir === 'long' ? entryPrice * (1 - liqDist) : entryPrice * (1 + liqDist);
+      if (mode === 'live' && opts.showLevels !== false) {
+        minP = Math.min(minP, tpPrice, liqPrice, entryPrice);
+        maxP = Math.max(maxP, tpPrice, liqPrice, entryPrice);
+      } else {
+        minP = Math.min(minP, entryPrice);
+        maxP = Math.max(maxP, entryPrice);
+      }
+      const span = Math.max(entryPrice * 0.04, maxP - minP);
+      minP -= span * 0.10;
+      maxP += span * 0.10;
+      const yOf = (val) => padT + priceH - ((val - minP) / (maxP - minP)) * priceH;
+
+      // 水平價格網格 ＋ 右側價軸刻度
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.font = '700 9.5px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let g = 0; g <= 4; g++) {
+        const gy = padT + (priceH / 4) * g;
+        const gVal = maxP - ((maxP - minP) / 4) * g;
+        ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + chartW, gy); ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(fmtPrice(gVal), padL + chartW + 4, gy);
+      }
+
+      // 繪製成交量柱 ＋ K 棒蠟燭
+      const stepX = chartW / Math.max(12, maxVisible);
+      const bodyW = Math.max(3, Math.min(9, stepX * 0.64));
+      vis.forEach((b, idx) => {
+        const cx = padL + (idx + 0.5) * stepX;
+        const isUp = b.c >= b.o;
+        const col = isUp ? '#10b981' : '#ef4444';
+        // 成交量柱
+        const vh = (b.v / maxV) * volH;
+        ctx.fillStyle = isUp ? 'rgba(16, 185, 129, 0.28)' : 'rgba(239, 68, 68, 0.28)';
+        ctx.fillRect(cx - bodyW / 2, padT + chartH - vh, bodyW, vh);
+        // 上下影線
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, yOf(b.h));
+        ctx.lineTo(cx, yOf(b.l));
+        ctx.stroke();
+        // 實體燭身
+        const yO = yOf(b.o), yC = yOf(b.c);
+        const topY = Math.min(yO, yC);
+        const bh = Math.max(1.8, Math.abs(yC - yO));
+        ctx.fillStyle = col;
+        ctx.fillRect(cx - bodyW / 2, topY, bodyW, bh);
+      });
+
+      // MA5（金線）＆ MA10（青線）移動平均線
+      const drawMA = (period, strokeCol) => {
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < vis.length; i++) {
+          if (i < period - 1) continue;
+          let sum = 0;
+          for (let k = i - period + 1; k <= i; k++) sum += vis[k].c;
+          const cx = padL + (i + 0.5) * stepX;
+          const cy = yOf(sum / period);
+          if (!started) { ctx.moveTo(cx, cy); started = true; } else ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      };
+      drawMA(5, 'rgba(250, 204, 21, 0.85)');
+      drawMA(10, 'rgba(56, 189, 248, 0.78)');
+
+      // 輔助虛線：開倉價 / 止盈線 / 爆倉線
+      const drawHLine = (priceVal, col, tagTxt) => {
+        const y = yOf(priceVal);
+        if (y < padT - 4 || y > padT + priceH + 4) return;
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + chartW, y); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = col;
+        ctx.font = '900 9px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(tagTxt, padL + 4, y - 6);
+        ctx.restore();
+      };
+      drawHLine(entryPrice, 'rgba(250, 204, 21, 0.75)', '開倉線');
+      if (mode === 'live' && opts.showLevels !== false) {
+        drawHLine(tpPrice, 'rgba(16, 185, 129, 0.80)', cfg.dir === 'long' ? '🎯多單止盈' : '🎯空單止盈');
+        drawHLine(liqPrice, 'rgba(248, 113, 113, 0.85)', cfg.lev >= 7 ? `⚠️${cfg.lev}x強平線` : `🛑${cfg.lev}x止損線`);
+      }
+
+      // 最新價格浮動膠囊 ＋ 頂部交易所行情標題列
+      const lastBar = vis[vis.length - 1];
+      const chgPct = ((lastBar.c - entryPrice) / Math.max(0.0001, entryPrice)) * 100;
+      const isUpNow = chgPct >= 0;
+      const lastY = yOf(lastBar.c);
+      ctx.fillStyle = isUpNow ? '#10b981' : '#ef4444';
+      ctx.fillRect(padL + chartW + 2, lastY - 8, padR - 4, 16);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 9px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(fmtPrice(lastBar.c), padL + chartW + padR / 2, lastY + 0.5);
+
+      // 頂部即時資訊條
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 10.5px "Noto Sans TC", ui-monospace, sans-serif';
+      ctx.fillText(`${symbol}`, padL + 2, 11);
+      ctx.fillStyle = isUpNow ? '#34d399' : '#f87171';
+      ctx.font = '900 10.5px ui-monospace, monospace';
+      ctx.fillText(`${fmtPrice(lastBar.c)} (${isUpNow ? '+' : ''}${chgPct.toFixed(1)}%)`, padL + 92, 11);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 9px ui-monospace, monospace';
+      ctx.fillText('MA5 金 · MA10 青', padL + chartW, 11);
+
+      if (revealDone && cfg.bannerText) {
+        ctx.fillStyle = 'rgba(10, 16, 32, 0.78)';
+        ctx.fillRect(padL + 16, padT + priceH * 0.34, chartW - 32, 28);
+        ctx.strokeStyle = (cfg.outcome === 'moon' || cfg.outcome === 'bull') ? '#34d399' : '#f87171';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(padL + 16, padT + priceH * 0.34, chartW - 32, 28);
+        ctx.fillStyle = '#fef08a';
+        ctx.font = '900 12px "Noto Sans TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(cfg.bannerText, padL + chartW / 2, padT + priceH * 0.34 + 14.5);
+      }
+
+      ctx.restore();
+      return true;
+    };
+
+    draw(false);
+
+    if (mode === 'live') {
+      let tickCnt = 0;
+      const iv = setInterval(() => {
+        if (!document.body.contains(canvas)) { clearInterval(iv); return; }
+        tickCnt++;
+        const last = bars[bars.length - 1];
+        if (tickCnt % 3 === 0) {
+          const open = last.c;
+          const pull = (entryPrice - open) * 0.18;
+          const close = Math.max(basePrice * 0.25, open + pull + (Math.random() - 0.5) * basePrice * volScale);
+          bars.push({
+            o: open,
+            h: Math.max(open, close) + Math.random() * basePrice * volScale * 0.55,
+            l: Math.max(basePrice * 0.1, Math.min(open, close) - Math.random() * basePrice * volScale * 0.55),
+            c: close,
+            v: 22 + Math.random() * 52
+          });
+          if (bars.length > 48) bars.shift();
+        } else {
+          // 當前最後一根 K 棒即時跳動拉扯！
+          const jitter = (Math.random() - 0.5) * basePrice * volScale * 0.6;
+          last.c = Math.max(basePrice * 0.25, last.c + jitter);
+          if (last.c > last.h) last.h = last.c;
+          if (last.c < last.l) last.l = last.c;
+          last.v = Math.min(120, last.v + Math.random() * 8);
+        }
+        draw(false);
+      }, 280);
+      activeKlineTimers.push(iv);
+    } else if (mode === 'settle') {
+      let idxS = 0;
+      const iv = setInterval(() => {
+        if (!document.body.contains(canvas)) { clearInterval(iv); return; }
+        if (idxS < settleScript.length) {
+          bars.push(settleScript[idxS]);
+          idxS++;
+          const doneNow = idxS >= settleScript.length;
+          draw(doneNow);
+          if (doneNow) {
+            clearInterval(iv);
+            if (typeof opts.onDone === 'function') opts.onDone();
+          }
+        } else {
+          clearInterval(iv);
+        }
+      }, 145);
+      activeKlineTimers.push(iv);
+    }
+
     return {
+      update(next) {
+        Object.assign(cfg, next || {});
+        draw(false);
+      }
+    };
+  }
+
+  return {
       savedAt: data.savedAt || Date.now(),
       round: data.round || 1,
       maxRounds: data.maxRounds || 0,
@@ -459,6 +776,6 @@ window.GAME_EXTRAS = (function () {
   return {
     saveLocalGame, loadLocalGame, getLocalSaveMeta, clearLocalGame,
     loadLifetimeStats, recordMatchResult, resetLifetimeStats, renderLifetimeStatsHtml,
-    drawNetWorthChart, renderMinimap, pickMinimapTarget, bindKeyboardShortcuts
+    drawNetWorthChart, renderMinimap, pickMinimapTarget, bindKeyboardShortcuts, mountKlineChart, stopAllKlineCharts
   };
 })();

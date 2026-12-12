@@ -12,6 +12,20 @@ window.ITEM_ENGINE = (function () {
 
     const blockByShield = (target) => {
       if (!target) return { blocked: false, label: '', remaining: 0 };
+    // 😈 v15.4.0 惡魔陣營額外掠奪（嚴格於確認對手未被護盾擋下、攻擊真正命中後才發動，絕不穿盾！）
+    const applyDemonLoot = (targetPlayer) => {
+      if (!targetPlayer || targetPlayer.id === p.id || targetPlayer.bankrupt) return;
+      if (p.faction !== 'demon' || (p.factionLevel || 0) <= 0) return;
+      const atkBonus = [0, 300, 500, 700][Math.min(3, p.factionLevel)] || 300;
+      const stealAmt = Math.min(atkBonus, Math.max(0, targetPlayer.cash));
+      if (stealAmt > 0) {
+        targetPlayer.cash -= stealAmt;
+        p.cash += stealAmt;
+        Board3D.spawnFloatingCash(targetPlayer.id, -stealAmt);
+        Board3D.spawnFloatingCash(p.id, stealAmt);
+        addLog(`😈 ${p.name}【惡魔魔紋 Lv.${p.factionLevel}】命中發動！額外掠奪 ${targetPlayer.name} +${fmt(stealAmt)}！`);
+      }
+    };
       if (typeof consumePlayerShield === 'function') return consumePlayerShield(target);
       if ((target.trashShieldTurns || 0) > 0) { target.trashShieldTurns--; return { blocked: true, label: '🗑️垃圾桶護體', remaining: target.trashShieldTurns }; }
       if ((target.chaliShieldTurns || 0) > 0) { target.chaliShieldTurns--; return { blocked: true, label: '🛡️茶哩王盾牌', remaining: target.chaliShieldTurns }; }
@@ -63,18 +77,7 @@ window.ITEM_ENGINE = (function () {
         false,
         briefTxt
       );
-      // 😈 v15.0.0 惡魔陣營永久被動【深淵魔紋 Lv.1/2/3】：使用攻擊型道具鎖定對手時額外掠奪 +300/+500/+700 翊幣！
-      if (targetPlayer && targetPlayer.id !== p.id && !targetPlayer.bankrupt && p.faction === 'demon' && (p.factionLevel || 0) > 0) {
-        const atkBonus = [0, 300, 500, 700][Math.min(3, p.factionLevel)] || 300;
-        const stealAmt = Math.min(atkBonus, Math.max(0, targetPlayer.cash));
-        if (stealAmt > 0) {
-          targetPlayer.cash -= stealAmt;
-          p.cash += stealAmt;
-          Board3D.spawnFloatingCash(targetPlayer.id, -stealAmt);
-          Board3D.spawnFloatingCash(p.id, stealAmt);
-          addLog(`😈 ${p.name}【惡魔魔紋 Lv.${p.factionLevel}】發動！攻擊道具額外掠奪 ${targetPlayer.name} +${fmt(stealAmt)}！`);
-        }
-      }
+
       if (targetPlayer && targetPlayer.id !== p.id && !ctx.isSandbox && Board3D.focusTargetSmooth) {
         Board3D.focusTargetSmooth({ playerId: targetPlayer.id, tileId: targetPlayer.pos, waitMs: 520 });
       }
@@ -194,7 +197,7 @@ window.ITEM_ENGINE = (function () {
                       t.skipTurns++;
                       const fine = Math.min(isOverclocked ? 1200 : 500, Math.max(0, t.cash));
                       if (fine > 0) {
-                        t.cash -= fine; p.cash += fine;
+                        t.cash -= fine; p.cash += fine; applyDemonLoot(t);
                         Board3D.spawnFloatingCash(t.id, -fine); Board3D.spawnFloatingCash(p.id, fine);
                       }
                       pushBroadcast('🕊️', `${p.name} 隨機放了 ${t.name} 鴿子！`, `${t.name} 下回合暫停行動，並被順搶 ${fmt(fine)} 違約金！`, 'event', fine);
@@ -219,15 +222,15 @@ window.ITEM_ENGINE = (function () {
                 const owned = Object.entries(state.boardState).filter(([tid, bs]) => bs.owner === t.id && bs.level > 0 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type !== 'prime_buff').sort((a, b) => b[1].level - a[1].level);
                 if (ownedPrimes.length > 0 && (owned.length === 0 || Math.random() < 0.40)) {
                   const [pTid] = ownedPrimes[Math.floor(Math.random() * ownedPrimes.length)];
-                  const loot = isOverclocked ? 2400 : 1200;
-                  t.cash -= loot; p.cash += loot;
+                  const loot = Math.min(isOverclocked ? 2400 : 1200, Math.max(0, t.cash));
+                  t.cash -= loot; p.cash += loot; applyDemonLoot(t);
                   Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot); if (Board3D.playCoinArc) Board3D.playCoinArc(t.pos, p.pos, loot);
                   if (destroyPrimeTile) destroyPrimeTile(parseInt(pTid, 10), p.name, '👊', `喆威鐵拳（另掠奪 ${fmt(loot)}）`);
                 } else if (owned.length > 0) {
                   const [tid, bs] = owned[0];
                   bs.level = Math.max(0, bs.level - (isOverclocked ? 2 : 1));
-                  const loot = isOverclocked ? 2400 : 1200;
-                  t.cash -= loot; p.cash += loot;
+                  const loot = Math.min(isOverclocked ? 2400 : 1200, Math.max(0, t.cash));
+                  t.cash -= loot; p.cash += loot; applyDemonLoot(t);
                   Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot); if (Board3D.playCoinArc) Board3D.playCoinArc(t.pos, p.pos, loot);
                   Board3D.updateHouse(tid, bs.level, t.color, true);
                   Board3D.refreshTile(tid, t.color, customTileImages[tid] || null, t.name, bs.level);
@@ -235,8 +238,8 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('👊', `${p.name} 喆威鐵拳指定暴擊 ${t.name}！`, `${state.tiles[tid].name} 震掉 1 級並掠奪 ${fmt(loot)}！`, 'gain', loot);
                   addLog(`👊 ${p.name} 用【喆威鐵拳】指定震掉 ${t.name} 的 ${state.tiles[tid].name} 1 級並掠奪 ${fmt(loot)}！`);
                 } else {
-                  const loot = isOverclocked ? 3600 : 1800;
-                  t.cash -= loot; p.cash += loot;
+                  const loot = Math.min(isOverclocked ? 3600 : 1800, Math.max(0, t.cash));
+                  t.cash -= loot; p.cash += loot; applyDemonLoot(t);
                   Board3D.spawnFloatingCash(t.id, -loot); Board3D.spawnFloatingCash(p.id, loot); if (Board3D.playCoinArc) Board3D.playCoinArc(t.pos, p.pos, loot);
                   SFX.fanfare();
                   pushBroadcast('👊', `${p.name} 喆威鐵拳指定暴擊 ${t.name}！`, `無房可拆，直接掠奪 ${fmt(loot)} 進自己口袋！`, 'gain', loot);
@@ -263,6 +266,7 @@ window.ITEM_ENGINE = (function () {
               consume(t);
               const _blkRnd = blockByShield(t);
               if (_blkRnd.blocked) { pushBroadcast('🛡️', `${t.name} 的${_blkRnd.label}擋下了【${it.name}】！`, `消耗 1 次護盾（剩餘 ${_blkRnd.remaining} 次）`, 'gain'); addLog(`🛡️ ${t.name} 消耗 1 次${_blkRnd.label}擋下了 ${p.name} 的【${it.name}】（剩餘 ${_blkRnd.remaining} 次）！`); renderHUD(); syncCloud(); return; }
+              applyDemonLoot(t);
               if (it.id === 'iphone6') {
                 const isMythicId = (id) => { const d = GAME_DATA.ITEMS.find(x => x.id === id); return d && d.rarity === 'mythic'; };
                 let stealIdx = t.items.findIndex(id => id !== 'stinky_poop' && !isMythicId(id));
@@ -276,7 +280,7 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('📱', `${p.name} 用 iPhone6 順手牽羊！`, `直接從 ${t.name} 偷走了【${stolenDef ? stolenDef.name : '神秘道具'}】！`, 'gain');
                   addLog(`📱 ${p.name} 用 iPhone6 從 ${t.name} 偷走【${stolenDef ? stolenDef.name : '道具'}】！`);
                 } else {
-                  const ipGrab = isOverclocked ? 2000 : 1000; t.cash -= ipGrab; p.cash += ipGrab;
+                  const ipGrab = Math.min(isOverclocked ? 2000 : 1000, Math.max(0, t.cash)); t.cash -= ipGrab; p.cash += ipGrab;
                   Board3D.spawnFloatingCash(t.id, -ipGrab); Board3D.spawnFloatingCash(p.id, ipGrab);
                   SFX.coin();
                   pushBroadcast('📱', `${p.name} 的 ${exTag}iPhone6 命中 ${t.name}！`, `對方沒道具可偷，直接搶走 ${fmt(ipGrab)}！`, 'gain', ipGrab);
@@ -297,7 +301,7 @@ window.ITEM_ENGINE = (function () {
                   addLog(`✂️ ${p.name} 用 ${exTag}理髮卷隨機剪掉了 ${t.name} 的 ${state.tiles[tid].name} ${dropLvH} 級建築！`);
                 } else {
                   const cut = Math.round(Math.max(0, t.cash) * (isOverclocked ? 0.25 : 0.15));
-                  t.cash -= cut; addToVault(cut, true);
+                  const realCut = Math.min(cut, Math.max(0, t.cash)); t.cash -= realCut; addToVault(realCut, true);
                   const hPct = isOverclocked ? 25 : 15;
                   pushBroadcast('✂️', `${exTag}國王理髮卷隨機命中 ${t.name}！`, `沒房子可剪，剪掉 ${hPct}% 翊幣！`, 'loss', -cut);
                   addLog(`✂️ ${t.name} 沒房子，被剪掉 ${hPct}% 翊幣 (${fmt(cut)}) 進聚富第！`);
@@ -324,7 +328,7 @@ window.ITEM_ENGINE = (function () {
                   const batDist = isOverclocked ? 8 : 5; const batPay = isOverclocked ? 2000 : 1000;
                   if (dirSign === -1 && curMainT < batDist) t.reverseStartDebt = (t.reverseStartDebt || 0) + 1;
                   const destT = (curMainT + dirSign * batDist + mainN) % mainN;
-                  t.oneDieTurns = Math.max(t.oneDieTurns || 0, isOverclocked ? 2 : 1); t.cash -= batPay; p.cash += batPay; Board3D.spawnFloatingCash(t.id, -batPay); Board3D.spawnFloatingCash(p.id, batPay);
+                  t.oneDieTurns = Math.max(t.oneDieTurns || 0, isOverclocked ? 2 : 1); const realBat = Math.min(batPay, Math.max(0, t.cash)); t.cash -= realBat; p.cash += realBat; Board3D.spawnFloatingCash(t.id, -batPay); Board3D.spawnFloatingCash(p.id, batPay);
                   if (teleportPlayerSmooth) teleportPlayerSmooth(t, destT, { colorHex: 0xf59e0b, isSandbox: ctx.isSandbox });
                   else { t.pos = destT; Board3D.syncPlayers(state.players); }
                   pushBroadcast('🏏', `${exTag}咖哩大棒隨機揮中 ${t.name}！`, `一棒打飛 ${dirSign > 0 ? '前進' : '倒退'} ${batDist} 格、限單骰並搶 ${fmt(batPay)}！`, 'event', batPay);
@@ -380,8 +384,7 @@ window.ITEM_ENGINE = (function () {
                   const rawRentM = (isMyProp && calcRent) ? calcRent(p.pos) : 0;
                   const rentAmt = isOverclocked ? Math.round(rawRentM * 1.5) : rawRentM;
                   if (rentAmt > 0) {
-                    t.cash -= rentAmt;
-                    p.cash += rentAmt;
+                    const realMagR = Math.min(rentAmt, Math.max(0, t.cash)); t.cash -= realMagR; p.cash += realMagR; applyDemonLoot(t);
                     SFX.fanfare();
                     Board3D.spawnFloatingCash(t.id, -rentAmt);
                     Board3D.spawnFloatingCash(p.id, rentAmt);
@@ -389,8 +392,7 @@ window.ITEM_ENGINE = (function () {
                     addLog(`🧲 ${p.name} 用強力磁鐵將 ${t.name} 吸到自家【${tName}】，當場收取過路費 ${fmt(rentAmt)}！`);
                   } else {
                     const fee = isOverclocked ? 1500 : 600;
-                    t.cash -= fee;
-                    p.cash += fee;
+                    const realMagF = Math.min(fee, Math.max(0, t.cash)); t.cash -= realMagF; p.cash += realMagF; applyDemonLoot(t);
                     SFX.coin();
                     Board3D.spawnFloatingCash(t.id, -fee);
                     Board3D.spawnFloatingCash(p.id, fee);
@@ -425,8 +427,7 @@ window.ITEM_ENGINE = (function () {
                       rentNote = `＋踩中自家【${landedTile.name}】強制收租 ${fmt(r)}`;
                     }
                   }
-                  t.cash -= totalGain;
-                  p.cash += totalGain;
+                  const realSw = Math.min(totalGain, Math.max(0, t.cash)); t.cash -= realSw; p.cash += realSw; applyDemonLoot(t);
                   SFX.fanfare();
                   Board3D.spawnFloatingCash(t.id, -totalGain);
                   Board3D.spawnFloatingCash(p.id, totalGain);
@@ -450,9 +451,9 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('🛡️', `${rich.name} 的${_blkCc.label}擋下了信用卡盜刷！`, `消耗 1 次護盾（剩餘 ${_blkCc.remaining} 次）`, 'gain');
                   addLog(`🛡️ ${rich.name} 消耗 1 次${_blkCc.label}擋下了信用卡盜刷（剩餘 ${_blkCc.remaining} 次）！`);
                 } else {
-                  const steal = Math.max(isOverclocked ? 900 : 500, Math.round(Math.max(0, rich.cash) * (isOverclocked ? 0.20 : 0.12)));
+                  const steal = Math.min(Math.max(0, rich.cash), Math.max(isOverclocked ? 900 : 500, Math.round(Math.max(0, rich.cash) * (isOverclocked ? 0.20 : 0.12))));
                   rich.cash -= steal;
-                  p.cash += steal;
+                  p.cash += steal; applyDemonLoot(rich);
                   SFX.coin();
                   Board3D.spawnFloatingCash(rich.id, -steal);
                   Board3D.spawnFloatingCash(p.id, steal);
@@ -489,10 +490,11 @@ window.ITEM_ENGINE = (function () {
                   renderHUD(); syncCloud();
                   return;
                 }
-                const sealT = isOverclocked ? 5 : 3; const sealFine = isOverclocked ? 1400 : 600;
+                const sealT = isOverclocked ? 5 : 3; const rawSealFine = isOverclocked ? 1400 : 600;
                 bs.sealedTurns = Math.max(bs.sealedTurns || 0, sealT);
+                const sealFine = owner ? Math.min(rawSealFine, Math.max(0, owner.cash)) : 0;
                 if (owner && !owner.bankrupt) {
-                  owner.cash -= sealFine;
+                  owner.cash -= sealFine; applyDemonLoot(owner);
                   addToVault(sealFine, true);
                   Board3D.spawnFloatingCash(owner.id, -sealFine);
                   const vIdxF = Math.max(0, state.tiles.findIndex(x => x.type === 'vault'));
@@ -543,7 +545,7 @@ window.ITEM_ENGINE = (function () {
                   return;
                 }
                 p.cash -= cost;
-                if (oldOwner) oldOwner.cash += cost;
+                if (oldOwner) { oldOwner.cash += cost; applyDemonLoot(oldOwner); }
                 bs.owner = p.id;
                 bs.mortgaged = false;
                 SFX.build();
@@ -594,8 +596,8 @@ window.ITEM_ENGINE = (function () {
                   pushBroadcast('🛡️', `${target.name} 的${_blkWm.label}擋下了查水表通報！`, `消耗 1 次護盾（剩餘 ${_blkWm.remaining} 次）`, 'gain');
                   addLog(`🛡️ ${target.name} 消耗 1 次${_blkWm.label}擋下了查水表通報（剩餘 ${_blkWm.remaining} 次）！`);
                 } else {
-                  const wmFine = isOverclocked ? 2000 : 1000;
-                  target.cash -= wmFine;
+                  const wmFine = Math.min(isOverclocked ? 2000 : 1000, Math.max(0, target.cash));
+                  target.cash -= wmFine; applyDemonLoot(target);
                   addToVault(wmFine, true);
                   Board3D.spawnFloatingCash(target.id, -wmFine);
                   sendToJail(target).then(() => { if (target.inJail > 0) target.inJail = isOverclocked ? 2 : 1; });
@@ -694,6 +696,7 @@ window.ITEM_ENGINE = (function () {
                     renderHUD(); syncCloud();
                     return;
                   }
+                  applyDemonLoot(t);
                   if (triggerCourtSummons) {
                     triggerCourtSummons(p, t, isOverclocked);
                   }

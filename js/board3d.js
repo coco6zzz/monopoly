@@ -1705,10 +1705,10 @@ window.Board3D = (function () {
       spout.position.y = 0.25; wfGrp.add(spout);
       const stream = new THREE.Mesh(
         new THREE.BoxGeometry(1.45, 6.2, 0.22),
-        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.78 })
+        getSharedBasicMat({ color: 0xfde047, transparent: true, opacity: 0.78 })
       );
       stream.position.set(0, -3.0, 0.48); wfGrp.add(stream);
-      landmarkAnimItems.push({ mesh: stream, kind: 'pulse', speed: 3.0 + wIdx * 0.4, amp: 0.08 });
+      landmarkAnimItems.push({ mesh: stream, kind: 'bob', baseY: -3.0, amp: 0.22, speed: 3.6 + wIdx * 0.35 });
       const mist = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), vGlowMat);
       mist.scale.set(1.3, 0.45, 0.9); mist.position.set(0, -6.0, 0.48); wfGrp.add(mist);
       vaultRealm.add(wfGrp);
@@ -1929,7 +1929,7 @@ window.Board3D = (function () {
       const paul = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), vGoldMat);
       paul.position.set(sx, 2.28, 0); lordBody.add(paul);
     });
-    const lCape = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 1.38, 2.15, 14, 1, true, Math.PI * 0.65, Math.PI * 0.70), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.42, side: THREE.DoubleSide }));
+    const lCape = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 1.38, 2.15, 14, 1, true, Math.PI * 0.65, Math.PI * 0.70), getSharedStdMat({ color: 0xb91c1c, roughness: 0.42, side: THREE.DoubleSide }));
     lCape.position.set(0, 1.28, -0.18); lordBody.add(lCape);
 
     const lArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.17, 1.05, 10), lordWhiteMat);
@@ -2438,6 +2438,8 @@ window.Board3D = (function () {
       });
     }
     if (!ownerColor || !ownerName) return;
+    const tObjFlag = mapTiles[tileId];
+    if (tObjFlag && tObjFlag.type === 'prime_buff') return;
 
     const p = getTileCoords(tileId);
     const g = new THREE.Group();
@@ -6168,7 +6170,7 @@ window.Board3D = (function () {
         obj.position.set(cp.x + offX, 0.32, cp.z);
       } else if (!obj.userData.isAnimating && (pl.hugTreeTurns > 0 || pl.orangeTurns > 0)) {
         const ang = (idx / Math.max(1, players.length)) * Math.PI * 2;
-        obj.position.set(Math.cos(ang) * 4.25, 0.36, Math.sin(ang) * 4.25);
+        obj.position.set(Math.cos(ang) * 4.68, 0.24, Math.sin(ang) * 4.68);
       } else if (!obj.userData.isAnimating) {
         const p = getTileCoords(pl.pos);
         const baseY = (mapTiles[pl.pos] && mapTiles[pl.pos].isBranch) ? 0.42 : 0.16;
@@ -6997,6 +6999,7 @@ window.Board3D = (function () {
       clearVictoryPodium();
       [dice1, dice2, dice3, neonDice].forEach(m => { if (m) m.visible = false; });
 
+      if (miniTrain) miniTrain.visible = false;
       podiumGroup = new THREE.Group();
       // 放在中央發財樹正前方（緊鄰發財樹）
       const pz = 5.25;
@@ -8620,7 +8623,11 @@ window.Board3D = (function () {
       else if (it.kind === 'spinZ') it.mesh.rotation.z += dt * it.speed;
       else if (it.kind === 'spinX') it.mesh.rotation.x += dt * it.speed;
       else if (it.kind === 'bob') it.mesh.position.y = it.baseY + Math.sin(animClock * it.speed + ph) * it.amp;
-      else if (it.kind === 'pulse') it.mesh.scale.setScalar(1 + Math.sin(animClock * it.speed + ph) * (it.amp || 0.22));
+      else if (it.kind === 'pulse') {
+        if (!it._bs) it._bs = { x: it.mesh.scale.x || 1, y: it.mesh.scale.y || 1, z: it.mesh.scale.z || 1 };
+        const mul = 1 + Math.sin(animClock * it.speed + ph) * (it.amp || 0.22);
+        it.mesh.scale.set(it._bs.x * mul, it._bs.y * mul, it._bs.z * mul);
+      }
       else if (it.kind === 'swayZ') it.mesh.rotation.z = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
       else if (it.kind === 'swayX') it.mesh.rotation.x = Math.sin(animClock * it.speed + ph) * (it.amp || 0.25);
       else if (it.kind === 'orbit') {

@@ -26,6 +26,25 @@ window.EVENT_ENGINE = (function () {
     const vaultIdx = Math.max(0, state.tiles.findIndex(t => t.type === 'vault'));
     const isUnluckyEv = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
 
+    // 👼🛡️ v15.4.0 統一負面事件罰款減免器（整合【🛡️聖光財富保險庫 -75%】與【👼天使祝福 Lv.1/2/3 -20%/-35%/-50%】，下限 15%）
+    const applyEventFineDiscount = (pl, rawFine) => {
+      if (!pl || rawFine <= 0) return { fine: 0, note: '' };
+      let f = rawFine;
+      const tags = [];
+      if (hasPrimeBuff && hasPrimeBuff(pl.id, 'tax_free')) {
+        f = Math.round(f * 0.25);
+        tags.push('🛡️保險庫-75%');
+      }
+      if (pl.faction === 'angel' && (pl.factionLevel || 0) > 0) {
+        const aLv = Math.min(3, pl.factionLevel);
+        const aMul = [1, 0.80, 0.65, 0.50][aLv] || 0.80;
+        f = Math.round(f * aMul);
+        tags.push(`👼天使Lv.${aLv}-${Math.round((1 - aMul) * 100)}%`);
+      }
+      f = Math.max(Math.round(rawFine * 0.15), f);
+      return { fine: f, note: tags.length > 0 ? `（${tags.join('・')}）` : '' };
+    };
+
     switch (ev.id) {
       case 1: // 直達聚富第（中速度升空淡化→降落顯形傳送）
         pushBroadcast('🏯', `${p.name} 觸發【直達聚富第】！`, '立即飛升前往正北【🏯 聚富第・本島】，由島主翊比丫丫接待自選 4 座豪門殿堂！', 'gain');
@@ -61,7 +80,7 @@ window.EVENT_ENGINE = (function () {
           tileId: o.pos,
           pauseMs: 850,
           run: () => {
-            o.cash -= 600; p.cash += 600;
+            const tip3 = Math.min(600, Math.max(0, o.cash)); o.cash -= tip3; p.cash += tip3;
             Board3D.spawnFloatingCash(o.id, -600);
             Board3D.spawnFloatingCash(p.id, 600);
             pushBroadcast('😂', `${o.name} 被迷因笑到打賞 ${p.name}！`, `打賞 600 翊幣`, 'event', -600);
@@ -88,7 +107,7 @@ window.EVENT_ENGINE = (function () {
           tileId: o.pos,
           pauseMs: 800,
           run: () => {
-            o.cash -= 500;
+            const fee4 = Math.min(500, Math.max(0, o.cash)); o.cash -= fee4;
             Board3D.spawnFloatingCash(o.id, -500);
             if (boss) {
               boss.cash += 250; Board3D.spawnFloatingCash(boss.id, 250);
@@ -117,7 +136,7 @@ window.EVENT_ENGINE = (function () {
             tileId: rich.pos,
             pauseMs: 950,
             run: () => {
-              rich.cash -= take;
+              const realTake6 = Math.min(take, Math.max(0, rich.cash)); rich.cash -= realTake6;
               Board3D.spawnFloatingCash(rich.id, -take);
               pushBroadcast('⚖️', `劫富濟貧・首富 ${rich.name} 分出 20%！`, `釋出 ${fmt(take)} 均分給最窮者`, 'loss', -take);
             }
@@ -154,8 +173,9 @@ window.EVENT_ENGINE = (function () {
               }
             });
             if (myFee > 0) {
-              const hasTf7 = hasPrimeBuff(o.id, 'tax_free');
-              const realFee7 = hasTf7 ? Math.round(myFee * 0.25) : myFee;
+              const d7 = applyEventFineDiscount(o, myFee);
+              const hasTf7 = d7.fine < myFee;
+              const realFee7 = Math.min(d7.fine, Math.max(0, o.cash));
               o.cash -= realFee7;
               addToVault(realFee7, true);
               Board3D.spawnFloatingCash(o.id, -realFee7);
@@ -171,8 +191,9 @@ window.EVENT_ENGINE = (function () {
       }
       case 8: p.cash += 1400; Board3D.spawnFloatingCash(p.id, 1400); SFX.fanfare(); pushBroadcast('🫓', `${p.name} 老闆大餅兌現！`, '意外爽領年終大獎 +1,400 翊幣！', 'gain', 2500); addLog(`🫓 老闆大餅兌現！${p.name} 爽領獎金 1,400 翊幣！`); done(); return;
       case 9: {
-        const fine9 = hasPrimeBuff(p.id, 'tax_free') ? 200 : 800;
-        askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: `即將損失 <strong>${fmt(fine9)}</strong>${fine9 < 800 ? '（🛡️聖光保險庫減免 75%）' : ''} 進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
+        const d9 = applyEventFineDiscount(p, 800);
+        const fine9 = d9.fine;
+        askUseDefense(p, { title: '🛡️ 負面事件：手滑清空購物車', desc: `即將損失 <strong>${fmt(fine9)}</strong>${d9.note} 進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
           (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋購物車清空罰款！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 ${fmt(fine9)} 購物車清空罰款！`); done(); },
           () => { p.cash -= fine9; addToVault(fine9, true); Board3D.spawnFloatingCash(p.id, -fine9); pushBroadcast('🛒', `${p.name} 手滑清空購物車！`, `損失 ${fmt(fine9)} 進聚富第`, 'loss', -fine9); addLog(`🛒 手滑清空購物車！${p.name} 損失 ${fmt(fine9)} 進聚富第！`); checkBankruptcy(p, done); }
         );
@@ -280,8 +301,9 @@ window.EVENT_ENGINE = (function () {
           pauseMs: 900,
           run: () => {
             const rawF15 = Math.max(300, Math.round(Math.max(0, o.cash) * 0.10));
-            const hasTf15 = hasPrimeBuff(o.id, 'tax_free');
-            const f = hasTf15 ? Math.round(rawF15 * 0.25) : rawF15;
+            const d15 = applyEventFineDiscount(o, rawF15);
+            const hasTf15 = d15.fine < rawF15;
+            const f = Math.min(d15.fine, Math.max(0, o.cash));
             o.cash -= f;
             Board3D.spawnFloatingCash(o.id, -f);
             addToVault(f, false);
@@ -318,7 +340,7 @@ window.EVENT_ENGINE = (function () {
           tileId: o.pos,
           pauseMs: 800,
           run: () => {
-            o.cash -= 500; p.cash += 500;
+            const tip19 = Math.min(500, Math.max(0, o.cash)); o.cash -= tip19; p.cash += tip19;
             Board3D.spawnFloatingCash(o.id, -500);
             Board3D.spawnFloatingCash(p.id, 500);
             pushBroadcast('🤡', `${o.name} 打賞 ${p.name} 500 翊幣同情費！`, '', 'event', -500);
@@ -340,7 +362,7 @@ window.EVENT_ENGINE = (function () {
               const sDef = GAME_DATA.ITEMS.find(x => x.id === sn);
               pushBroadcast('💢', `${p.name} 拿 ${t.name} 當出氣筒！`, `搶走【${sDef ? sDef.name : '道具'}】並使對方下回合限單骰！`, 'event');
             } else {
-              t.cash -= 1200; p.cash += 1200;
+              const rob20 = Math.min(1200, Math.max(0, t.cash)); t.cash -= rob20; p.cash += rob20;
               Board3D.spawnFloatingCash(t.id, -1200); Board3D.spawnFloatingCash(p.id, 1200);
               pushBroadcast('💢', `${p.name} 拿 ${t.name} 當出氣筒！`, `搶走 1,200 翊幣並使對方下回合限單骰！`, 'gain', 1200);
             }
@@ -467,8 +489,9 @@ window.EVENT_ENGINE = (function () {
         else { p.counterShield = true; p.cash += 500; Board3D.spawnFloatingCash(p.id, 500); pushBroadcast('🥊', `${p.name} 獲得【宗聖反殺護盾】＋500 翊幣！`, '領取 +500 翊幣氣勢紅包，且下次踩敵地免單並令地主倒賠全額！', 'gain', 500); addLog(`🥊 ${p.name} 獲得反殺地主護盾與 +500 翊幣！`); }
         done(); return;
       case 23: { // 你手放在下面幹什麼
-        const fine23 = hasPrimeBuff(p.id, 'tax_free') ? 150 : 600;
-        askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: `即將繳交 <strong>${fmt(fine23)}</strong>${fine23 < 600 ? '（🛡️聖光保險庫減免 75%）' : ''} 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
+        const d23 = applyEventFineDiscount(p, 600);
+        const fine23 = d23.fine;
+        askUseDefense(p, { title: '🛡️ 負面事件：當場社死', desc: `即將繳交 <strong>${fmt(fine23)}</strong>${d23.note} 封口費進聚富第，是否使用【🛡️ 免死金牌】抵擋？` },
           (u) => { SFX.fanfare(); pushBroadcast('🛡️', `${p.name} 亮出【${u}】！`, '成功抵擋封口費！', 'gain'); addLog(`🛡️ ${p.name} 用【${u}】擋下 ${fmt(fine23)} 封口費！`); done(); },
           () => { p.exposedTurns = 2; if (markFreshBuff) markFreshBuff(p, 'exposedTurns'); p.cash -= fine23; addToVault(fine23, true); Board3D.spawnFloatingCash(p.id, -fine23); pushBroadcast('👀', `${p.name} 當場社死！`, `繳交 ${fmt(fine23)} 封口費進聚富第`, 'loss', -fine23); addLog(`👀 當場社死！${p.name} 繳交 ${fmt(fine23)} 封口費進聚富第！`); checkBankruptcy(p, done); }
         );
@@ -484,12 +507,12 @@ window.EVENT_ENGINE = (function () {
         done(); return;
       }
       case 25: { // 你不該有褲子
-        const pantsFee = hasPrimeBuff(p.id, 'tax_free') ? 175 : 700;
+        const d25 = applyEventFineDiscount(p, 700); const pantsFee = d25.fine;
         if (p.isAI) {
           if (p.cash >= 2200) { p.cash -= pantsFee; addToVault(pantsFee, true); } else { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; }
           done(); return;
         }
-        openTimedModal('👖 你不該有褲子', `<p>你要急花 <strong>${fmt(pantsFee)}</strong>${pantsFee < 700 ? '（🛡️聖光保險庫減免 75%）' : ''} 買新褲，還是光腿省錢領 <strong>+300 翊幣</strong> 通風補貼（2 回合無法收租）？</p>`, [
+        openTimedModal('👖 你不該有褲子', `<p>你要急花 <strong>${fmt(pantsFee)}</strong>${d25.note} 買新褲，還是光腿省錢領 <strong>+300 翊幣</strong> 通風補貼（2 回合無法收租）？</p>`, [
           { text: `👖 花 ${fmt(pantsFee)} 買新褲`, cls: 'btn-gold', onClick: () => { p.cash -= pantsFee; addToVault(pantsFee, true); checkBankruptcy(p, done); } },
           { text: '🩲 光腿省錢（領 +300 翊幣補貼）', cls: 'btn-outline', onClick: () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; Board3D.spawnFloatingCash(p.id, 300); Board3D.syncPlayers(state.players); done(); } }
         ], 25, () => { p.noPantsTurns = 2; if (markFreshBuff) markFreshBuff(p, 'noPantsTurns'); p.cash += 300; Board3D.spawnFloatingCash(p.id, 300); Board3D.syncPlayers(state.players); done(); });
@@ -502,7 +525,8 @@ window.EVENT_ENGINE = (function () {
             t.orangeTurns = 1;
             const richest = [...state.players].filter(x => !x.bankrupt).sort((a, b) => getNetWorth(b) - getNetWorth(a))[0];
             if (richest && richest.id === t.id) {
-              const f26 = hasPrimeBuff(t.id, 'tax_free') ? 100 : 400;
+              const d26 = applyEventFineDiscount(t, 400);
+              const f26 = Math.min(d26.fine, Math.max(0, t.cash));
               t.cash -= f26; addToVault(f26, true);
               Board3D.spawnFloatingCash(t.id, -f26);
               addLog(`🍊 首富 ${t.name} 被點名舉柑橘，額外繳 ${fmt(f26)}${f26 < 400 ? '（聖光保險庫減免 75%）' : ''} 柑橘採購費！`);
@@ -652,8 +676,9 @@ window.EVENT_ENGINE = (function () {
             ).length;
             if (highCnt > 0) {
               const rawTax33 = highCnt * 500;
-              const hasTf33 = hasPrimeBuff(pl.id, 'tax_free');
-              const tax = hasTf33 ? Math.round(rawTax33 * 0.25) : rawTax33;
+              const d33 = applyEventFineDiscount(pl, rawTax33);
+              const hasTf33 = d33.fine < rawTax33;
+              const tax = Math.min(d33.fine, Math.max(0, pl.cash));
               pl.cash -= tax; addToVault(tax, true); Board3D.spawnFloatingCash(pl.id, -tax);
               pushBroadcast('💎', `豪宅稅・${pl.name} 繳交 ${fmt(tax)}`, hasTf33 ? `🛡️聖光保險庫減免 75%（原 ${fmt(rawTax33)}）` : `${highCnt} 棟 Lv.2+ 建築（每棟 500 翊幣）`, 'loss', -tax);
               addLog(`💎 ${pl.name} 擁有 ${highCnt} 棟 Lv.2+ 豪宅，繳交豪宅稅 ${fmt(tax)}${hasTf33 ? '（聖光保險庫減免 75%）' : ''}進聚富第！`);
@@ -822,6 +847,7 @@ window.EVENT_ENGINE = (function () {
           const downPct = 100 - upPct;
           const revealHtml = `
             <div class="crypto-panel">
+              <div class="kline-box"><canvas id="kline-settle-36" class="kline-canvas"></canvas></div>
               <div style="text-align:center;font-size:15px;font-weight:900;color:${isWin ? '#34d399' : '#f87171'};">
                 ${isWin ? `🎉 ${p.name} 方向猜中・暴賺 +${fmt(finalAmt)}！` : `💥 ${p.name} 方向看反・${lev >= 7 ? '穿倉爆倉' : '虧損'} -${fmt(finalAmt)}！`}
               </div>
@@ -848,6 +874,19 @@ window.EVENT_ENGINE = (function () {
             14,
             () => checkBankruptcy(p, done)
           );
+          if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            GAME_EXTRAS.mountKlineChart('kline-settle-36', {
+              symbol: `YIBI-PERP ${lev}x`,
+              mode: 'settle',
+              basePrice: 68400,
+              volatility: 0.025,
+              dir,
+              lev,
+              pctMove: 0.15 * lev * 0.25,
+              outcome: marketDir === 'up' ? 'bull' : 'bear',
+              bannerText: isWin ? `🚀 ${mktLbl}・${p.name} 狂賺 +${fmt(finalAmt)}！` : `💥 ${mktLbl}・${lev >= 7 ? '爆倉穿倉' : '觸發止損'} -${fmt(finalAmt)}`
+            });
+          }
         };
 
         const startVotingPhase = (dir, lev, pct, margin, useCharm) => {
@@ -928,7 +967,8 @@ window.EVENT_ENGINE = (function () {
 
         const openContractHtml = `
           <div class="crypto-panel">
-            <div class="crypto-secret-badge">🔒 開倉方向、槓桿與倉位僅你可見！送出後將由全場玩家與電腦投票決定漲跌</div>
+            <div class="kline-box"><canvas id="kline-open-36" class="kline-canvas"></canvas></div>
+            <div class="crypto-secret-badge">🔒 開倉方向、槓桿與倉位僅你可見！切換多空／拖拉槓桿可即時預覽止盈＆強平線</div>
             <div class="crypto-dir-row">
               <button type="button" id="cf-btn-long" class="crypto-dir-btn active-long">📈 做多（看漲）</button>
               <button type="button" id="cf-btn-short" class="crypto-dir-btn">📉 做空（看跌）</button>
@@ -994,11 +1034,14 @@ window.EVENT_ENGINE = (function () {
         const bShort = document.getElementById('cf-btn-short');
         const rLev = document.getElementById('cf-lev-range');
         const rPct = document.getElementById('cf-pct-range');
+        const kl36 = (!ctx.isSandbox && window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart)
+          ? GAME_EXTRAS.mountKlineChart('kline-open-36', { symbol: 'YIBI-PERP (高倍)', mode: 'live', basePrice: 68400, volatility: 0.022, dir: pickedDir, lev: pickedLev })
+          : null;
         if (bLong && bShort) {
-          bLong.onclick = () => { SFX.click(); pickedDir = 'long'; bLong.className = 'crypto-dir-btn active-long'; bShort.className = 'crypto-dir-btn'; };
-          bShort.onclick = () => { SFX.click(); pickedDir = 'short'; bShort.className = 'crypto-dir-btn active-short'; bLong.className = 'crypto-dir-btn'; };
+          bLong.onclick = () => { SFX.click(); pickedDir = 'long'; bLong.className = 'crypto-dir-btn active-long'; bShort.className = 'crypto-dir-btn'; if (kl36) kl36.update({ dir: pickedDir, lev: pickedLev }); };
+          bShort.onclick = () => { SFX.click(); pickedDir = 'short'; bShort.className = 'crypto-dir-btn active-short'; bLong.className = 'crypto-dir-btn'; if (kl36) kl36.update({ dir: pickedDir, lev: pickedLev }); };
         }
-        if (rLev) rLev.oninput = (e) => { pickedLev = parseInt(e.target.value, 10) || 5; refreshPreview(); };
+        if (rLev) rLev.oninput = (e) => { pickedLev = parseInt(e.target.value, 10) || 5; refreshPreview(); if (kl36) kl36.update({ dir: pickedDir, lev: pickedLev }); };
         if (rPct) rPct.oninput = (e) => { pickedPct = parseInt(e.target.value, 10) || 30; refreshPreview(); };
         refreshPreview();
         return;
@@ -1245,6 +1288,7 @@ window.EVENT_ENGINE = (function () {
           const upPct = Math.round((upVotes / totV) * 100);
           const revealHtml = `
             <div class="crypto-panel">
+              <div class="kline-box"><canvas id="kline-settle-42" class="kline-canvas"></canvas></div>
               <div style="text-align:center;font-size:15px;font-weight:900;color:${isWin ? '#34d399' : '#f87171'};">
                 ${isWin ? `🎉 ${p.name} 長線趨勢看準・穩賺 +${fmt(finalAmt)}！` : `📉 ${p.name} 長線止損・小幅虧損 -${fmt(finalAmt)}！`}
               </div>
@@ -1263,6 +1307,19 @@ window.EVENT_ENGINE = (function () {
               </div>
             </div>`;
           openTimedModal('📢 幣圈低倍長線合約・全場公布', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
+          if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            GAME_EXTRAS.mountKlineChart('kline-settle-42', {
+              symbol: `ETH/USDT ${lev}x`,
+              mode: 'settle',
+              basePrice: 3680,
+              volatility: 0.016,
+              dir,
+              lev,
+              pctMove: 0.10 * lev * 0.25,
+              outcome: marketDir === 'up' ? 'bull' : 'bear',
+              bannerText: isWin ? `📈 ${mktLbl}・穩賺 +${fmt(finalAmt)}` : `📉 ${mktLbl}・長線止損 -${fmt(finalAmt)}`
+            });
+          }
         };
 
         const runLongVote = (dir, lev, pct, margin, useCharm) => {
@@ -1315,7 +1372,8 @@ window.EVENT_ENGINE = (function () {
         const hasC = hasGambleCharm(p);
         const openHtml = `
           <div class="crypto-panel">
-            <div class="crypto-secret-badge">🔒 穩健長線秘密開單（僅你可見）：2x–4x 槓桿不穿倉，高勝率滾雪球！</div>
+            <div class="kline-box"><canvas id="kline-open-42" class="kline-canvas"></canvas></div>
+            <div class="crypto-secret-badge">🔒 穩健長線秘密開單（僅你可見）：2x–4x 槓桿不穿倉，即時預覽止盈＆止損線！</div>
             <div class="crypto-dir-row">
               <button type="button" id="cf2-long" class="crypto-dir-btn active-long">📈 長線做多（看牛）</button>
               <button type="button" id="cf2-short" class="crypto-dir-btn">📉 長線做空（看熊）</button>
@@ -1361,11 +1419,14 @@ window.EVENT_ENGINE = (function () {
         };
         const bL = document.getElementById('cf2-long'), bS = document.getElementById('cf2-short');
         const rL = document.getElementById('cf2-lev-range'), rP = document.getElementById('cf2-pct-range');
+        const kl42 = (!ctx.isSandbox && window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart)
+          ? GAME_EXTRAS.mountKlineChart('kline-open-42', { symbol: 'ETH/USDT (長線)', mode: 'live', basePrice: 3680, volatility: 0.015, dir: pickedDir, lev: pickedLev })
+          : null;
         if (bL && bS) {
-          bL.onclick = () => { SFX.click(); pickedDir = 'long'; bL.className = 'crypto-dir-btn active-long'; bS.className = 'crypto-dir-btn'; };
-          bS.onclick = () => { SFX.click(); pickedDir = 'short'; bS.className = 'crypto-dir-btn active-short'; bL.className = 'crypto-dir-btn'; };
+          bL.onclick = () => { SFX.click(); pickedDir = 'long'; bL.className = 'crypto-dir-btn active-long'; bS.className = 'crypto-dir-btn'; if (kl42) kl42.update({ dir: pickedDir, lev: pickedLev }); };
+          bS.onclick = () => { SFX.click(); pickedDir = 'short'; bS.className = 'crypto-dir-btn active-short'; bL.className = 'crypto-dir-btn'; if (kl42) kl42.update({ dir: pickedDir, lev: pickedLev }); };
         }
-        if (rL) rL.oninput = (e) => { pickedLev = parseInt(e.target.value, 10) || 2; upd2(); };
+        if (rL) rL.oninput = (e) => { pickedLev = parseInt(e.target.value, 10) || 2; upd2(); if (kl42) kl42.update({ dir: pickedDir, lev: pickedLev }); };
         if (rP) rP.oninput = (e) => { pickedPct = parseInt(e.target.value, 10) || 40; upd2(); };
         upd2();
         return;
@@ -1465,6 +1526,7 @@ window.EVENT_ENGINE = (function () {
           const upPct = Math.round((pumpVotes / totV) * 100);
           const revealHtml = `
             <div class="crypto-panel">
+              <div class="kline-box"><canvas id="kline-settle-43" class="kline-canvas"></canvas></div>
               <div style="text-align:center;font-size:15px;font-weight:900;color:${isMoon ? '#34d399' : '#f87171'};">${outcomeLbl}</div>
               <div style="font-size:12.5px;line-height:1.6;background:rgba(15,23,42,0.65);padding:8px 10px;border-radius:9px;">
                 <div>🔒 <strong>${p.name} 秘密合約</strong>：${dirLbl}・倉位 ${pct}%（${fmt(margin)}）</div>
@@ -1478,6 +1540,18 @@ window.EVENT_ENGINE = (function () {
               </div>
             </div>`;
           openTimedModal('🐶 土狗幣合約・全場瘋狂開盤', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
+          if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            GAME_EXTRAS.mountKlineChart('kline-settle-43', {
+              symbol: 'DOGE999/USDT',
+              mode: 'settle',
+              basePrice: 0.042,
+              volatility: 0.06,
+              dir,
+              lev: 8,
+              outcome: isMoon ? 'moon' : 'rug',
+              bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+200%)！' : '💀 土狗項目原地歸零 (-95%)！'
+            });
+          }
         };
 
         const runMemeVote = (dir, pct, margin, useCharm) => {
@@ -1529,6 +1603,7 @@ window.EVENT_ENGINE = (function () {
         const hasC = hasGambleCharm(p);
         const openHtml = `
           <div class="crypto-panel">
+            <div class="kline-box"><canvas id="kline-open-43" class="kline-canvas"></canvas></div>
             <div class="crypto-secret-badge">🔒 土狗幣極端波動（僅你可見）：開倉後全場玩家可跟著喊單拉盤或砸盤！</div>
             <div class="crypto-dir-row">
               <button type="button" id="cf3-long" class="crypto-dir-btn active-long">🚀 衝土狗做多 (+200% / -95%)</button>
@@ -1566,9 +1641,12 @@ window.EVENT_ENGINE = (function () {
           if (elL) elL.textContent = `-${fmt(l)} (${pickedDir === 'long' ? '-95%' : '-120%'})`;
         };
         const bL3 = document.getElementById('cf3-long'), bS3 = document.getElementById('cf3-short'), rP3 = document.getElementById('cf3-pct-range');
+        const kl43 = (!ctx.isSandbox && window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart)
+          ? GAME_EXTRAS.mountKlineChart('kline-open-43', { symbol: 'DOGE999/USDT', mode: 'live', basePrice: 0.042, volatility: 0.055, dir: pickedDir, lev: 8 })
+          : null;
         if (bL3 && bS3) {
-          bL3.onclick = () => { SFX.click(); pickedDir = 'long'; bL3.className = 'crypto-dir-btn active-long'; bS3.className = 'crypto-dir-btn'; upd3(); };
-          bS3.onclick = () => { SFX.click(); pickedDir = 'short'; bS3.className = 'crypto-dir-btn active-short'; bL3.className = 'crypto-dir-btn'; upd3(); };
+          bL3.onclick = () => { SFX.click(); pickedDir = 'long'; bL3.className = 'crypto-dir-btn active-long'; bS3.className = 'crypto-dir-btn'; upd3(); if (kl43) kl43.update({ dir: pickedDir }); };
+          bS3.onclick = () => { SFX.click(); pickedDir = 'short'; bS3.className = 'crypto-dir-btn active-short'; bL3.className = 'crypto-dir-btn'; upd3(); if (kl43) kl43.update({ dir: pickedDir }); };
         }
         if (rP3) rP3.oninput = (e) => { pickedPct = parseInt(e.target.value, 10) || 30; upd3(); };
         upd3();
@@ -1717,6 +1795,7 @@ window.EVENT_ENGINE = (function () {
 
           const revealHtml = `
             <div class="crypto-panel">
+              <div class="kline-box"><canvas id="kline-settle-44" class="kline-canvas"></canvas></div>
               <div style="text-align:center;font-size:15px;font-weight:900;color:${busted ? '#f87171' : '#facc15'};">
                 ${busted ? `🚔 鏈上警察抄家！莊家 ${p.name} 進小黑屋！` : `🦁 貔貅盤暴拉收網！${shorts.length > 0 ? '空軍爆倉・多軍吃肉！' : '關門放狗割韭菜！'}`}
               </div>
@@ -1730,6 +1809,17 @@ window.EVENT_ENGINE = (function () {
               </div>
             </div>`;
           openTimedModal('🦁 貔貅盤・四方博弈收網揭曉', revealHtml, [{ text: '✅ 確認結算', cls: 'btn-gold', onClick: () => checkBankruptcy(p, done) }], 14, () => checkBankruptcy(p, done));
+          if (window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+            GAME_EXTRAS.mountKlineChart('kline-settle-44', {
+              symbol: 'PIXIU/USDT',
+              mode: 'settle',
+              basePrice: 1.28,
+              volatility: 0.05,
+              showLevels: false,
+              outcome: busted ? 'busted' : (shorts.length > 0 ? 'moon' : 'rug'),
+              bannerText: busted ? '🚔 鏈上警察查封停牌！莊家落網！' : (shorts.length > 0 ? '🚀 暴拉軋空！空軍全面爆倉！' : '🦁 關門放狗抽池子！多軍遭收割！')
+            });
+          }
         };
 
         const hpVoteOptions = [
@@ -1810,6 +1900,7 @@ window.EVENT_ENGINE = (function () {
         openTimedModal(
           `🦁 貔貅盤（四方心理博弈）・莊家抉擇（僅 ${p.name} 可見）`,
           `<div class="crypto-panel">
+            <div class="kline-box"><canvas id="kline-open-44" class="kline-canvas"></canvas></div>
             <div class="crypto-secret-badge">🔒 設局割韭菜（四方心理戰）或 良心發幣穩領 800 翊幣</div>
             <p style="font-size:12.8px;line-height:1.58;margin:4px 0;">
               • <strong>🦁 設貔貅盤（花 800 翊幣宣發）</strong>：其餘玩家將 4 選 1（🚀追多／📉做空／🚔實名舉報／🍉吃瓜）！<br>
@@ -1821,6 +1912,9 @@ window.EVENT_ENGINE = (function () {
           25,
           chooseHonest
         );
+        if (!ctx.isSandbox && window.GAME_EXTRAS && GAME_EXTRAS.mountKlineChart) {
+          GAME_EXTRAS.mountKlineChart('kline-open-44', { symbol: 'PIXIU/USDT (疑似貔貅)', mode: 'live', basePrice: 1.28, volatility: 0.045, showLevels: false });
+        }
         return;
       }
 
