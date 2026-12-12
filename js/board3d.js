@@ -6402,6 +6402,15 @@ window.Board3D = (function () {
     }
   }
 
+  // 🛡️ v15.9.9 強制中止所有進行中的 3D 動畫（供強制喚醒與返回大廳即時清場，杜絕舊動畫回搶角色座標！）
+  function cancelAllAnimations() {
+    while (runningAnimations.length > 0) {
+      const a = runningAnimations.pop();
+      try { if (a && typeof a.abort === 'function') a.abort(); } catch (_) {}
+    }
+    active2DFxCount = 0;
+  }
+
   function spawnTeleportRing(x, y, z, colorHex = 0x38bdf8, rising = true) {
     if (!fxGroup) return;
     const ring = new THREE.Mesh(
@@ -9373,7 +9382,7 @@ window.Board3D = (function () {
 
   return {
     setIslandLordVisible, syncPrimeOwners, playRealmCeremony, playShieldFX, playLightningStrike, playIslandLordArrivalAnim, playIslandLordGreetAnim, playIslandLordDuelAnim, playIslandLordDecreeAnim,
-    init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
+    init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode, cancelAllAnimations,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, focusOnIsland, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,
     spawnParticles, showBanner, spawnBarrage, spawnFloatingCash, shakeCamera, showPlayerEmote, showMovePreviewArc, setWeather, playItemFX, playEventFX, playSpecialFX, playCoinArc, playShockwave, playBeam,

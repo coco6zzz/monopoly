@@ -1291,7 +1291,7 @@ window.Game = (function () {
       railBtn.textContent = label;
     }
     if (fabBtn) {
-      const showFab = snap.modalVisible || snap.isStalled || runtimeErrorLog.length > 0;
+      const showFab = snap.modalVisible;
       fabBtn.classList.toggle('hidden', !showFab);
       fabBtn.classList.toggle('is-stalled', snap.isStalled);
       fabBtn.textContent = label;
@@ -1433,6 +1433,7 @@ window.Game = (function () {
     closeModal();
     closeTilePickerUI();
     if (Board3D.stopTilePickMode) Board3D.stopTilePickMode();
+    if (Board3D.cancelAllAnimations) Board3D.cancelAllAnimations();
 
     // 4. 清理可能卡死的線上等待狀態
     if (state.arenaSync) delete state.arenaSync;
@@ -4881,6 +4882,7 @@ window.Game = (function () {
     resetTurnActionRecap();
     closeModal();
     closeTilePickerUI();
+    if (Board3D.cancelAllAnimations) Board3D.cancelAllAnimations();
     $('drawer-overlay').classList.add('hidden');
     syncJoystickUI();
     $('pass-overlay').classList.add('hidden');
@@ -8789,12 +8791,14 @@ window.Game = (function () {
           });
           rEls.forEach(el => { if (el) el.classList.add('spinning'); });
           const ivs = rEls.map((el) => setInterval(() => {
+            if (!state || state.finished || mySession !== gameSessionId) { ivs.forEach(clearInterval); return; }
             if (el) el.textContent = syms[Math.floor(Math.random() * syms.length)];
           }, 75));
 
           [650, 1100, 1550].forEach((ms, i) => {
             setTimeout(() => {
               clearInterval(ivs[i]);
+              if (!state || state.finished || mySession !== gameSessionId) return;
               if (rEls[i]) {
                 rEls[i].classList.remove('spinning');
                 rEls[i].classList.add('stopped');
@@ -8805,10 +8809,12 @@ window.Game = (function () {
           });
 
           setTimeout(() => {
+            if (!state || state.finished || mySession !== gameSessionId) return;
             if (stEl) {
               stEl.textContent = outcome === 'jackpot' ? '🔥 777 黃金大獎 ×4！' : (outcome === 'win' ? '🎉 水果連線 ×2！' : (outcome === 'half' ? '✨ 雙星安慰獎（退半）！' : '💨 差一點點，下次再來！'));
             }
             setTimeout(() => {
+              if (!state || state.finished || mySession !== gameSessionId) return;
               closeModal();
               if (outcome === 'jackpot') settleBet(ct.name, '🎰', bet, 4, true, '🎰 轉出【777 黃金大獎 ×4】！');
               else if (outcome === 'win') settleBet(ct.name, '🎰', bet, 2, true, '🍒 轉出【水果連線 ×2】！');
@@ -8865,7 +8871,7 @@ window.Game = (function () {
             if (dEl) { dEl.classList.remove('facedown'); dEl.classList.add('flip'); dEl.textContent = `${dSum}點`; }
             if (stEl) stEl.textContent = finalP > 21 ? '💥 爆牌！' : (dSum > 21 || finalP > dSum ? '🎉 恭喜獲勝！' : (finalP === dSum ? '🤝 平手退本！' : '💸 莊家勝出！'));
             SFX.click();
-            setTimeout(() => { closeModal(); doSettle(); }, 1050);
+            setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); doSettle(); }, 1050);
           };
           if (p.isAI || devBotEnabled) { finishBJ(pSum < 16 ? pSum + Math.floor(Math.random() * 6) + 1 : pSum); return; }
           const bjHtml = `<div class="casino-stage">${gPill}
@@ -8931,8 +8937,9 @@ window.Game = (function () {
             endText: resultColor === 'zero' ? '🟢 落入幸運 0！' : (resultColor === 'red' ? '🔴 落入紅格！' : '⚫ 落入黑格！')
           });
           setTimeout(() => {
+            if (!state || state.finished || mySession !== gameSessionId) return;
             if (stEl) stEl.textContent = resultColor === 'zero' ? '🟢 落入幸運 0！' : (resultColor === 'red' ? '🔴 落入紅格！' : '⚫ 落入黑格！');
-            setTimeout(() => { closeModal(); finishR(); }, 750);
+            setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); finishR(); }, 750);
           }, 1850);
         };
         if (p.isAI || devBotEnabled) { const ab = getAiBet(minBet, 0.20, 2500); if (ab > 0) spinRoulette(ab, Math.random() < 0.5 ? 'red' : 'black'); else returnFromCasino(); return; }
@@ -8989,10 +8996,11 @@ window.Game = (function () {
           }, 80);
           setTimeout(() => {
             clearInterval(iv);
+            if (!state || state.finished || mySession !== gameSessionId) return;
             dEls.forEach((el, i) => { if (el) { el.classList.remove('rolling'); el.textContent = dice[i]; } });
             if (stEl) stEl.textContent = `🎲 開盅：${dice.join(' + ')} = ${sum} 點！`;
             SFX.click();
-            setTimeout(() => { closeModal(); finishSB(); }, 850);
+            setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); finishSB(); }, 850);
           }, 1250);
         };
         if (p.isAI || devBotEnabled) { const ab = getAiBet(minBet, 0.20, 2500); if (ab > 0) rollSicbo(ab, Math.random() < 0.5 ? 'big' : 'small'); else returnFromCasino(); return; }
@@ -9045,15 +9053,17 @@ window.Game = (function () {
             endText: isTie ? '🤝 和局！退本再送道具！' : (dIdx > tIdx ? '🐉 龍牌勝出！' : '🐯 虎牌勝出！')
           });
           setTimeout(() => {
+            if (!state || state.finished || mySession !== gameSessionId) return;
             if (cD) { cD.classList.remove('facedown'); cD.classList.add('flip'); cD.textContent = ranks[dIdx]; }
             SFX.click();
           }, 450);
           setTimeout(() => {
+            if (!state || state.finished || mySession !== gameSessionId) return;
             if (cT) { cT.classList.remove('facedown'); cT.classList.add('flip'); cT.textContent = ranks[tIdx]; }
             SFX.click();
             if (stEl) stEl.textContent = isTie ? '🤝 和局！退本再送道具！' : (dIdx > tIdx ? '🐉 龍牌勝出！' : '🐯 虎牌勝出！');
           }, 1050);
-          setTimeout(() => { closeModal(); finishDT(); }, 1850);
+          setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); finishDT(); }, 1850);
         };
         if (p.isAI || devBotEnabled) { const ab = getAiBet(minBet, 0.22, 3000); if (ab > 0) playDT(ab, Math.random() < 0.5 ? 'dragon' : 'tiger'); else returnFromCasino(); return; }
         const btns = p.cash >= minBet ? [
@@ -9092,7 +9102,7 @@ window.Game = (function () {
           p.cash -= fee;
           addToVault(Math.round(fee * 0.5), false);
           if (prize === 'cash') {
-            const archBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 1200 : 0;
+            const archBonus = hasPrimeBuff(p.id, 'gamble_luck') ? 700 : 0;
             const gain = Math.round(fee * 3) + (hasGambler ? 1000 : 0) + archBonus;
             p.cash += gain;
             Board3D.spawnFloatingCash(p.id, gain - fee);
@@ -9155,8 +9165,9 @@ window.Game = (function () {
           endText: prize === 'cash' ? `💰 頭獎 ×3 (+${fmt(Math.round(fee * 3))})！` : (prize === 'items' ? '🎁 雙倍道具禮包！' : (prize === 'vault' ? '🏯 瓜分聚富第大獎！' : '💸 籌碼歸零！'))
         });
         setTimeout(() => {
+          if (!state || state.finished || mySession !== gameSessionId) return;
           if (stEl) stEl.textContent = prize === 'cash' ? `💰 頭獎 ×3 (+${fmt(Math.round(fee * 3))})！` : (prize === 'items' ? '🎁 雙倍道具禮包！' : (prize === 'vault' ? '🏯 瓜分聚富第大獎！' : '💸 籌碼歸零！'));
-          setTimeout(() => { closeModal(); finishVIP(); }, 800);
+          setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); finishVIP(); }, 800);
         }, 1850);
       };
       if (p.isAI || devBotEnabled) { const ab = getAiBet(minVipBet, 0.25, 2500); if (ab > 0) spinVIP(ab); else returnFromCasino(); return; }
@@ -9165,7 +9176,13 @@ window.Game = (function () {
         : [];
       btns.push({ text: '🚶 離開', cls: 'btn-outline', onClick: returnFromCasino });
       const html = `<div class="casino-stage">${gPill}
-        <div class="casino-wheel-wrap"><div class="casino-wheel-ptr"></div><div id="cv-disc" class="casino-wheel-disc vip"><div class="casino-wheel-hub">💎</div></div></div>
+        <div class="casino-wheel-wrap"><div class="casino-wheel-ptr"></div><div id="cv-disc" class="casino-wheel-disc vip">
+          <div class="casino-spoke-item" style="transform: rotate(45deg) translate(0, -45px) rotate(-45deg);"><span style="font-size:15px;">💰</span><span class="cs-lbl">×3</span></div>
+          <div class="casino-spoke-item" style="transform: rotate(135deg) translate(0, -45px) rotate(-135deg);"><span style="font-size:15px;">🎁</span><span class="cs-lbl">雙道具</span></div>
+          <div class="casino-spoke-item" style="transform: rotate(225deg) translate(0, -45px) rotate(-225deg);"><span style="font-size:15px;">🏯</span><span class="cs-lbl">金庫</span></div>
+          <div class="casino-spoke-item" style="transform: rotate(315deg) translate(0, -45px) rotate(-315deg);"><span style="font-size:15px;">💀</span><span class="cs-lbl">歸零</span></div>
+          <div class="casino-wheel-hub">💎</div>
+        </div></div>
         <div id="cv-st" class="casino-status-msg">頭獎下注 ×3｜雙道具禮包｜瓜分聚富第 25%（保底 ×1.5）！</div>
         ${buildCasinoBetHtml(minVipBet, Math.min(1500, Math.floor(p.cash)))}
       </div>`;
@@ -9526,12 +9543,14 @@ window.Game = (function () {
       }
       setTimeout(() => {
         clearInterval(iv);
+        if (!state || state.finished || mySession !== gameSessionId) return;
         if (dieEl) { dieEl.classList.remove('rolling'); dieEl.textContent = String(rolled); }
         const hitCell = $(`tp-cell-${rolled}`);
         if (hitCell) hitCell.classList.add('hit');
         if (stEl) stEl.textContent = `✨ 擲出 ${rolled} 點 → 降臨【${targetTile.name}】！`;
         SFX.fanfare();
         setTimeout(() => {
+          if (!state || state.finished || mySession !== gameSessionId) return;
           closeModal();
           resolveTempleTile(targetTile);
         }, 850);
@@ -11275,12 +11294,13 @@ window.Game = (function () {
         if (Board3D.rollDiceAnim) Board3D.rollDiceAnim(rolled, 0, { name: p.name, avatar: p.avatar }, 0);
         setTimeout(() => {
           clearInterval(iv);
+          if (!state || state.finished || mySession !== gameSessionId) return;
           if (dieEl) { dieEl.classList.remove('rolling'); dieEl.textContent = String(rolled); }
           const hitCell = $(`ar-cell-${rolled}`);
           if (hitCell) hitCell.classList.add('hit');
           if (stEl) stEl.textContent = `⚔️ 擲出 ${rolled} 點 → 啟動【${targetTile.name}】！`;
           SFX.fanfare();
-          setTimeout(() => { closeModal(); resolveArenaMode(targetTile); }, 850);
+          setTimeout(() => { if (!state || state.finished || mySession !== gameSessionId) return; closeModal(); resolveArenaMode(targetTile); }, 850);
         }, 1050);
       };
 
@@ -12066,6 +12086,7 @@ window.Game = (function () {
       );
       pushLiveViewAnim({ kind: 'ws_forge', isMythic, isPoop: isPoopBurn, endText: endTxt });
       await new Promise(r => setTimeout(r, 300));
+      if (!state || state.finished || mySession !== gameSessionId) return;
       const c1 = $('ws-c1'), c2 = $('ws-c2'), core = $('ws-core'), st = $('ws-st');
       if (isPoopBurn) { if (c1) c1.classList.add('dropping-mid'); }
       else { if (c1) c1.classList.add('dropping-left'); if (c2) c2.classList.add('dropping-right'); }
@@ -12110,6 +12131,7 @@ window.Game = (function () {
       );
       pushLiveViewAnim({ kind: 'ws_overclock' });
       await new Promise(r => setTimeout(r, 260));
+      if (!state || state.finished || mySession !== gameSessionId) return;
       const fill = $('ws-oc-fill'), core = $('ws-oc-core'), st = $('ws-oc-st'), card = $('ws-oc-card');
       if (SFX.overclockCharge) SFX.overclockCharge();
       const steps = [
@@ -12776,6 +12798,7 @@ window.Game = (function () {
         if (!state || state.finished || mySession !== gameSessionId) return;
         syncCloud();
         await new Promise(r => setTimeout(r, 240));
+        if (!state || state.finished || mySession !== gameSessionId) return;
         resolveLanding(p);
       });
     };
@@ -15173,6 +15196,8 @@ window.Game = (function () {
     p.bankBuyDisc = 0; p.bankClaimShield = 0; p.creditTightenTurns = 0;
     p.deityMerit = 0; p.incenseCooldown = 0; p.hubPassCooldown = 0;
     p.faction = null; p.factionLevel = 0; p.factionLocked = false; p.factionTick = 0;
+    p.frozenTurns = 0; p.demonMarkTurns = 0; p.banItemTurns = 0; p.oneDieTurns = 0; p.runningTrashCan = false;
+    if (state.pendingTrade && (state.pendingTrade.fromId === p.id || state.pendingTrade.toId === p.id)) state.pendingTrade = null;
     Object.entries(state.boardState).forEach(([tid, bs]) => {
       if (bs.owner === p.id) {
         delete state.boardState[tid];

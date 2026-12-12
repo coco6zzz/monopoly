@@ -3091,6 +3091,8 @@ body.device-mobile-portrait .item-slots .item-slot {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
 }
 .casino-wheel-disc {
+  position: relative;
+  box-sizing: border-box;
   width: 142px;
   height: 142px;
   border-radius: 50%;
@@ -7801,4 +7803,32 @@ body.device-mobile-landscape .vitem-desc {
     flex: 1 1 auto !important;
     text-align: center;
   }
+}
+
+/* 🎯 v15.9.9 賭場 VIP 黃金大獎輪 4 象限精準置中圖示 */
+.casino-spoke-item {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 36px;
+  margin-left: -24px;
+  margin-top: -18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.casino-spoke-item .cs-lbl {
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.78);
+  padding: 1px 4px;
+  border-radius: 4px;
+  white-space: nowrap;
 }
