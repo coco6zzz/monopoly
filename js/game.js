@@ -1117,6 +1117,7 @@ window.Game = (function () {
     runtimeErrorLog.unshift({ time, roundTag, source, msg, stack });
     if (runtimeErrorLog.length > 60) runtimeErrorLog.pop();
     updateDevFloatBtn();
+    if (typeof updateRescueButtonsState === 'function') updateRescueButtonsState();
     console.error(`[Monopoly3D Error][${source}]`, err);
   }
 
@@ -1134,6 +1135,354 @@ window.Game = (function () {
     const errCnt = runtimeErrorLog.length;
     btn.classList.toggle('has-err', errCnt > 0);
     btn.textContent = errCnt > 0 ? `🚨 開發者 (${errCnt})` : '🛠️ 開發者';
+  }
+
+  // ========== 🩺 v15.9.7 局內卡死診斷器 ＆ ⚡ 強制喚醒救援系統（全時段可用・自動看門狗） ==========
+  const execTraceLog = [];
+  let lastProgressAt = Date.now();
+  let lastEventMeta = null;   // { id, name, actor, time }
+  let lastItemMeta = null;    // { id, name, actor, time }
+  let lastModalTitle = '';
+  let stallWatchdogId = null;
+
+  function traceFlow(stage, detail = '', extra = null) {
+    const now = Date.now();
+    lastProgressAt = now;
+    const tStr = new Date(now).toLocaleTimeString('zh-TW', { hour12: false });
+    const roundNum = state ? (state.round || 1) : 0;
+    const curP = (state && state.players && state.players[state.turnIndex]) ? state.players[state.turnIndex] : null;
+    execTraceLog.push({
+      ts: now,
+      time: tStr,
+      round: roundNum,
+      turnIdx: state ? state.turnIndex : -1,
+      actor: (extra && extra.actor) || (curP ? curP.name : '-'),
+      stage: String(stage || '步驟'),
+      detail: String(detail || '')
+    });
+    if (execTraceLog.length > 30) execTraceLog.shift();
+    if (extra && extra.eventObj) {
+      lastEventMeta = { id: extra.eventObj.id, name: extra.eventObj.name, actor: extra.actor || (curP ? curP.name : '-'), time: tStr };
+    }
+    if (extra && extra.itemObj) {
+      lastItemMeta = { id: extra.itemObj.id, name: extra.itemObj.name, actor: extra.actor || (curP ? curP.name : '-'), time: tStr };
+    }
+    if (curP && state && Array.isArray(state.tiles)) {
+      const curT = state.tiles[curP.pos];
+      if (curT && !curT.isBranch && (!curT.realm || curT.realm === 'main')) {
+        curP._lastMainPos = curP.pos;
+      }
+    }
+    updateRescueButtonsState();
+  }
+
+  function collectRescueSnapshot() {
+    const now = Date.now();
+    const idleSec = Math.max(0, Math.round((now - lastProgressAt) / 1000));
+    const curP = (state && state.players && state.players[state.turnIndex]) ? state.players[state.turnIndex] : null;
+    const curTile = (state && curP && state.tiles) ? state.tiles[curP.pos] : null;
+    const modalVisible = Boolean($('modal-overlay') && !$('modal-overlay').classList.contains('hidden'));
+    const curModalTitle = modalVisible && $('modal-title') ? $('modal-title').textContent.trim() : '';
+    const modalBtnCnt = modalVisible ? document.querySelectorAll('#modal-footer button:not(:disabled), #modal-body button:not(:disabled)').length : 0;
+    const pickerOpen = typeof isTilePickerOpen === 'function' ? isTilePickerOpen() : false;
+
+    const activeFlows = [];
+    if (inCasinoFlow) activeFlows.push('🎰 皇家賭場 (inCasinoFlow)');
+    if (inTempleFlow) activeFlows.push('🏛️ 遠古神廟 (inTempleFlow)');
+    if (inBankFlow) activeFlows.push('🏦 中央銀行 (inBankFlow)');
+    if (inArenaFlow) activeFlows.push('⚔️ 決鬥競技場 (inArenaFlow)');
+    if (inVaultIslandFlow) activeFlows.push('🏯 聚富第本島 (inVaultIslandFlow)');
+    if (inWorkshopFlow) activeFlows.push('⚒️ 道具工坊 (inWorkshopFlow)');
+    if (inShopFlow) activeFlows.push('🛍️ 道具商店 (inShopFlow)');
+    if (inLordArrivalFlow) activeFlows.push('👑 島主降臨 (inLordArrivalFlow)');
+
+    const onlineWaits = [];
+    if (state && state.arenaSync) onlineWaits.push(`⚔️ 競技場同步 (${state.arenaSync.phase || 'active'})`);
+    if (state && state.courtSummons) onlineWaits.push('⚖️ 法院傳票等待回覆');
+    if (state && state.redPacketSync && !state.redPacketSync.done) onlineWaits.push('🧧 島主搶紅包同步中');
+    if (state && state.pendingCryptoVotes) onlineWaits.push('📈 幣圈線上投票等待中');
+    if (remoteActionQueue && remoteActionQueue.length > 0) onlineWaits.push(`📡 遠端動畫佇列 (${remoteActionQueue.length})`);
+    if (isProcessingRemoteQueue) onlineWaits.push('📡 正在播放遠端動畫佇列');
+
+    const causes = [];
+    let severity = 'ok';
+    if (runtimeErrorLog.length > 0) {
+      const lastErr = runtimeErrorLog[0];
+      causes.push(`🚨 偵測到最新 JS 執行期例外【${lastErr.source}】：${lastErr.msg}（極可能是此錯誤中斷了後續回呼！）`);
+      severity = 'danger';
+    }
+    if (activeFlows.length > 0) {
+      causes.push(`🏝️ 特區流程鎖定中：${activeFlows.join('、')}，尚未返回主圈結算。`);
+      if (idleSec >= 15) severity = 'danger';
+      else if (severity === 'ok') severity = 'warn';
+    }
+    if (isTeleporting) {
+      causes.push('🚀 3D 傳送鎖 (isTeleporting) 仍為開啟狀態，等待傳送動畫結束中。');
+      if (idleSec >= 10) severity = 'danger';
+    }
+    if (turnEnding) {
+      causes.push('⏭️ 回合結算鎖 (turnEnding) 鎖定中，可能卡在等待 3D 動畫或破產回呼。');
+      if (idleSec >= 10) severity = 'danger';
+    }
+    if (onlineWaits.length > 0) {
+      causes.push(`🌐 連線同步等待中：${onlineWaits.join('、')}。`);
+      if (idleSec >= 20) severity = 'danger';
+      else if (severity === 'ok') severity = 'warn';
+    }
+    if (modalVisible) {
+      if (modalBtnCnt === 0 && idleSec >= 8) {
+        causes.push(`🪟 演出／無按鈕彈窗【${curModalTitle || '未命名'}】已停留 ${idleSec} 秒未自動關閉！`);
+        severity = 'danger';
+      } else if (curP && curP.isAI && idleSec >= 10) {
+        causes.push(`🤖 目前是 AI（${curP.name}）回合，但彈窗【${curModalTitle}】已停留 ${idleSec} 秒未被自動處理！`);
+        severity = 'danger';
+      } else {
+        causes.push(`🪟 目前開啟中的彈窗：【${curModalTitle || '彈窗'}】（可操作按鈕 ${modalBtnCnt} 個）。`);
+      }
+    }
+    if (pickerOpen) {
+      causes.push('🗺️ 目前處於 3D 棋盤選格模式（等待點擊發光地塊或按下取消）。');
+    }
+    if (isBusy && !modalVisible && !pickerOpen && activeFlows.length === 0 && !turnEnding && !isTeleporting) {
+      const lastStep = execTraceLog.length > 0 ? `${execTraceLog[execTraceLog.length - 1].stage}：${execTraceLog[execTraceLog.length - 1].detail}` : '無紀錄';
+      causes.push(`🔒 系統忙碌鎖 (isBusy) 未釋放且無顯示彈窗（最後一步：${lastStep}），疑似漏呼叫結算回呼！`);
+      if (idleSec >= 8) severity = 'danger';
+      else if (severity === 'ok') severity = 'warn';
+    }
+    if (curP && curP.isAI && !isBusy && !turnEnding && !modalVisible && !aiTurnTimerId && idleSec >= 6) {
+      causes.push(`🤖 輪到 AI【${curP.name}】但自動擲骰計時器 (aiTurnTimerId) 為空，疑似排程遺失！`);
+      severity = 'danger';
+    }
+    if (curTile && (curTile.isBranch || (curTile.realm && curTile.realm !== 'main')) && activeFlows.length === 0 && !modalVisible) {
+      causes.push(`🧭 玩家【${curP.name}】座標滯留在外島 #${curTile.id} ${curTile.name} [${curTile.realm}]，未正常返回主圈！`);
+      severity = 'danger';
+    }
+    if (causes.length === 0) {
+      causes.push('✅ 引擎旗標目前正常，未偵測到異常死鎖。若畫面無反應仍可直接點擊下方【⚡ 強制喚醒繼續】重新啟動回合。');
+    }
+
+    const isStalled = Boolean(
+      state && !state.finished && (
+        runtimeErrorLog.length > 0 ||
+        severity === 'danger' ||
+        (idleSec >= 16 && (isBusy || turnEnding || isTeleporting || activeFlows.length > 0 || (curP && curP.isAI)))
+      )
+    );
+
+    return {
+      idleSec, curP, curTile, modalVisible, curModalTitle, modalBtnCnt, pickerOpen,
+      activeFlows, onlineWaits, causes, severity, isStalled
+    };
+  }
+
+  function updateRescueButtonsState() {
+    const railBtn = $('btn-rescue-diag');
+    const fabBtn = $('btn-rescue-fab');
+    const inGame = Boolean(state && !state.finished);
+    if (!inGame) {
+      if (fabBtn) { fabBtn.classList.add('hidden'); fabBtn.classList.remove('is-stalled'); }
+      if (railBtn) { railBtn.classList.remove('is-stalled'); railBtn.textContent = '🩺 偵錯'; }
+      return;
+    }
+    const snap = collectRescueSnapshot();
+    const label = snap.isStalled ? `🆘 卡死 (${snap.idleSec}s)` : (runtimeErrorLog.length > 0 ? `🩺 偵錯 (${runtimeErrorLog.length})` : '🩺 偵錯');
+    if (railBtn) {
+      railBtn.classList.toggle('is-stalled', snap.isStalled);
+      railBtn.textContent = label;
+    }
+    if (fabBtn) {
+      const showFab = snap.modalVisible || snap.isStalled || runtimeErrorLog.length > 0;
+      fabBtn.classList.toggle('hidden', !showFab);
+      fabBtn.classList.toggle('is-stalled', snap.isStalled);
+      fabBtn.textContent = label;
+    }
+  }
+
+  function buildRescueTextReport(snap) {
+    const lines = [
+      `=== 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版 ${GAME_DATA.APP_VERSION} 卡死診斷報告 ===`,
+      `時間：${new Date().toLocaleString('zh-TW')}｜連線：${Network.isOnline() ? '線上房間' : '單機'}`,
+      `進度：第 ${state ? state.round : '-'} 回合｜輪到：${snap.curP ? `${snap.curP.name} (${snap.curP.isAI ? 'AI' : '真人'})` : '-'}｜座標：${snap.curTile ? `#${snap.curTile.id} ${snap.curTile.name} [${snap.curTile.realm || 'main'}]` : '-'}`,
+      `停滯秒數：${snap.idleSec}s｜最後事件：${lastEventMeta ? `#${lastEventMeta.id} ${lastEventMeta.name} (${lastEventMeta.actor} @${lastEventMeta.time})` : '無'}｜最後道具：${lastItemMeta ? `${lastItemMeta.name} (${lastItemMeta.actor} @${lastItemMeta.time})` : '無'}`,
+      `開啟中彈窗：${snap.modalVisible ? `${snap.curModalTitle} (按鈕=${snap.modalBtnCnt})` : '無'}｜3D選格：${snap.pickerOpen}`,
+      `旗標：isBusy=${isBusy}, turnEnding=${turnEnding}, isTeleporting=${isTeleporting}, aiTimer=${Boolean(aiTurnTimerId)}, flows=[${snap.activeFlows.join(', ')}]`,
+      `--- 自動診斷 ---`,
+      ...snap.causes,
+      `--- 最近執行軌跡 (${execTraceLog.length}) ---`,
+      ...execTraceLog.slice(-24).map(t => `[${t.time} R${t.round}] (${t.actor}) ${t.stage}：${t.detail}`),
+      `--- JS 錯誤 (${runtimeErrorLog.length}) ---`,
+      ...(runtimeErrorLog.length ? runtimeErrorLog.slice(0, 10).map(e => `[${e.time} ${e.roundTag}] ${e.source}: ${e.msg}\n${e.stack || ''}`) : ['無'])
+    ];
+    return lines.join('\n');
+  }
+
+  function closeRescueDiagModal() {
+    if ($('rescue-overlay')) $('rescue-overlay').classList.add('hidden');
+  }
+
+  function openRescueDiagModal() {
+    if (!state) return;
+    SFX.click();
+    const snap = collectRescueSnapshot();
+    const flags = [
+      ['isBusy', isBusy],
+      ['turnEnding', turnEnding],
+      ['isTeleporting', isTeleporting],
+      ['彈窗開啟', snap.modalVisible],
+      ['3D選格', snap.pickerOpen],
+      ['外島鎖', snap.activeFlows.length > 0],
+      ['連線等待', snap.onlineWaits.length > 0],
+      [`JS錯誤:${runtimeErrorLog.length}`, runtimeErrorLog.length > 0]
+    ];
+    const flagHtml = flags.map(([lbl, on]) => `<span class="rescue-flag-chip ${on ? 'is-on' : ''}">${on ? '🔴' : '🟢'} ${lbl}</span>`).join('');
+    const causeCls = snap.severity === 'danger' ? 'is-danger' : (snap.severity === 'warn' ? 'is-warn' : '');
+    const traceHtml = execTraceLog.length === 0
+      ? '<div style="color:#94a3b8;">尚無執行軌跡紀錄。</div>'
+      : [...execTraceLog].reverse().slice(0, 24).map(t =>
+          `<div class="rescue-trace-row"><span class="rt-time">${t.time}</span><span class="rt-stage">[R${t.round}・${t.stage}]</span><span>${t.actor}：${t.detail}</span></div>`
+        ).join('');
+    const errHtml = runtimeErrorLog.length === 0
+      ? ''
+      : `<div style="margin-top:8px;">
+          <div style="font-size:11.5px;font-weight:900;color:#f87171;margin-bottom:4px;">🚨 執行期 JS 錯誤 (${runtimeErrorLog.length} 筆・最新在上)</div>
+          <div class="rescue-trace-list" style="max-height:110px;border-color:rgba(239,68,68,0.5);">
+            ${runtimeErrorLog.slice(0, 6).map(e => `<div class="rescue-trace-row" style="color:#fecaca;">[${e.time} ${e.roundTag}] <strong>${e.source}</strong>：${e.msg}</div>`).join('')}
+          </div>
+        </div>`;
+
+    const bodyHtml = `
+      <div class="rescue-cause-box ${causeCls}">
+        <div style="font-weight:900;margin-bottom:4px;">🔍 自動卡死診斷結果（停滯 ${snap.idleSec} 秒）</div>
+        ${snap.causes.map(c => `<div>• ${c}</div>`).join('')}
+      </div>
+      <div class="rescue-diag-summary">
+        <div class="rescue-stat-box">
+          <small>當前輪到 ／ 座標</small>
+          <strong>${snap.curP ? `${snap.curP.name}（${snap.curP.isAI ? '🤖 AI' : '👤 真人'}）` : '-'}</strong>
+          <div style="font-size:11px;color:var(--text-sub);">${snap.curTile ? `#${snap.curTile.id} ${snap.curTile.name}${snap.curTile.realm ? ' [' + snap.curTile.realm + ']' : ''}` : '-'}</div>
+        </div>
+        <div class="rescue-stat-box">
+          <small>最後觸發事件 ／ 道具</small>
+          <strong>${lastEventMeta ? `🎴 #${lastEventMeta.id} ${lastEventMeta.name}` : '尚無事件'}</strong>
+          <div style="font-size:11px;color:var(--text-sub);">${lastItemMeta ? `🎒 ${lastItemMeta.name} (${lastItemMeta.actor})` : (snap.curModalTitle ? `🪟 ${snap.curModalTitle}` : '尚無道具紀錄')}</div>
+        </div>
+      </div>
+      <div class="rescue-flag-bar">${flagHtml}</div>
+      <div style="font-size:11.5px;font-weight:900;color:var(--accent-gold);margin-bottom:4px;">📜 最近執行軌跡（最新在上・可直接看卡在哪一步）</div>
+      <div class="rescue-trace-list">${traceHtml}</div>
+      ${errHtml}
+      <div style="font-size:11px;color:var(--text-sub);margin-top:8px;line-height:1.45;">
+        💡 <strong>強制喚醒說明</strong>：「⚡ 強制喚醒繼續」會安全解除所有鎖定與卡住彈窗、救回外島滯留角色並重新啟動當前回合；若當前角色仍異常，可點「⏭️ 強制換下一位」直接推進下一人。
+      </div>`;
+
+    if ($('rescue-body')) $('rescue-body').innerHTML = bodyHtml;
+    if ($('rescue-overlay')) $('rescue-overlay').classList.remove('hidden');
+
+    if ($('btn-rescue-copy')) {
+      $('btn-rescue-copy').onclick = () => {
+        SFX.click();
+        const report = buildRescueTextReport(collectRescueSnapshot());
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(report).then(() => Board3D.showBanner('📋 已複製完整卡死診斷報告！')).catch(() => Board3D.showBanner('⚠️ 複製失敗，請手動截圖'));
+        } else {
+          Board3D.showBanner('⚠️ 此瀏覽器不支援自動複製，請直接截圖');
+        }
+      };
+    }
+    if ($('btn-rescue-wake')) {
+      $('btn-rescue-wake').onclick = () => forceWakeGame(false);
+    }
+    if ($('btn-rescue-skip')) {
+      $('btn-rescue-skip').onclick = () => forceWakeGame(true);
+    }
+  }
+
+  function forceWakeGame(advanceNextPlayer = false) {
+    if (!state || state.finished) { closeRescueDiagModal(); return; }
+    SFX.fanfare();
+    const beforeSnap = collectRescueSnapshot();
+    addLog(`⚡ 【強制喚醒救援】已手動解除卡死狀態（模式：${advanceNextPlayer ? '強制換下一位' : '喚醒當前回合'}｜原停滯 ${beforeSnap.idleSec}s）。`);
+
+    // 1. 遞增會話鎖，立即作廢所有卡死中的舊非同步 Promise 與舊計時回呼
+    gameSessionId++;
+    clearAllGameTimers();
+
+    // 2. 強制解除全部 12 項流程／同步／動畫鎖
+    isBusy = false;
+    turnEnding = false;
+    isTeleporting = false;
+    inCasinoFlow = false;
+    inTempleFlow = false;
+    inBankFlow = false;
+    inArenaFlow = false;
+    inVaultIslandFlow = false;
+    inWorkshopFlow = false;
+    inShopFlow = false;
+    inLordArrivalFlow = false;
+    courtRemoteModalOpen = false;
+    arenaRemoteModalOpen = false;
+    isProcessingRemoteQueue = false;
+    remoteActionQueue = [];
+    activeCryptoVoteCb = null;
+    activeArenaActionsCb = null;
+    activeCourtActionsCb = null;
+    activeRedPacketCb = null;
+
+    // 3. 關閉任何卡住的彈窗與 3D 選格條
+    closeRescueDiagModal();
+    closeModal();
+    closeTilePickerUI();
+    if (Board3D.stopTilePickMode) Board3D.stopTilePickMode();
+
+    // 4. 清理可能卡死的線上等待狀態
+    if (state.arenaSync) delete state.arenaSync;
+    if (state.courtSummons) delete state.courtSummons;
+    if (state.redPacketSync) delete state.redPacketSync;
+    if (state.pendingCryptoVotes) delete state.pendingCryptoVotes;
+
+    // 5. 救援滯留於外島的存活玩家回到安全主圈格並清理暫態演出標記
+    const mainTilesList = (state.tiles || []).filter(t => t && !t.isBranch && (!t.realm || t.realm === 'main'));
+    const maxMainId = mainTilesList.length > 0 ? mainTilesList[mainTilesList.length - 1].id : 0;
+    (state.players || []).forEach(pl => {
+      if (!pl || pl.bankrupt) return;
+      pl._inForeignRealm = false;
+      pl.runningTrashCan = false;
+      const curT = state.tiles[pl.pos];
+      if (!curT || curT.isBranch || (curT.realm && curT.realm !== 'main')) {
+        const safePos = (typeof pl._lastMainPos === 'number' && pl._lastMainPos >= 0 && pl._lastMainPos <= maxMainId) ? pl._lastMainPos : 0;
+        pl.pos = safePos;
+        addLog(`🧭 救援系統已將滯留外島的 ${pl.name} 安全送回主圈 #${safePos}！`);
+      }
+    });
+
+    // 6. 若選擇強制換下一位，安全推進到下一個存活玩家
+    if (advanceNextPlayer && Array.isArray(state.players) && state.players.length > 0) {
+      const prevIdx = state.turnIndex;
+      let tries = 0;
+      do {
+        state.turnIndex = (state.turnIndex + 1) % state.players.length;
+        if (state.turnIndex <= prevIdx && tries === 0) state.round = (state.round || 1) + 1;
+        tries++;
+      } while (state.players[state.turnIndex] && state.players[state.turnIndex].bankrupt && tries <= state.players.length);
+    }
+
+    Board3D.syncPlayers(state.players);
+    const activeNow = state.players[state.turnIndex];
+    if (activeNow && Board3D.recenterOnPlayer) Board3D.recenterOnPlayer(activeNow.id);
+
+    traceFlow('⚡ 強制喚醒', `${advanceNextPlayer ? '已跳至' : '重新喚醒'} ${activeNow ? activeNow.name : '當前玩家'}`);
+    pushBroadcast('⚡', '遊戲已透過救援引擎強制喚醒！', `已解除卡死鎖定，繼續輪到【${activeNow ? activeNow.name : '下一位'}】行動！`, 'gain');
+    renderHUD();
+    syncCloud();
+    startTurn();
+  }
+
+  function ensureStallWatchdogRunning() {
+    if (stallWatchdogId) return;
+    stallWatchdogId = setInterval(() => {
+      if (!state || state.finished) return;
+      updateRescueButtonsState();
+    }, 3000);
   }
 
   // ========== 🛠️ v10.1.0 開發者除錯控制台 2.0（四大分類分頁 ＋ 真實沙盒執行引擎 ＋ 即時錯誤終端） ==========
@@ -3644,6 +3993,8 @@ window.Game = (function () {
     modalSessionId++;
     $('modal-title').textContent = title;
     $('modal-body').innerHTML = htmlBody;
+    lastModalTitle = String(title || '');
+    if (state) traceFlow('開啟彈窗', lastModalTitle);
     const mCardEl = $('modal-card');
     if (mCardEl) {
       const tStr = String(title || '');
@@ -3809,6 +4160,7 @@ window.Game = (function () {
     stopAvatarLibListener();
     $('modal-overlay').classList.add('hidden');
     clearLiveViewIfOwned();
+    updateRescueButtonsState();
     syncJoystickUI();
     syncSpectatorVisibility();
   }
@@ -4433,7 +4785,10 @@ window.Game = (function () {
   function enterGameScreen() {
     $('lobby-screen').classList.add('hidden');
     $('game-hud').classList.remove('hidden');
+    execTraceLog.length = 0; lastEventMeta = null; lastItemMeta = null; lastProgressAt = Date.now();
     updateDevFloatBtn();
+    updateRescueButtonsState();
+    ensureStallWatchdogRunning();
     Board3D.clearVictoryPodium();
     Board3D.setMapTheme(state.mapTheme || 'classic');
     Board3D.buildBoard(state.tiles, state.opts && state.opts.features);
@@ -4560,6 +4915,7 @@ window.Game = (function () {
     $('btn-copy-invite').classList.add('hidden');
     $('game-hud').classList.add('hidden');
     if ($('btn-dev-panel')) $('btn-dev-panel').classList.add('hidden');
+    closeRescueDiagModal(); updateRescueButtonsState();
     if ($('broadcast-feed')) $('broadcast-feed').innerHTML = '';
     Board3D.clearVictoryPodium();
     Board3D.setWeather('clear');
@@ -5203,6 +5559,8 @@ window.Game = (function () {
     clearAllGameTimers();
     isBusy = false;
     turnEnding = false;
+    const _stP = state.players[state.turnIndex];
+    traceFlow('回合開始', `輪到 ${_stP ? _stP.name : '?'} (${_stP && _stP.isAI ? 'AI' : '真人'})`);
     if (state.round < 10 && !state.islandLordArrived && Board3D.setIslandLordVisible) Board3D.setIslandLordVisible(false);
 
     // 檢查淘汰制勝利
@@ -6656,6 +7014,7 @@ window.Game = (function () {
 
     const p = state.players[state.turnIndex];
     if (!p || p.bankrupt) { isBusy = false; endTurn(); return; }
+    traceFlow('擲骰移動', `${p.name} 開始擲骰`, { actor: p.name });
     const isReverseWorld = (state.worldline === 'reverse');
     const baseSingle = (p.oneDieTurns > 0) || isReverseWorld;
     if (p.oneDieTurns > 0) p.oneDieTurns--;
@@ -8224,6 +8583,7 @@ window.Game = (function () {
 
     clearTurnTimer();
     inCasinoFlow = true;
+    traceFlow('進入外島', `${p.name} 進入【🎰 皇家賭場】`, { actor: p.name });
     const mySession = gameSessionId;
     const curD = getPlayerDeity(p.id);
     const hasGambler = Boolean(curD && curD.type === 'gambler');
@@ -8863,6 +9223,7 @@ window.Game = (function () {
 
     clearTurnTimer();
     inTempleFlow = true;
+    traceFlow('進入外島', `${p.name} 進入【🏛️ 遠古神廟】`, { actor: p.name });
     p._templeVisitedThisTurn = true;
     const mySession = gameSessionId;
 
@@ -9573,6 +9934,7 @@ window.Game = (function () {
 
     clearTurnTimer();
     inBankFlow = true;
+    traceFlow('進入外島', `${p.name} 進入【🏦 中央銀行】`, { actor: p.name });
     p._bankVisitedThisTurn = true;
     const mySession = gameSessionId;
 
@@ -10340,6 +10702,7 @@ window.Game = (function () {
 
     clearTurnTimer();
     inArenaFlow = true;
+    traceFlow('進入外島', `${p.name} 進入【⚔️ 決鬥競技場】`, { actor: p.name });
     p._arenaVisitedThisTurn = true;
     const mySession = gameSessionId;
     const stagedPlayers = []; // { pl, origPos }
@@ -11173,6 +11536,7 @@ window.Game = (function () {
 
     clearTurnTimer();
     inVaultIslandFlow = true;
+    traceFlow('進入外島', `${p.name} 進入【🏯 聚富第本島】`, { actor: p.name });
     if (state.islandLordArrived && Board3D.playIslandLordGreetAnim) Board3D.playIslandLordGreetAnim();
     const mySession = gameSessionId;
 
@@ -11633,6 +11997,7 @@ window.Game = (function () {
 
     clearTurnTimer();
     inWorkshopFlow = true;
+    traceFlow('進入外島', `${p.name} 進入【⚒️ 道具工坊】`, { actor: p.name });
     p._workshopVisitedThisTurn = true;
     const mySession = gameSessionId;
 
@@ -12353,6 +12718,7 @@ window.Game = (function () {
 
   // ⚖️ v15.0.0 【神魔異界裂隙門】核心引擎
   function openRiftPortalModal(p, originMainPos, onAfterRealmDone = null, forcedRealm = null) {
+    if (p) traceFlow('神魔裂隙', `${p.name} 觸發【⚖️ 神魔異界裂隙門】`, { actor: p.name });
     if (!state || state.finished || !p || p.bankrupt) {
       if (typeof onAfterRealmDone === 'function') onAfterRealmDone();
       else endTurn();
@@ -12645,6 +13011,7 @@ window.Game = (function () {
 
   // 🌐 v13.2.0 【萬界浮空樞紐・強制三選一觸發】：① 🎲 隨機盲抽浮空秘境（銀行／神廟／工坊／蛋黃VIP）｜② ⚔️ 直通決鬥競技場｜③ 🎰 直通皇家賭場（不可略過，必選其一！）
   function openSkyHubModal(p, originPos, onFinish, opts = {}) {
+    if (p) traceFlow('萬界樞紐', `${p.name} 觸發【🌐 萬界浮空樞紐】`, { actor: p.name });
     if (!state || state.finished || !p || p.bankrupt) { if (onFinish) onFinish(); return; }
     const mySession = gameSessionId;
     const hasCharm = hasGambleCharm(p);
@@ -12948,6 +13315,7 @@ window.Game = (function () {
     if (!state || state.finished || !p) return;
     if (p.bankrupt) { endTurn(); return; }
     const tile = state.tiles[p.pos];
+    traceFlow('落點結算', `${p.name} 踩中 #${tile ? tile.id : p.pos} ${tile ? tile.name : ''} [${tile ? tile.type : '?'}]`, { actor: p.name });
     if (!tile) {
       addLog(`⚠️ [除錯紀錄] ${p.name} 座標異常 (#${p.pos})，已自動重置回起點！`);
       p.pos = 0;
@@ -14574,6 +14942,7 @@ window.Game = (function () {
   // ========== 8 秒拍賣 ==========
   function startAuction(tileId, onDone) {
     clearTurnTimer();
+    traceFlow('土地拍賣', `開啟 8 秒拍賣：${state.tiles[tileId] ? state.tiles[tileId].name : '#' + tileId}`);
     const tile = state.tiles[tileId];
     let highBid = Math.round(tile.price * 0.5);
     let highBidder = null;
@@ -14647,6 +15016,7 @@ window.Game = (function () {
   // ========== 破產自救變現流程 ==========
   function checkBankruptcy(p, onDone) {
     if (p.cash >= 0) { onDone(); return; }
+    traceFlow('破產結算', `${p.name} 現金為負 (${fmt(p.cash)})`, { actor: p.name });
     // 📈 v14.8.0 央行避稅護存緊急保命：負債時優先自動解約退還存款本金，避免抱著大額存款被迫抵押破產！
     if ((p.bankDepositTurns || 0) > 0 && (p.bankDepositAmt || 0) > 0) {
       const rescueAmt = p.bankDepositAmt;
@@ -14844,6 +15214,7 @@ window.Game = (function () {
   async function triggerRandomEvent(p) {
     const evPool = getEnabledEventPool();
     const ev = pickByTierProbs(evPool, GAME_DATA.EVENT_TIER_PROBS) || evPool[0];
+    if (ev) traceFlow('命運事件', `#${ev.id}【${ev.name}】`, { actor: p.name, eventObj: ev });
     p.stats.events++;
     SFX.fanfare();
     const evTitle = `[${getRarityMeta(ev.rarity).name}] ${ev.name}`;
@@ -14941,6 +15312,7 @@ window.Game = (function () {
   async function executeEvent(ev, p, done) {
     clearTurnTimer();
     if (!window.EVENT_ENGINE) { if (done) done(); return; }
+    if (ev) traceFlow('執行事件', `#${ev.id}【${ev.name}】`, { actor: p ? p.name : '-', eventObj: ev });
     const evSessionSnap = gameSessionId;
     try {
       return await window.EVENT_ENGINE.executeEvent({
@@ -14963,6 +15335,8 @@ window.Game = (function () {
   // ========== 10 大道具使用流程 ==========
   function useItemFlow(p, slotIdx) {
     if (!window.ITEM_ENGINE || inCasinoFlow || inTempleFlow || inBankFlow || inArenaFlow || inVaultIslandFlow || inWorkshopFlow || inShopFlow || isTilePickerOpen()) return;
+    const _uIt = p && p.items && GAME_DATA.ITEMS.find(x => x.id === p.items[slotIdx]);
+    if (_uIt) traceFlow('使用道具', `【${_uIt.name}】`, { actor: p.name, itemObj: _uIt });
     try {
       window.ITEM_ENGINE.useItemFlow({
         state, customTileImages, addLog, addToVault, calcRent, doRollDice,
@@ -15007,6 +15381,7 @@ window.Game = (function () {
     if (!state || state.finished || turnEnding) return;
     turnEnding = true;
     isBusy = true;
+    traceFlow('結束回合', `開始結算回合末動畫與換人`);
     clearAllGameTimers();
     closeModal();
     closeTilePickerUI();
@@ -15667,6 +16042,7 @@ window.Game = (function () {
     gameSessionId++;
     state.finished = true;
     turnEnding = false;
+    closeRescueDiagModal(); updateRescueButtonsState();
     devBotEnabled = false;
     isBusy = true;
     clearAllGameTimers();
@@ -19004,6 +19380,10 @@ window.Game = (function () {
       );
     };
 
+    if ($('btn-rescue-diag')) $('btn-rescue-diag').onclick = () => openRescueDiagModal();
+    if ($('btn-rescue-fab')) $('btn-rescue-fab').onclick = () => openRescueDiagModal();
+    if ($('btn-rescue-close')) $('btn-rescue-close').onclick = closeRescueDiagModal;
+    if ($('rescue-overlay')) $('rescue-overlay').addEventListener('click', (e) => { if (e.target === $('rescue-overlay')) closeRescueDiagModal(); });
     if ($('btn-dev-panel')) $('btn-dev-panel').onclick = () => { SFX.click(); openDevPanel(); };
 
     const openMoreSettingsModal = () => {
@@ -19090,6 +19470,7 @@ window.Game = (function () {
               <button type="button" class="settings-quick-btn ${isDark ? 'is-on' : ''}" id="sp-toggle-theme">${isDark ? '🌙 深色主題：開' : '☀️ 淺色主題：開'}</button>
               <button type="button" class="settings-quick-btn ${isFs ? 'is-on' : ''}" id="sp-toggle-fs">${isFs ? '⛶ 全螢幕：開' : '⛶ 切換全螢幕'}</button>
               <button type="button" class="settings-quick-btn ${devMode ? 'is-on' : ''}" id="sp-toggle-dev">${devMode ? '🛠️ 開發者模式：開' : '🛠️ 開發者模式：關'}</button>
+              ${inActiveGame ? '<button type="button" class="settings-quick-btn" id="sp-open-rescue">🩺 卡死偵錯／喚醒</button>' : ''}
               <button type="button" class="settings-quick-btn" id="sp-open-audio">🎵 音樂與音效</button>
             </div>
           </div>
@@ -19164,6 +19545,7 @@ window.Game = (function () {
       if (tBtn) tBtn.onclick = () => { toggleTheme(); openMoreSettingsModal(); };
       const fBtn = $('sp-toggle-fs');
       if (fBtn) fBtn.onclick = () => { toggleFullscreen(); setTimeout(openMoreSettingsModal, 180); };
+      if ($('sp-open-rescue')) $('sp-open-rescue').onclick = () => { closeModal(); openRescueDiagModal(); };
       const dBtn = $('sp-toggle-dev');
       if (dBtn) dBtn.onclick = () => {
         SFX.click();
