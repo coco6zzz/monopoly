@@ -9229,8 +9229,128 @@ window.Board3D = (function () {
     boardGroup.add(primeOwnerGroup);
   }
 
+  // 👼😈 v15.5.0 天堂／地獄劇院級入場儀式動畫（通天光柱＋衝擊波＋粒子雨＋專屬音效！）
+  function playRealmCeremony(realm, playerId, opts = {}) {
+    return new Promise((resolve) => {
+      const pObj = playerMeshes[playerId];
+      const cx = pObj ? pObj.position.x : (islandCenters[realm] ? islandCenters[realm].x : 0);
+      const cz = pObj ? pObj.position.z : (islandCenters[realm] ? islandCenters[realm].z : 0);
+      const isRich = (realm === 'rich');
+      const dur = 1.15 * animSpeedMul;
+
+      if (opts.isClash) {
+        if (SFX.riftClash) SFX.riftClash();
+        shakeCamera(0.75, 0.35);
+        spawn2DFlash('rgba(168, 85, 247, 0.42)');
+        spawn2DRain('⚡', 14);
+      } else if (isRich) {
+        if (opts.isUpgrade && SFX.angelBlessing) SFX.angelBlessing();
+        else if (SFX.angelEnter) SFX.angelEnter();
+        spawn2DFlash('rgba(254, 240, 138, 0.38)');
+        spawn2DRain('🪶', 12);
+        spawn2DRain('✨', 12);
+      } else {
+        if (opts.isUpgrade && SFX.demonCurse) SFX.demonCurse();
+        else if (SFX.demonEnter) SFX.demonEnter();
+        shakeCamera(0.65, 0.32);
+        spawn2DFlash('rgba(239, 68, 68, 0.36)');
+        spawn2DRain('🔥', 14);
+      }
+
+      const colHex = opts.isClash ? 0xc084fc : (isRich ? 0xfde047 : 0xef4444);
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 2.2, 16, 18, 1, true),
+        new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.58, side: THREE.DoubleSide })
+      );
+      beam.position.set(cx, 8, cz);
+      boardGroup.add(beam);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.6, 1.3, 32),
+        new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(cx, 0.45, cz);
+      boardGroup.add(ring);
+
+      if (!powerSave) spawnParticles(new THREE.Vector3(cx, 1.6, cz), colHex, 18);
+
+      runningAnimations.push({
+        t: 0, dur,
+        update(k) {
+          beam.material.opacity = Math.max(0, 0.58 * (1 - k));
+          beam.scale.set(1 + k * 0.45, 1, 1 + k * 0.45);
+          ring.scale.setScalar(1 + k * 4.5);
+          ring.material.opacity = Math.max(0, 0.92 * (1 - k));
+        },
+        done() {
+          boardGroup.remove(beam); boardGroup.remove(ring);
+          if (beam.geometry) beam.geometry.dispose();
+          if (beam.material) beam.material.dispose();
+          if (ring.geometry) ring.geometry.dispose();
+          if (ring.material) ring.material.dispose();
+          resolve();
+        }
+      });
+    });
+  }
+
+  // 🛡️ v15.5.0 護盾格擋 3D 能量光罩動畫
+  function playShieldFX(playerId) {
+    if (SFX.shieldBlock) SFX.shieldBlock();
+    const pObj = playerMeshes[playerId];
+    if (!pObj || !boardGroup) return;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(1.15, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, wireframe: false })
+    );
+    dome.position.set(pObj.position.x, pObj.position.y + 0.9, pObj.position.z);
+    boardGroup.add(dome);
+    runningAnimations.push({
+      t: 0, dur: 0.55 * animSpeedMul,
+      update(k) {
+        dome.scale.setScalar(0.8 + k * 1.45);
+        dome.material.opacity = Math.max(0, 0.55 * (1 - k));
+      },
+      done() {
+        boardGroup.remove(dome);
+        if (dome.geometry) dome.geometry.dispose();
+        if (dome.material) dome.material.dispose();
+      }
+    });
+  }
+
+  // ⚡ v15.5.0 天雷／爆破落雷 3D 光束特效
+  function playLightningStrike(tileId, isExplosion = false) {
+    if (isExplosion) { if (SFX.explosion) SFX.explosion(); }
+    else { if (SFX.thunder) SFX.thunder(); }
+    shakeCamera(0.62, 0.28);
+    const pos = getTileCoords(tileId);
+    if (!pos || !boardGroup) return;
+    const colHex = isExplosion ? 0xf97316 : 0xfef08a;
+    const bolt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.42, 18, 8),
+      new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.92 })
+    );
+    bolt.position.set(pos.x, 9.2, pos.z);
+    boardGroup.add(bolt);
+    if (!powerSave) spawnParticles(new THREE.Vector3(pos.x, 1.2, pos.z), colHex, 16);
+    runningAnimations.push({
+      t: 0, dur: 0.48 * animSpeedMul,
+      update(k) {
+        bolt.material.opacity = Math.max(0, 0.92 * (1 - k));
+        bolt.scale.set(1 + k * 1.5, 1, 1 + k * 1.5);
+      },
+      done() {
+        boardGroup.remove(bolt);
+        if (bolt.geometry) bolt.geometry.dispose();
+        if (bolt.material) bolt.material.dispose();
+      }
+    });
+  }
+
   return {
-    setIslandLordVisible, syncPrimeOwners, playIslandLordArrivalAnim, playIslandLordGreetAnim, playIslandLordDuelAnim, playIslandLordDecreeAnim,
+    setIslandLordVisible, syncPrimeOwners, playRealmCeremony, playShieldFX, playLightningStrike, playIslandLordArrivalAnim, playIslandLordGreetAnim, playIslandLordDuelAnim, playIslandLordDecreeAnim,
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, focusOnIsland, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,

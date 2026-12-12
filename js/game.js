@@ -2791,11 +2791,13 @@ window.Game = (function () {
     if (!target) return { blocked: false, label: '', remaining: 0, kind: null };
     if ((target.trashShieldTurns || 0) > 0) {
       target.trashShieldTurns = Math.max(0, (target.trashShieldTurns || 0) - 1);
+      if (Board3D.playShieldFX) Board3D.playShieldFX(target.id);
       if (state && state.players && Board3D.syncPlayers) Board3D.syncPlayers(state.players);
       return { blocked: true, label: '🗑️垃圾桶護體', remaining: target.trashShieldTurns, kind: 'trash' };
     }
     if ((target.chaliShieldTurns || 0) > 0) {
       target.chaliShieldTurns = Math.max(0, (target.chaliShieldTurns || 0) - 1);
+      if (Board3D.playShieldFX) Board3D.playShieldFX(target.id);
       if (state && state.players && Board3D.syncPlayers) Board3D.syncPlayers(state.players);
       return { blocked: true, label: '🛡️茶哩王盾牌', remaining: target.chaliShieldTurns, kind: 'chali' };
     }
@@ -5243,6 +5245,7 @@ window.Game = (function () {
       if (onDone) onDone();
       return;
     }
+    if (SFX.gavel) SFX.gavel();
     const settleAmt = Math.min(2200, Math.max(600, Math.round(Math.max(0, slanderer.cash) * 0.12)));
 
     const executeSlanderVerdict = async (ch) => {
@@ -6924,6 +6927,7 @@ window.Game = (function () {
           if (!state || state.finished || mySession !== gameSessionId) return;
 
           if (pickedTier && p.cash >= pickedTier.cost) {
+            if (SFX.bwaBwei) SFX.bwaBwei();
             p.cash -= pickedTier.cost;
             addToVault(pickedTier.cost, true);
             p.incenseCooldown = 2;
@@ -7490,7 +7494,7 @@ window.Game = (function () {
       actor.cash += bag.amount;
       pickedShares.push({ playerId: actor.id, name: actor.name, amount: bag.amount, bagIdx: chosenIdx });
 
-      SFX.coin();
+      if (SFX.redPacketOpen) SFX.redPacketOpen(); else SFX.coin();
       if (Board3D.playCoinArc) Board3D.playCoinArc(vaultIslandTid, actor.pos, bag.amount);
       Board3D.spawnFloatingCash(actor.id, bag.amount);
       addLog(`🧧 ${actor.name}（第 ${step + 1} 順位）撕開 #${chosenIdx + 1} 紅包袋，喜獲 +${fmt(bag.amount)}！`);
@@ -10684,6 +10688,7 @@ window.Game = (function () {
 
   function triggerCourtSummons(plaintiff, target, isOverclocked = false) {
     if (!state || state.finished || !plaintiff || !target || target.bankrupt) return;
+    if (SFX.gavel) SFX.gavel();
     const pct = isOverclocked ? 0.25 : 0.15;
     const settleAmt = Math.round(Math.max(0, target.cash) * pct);
     const sealDur = isOverclocked ? 3 : 2;
@@ -11249,6 +11254,113 @@ window.Game = (function () {
       return [...pool].sort(() => Math.random() - 0.5).slice(0, count);
     };
 
+    // ⚒️ v15.5.0 萬界道具工坊專屬互動演出（先丟上台→打鐵/充能/分身動畫→動畫結束才播報揭曉，絕不搶先破梗！）
+    const playWorkshopForgeAnim = async (inputNames, isMythic, isPoopBurn = false) => {
+      if (p.isAI || devBotEnabled) return;
+      const cardsHtml = isPoopBurn
+        ? `<div id="ws-c1" class="ws-card-chip">💩 臭烘烘的翔</div>`
+        : `<div id="ws-c1" class="ws-card-chip">${inputNames[0] || '道具A'}</div><div id="ws-c2" class="ws-card-chip">${inputNames[1] || '道具B'}</div>`;
+      openModal(
+        isPoopBurn ? '🔥 熔爐煉金淨化中...' : '🔥 神話鍛造熔爐・正在鑄造...',
+        `<div class="ws-stage">
+          <div class="ws-drop-row">${cardsHtml}</div>
+          <div id="ws-core" class="ws-anvil-core">🔥</div>
+          <div id="ws-st" class="ws-stage-status">⚒️ 正在將道具投入熾熱熔爐...</div>
+        </div>`,
+        [],
+        false
+      );
+      await new Promise(r => setTimeout(r, 320));
+      const c1 = $('ws-c1'), c2 = $('ws-c2'), core = $('ws-core'), st = $('ws-st');
+      if (isPoopBurn) { if (c1) c1.classList.add('dropping-mid'); }
+      else { if (c1) c1.classList.add('dropping-left'); if (c2) c2.classList.add('dropping-right'); }
+      if (SFX.click) SFX.click();
+      await new Promise(r => setTimeout(r, 420));
+
+      const hitMsgs = isPoopBurn
+        ? ['🔥 烈焰淨化詛咒中 (1/3)...', '✨ 金光淬鍊精華中 (2/3)...', '🌟 化腐朽為神奇！(3/3)']
+        : ['🔨 第一鎚・高溫融合中 (1/3)...', '🔨 第二鎚・靈能注入中 (2/3)...', '🔨 第三鎚・即將出爐！(3/3)'];
+      for (let h = 0; h < 3; h++) {
+        if (!state || state.finished || mySession !== gameSessionId) return;
+        if (st) st.textContent = hitMsgs[h];
+        if (core) { core.classList.add('is-hit'); core.textContent = h === 2 ? '💥' : '🔨'; }
+        if (SFX.forgeHammer) SFX.forgeHammer(); else SFX.build();
+        await new Promise(r => setTimeout(r, 240));
+        if (core) core.classList.remove('is-hit');
+        await new Promise(r => setTimeout(r, 180));
+      }
+      if (core) {
+        core.classList.add(isMythic ? 'is-mythic' : 'is-hit');
+        core.textContent = isMythic ? '🔴' : '👑';
+      }
+      if (st) st.textContent = isPoopBurn ? '✨ 煉金大成功！詛咒翔已轉化為高階寶物！' : (isMythic ? '🔴 紅字神話大暴擊！絕世神裝出爐！' : '👑 傳說鍛造大成功！');
+      if (SFX.fanfare) SFX.fanfare();
+      await new Promise(r => setTimeout(r, 620));
+    };
+
+    const playWorkshopOverclockAnim = async (itemName) => {
+      if (p.isAI || devBotEnabled) return;
+      openModal(
+        '⚡ 道具超頻魔改台・EX 核心充能中...',
+        `<div class="ws-stage" style="border-color:#38bdf8;">
+          <div class="ws-drop-row"><div id="ws-oc-card" class="ws-card-chip" style="border-color:#38bdf8;color:#e0f2fe;">🎒 ${itemName}</div></div>
+          <div id="ws-oc-core" class="ws-anvil-core is-overclock">⚡</div>
+          <div class="ws-charge-track"><div id="ws-oc-fill" class="ws-charge-fill"></div></div>
+          <div id="ws-oc-st" class="ws-stage-status" style="color:#38bdf8;">⚡ 正在鎖定道具並接入藍金核心...</div>
+        </div>`,
+        [],
+        false
+      );
+      await new Promise(r => setTimeout(r, 260));
+      const fill = $('ws-oc-fill'), core = $('ws-oc-core'), st = $('ws-oc-st'), card = $('ws-oc-card');
+      if (SFX.overclockCharge) SFX.overclockCharge();
+      const steps = [
+        { pct: 35, txt: '⚡ 藍金電流匯聚中 (35%)...' },
+        { pct: 72, txt: '⚡ 突破道具威力上限 (72%)...' },
+        { pct: 100, txt: '✨ 超頻 EX 覺醒完成！(100%)' }
+      ];
+      for (const s of steps) {
+        if (!state || state.finished || mySession !== gameSessionId) return;
+        if (fill) fill.style.width = `${s.pct}%`;
+        if (st) st.textContent = s.txt;
+        if (core) core.classList.toggle('is-hit', s.pct >= 72);
+        await new Promise(r => setTimeout(r, 320));
+      }
+      if (card) { card.textContent = `⚡ EX・${itemName}`; card.style.borderColor = '#facc15'; card.style.color = '#fef08a'; }
+      if (SFX.fanfare) SFX.fanfare();
+      await new Promise(r => setTimeout(r, 560));
+    };
+
+    const playWorkshopCloneOrPawnAnim = async (mode, itemName, cashVal = 0) => {
+      if (p.isAI || devBotEnabled) return;
+      const isClone = (mode === 'clone');
+      openModal(
+        isClone ? '🪞 鏡像複製台・正在雙倍投影...' : '♻️ 高價典當台・正在估價變現...',
+        `<div class="ws-stage">
+          <div class="ws-drop-row"><div id="ws-cp-c1" class="ws-card-chip">${itemName}</div><div id="ws-cp-c2" class="ws-card-chip" style="opacity:0;">${isClone ? itemName : `+${fmt(cashVal)}`}</div></div>
+          <div id="ws-cp-core" class="ws-anvil-core ${isClone ? 'is-overclock' : ''}">${isClone ? '🪞' : '💰'}</div>
+          <div id="ws-cp-st" class="ws-stage-status">${isClone ? '🪞 鏡面能量啟動，正在複製第二張...' : '💰 正在將道具轉化為高純度翊幣...'}</div>
+        </div>`,
+        [],
+        false
+      );
+      if (SFX.portalWarp) SFX.portalWarp();
+      await new Promise(r => setTimeout(r, 420));
+      const c1 = $('ws-cp-c1'), c2 = $('ws-cp-c2'), core = $('ws-cp-core'), st = $('ws-cp-st');
+      if (isClone) {
+        if (c2) c2.style.opacity = '1';
+        if (core) core.classList.add('is-hit');
+        if (st) st.textContent = `✨ 鏡像複製成功！【${itemName}】一變二！`;
+      } else {
+        if (c1) c1.classList.add('dropping-mid');
+        if (c2) { c2.style.opacity = '1'; c2.style.borderColor = '#10b981'; c2.style.color = '#34d399'; }
+        if (core) core.classList.add('is-hit');
+        if (st) st.textContent = `💰 典當成交！立即變現 +${fmt(cashVal)}！`;
+      }
+      if (SFX.coin) SFX.coin();
+      await new Promise(r => setTimeout(r, 580));
+    };
+
     const resolveWorkshopBench = async (wt) => {
       if (!state || state.finished || mySession !== gameSessionId) { inWorkshopFlow = false; return; }
       await teleportPlayerSmooth(p, wt.id, { colorHex: 0x06b6d4 });
@@ -11259,7 +11371,9 @@ window.Game = (function () {
         const hasPoop = Array.isArray(p.items) && p.items.includes('stinky_poop');
         const normalSlots = (p.items || []).map((id, idx) => ({ id, idx, def: GAME_DATA.ITEMS.find(x => x.id === id) })).filter(x => x.def && x.id !== 'stinky_poop');
 
-        const doBurnPoop = () => {
+        const doBurnPoop = async () => {
+          await playWorkshopForgeAnim(['💩 臭烘烘的翔'], false, true);
+          if (!state || state.finished || mySession !== gameSessionId) return;
           const pIdx = p.items.indexOf('stinky_poop');
           if (pIdx !== -1) p.items.splice(pIdx, 1);
           p.poopStepsLeft = 0;
@@ -11273,12 +11387,16 @@ window.Game = (function () {
           returnFromWorkshop();
         };
 
-        const doForge2to1 = (idxA, idxB) => {
+        const doForge2to1 = async (idxA, idxB) => {
+          const nA = (GAME_DATA.ITEMS.find(x => x.id === p.items[idxA]) || {}).name || '道具A';
+          const nB = (GAME_DATA.ITEMS.find(x => x.id === p.items[idxB]) || {}).name || '道具B';
           const toRemove = [idxA, idxB].sort((a, b) => b - a);
           toRemove.forEach(i => { if (i >= 0 && i < p.items.length) { decrementOverclock(p, p.items[i]); p.items.splice(i, 1); } });
           const isUnl = Boolean(getPlayerDeity(p.id) && getPlayerDeity(p.id).type === 'unlucky');
           const isMythicRoll = Math.random() < (isUnl ? 0.20 : 0.30);
           const picks = pickFromPool(isMythicRoll ? ['mythic'] : ['legendary'], 3);
+          await playWorkshopForgeAnim([nA, nB], isMythicRoll, false);
+          if (!state || state.finished || mySession !== gameSessionId) return;
           const takeForged = (itDef) => {
             if (itDef) addItemToPlayer(p, itDef.id);
             SFX.fanfare();
@@ -11347,7 +11465,9 @@ window.Game = (function () {
           returnFromWorkshop();
           return;
         }
-        const doOverclock = (slot) => {
+        const doOverclock = async (slot) => {
+          await playWorkshopOverclockAnim(slot.def.name);
+          if (!state || state.finished || mySession !== gameSessionId) return;
           p.cash -= 800;
           addToVault(400, false);
           Board3D.spawnFloatingCash(p.id, -800);
@@ -11663,10 +11783,18 @@ window.Game = (function () {
       Board3D.syncPlayers(state.players);
       renderHUD();
       syncCloud();
+      if (SFX.portalWarp) SFX.portalWarp();
       teleportPlayerSmooth(p, dropId, { colorHex: targetRealm === 'rich' ? 0xfde047 : 0xef4444 }).then(async () => {
         if (!state || state.finished || mySession !== gameSessionId) return;
+        if (Board3D.playRealmCeremony) {
+          await Board3D.playRealmCeremony(targetRealm, p.id, {
+            isUpgrade: extraNote.includes('升至') || extraNote.includes('覺醒'),
+            isClash: extraNote.includes('對沖')
+          });
+        }
+        if (!state || state.finished || mySession !== gameSessionId) return;
         syncCloud();
-        await new Promise(r => setTimeout(r, 320));
+        await new Promise(r => setTimeout(r, 240));
         resolveLanding(p);
       });
     };
@@ -13259,7 +13387,7 @@ window.Game = (function () {
           bs.level--;
           Board3D.updateHouse(tile.id, bs.level, owner.color, true);
           Board3D.refreshTile(tile.id, owner.color, customTileImages[tile.id] || null, owner.name, bs.level);
-          Board3D.shakeCamera(0.6, 0.25);
+          if (Board3D.playLightningStrike) Board3D.playLightningStrike(tile.id, false); else Board3D.shakeCamera(0.6, 0.25);
           pushBroadcast('⚡', `戰神雷公落雷！${tile.name} 被劈降 1 級！`, `${p.name} 過路費減半並震毀對方 1 級建築！`, 'event');
           addLog(`⚡ 戰神雷公發威！${p.name} 過路費減半，並落雷劈掉 ${owner.name} 的 ${tile.name} 1 級建築！`);
         } else if (Math.random() < 0.40) {
@@ -13473,7 +13601,7 @@ window.Game = (function () {
               bs.level--;
               Board3D.updateHouse(tile.id, bs.level, owner.color, true);
               Board3D.refreshTile(tile.id, owner.color, customTileImages[tile.id] || null, owner.name, bs.level);
-              Board3D.shakeCamera(0.55, 0.25);
+              if (Board3D.playLightningStrike) Board3D.playLightningStrike(tile.id, true); else Board3D.shakeCamera(0.55, 0.25);
               pushBroadcast('😈', `${p.name}【惡魔魔紋 Lv.${p.factionLevel}】反噬拆屋！`, `付租臨走順手震塌【${tile.name}】1 級建築！`, 'event');
               addLog(`😈 ${p.name}【惡魔魔紋 Lv.${p.factionLevel}】發動，震碎 ${owner.name} 的【${tile.name}】1 級建築！`);
             }
@@ -13619,7 +13747,7 @@ window.Game = (function () {
     p.cash -= cost;
     if ((p.bankBuyDisc || 0) > 0) p.bankBuyDisc--;
     bs.level++;
-    SFX.build();
+    if (bs.level >= 3 && SFX.levelMax) SFX.levelMax(); else SFX.build();
     Board3D.updateHouse(tileId, bs.level, p.color);
     Board3D.refreshTile(tileId, p.color, customTileImages[tileId] || null, p.name, bs.level);
     let discShieldNote = '';
@@ -13686,6 +13814,7 @@ window.Game = (function () {
     p._returnToMainTile = null;
     if (p.stats) p.stats.jailVisits = (p.stats.jailVisits || 0) + 1;
     Board3D.shakeCamera(0.65, 0.3);
+    if (SFX.siren) SFX.siren();
     p.pos = jailIdx;
     p.inJail = Math.max(1, Number(turns) || 2);
     emitActionLive({ type: 'jail_enter', playerId: p.id, playerName: p.name });

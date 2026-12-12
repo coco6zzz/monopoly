@@ -6793,3 +6793,91 @@ body.dark-theme .rp-bag-btn.is-opened {
 .rp-bag-blessing { font-size: 11px; font-weight: 900; letter-spacing: 0.5px; }
 .rp-bag-amt { font-size: 14px; font-weight: 900; color: var(--accent-gold); }
 .rp-bag-owner { font-size: 11px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* =========================================================
+   v15.5.0 ⚒️ 萬界道具工坊：熔爐鍛造／超頻充能／鏡像分身互動演出舞台
+   ========================================================= */
+.ws-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: radial-gradient(circle at center, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.98));
+  border: 2px solid rgba(250, 204, 21, 0.55);
+  color: #f8fafc;
+  overflow: hidden;
+}
+.ws-drop-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 58px;
+}
+.ws-card-chip {
+  padding: 7px 12px;
+  border-radius: 11px;
+  background: rgba(51, 65, 85, 0.92);
+  border: 1.8px solid #facc15;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fef08a;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+}
+.ws-card-chip.dropping-left  { transform: translate(36px, 34px) scale(0.45); opacity: 0; }
+.ws-card-chip.dropping-right { transform: translate(-36px, 34px) scale(0.45); opacity: 0; }
+.ws-card-chip.dropping-mid   { transform: translate(0, 34px) scale(0.45); opacity: 0; }
+.ws-anvil-core {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  background: radial-gradient(circle, rgba(249, 115, 22, 0.42), rgba(153, 27, 27, 0.72));
+  border: 2.5px solid #f59e0b;
+  box-shadow: 0 0 22px rgba(249, 115, 22, 0.65);
+  transition: transform 0.14s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.ws-anvil-core.is-overclock {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.42), rgba(30, 58, 138, 0.78));
+  border-color: #38bdf8;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.75);
+}
+.ws-anvil-core.is-hit {
+  transform: scale(1.22);
+  box-shadow: 0 0 38px rgba(250, 204, 21, 0.95);
+  border-color: #fef08a;
+}
+.ws-anvil-core.is-mythic {
+  transform: scale(1.26);
+  background: radial-gradient(circle, rgba(239, 68, 68, 0.65), rgba(127, 29, 29, 0.92));
+  border-color: #fde047;
+  box-shadow: 0 0 42px rgba(239, 68, 68, 0.95);
+}
+.ws-charge-track {
+  width: 100%;
+  max-width: 280px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.ws-charge-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #facc15, #f97316);
+  transition: width 0.24s ease;
+}
+.ws-stage-status {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde047;
+  text-align: center;
+  min-height: 20px;
+}

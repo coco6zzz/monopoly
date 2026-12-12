@@ -352,6 +352,87 @@ window.SFX = (function () {
         tone(f, 0.20, 'sawtooth', 0.12, i * 0.075);
       });
       tone(880, 0.45, 'triangle', 0.15, 0.40);
+    },
+    // 🌀 v15.5.0 新增 16 種劇院級專屬合成音效！
+    portalWarp() {
+      [280, 390, 540, 760, 1080].forEach((f, i) => tone(f, 0.12, 'sine', 0.11, i * 0.045));
+      tone(1320, 0.22, 'triangle', 0.09, 0.22);
+    },
+    angelBlessing() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        tone(f, 0.45, 'sine', 0.13, i * 0.07);
+        tone(f * 2, 0.25, 'triangle', 0.04, i * 0.07 + 0.02);
+      });
+    },
+    demonCurse() {
+      tone(98, 0.55, 'sawtooth', 0.15, 0);
+      tone(73.4, 0.65, 'sawtooth', 0.14, 0.14);
+      tone(311.1, 0.24, 'square', 0.09, 0.08);
+      tone(233.1, 0.36, 'sawtooth', 0.11, 0.24);
+    },
+    riftClash() {
+      tone(1200, 0.07, 'square', 0.13, 0);
+      tone(180, 0.35, 'sawtooth', 0.18, 0.05);
+      tone(860, 0.09, 'square', 0.11, 0.12);
+      tone(92, 0.48, 'sawtooth', 0.16, 0.18);
+    },
+    shieldBlock() {
+      tone(1046.5, 0.09, 'triangle', 0.15, 0);
+      tone(1567.98, 0.18, 'sine', 0.14, 0.055);
+      tone(2093, 0.16, 'sine', 0.08, 0.10);
+    },
+    thunder() {
+      tone(1480, 0.06, 'sawtooth', 0.14, 0);
+      tone(920, 0.08, 'square', 0.11, 0.05);
+      tone(110, 0.42, 'sawtooth', 0.18, 0.08);
+      tone(78, 0.55, 'triangle', 0.16, 0.20);
+    },
+    explosion() {
+      tone(145, 0.22, 'sawtooth', 0.19, 0);
+      tone(92, 0.35, 'sawtooth', 0.18, 0.07);
+      tone(62, 0.48, 'triangle', 0.16, 0.16);
+      tone(320, 0.09, 'square', 0.10, 0.03);
+    },
+    siren() {
+      tone(780, 0.18, 'sine', 0.13, 0);
+      tone(580, 0.18, 'sine', 0.13, 0.19);
+      tone(780, 0.18, 'sine', 0.13, 0.38);
+      tone(580, 0.22, 'sine', 0.13, 0.57);
+    },
+    gavel() {
+      tone(160, 0.11, 'square', 0.18, 0);
+      tone(110, 0.14, 'triangle', 0.16, 0.02);
+      tone(165, 0.11, 'square', 0.18, 0.24);
+      tone(112, 0.16, 'triangle', 0.16, 0.26);
+    },
+    bwaBwei() {
+      tone(820, 0.05, 'triangle', 0.14, 0);
+      tone(640, 0.06, 'triangle', 0.13, 0.11);
+      tone(740, 0.05, 'triangle', 0.10, 0.20);
+    },
+    redPacketOpen() {
+      tone(520, 0.05, 'triangle', 0.10, 0);
+      tone(987.77, 0.10, 'sine', 0.14, 0.06);
+      tone(1318.5, 0.12, 'sine', 0.15, 0.13);
+      tone(1567.98, 0.18, 'triangle', 0.14, 0.20);
+    },
+    klineMoon() {
+      [440, 554.37, 659.25, 880, 1108.73, 1318.5].forEach((f, i) => tone(f, 0.16, 'triangle', 0.14, i * 0.055));
+    },
+    klineCrash() {
+      [740, 622, 494, 370, 247, 165].forEach((f, i) => tone(f, 0.15, 'sawtooth', 0.13, i * 0.06));
+    },
+    levelMax() {
+      [523.25, 659.25, 783.99, 1046.5, 1567.98].forEach((f, i) => tone(f, 0.24, 'triangle', 0.15, i * 0.075));
+    },
+    forgeHammer() {
+      tone(220, 0.10, 'square', 0.16, 0);
+      tone(1280, 0.18, 'triangle', 0.14, 0.015);
+      tone(1920, 0.12, 'sine', 0.08, 0.03);
+    },
+    overclockCharge() {
+      [320, 440, 587, 784, 1046, 1396, 1760].forEach((f, i) => tone(f, 0.09, 'sawtooth', 0.10, i * 0.055));
+      tone(2093, 0.22, 'sine', 0.14, 0.42);
     }
   };
 })();

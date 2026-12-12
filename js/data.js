@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.4.1';
+  const APP_VERSION = 'v15.5.0';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,16 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.5.0',
+      date: '2026-12-12',
+      title: 'v15.5 🎬 全場劇院級動畫 × 16 種專屬合成音效 × ⚒️ 道具工坊鍛造＆超頻完整演出（絕不搶先播報）！',
+      items: [
+        '⚒️ 【萬界道具工坊】全新互動演出舞台（嚴格動畫演完才播報結果！）：① 🔥 神話熔爐 2 合 1／燒翔煉金：親眼看著 2 張道具卡飛入中央熔爐、3 聲打鐵重鎚震動（forgeHammer）＋爐火爆發才揭曉傳說／神話成品；② ⚡ 超頻魔改台 EX：道具放上藍金核心台充能 0%→100%（overclockCharge）＋電弧閃光點亮 EX；③ 🪞 鏡像複製與典當亦加入專屬分身／化金演出！',
+        '👼😈 【天堂聖城／地獄煉獄】專屬 3D 劇院進場儀式：飛抵天堂升起黃金通天聖光柱＋聖羽金光雨＋豎琴鐘聲；墜入地獄炸開赤紅岩漿衝擊波＋震屏＋業火餘燼雨＋惡魔號角；誤闖對立界追加紫紅裂隙雷擊與對沖震盪！',
+        '🔊 新增 16 種 Web Audio 專屬合成音效與全場特效連動：🛡️護盾格擋 3D 光罩與清脆反彈音（shieldBlock）、⚡雷公天雷光束與拆屋爆破（thunder／explosion）、⚖️法院傳票雙重法槌（gavel）、🚔抱樹抓包／小黑屋警笛（siren）、🙏路過正神添香油木杯擲筊聲（bwaBwei）、🧧島主搶紅包撕袋撒幣（redPacketOpen）、📈K 線結算沖天火箭／崩盤警報（klineMoon／klineCrash）與 🏗️Lv.3 豪宅落成禮花（levelMax）！'
+      ]
+    },
     {
       version: 'v15.4.1',
       date: '2026-12-12',

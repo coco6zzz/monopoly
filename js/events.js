@@ -884,7 +884,8 @@ window.EVENT_ENGINE = (function () {
               lev,
               pctMove: 0.15 * lev * 0.25,
               outcome: marketDir === 'up' ? 'bull' : 'bear',
-              bannerText: isWin ? `🚀 ${mktLbl}・${p.name} 狂賺 +${fmt(finalAmt)}！` : `💥 ${mktLbl}・${lev >= 7 ? '爆倉穿倉' : '觸發止損'} -${fmt(finalAmt)}`
+              bannerText: isWin ? `🚀 ${mktLbl}・${p.name} 狂賺 +${fmt(finalAmt)}！` : `💥 ${mktLbl}・${lev >= 7 ? '爆倉穿倉' : '觸發止損'} -${fmt(finalAmt)}`,
+              onDone: () => { if (isWin) { if (SFX.klineMoon) SFX.klineMoon(); } else { if (SFX.klineCrash) SFX.klineCrash(); Board3D.shakeCamera(0.55, 0.28); } }
             });
           }
         };
@@ -1317,7 +1318,8 @@ window.EVENT_ENGINE = (function () {
               lev,
               pctMove: 0.10 * lev * 0.25,
               outcome: marketDir === 'up' ? 'bull' : 'bear',
-              bannerText: isWin ? `📈 ${mktLbl}・穩賺 +${fmt(finalAmt)}` : `📉 ${mktLbl}・長線止損 -${fmt(finalAmt)}`
+              bannerText: isWin ? `📈 ${mktLbl}・穩賺 +${fmt(finalAmt)}` : `📉 ${mktLbl}・長線止損 -${fmt(finalAmt)}`,
+              onDone: () => { if (isWin) { if (SFX.klineMoon) SFX.klineMoon(); } else { if (SFX.klineCrash) SFX.klineCrash(); } }
             });
           }
         };
@@ -1549,7 +1551,8 @@ window.EVENT_ENGINE = (function () {
               dir,
               lev: 8,
               outcome: isMoon ? 'moon' : 'rug',
-              bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+200%)！' : '💀 土狗項目原地歸零 (-95%)！'
+              bannerText: isMoon ? '🚀 百倍土狗沖天起飛 (+200%)！' : '💀 土狗項目原地歸零 (-95%)！',
+              onDone: () => { if (isMoon) { if (SFX.klineMoon) SFX.klineMoon(); } else { if (SFX.klineCrash) SFX.klineCrash(); Board3D.shakeCamera(0.65, 0.30); } }
             });
           }
         };
@@ -1817,7 +1820,8 @@ window.EVENT_ENGINE = (function () {
               volatility: 0.05,
               showLevels: false,
               outcome: busted ? 'busted' : (shorts.length > 0 ? 'moon' : 'rug'),
-              bannerText: busted ? '🚔 鏈上警察查封停牌！莊家落網！' : (shorts.length > 0 ? '🚀 暴拉軋空！空軍全面爆倉！' : '🦁 關門放狗抽池子！多軍遭收割！')
+              bannerText: busted ? '🚔 鏈上警察查封停牌！莊家落網！' : (shorts.length > 0 ? '🚀 暴拉軋空！空軍全面爆倉！' : '🦁 關門放狗抽池子！多軍遭收割！'),
+              onDone: () => { if (busted) { if (SFX.siren) SFX.siren(); Board3D.shakeCamera(0.65, 0.30); } else if (shorts.length > 0) { if (SFX.klineMoon) SFX.klineMoon(); } else { if (SFX.klineCrash) SFX.klineCrash(); } }
             });
           }
         };
