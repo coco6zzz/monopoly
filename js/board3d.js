@@ -8361,8 +8361,148 @@ window.Board3D = (function () {
     });
   }
 
+  // 👑 v14.3.0 島主翊比丫丫【迎賓歡呼 3D 動畫】（降臨後進入聚富第本島時於王座舉杖旋轉躍起＋金光環！）
+  function playIslandLordGreetAnim() {
+    if (!islandLordVisible || !islandLordActorGroup) return;
+    const vc = (islandCenters && islandCenters.vault_island) ? islandCenters.vault_island : { x: 0, z: -44 };
+    const daisWorld = new THREE.Vector3(vc.x, 0.6, vc.z + 5.45);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 1.55, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(daisWorld.x, 0.55, daisWorld.z);
+    if (boardGroup) boardGroup.add(ring);
+    if (!powerSave) spawnParticles(new THREE.Vector3(daisWorld.x, 2.2, daisWorld.z), 0xfde047, 18);
+
+    const dur = Math.max(0.7, 1.05 * animSpeedMul);
+    runningAnimations.push({
+      t: 0, dur,
+      update(k) {
+        if (islandLordActorGroup && islandLordVisible) {
+          islandLordActorGroup.position.y = Math.sin(k * Math.PI) * 1.45;
+          islandLordActorGroup.rotation.y = k * Math.PI * 2;
+        }
+        const s = 1 + k * 4.2;
+        ring.scale.set(s, s, 1);
+        ring.material.opacity = 0.9 * (1 - k);
+      },
+      done() {
+        if (boardGroup) boardGroup.remove(ring);
+        try { ring.geometry.dispose(); ring.material.dispose(); } catch (_) {}
+        if (islandLordActorGroup) {
+          islandLordActorGroup.position.y = 0;
+          islandLordActorGroup.rotation.y = 0;
+        }
+      }
+    });
+  }
+
+  // 🎲 v14.3.0 島主翊比丫丫【隱藏單挑猜拳／比大小 3D＋2D 對決動畫】！
+  function playIslandLordDuelAnim({ playerName = '玩家', playerAvatar = '', lordFace = '', myLabel = '✊ 石頭', lordLabel = '✌️ 剪刀', outcome = 'win' } = {}) {
+    return new Promise((resolve) => {
+      const vc = (islandCenters && islandCenters.vault_island) ? islandCenters.vault_island : { x: 0, z: -44 };
+      const daisWorld = new THREE.Vector3(vc.x, 0.6, vc.z + 5.45);
+      // 鏡頭拉近正北王座，讓 3D 島主躍起揮杖＋金波四射！
+      followingPlayerId = null;
+      followActiveTurn = false;
+      userCameraHoldUntil = Date.now() + 5000;
+      targetGoal.set(vc.x, 2.2, vc.z + 3.4);
+      const aspect = Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight));
+      camGoals = { azimuth: 0, polar: 0.72, dist: aspect < 0.75 ? 34 : 24 };
+
+      playIslandLordGreetAnim();
+      shakeCamera(outcome === 'win' ? 0.65 : 0.40, 0.30);
+      spawn2DFlash(outcome === 'win' ? 'rgba(250, 204, 21, 0.52)' : (outcome === 'draw' ? 'rgba(56, 189, 248, 0.42)' : 'rgba(239, 68, 68, 0.40)'));
+      if (outcome === 'win') spawn2DRain('🪙', 16);
+      else spawn2DBurst(outcome === 'draw' ? '🤝' : '👑', 12);
+
+      const verdictTxt = outcome === 'win' ? '🏆 單挑大勝・擊敗島主！' : (outcome === 'draw' ? '🤝 勢均力敵・打成平手！' : '👑 島主略勝一籌！');
+      const layer = document.getElementById('fx-layer');
+      if (layer) {
+        const ov = document.createElement('div');
+        ov.className = 'fx-lord-duel-ov';
+        const pImg = playerAvatar ? `<img class="fx-duel-av" src="${playerAvatar}" alt="${playerName}" />` : '<div class="fx-duel-av" style="display:flex;align-items:center;justify-content:center;font-size:32px;">👤</div>';
+        const lImg = lordFace ? `<img class="fx-duel-av" src="${lordFace}" alt="島主翊比丫丫" />` : '<div class="fx-duel-av" style="display:flex;align-items:center;justify-content:center;font-size:32px;">👑</div>';
+        ov.innerHTML = `
+          <div class="fx-lord-duel-stage">
+            <div class="fx-duel-side left">${pImg}<div class="fx-duel-name">${playerName}</div><div class="fx-duel-move">${myLabel}</div></div>
+            <div class="fx-duel-vs">VS</div>
+            <div class="fx-duel-side right">${lImg}<div class="fx-duel-name">👑 島主・翊比丫丫</div><div class="fx-duel-move">${lordLabel}</div></div>
+          </div>
+          <div class="fx-duel-verdict">${verdictTxt}</div>
+        `;
+        layer.appendChild(ov);
+        setTimeout(() => ov.remove(), Math.round(2050 * Math.max(0.65, animSpeedMul)));
+      }
+      if (!powerSave) spawnParticles(new THREE.Vector3(daisWorld.x, 2.5, daisWorld.z), outcome === 'win' ? 0xffd700 : 0x38bdf8, 26);
+
+      setTimeout(() => resolve(), Math.round(1850 * Math.max(0.65, animSpeedMul)));
+    });
+  }
+
+  // 📜 v14.3.0 島主翊比丫丫【第 15/20/25… 回合治世敕令 3D＋2D 聖諭動畫】！
+  function playIslandLordDecreeAnim(faceUrl, headline = '島主頒布治世敕令！', subline = '') {
+    return new Promise((resolve) => {
+      const vc = (islandCenters && islandCenters.vault_island) ? islandCenters.vault_island : { x: 0, z: -44 };
+      const daisWorld = new THREE.Vector3(vc.x, 0.6, vc.z + 5.45);
+      followingPlayerId = null;
+      followActiveTurn = false;
+      userCameraHoldUntil = Date.now() + 6000;
+      targetGoal.set(vc.x, 2.5, vc.z + 3.2);
+      const aspect = Math.max(0.45, window.innerWidth / Math.max(1, window.innerHeight));
+      camGoals = { azimuth: 0, polar: 0.72, dist: aspect < 0.75 ? 36 : 26 };
+
+      playIslandLordGreetAnim();
+      spawn2DFlash('rgba(250, 204, 21, 0.50)');
+      spawn2DRain('📜', 12);
+      spawn2DRain('✨', 14);
+      shakeCamera(0.55, 0.32);
+
+      const wave = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 1.9, 36),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+      );
+      wave.rotation.x = -Math.PI / 2;
+      wave.position.set(daisWorld.x, 0.6, daisWorld.z);
+      if (boardGroup) boardGroup.add(wave);
+      runningAnimations.push({
+        t: 0, dur: Math.max(0.85, 1.2 * animSpeedMul),
+        update(k) {
+          const s = 1 + k * 6.0;
+          wave.scale.set(s, s, 1);
+          wave.material.opacity = 0.95 * (1 - k);
+        },
+        done() {
+          if (boardGroup) boardGroup.remove(wave);
+          try { wave.geometry.dispose(); wave.material.dispose(); } catch (_) {}
+        }
+      });
+
+      const layer = document.getElementById('fx-layer');
+      if (layer) {
+        const ov = document.createElement('div');
+        ov.className = 'fx-lord-decree-ov';
+        const imgHtml = faceUrl
+          ? `<img class="fx-lord-portrait" src="${faceUrl}" alt="聚富第島主・翊比丫丫" />`
+          : '<div class="fx-lord-portrait" style="display:flex;align-items:center;justify-content:center;font-size:48px;">👑</div>';
+        ov.innerHTML = `
+          <div class="fx-lord-portrait-wrap" style="width:108px;height:108px;">
+            <div class="fx-lord-crown" style="font-size:28px;top:-22px;">👑</div>
+            ${imgHtml}
+          </div>
+          <div class="fx-lord-banner" style="font-size:19px;">📜 ${headline}</div>
+          ${subline ? `<div class="fx-lord-sub">${subline}</div>` : ''}
+        `;
+        layer.appendChild(ov);
+        setTimeout(() => ov.remove(), Math.round(2550 * Math.max(0.65, animSpeedMul)));
+      }
+      setTimeout(() => resolve(), Math.round(2300 * Math.max(0.65, animSpeedMul)));
+    });
+  }
+
   return {
-    setIslandLordVisible, playIslandLordArrivalAnim,
+    setIslandLordVisible, playIslandLordArrivalAnim, playIslandLordGreetAnim, playIslandLordDuelAnim, playIslandLordDecreeAnim,
     init, buildBoard, refreshTile, highlightTile, startTilePickMode, stopTilePickMode,
     updateHouse, setDroppedBread, setDroppedPoop, setBananaPeel, setRoadblock, setLandmine, syncDeities, syncPortalBeacons, updateBillboard, updateVaultCounter, setMapTheme, syncPlayers, setActiveTurnPlayer, setViewerId, focusOnPlayer, recenterOnPlayer, focusOnTile, focusOnIsland, setAutoFollow, isAutoFollow,
     animatePlayerMove, animatePlayerPath, animatePlayerTeleport, animatePlayerSwap, animateEnterJail, animateEnterOffice, animateEnterCompany, animateArenaStand, playArenaClash, animateArenaReturn, animateTrashRun, focusTargetSmooth, playIntroFlyover, waitForAnimations, rollDiceAnim, playDrawCardAnim, playVictoryCeremony, clearVictoryPodium,

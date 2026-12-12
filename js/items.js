@@ -631,7 +631,7 @@ window.ITEM_ENGINE = (function () {
                 addLog(`🛡️ ${p.name} 獲得 ${dsCnt} 層免死金牌護盾！`);
               } else if (it.id === 'wealth_box') {
                 consume();
-                const bonus = (1000 + Math.floor(Math.random() * 8) * 500) * (isOverclocked ? 2 : 1);
+                const bonus = isOverclocked ? (1500 + Math.floor(Math.random() * 10) * 300) : (800 + Math.floor(Math.random() * 9) * 200);
                 p.cash += bonus;
                 SFX.fanfare();
                 Board3D.spawnFloatingCash(p.id, bonus);
@@ -641,7 +641,7 @@ window.ITEM_ENGINE = (function () {
                 addLog(`🎁 ${p.name} 開啟暴富盲盒獲得 ${fmt(bonus)} ${extraTxt}`);
               } else if (it.id === 'vault_siphon') {
                 consume();
-                const take = Math.max(isOverclocked ? 3000 : 1800, Math.round((state.vault || 1000) * (isOverclocked ? 0.70 : 0.45)));
+                const take = Math.min(isOverclocked ? 6500 : 4500, Math.max(isOverclocked ? 1600 : 1000, Math.round((state.vault || 1000) * (isOverclocked ? 0.45 : 0.30))));
                 p.cash += take;
                 state.vault = Math.max(1000, (state.vault || 1000) - take);
                 Board3D.updateVaultCounter(state.vault);

@@ -18,10 +18,12 @@ window.Network = (function () {
   let unsubRoom = null;
   let unsubBarrage = null;
   let unsubChat = null;
+  let unsubLiveView = null;
   let hostCheckTimer = null;
   let onStateCb = null;
   let onBarrageCb = null;
   let onChatCb = null;
+  let onLiveViewCb = null;
   const seenBarrageIds = new Set();
   const LAST_ROOM_KEY = 'monopoly_last_online_room';
 
@@ -172,6 +174,7 @@ window.Network = (function () {
     if (unsubRoom) { unsubRoom(); unsubRoom = null; }
     if (unsubBarrage) { unsubBarrage(); unsubBarrage = null; }
     if (unsubChat) { unsubChat(); unsubChat = null; }
+    if (unsubLiveView) { unsubLiveView(); unsubLiveView = null; }
 
     const roomRef = fb.ref(fb.db, `rooms/${roomCode}`);
     unsubRoom = fb.onValue(roomRef, (snap) => {
@@ -226,6 +229,12 @@ window.Network = (function () {
         .slice(-40);
       onChatCb(list);
     });
+
+    const lvRef = fb.ref(fb.db, `rooms/${roomCode}/liveView`);
+    unsubLiveView = fb.onValue(lvRef, (snap) => {
+      if (!onLiveViewCb) return;
+      onLiveViewCb(snap.exists() ? snap.val() : null);
+    });
   }
 
   async function pushGameState(stateObj) {
@@ -256,6 +265,7 @@ window.Network = (function () {
     if (unsubRoom) { unsubRoom(); unsubRoom = null; }
     if (unsubBarrage) { unsubBarrage(); unsubBarrage = null; }
     if (unsubChat) { unsubChat(); unsubChat = null; }
+    if (unsubLiveView) { unsubLiveView(); unsubLiveView = null; }
     if (markOffline) clearLastOnlineRoom();
     if (markOffline && fb && roomCode && clientId) {
       try {
@@ -315,6 +325,13 @@ window.Network = (function () {
 
   function clearLastOnlineRoom() {
     try { sessionStorage.removeItem(LAST_ROOM_KEY); } catch (e) {}
+  }
+
+  async function pushLiveView(viewObj) {
+    if (!fb || !isOnline || !roomCode) return;
+    try {
+      await fb.set(fb.ref(fb.db, `rooms/${roomCode}/liveView`), viewObj || null);
+    } catch (e) {}
   }
 
   async function sendChatMessage(sender, text, avatar = '') {
@@ -613,7 +630,8 @@ window.Network = (function () {
     onRoomUpdate(cb) { onStateCb = cb; },
     onBarrage(cb) { onBarrageCb = cb; },
     onChatMessage(cb) { onChatCb = cb; },
-    sendChatMessage, getLastOnlineRoom, clearLastOnlineRoom, pruneStaleRooms,
+    onLiveView(cb) { onLiveViewCb = cb; },
+    pushLiveView, sendChatMessage, getLastOnlineRoom, clearLastOnlineRoom, pruneStaleRooms,
     isOnline() { return isOnline; },
     isHost() { return isHost; },
     getUid() { return clientId; },
