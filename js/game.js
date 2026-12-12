@@ -2401,8 +2401,10 @@ window.Game = (function () {
     const col = GAME_DATA.GROUP_COLORS[tile.group] || '#d98e1e';
     const tierKey = tile.tier || 'common';
     const rTab = { normal: [0.35, 2.30], common: [0.35, 2.30], premium: [0.38, 2.55], advanced: [0.38, 2.55], legendary: [0.42, 2.85], prime: [0.45, 3.20] }[tierKey] || [0.35, 2.30];
-    const baseRent = tile.type === 'portal' ? 600 : Math.round((tile.price || 0) * rTab[0]);
-    const maxRent = tile.type === 'portal' ? 3800 : Math.round((tile.price || 0) * rTab[1]);
+    const deedBs = state && state.boardState ? state.boardState[tile.id] : null;
+    const deedBasePrice = (deedBs && deedBs.goldenPlot) ? (tile.price || 0) * 2 : (tile.price || 0);
+    const baseRent = tile.type === 'portal' ? 600 : Math.round(deedBasePrice * rTab[0]);
+    const maxRent = tile.type === 'portal' ? 3800 : Math.round(deedBasePrice * rTab[1]);
     const tierMeta = tile.tier && GAME_DATA.PROPERTY_TIERS ? GAME_DATA.PROPERTY_TIERS[tile.tier] : null;
     const tierBadge = tierMeta ? `<span class="tier-tag tier-${tierMeta.id}">${tierMeta.name}</span>` : '';
     const tagTxt = tile.type === 'portal' ? '🌀 傳送門交通樞紐' : '🏠 尊榮地產權狀';
@@ -2488,10 +2490,12 @@ window.Game = (function () {
     );
   }
 
-  function getEnabledItemPool(extraFilter = null) {
-    const allowMythic = hasFeat('mythic');
-    const allowHub = hasAnyHubIsland();
-    const allowGamble = hasFeat('casino') || hasFeat('gamble_events');
+  function getEnabledItemPoolFor(featsObj, extraFilter = null) {
+    const f = featsObj || (state && state.opts && state.opts.features) || null;
+    const isOn = (k) => !f || f[k] !== false;
+    const allowMythic = isOn('mythic');
+    const allowHub = Boolean(isOn('bank') || (isOn('temple') && isOn('deities')) || isOn('workshop') || isOn('prime') || isOn('casino') || isOn('arena'));
+    const allowGamble = isOn('casino') || isOn('gamble_events');
     let pool = GAME_DATA.ITEMS.filter(it => {
       if (!it || it.id === 'bread' || it.id === 'stinky_poop') return false;
       if (!allowMythic && it.rarity === 'mythic') return false;
@@ -2507,6 +2511,10 @@ window.Game = (function () {
       pool = GAME_DATA.ITEMS.filter(it => it && it.id !== 'bread' && it.id !== 'stinky_poop' && it.rarity !== 'mythic');
     }
     return pool;
+  }
+
+  function getEnabledItemPool(extraFilter = null) {
+    return getEnabledItemPoolFor(state && state.opts && state.opts.features, extraFilter);
   }
 
   function getEnabledEventPool() {
@@ -2912,7 +2920,7 @@ window.Game = (function () {
     if (player.items.length >= 4) {
       const nonPoop = [];
       player.items.forEach((id, idx) => { if (id !== 'stinky_poop') nonPoop.push(idx); });
-      const pool = nonPoop.length > 0 ? nonPoop : [0, 1, 2];
+      const pool = nonPoop.length > 0 ? nonPoop : [0, 1, 2, 3];
       const dropIdx = pool[Math.floor(Math.random() * pool.length)];
       const oldId = player.items[dropIdx];
       decrementOverclock(player, oldId);
@@ -4152,7 +4160,7 @@ window.Game = (function () {
         loseNextIncome: false,
         lastPaid: 0,
         boughtAny: false,
-        items: (() => { const pool = GAME_DATA.ITEMS.filter(it => it.id !== 'bread' && it.id !== 'stinky_poop'); const picked = pickWeighted(pool); return picked ? [picked.id] : []; })(),
+        items: (() => { const pool = getEnabledItemPoolFor(opts.features); const picked = pickWeighted(pool); return picked ? [picked.id] : []; })(),
         roleId: role.id,
         rivalId: (idx + 1) % playersSrc.length,
         fatherId: null,
@@ -5897,7 +5905,7 @@ window.Game = (function () {
       let itemTxt = '';
       if (Math.random() < itemProb) {
         if (rarePlus) {
-          const pool = GAME_DATA.ITEMS.filter(x => ['rare', 'epic', 'legendary'].includes(x.rarity));
+          const pool = getEnabledItemPool(x => ['rare', 'epic', 'legendary'].includes(x.rarity));
           const pick = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
           if (pick) { addItemToPlayer(me, pick.id); itemTxt = `＋順手撿到【${pick.name}】`; }
         } else {
@@ -6250,7 +6258,7 @@ window.Game = (function () {
       triggerEpochDeityEffect(p, targetObj, 'attach');
     } else if (def.id === 'fortune') {
       if ((p.items || []).length < 4) {
-        const hiF = GAME_DATA.ITEMS.filter(x => ['rare', 'epic', 'legendary'].includes(x.rarity));
+        const hiF = getEnabledItemPool(x => ['rare', 'epic', 'legendary'].includes(x.rarity));
         const pickF = hiF.length > 0 ? hiF[Math.floor(Math.random() * hiF.length)] : null;
         if (pickF) {
           addItemToPlayer(p, pickF.id);
@@ -7952,7 +7960,7 @@ window.Game = (function () {
       Board3D.spawnFloatingCash(rich.id, -actualPaid);
       cashDeltas.push({ playerId: rich.id, delta: -actualPaid });
       others.forEach(o => { o.cash += each; Board3D.spawnFloatingCash(o.id, each); cashDeltas.push({ playerId: o.id, delta: each }); });
-      const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'epic' || x.rarity === 'legendary') && x.id !== 'bread' && x.id !== 'stinky_poop');
+      const hiPool = getEnabledItemPool(x => x.rarity === 'epic' || x.rarity === 'legendary');
       const gift = hiPool.length > 0 ? hiPool[Math.floor(Math.random() * hiPool.length)] : null;
       if (gift) addItemToPlayer(rich, gift.id);
       decreeTitle = `島主治世敕令：點名首富 ${rich.name} 撒紅包！`;
@@ -8011,8 +8019,8 @@ window.Game = (function () {
       if (outcome === 'win') {
         p.cash += 1600;
         Board3D.spawnFloatingCash(p.id, 1600);
-        const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'legendary' || x.rarity === 'mythic') && x.id !== 'bread' && x.id !== 'stinky_poop');
-        const prizeIt = hiPool.length > 0 ? pickByTierProbs(hiPool, { legendary: 75, mythic: 25 }) : null;
+        const hiPool = getEnabledItemPool(x => x.rarity === 'legendary' || (hasFeat('mythic') && x.rarity === 'mythic'));
+        const prizeIt = hiPool.length > 0 ? pickByTierProbs(hiPool, hasFeat('mythic') ? { legendary: 75, mythic: 25 } : { legendary: 100 }) : null;
         if (prizeIt) addItemToPlayer(p, prizeIt.id);
         if (SFX.lordArrival) SFX.lordArrival(); else SFX.fanfare();
         rewardTxt = `🏆 你贏了島主！爽領 <strong>+1,600 翊幣</strong>${prizeIt ? ` ＋ 【${prizeIt.name}】` : ''}！`;
@@ -9088,7 +9096,7 @@ window.Game = (function () {
         const tombChance = (getPlayerDeity(p.id)?.type === 'unlucky') ? 0.50 : 0.60;
         if (Math.random() < tombChance) {
           p.cash += 3500;
-          const highPool = GAME_DATA.ITEMS.filter(x => x.rarity === 'legendary' || x.rarity === 'mythic');
+          const highPool = getEnabledItemPool(x => x.rarity === 'legendary' || (hasFeat('mythic') && x.rarity === 'mythic'));
           const rewardIt = highPool[Math.floor(Math.random() * highPool.length)] || giveRandomItem(p);
           if (rewardIt) addItemToPlayer(p, rewardIt.id);
           Board3D.spawnFloatingCash(p.id, 3500);
@@ -9616,13 +9624,16 @@ window.Game = (function () {
       }
 
       // 3. 65 折 (1,950) 搶蛋黃奇觀（若 10 棟已滿則改釋出 800 翊幣傳說／神話盲箱！）
-      const availPrimes = state.tiles
-        .filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
+      const availPrimes = hasFeat('prime')
+        ? state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)))
+        : [];
       if (availPrimes.length > 0) {
         const pr = availPrimes[Math.floor(Math.random() * availPrimes.length)];
         list.push({ kind: 'prime', tile: pr, price: 1950, tag: '65折搶蛋黃奇觀' });
       } else {
-        list.push({ kind: 'mystery_box', tile: { id: -1, icon: '🎁', name: '央行查封傳說／神話盲箱' }, price: 800, tag: '必出傳說/神話道具' });
+        const mBoxName = hasFeat('mythic') ? '央行查封傳說／神話盲箱' : '央行查封高階傳說盲箱';
+        const mBoxTag = hasFeat('mythic') ? '必出傳說/神話道具' : '必出傳說高階道具';
+        list.push({ kind: 'mystery_box', tile: { id: -1, icon: '🎁', name: mBoxName }, price: 800, tag: mBoxTag });
       }
       return list.slice(0, 3);
     };
@@ -9871,8 +9882,8 @@ window.Game = (function () {
           p.cash -= c.price;
           if (c.kind === 'mystery_box') {
             addToVault(Math.round(c.price * 0.5), false);
-            const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'legendary' || x.rarity === 'mythic') && x.id !== 'bread' && x.id !== 'stinky_poop');
-            const drawnIt = hiPool.length > 0 ? pickByTierProbs(hiPool, { legendary: 72, mythic: 28 }) : null;
+            const hiPool = getEnabledItemPool(x => x.rarity === 'legendary' || (hasFeat('mythic') && x.rarity === 'mythic'));
+            const drawnIt = hiPool.length > 0 ? pickByTierProbs(hiPool, hasFeat('mythic') ? { legendary: 72, mythic: 28 } : { legendary: 100 }) : null;
             if (drawnIt) addItemToPlayer(p, drawnIt.id);
             Board3D.spawnFloatingCash(p.id, -c.price);
             SFX.fanfare();
@@ -11392,9 +11403,10 @@ window.Game = (function () {
         };
         renderBlackAuc();
         auctionTimerId = setInterval(() => {
+          if (!state || state.finished || mySession !== gameSessionId) { clearInterval(auctionTimerId); auctionTimerId = null; return; }
           sec--;
           state.players.forEach(ai => {
-            if (ai.isAI && !ai.bankrupt && ai.id !== highBidder && ai.cash > highBid + 400 && Math.random() < 0.25 && highBid < targetItem.basePrice * 0.95) {
+            if (ai.isAI && !ai.bankrupt && (ai.frozenTurns || 0) === 0 && (ai.creditTightenTurns || 0) === 0 && ai.id !== highBidder && ai.cash > highBid + 400 && Math.random() < 0.25 && highBid < targetItem.basePrice * 0.95) {
               highBid += 200; highBidder = ai.id;
             }
           });
@@ -12027,7 +12039,7 @@ window.Game = (function () {
           { id: 'high',   deg: 36,  svg: svgHigh, lbl: '傳說3選1' },
           { id: 'box',    deg: 108, svg: svgBox,  lbl: '雙倍物資' },
           { id: 'heal',   deg: 180, svg: svgHeal, lbl: '急救免租' },
-          { id: 'mythic', deg: 252, svg: svgMyth, lbl: '🔴神話卡' },
+          { id: 'mythic', deg: 252, svg: svgMyth, lbl: hasFeat('mythic') ? '🔴神話卡' : '👑傳說大獎' },
           { id: 'boom',   deg: 324, svg: svgBoom, lbl: '爐爆+雷' }
         ];
 
@@ -12123,7 +12135,7 @@ window.Game = (function () {
               if (mIt) addItemToPlayer(p, mIt.id);
               SFX.fanfare();
               Board3D.shakeCamera(0.65, 0.3);
-              pushBroadcast('🔴', `${p.name} 轉出【🔴神話試作品】！`, `歐氣爆發！免費抱走神話道具【${mIt ? mIt.name : '神話卡'}】！`, 'gain');
+              pushBroadcast(hasFeat('mythic') ? '🔴' : '👑', hasFeat('mythic') ? `${p.name} 轉出【🔴神話試作品】！` : `${p.name} 轉出【👑傳說試作品】！`, `歐氣爆發！免費抱走${hasFeat('mythic') ? '神話' : '傳說'}道具【${mIt ? mIt.name : '高階卡'}】！`, 'gain');
               finishPull();
               return;
             }
@@ -13855,23 +13867,19 @@ window.Game = (function () {
             return;
           }
         } else if (tile.type === 'prop' && bs.level < 3 && !bs.mortgaged && !(bs.sealedTurns > 0) && !(p.frozenTurns > 0)) {
-          // 🏛️ v11.6.0 經典大富翁本質：單塊地最高 Lv.2；集齊同色街區才解鎖 Lv.3 傳奇奇觀！
+          // 🏛️ 單塊主圈地產皆可直升 Lv.3 傳奇奇觀（每次踩回限升 1 級）
           const nextLvl = (bs.level || 0) + 1;
-          const needMono = false;
           const cost = getUpgradeCost(tile, nextLvl);
           if (p.isAI) {
-            if (!needMono && p.cash >= cost + 1000) upgradeTile(p, tile.id);
+            if (p.cash >= cost + 1000) upgradeTile(p, tile.id);
             endTurn();
             return;
           }
-          const canAfford = !needMono && p.cash >= cost;
-          const monoHint = needMono
-            ? `<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,0.16);border:1px solid #f59e0b;font-size:12px;color:#fde68a;font-weight:800;">🔒 需集齊整個同色街區才可解鎖【Lv.3 傳奇奇觀】！可點擊「📋 面板 → 🤝 交易」向對手談判收購缺色地塊。</div>`
-            : '';
+          const canAfford = p.cash >= cost;
           const upgExtra = `<div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;padding:4px 2px;">
             <span>升級：Lv.${bs.level || 0} → <strong style="color:#f59e0b;">Lv.${nextLvl}</strong>（每次踩回限升 1 級）</span>
             <span>翊幣：${fmt(p.cash)}</span>
-          </div>${monoHint}`;
+          </div>`;
           const btns = [];
           if (canAfford) {
             btns.push({
@@ -14574,7 +14582,7 @@ window.Game = (function () {
     const aiRoll = () => {
       state.players.forEach(ai => {
         const nextNeed = highBidder == null ? highBid : (highBid + 100);
-        if (ai.isAI && !ai.bankrupt && ai.id !== highBidder && ai.cash > nextNeed + 200 && Math.random() < 0.35 && nextNeed < tile.price * 1.15) {
+        if (ai.isAI && !ai.bankrupt && (ai.frozenTurns || 0) === 0 && (ai.creditTightenTurns || 0) === 0 && ai.id !== highBidder && ai.cash > nextNeed + 200 && Math.random() < 0.35 && nextNeed < tile.price * 1.15) {
           highBid = nextNeed;
           highBidder = ai.id;
         }
@@ -14598,6 +14606,7 @@ window.Game = (function () {
             close: false,
             onClick: () => {
               if (!me || me.bankrupt || highBidder === me.id) return;
+              if ((me.frozenTurns || 0) > 0 || (me.creditTightenTurns || 0) > 0) { SFX.alert(); Board3D.showBanner('🧊 資產凍結／信用緊縮期間無法參與拍賣出價！'); return; }
               if (me.cash >= nextNeed) {
                 highBid = nextNeed;
                 highBidder = me.id;
@@ -15278,8 +15287,8 @@ window.Game = (function () {
           p.cash += pay; Board3D.spawnFloatingCash(p.id, pay);
           bs.leaseStep = (bs.leaseStep || 0) + 1;
           if (bs.leaseStep % 2 === 0) {
-            const hiPool = GAME_DATA.ITEMS.filter(x => (x.rarity === 'epic' || x.rarity === 'legendary' || x.rarity === 'mythic') && x.id !== 'bread' && x.id !== 'stinky_poop');
-            const genIt = hiPool.length > 0 ? pickByTierProbs(hiPool, { epic: 55, legendary: 33, mythic: 12 }) : giveRandomItem(p);
+            const hiPool = getEnabledItemPool(x => x.rarity === 'epic' || x.rarity === 'legendary' || (hasFeat('mythic') && x.rarity === 'mythic'));
+            const genIt = hiPool.length > 0 ? pickByTierProbs(hiPool, hasFeat('mythic') ? { epic: 55, legendary: 33, mythic: 12 } : { epic: 62, legendary: 38 }) : giveRandomItem(p);
             if (genIt && hiPool.length > 0) addItemToPlayer(p, genIt.id);
             const gBrief = genIt && GAME_DATA.getBrief ? GAME_DATA.getBrief('item', genIt.id) : '';
             pushBroadcast('🎁', `蛋黃房高階研發完成・${p.name}`, `【${t.name}】領 +${fmt(pay)}${resTag} 並產出史詩+道具【${genIt ? genIt.name : '高階卡'}】！`, 'gain', pay, false, gBrief || '每 2 回產出史詩以上高階道具＋主動上限 +1');
@@ -17587,7 +17596,7 @@ window.Game = (function () {
       const arr = rentTable[tier] || rentTable.normal;
       const lvLabels = ['空地 (Lv.0)', 'Lv.1 商鋪', 'Lv.2 豪華大廈', 'Lv.3 滿級奇觀 ★'];
       const rows = arr.map((mult, lv) => {
-        const val = Math.round((t.price || 0) * mult);
+        const val = Math.round(((bs && bs.goldenPlot ? (t.price || 0) * 2 : (t.price || 0))) * mult);
         const isCur = owner && curLv === lv;
         return `<div style="display:flex;justify-content:space-between;padding:3px 6px;border-radius:6px;${isCur ? 'background:rgba(251,191,36,0.22);font-weight:900;' : ''}">
           <span>${lvLabels[lv]}${isCur ? ' ◀ 目前' : ''}</span>

@@ -48,7 +48,8 @@ window.EVENT_ENGINE = (function () {
 
     switch (ev.id) {
       case 1: // 直達聚富第（中速度升空淡化→降落顯形傳送）
-        pushBroadcast('🏯', `${p.name} 觸發【直達聚富第】！`, '立即飛升前往正北【🏯 聚富第・本島】，由島主翊比丫丫接待自選 4 座豪門殿堂！', 'gain');
+        const ev1HasVaultIsland = !(state && state.opts && state.opts.features && state.opts.features.vault_island === false);
+        pushBroadcast('🏯', `${p.name} 觸發【直達聚富第】！`, ev1HasVaultIsland ? '立即飛升前往正北【🏯 聚富第・本島】，由島主翊比丫丫接待自選 4 座豪門殿堂！' : '立即傳送至聚富第格，直接獨吞累積獎池現金！', 'gain');
         if (teleportPlayerSmooth && !ctx.isSandbox) {
           await teleportPlayerSmooth(p, vaultIdx, { colorHex: 0xfacc15 });
           resolveLanding(p);
@@ -628,7 +629,8 @@ window.EVENT_ENGINE = (function () {
         await sendToOffice(p, 1, false);
         done(); return;
       case 31: { // 👑 v9.9.0 蛋黃區 VIP 直通抽獎：特價 1,000 翊幣 隨機抽出 1 棟未持有且未破壞的蛋黃增益房【永久持有】！
-        const availPrimes = state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed)));
+        const ev31HasPrime = !(state && state.opts && state.opts.features && state.opts.features.prime === false);
+        const availPrimes = ev31HasPrime ? state.tiles.filter(t => t.type === 'prime_buff' && (!state.boardState[t.id] || (state.boardState[t.id].owner == null && !state.boardState[t.id].destroyed))) : [];
         if (availPrimes.length === 0) {
           p.cash += 1000;
           Board3D.spawnFloatingCash(p.id, 1000);

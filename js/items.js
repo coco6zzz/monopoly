@@ -585,6 +585,8 @@ window.ITEM_ENGINE = (function () {
                   });
                 }
               } else if (it.id === 'free_build') {
+                if ((p.frozenTurns || 0) > 0) { Board3D.showBanner('🧊 資產凍結期間禁止蓋房升級！'); return; }
+                if ((p.creditTightenTurns || 0) > 0) { Board3D.showBanner('🏦 央行信用緊縮期間，本回合暫停蓋房！'); return; }
                 const myUp = Object.entries(state.boardState)
                   .filter(([tid, bs]) => {
                     if (!bs || bs.owner !== p.id || bs.mortgaged || (bs.sealedTurns || 0) > 0) return false;
@@ -621,6 +623,8 @@ window.ITEM_ENGINE = (function () {
                   });
                 }
               } else if (it.id === 'force_buy') {
+                if ((p.frozenTurns || 0) > 0) { Board3D.showBanner('🧊 資產凍結期間禁止買地或徵收地產！'); return; }
+                if ((p.creditTightenTurns || 0) > 0) { Board3D.showBanner('🏦 央行信用緊縮期間，本回合暫停購地與徵收！'); return; }
                 const targets = Object.entries(state.boardState)
                   .filter(([tid, bs]) => bs && bs.owner != null && bs.owner !== p.id && (bs.level || 0) <= 2 && !(bs.holyShieldTurns > 0) && state.tiles[tid] && state.tiles[tid].type === 'prop')
                   .sort((a, b) => (state.tiles[b[0]].price || 0) - (state.tiles[a[0]].price || 0));
@@ -913,6 +917,7 @@ window.ITEM_ENGINE = (function () {
                 });
                 return;
               } else if (it.id === 'golden_plot') {
+                if ((p.frozenTurns || 0) > 0) { Board3D.showBanner('🧊 資產凍結期間禁止操作地產升級！'); return; }
                 const alreadyHas = Object.values(state.boardState).some(bs => bs && bs.owner === p.id && bs.goldenPlot);
                 if (alreadyHas) {
                   Board3D.showBanner('🌟 你已經擁有 1 塊【黃金地段】了（每人上限 1 塊）！');

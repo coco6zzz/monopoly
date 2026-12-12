@@ -1,4 +1,4 @@
-# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版（v15.9.5）
+# 社會底層逆襲成為聚富第上流人士之翊幣吖吖賺麻了版（v15.9.6）
 
 支援 2–10 人免費線上連線（Firebase Realtime Database）與 GitHub Pages 零成本部署。
 
@@ -22,6 +22,6 @@
 4. 到 GitHub 專案的 **Settings → Pages**，將 Branch 選為 `main` 與 `/ (root)` 並按 Save，1–2 分鐘後即可取得正式遊戲網址！
 
 
-## 📲 安卓 / iOS 獨立 App 安裝與打包 APK 指南 (v15.9.5)
+## 📲 安卓 / iOS 獨立 App 安裝與打包 APK 指南 (v15.9.6)
 - **方式一（免打包・最推薦）**：使用安卓 Chrome 開啟部署好的 GitHub Pages 網址，點大廳上方 **「📲 安裝 App」**（或點瀏覽器右上 `⋮` →「安裝應用程式」），即可成為全螢幕獨立 App，未來推新版免重裝自動更新。
 - **方式二（一鍵轉 `.apk` 安裝檔）**：前往 [PWABuilder](https://www.pwabuilder.com/) 貼上你的 GitHub Pages 網址 → 選擇 **Android** 打包，即可直接產出可傳給朋友安裝的 `.apk` 檔案（本專案已備齊 `192/512` PNG 與 `maskable` 自適應圖示，可直接通過驗證）。
