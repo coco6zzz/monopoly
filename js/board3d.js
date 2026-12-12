@@ -9096,7 +9096,17 @@ window.Board3D = (function () {
     const drawBadge = (imgObj) => {
       ctx.clearRect(0, 0, 512, 176);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.beginPath(); ctx.roundRect(12, 18, 488, 140, 70); ctx.fill();
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(12, 18, 488, 140, 70);
+      } else {
+        const x = 12, y = 18, w = 488, h = 140, r = 70;
+        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+      }
+      ctx.fill();
       ctx.lineWidth = 8; ctx.strokeStyle = ownerColor || '#facc15'; ctx.stroke();
       ctx.save();
       ctx.beginPath(); ctx.arc(84, 88, 56, 0, Math.PI * 2); ctx.closePath(); ctx.clip();

@@ -528,7 +528,7 @@ window.GAME_DATA = (function () {
     { id: 'poor',             rarity: 'common',    weight: 9,  turns: 3, isBad: true,  name: '窮神',         icon: '💀', color: '#7f8c8d', desc: '【⚪惡神・3回合】每回合結束掉 10% 當前翊幣（400～1,600 翊幣）進聚富第（豹子連發不重複扣錢）；離去後獲得 3 回合壞神免疫期！' }
   ];
 
-  const APP_VERSION = 'v15.2.0';
+  const APP_VERSION = 'v15.2.1';
   // 🧱 v10.0.0 單一資料來源（Single Source of Truth：全系統共用核心規則常數）
 
   // 👑 v13.5.0 聚富第島主・翊比丫丫 專屬臉部貼圖（離線內嵌高畫質頭像）
@@ -549,6 +549,17 @@ window.GAME_DATA = (function () {
   };
 
   const CHANGELOG = [
+    {
+      version: 'v15.2.1',
+      date: '2026-12-12',
+      title: 'v15.2.1 🚨 緊急修復：解決 v15.1–v15.2 啟動失效（重複宣告 SyntaxError）＋ 抱樹線上舉報投票＆小黑屋 1 回合精準化！',
+      items: [
+        '🚨 徹底修復導致整個遊戲無法啟動的致命語法錯誤：移除 js/game.js renderHUD() 中重複宣告的 const dockEl（L4454 與 L4504 衝突），恢復全站大廳、3D 棋盤與所有互動按鈕 100% 正常運作！',
+        '🌐 修復抱樹偷獎池線上多人表決 Bug：補齊 resolveHugTreeStealFlow() 呼叫 collectOnlineCryptoVotes() 的正確 5 參數回呼與 prompt 欄位，線上舉報／吃瓜表決完全暢通！',
+        '⛓️ 修復 sendToJail() 未接收第 3 參數 turns 的問題：抱樹偷錢抓包與誣告拒賠現在精準關小黑屋 1 回合（不再誤關 2 回合），出獄同樣自動返回原格！',
+        '📱 加固蛋黃區 3D 領主徽章 Canvas 圓角相容性（舊版行動瀏覽器不支援 roundRect 時自動降級相容繪製）！'
+      ]
+    },
     {
       version: 'v15.2.0',
       date: '2026-12-12',

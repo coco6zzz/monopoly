@@ -4501,10 +4501,10 @@ window.Game = (function () {
     }
 
     if (Board3D.syncPrimeOwners) Board3D.syncPrimeOwners(state.boardState, state.players);
-    const dockEl = $('player-dock');
-    if (dockEl) {
-      dockEl.classList.toggle('faction-angel', me.faction === 'angel' && (me.factionLevel || 0) > 0);
-      dockEl.classList.toggle('faction-demon', me.faction === 'demon' && (me.factionLevel || 0) > 0);
+    const factionDockEl = dockEl || $('player-dock');
+    if (factionDockEl) {
+      factionDockEl.classList.toggle('faction-angel', me.faction === 'angel' && (me.factionLevel || 0) > 0);
+      factionDockEl.classList.toggle('faction-demon', me.faction === 'demon' && (me.factionLevel || 0) > 0);
     }
 
     // 4 個道具槽（含稀有度頂條與 1–4 快捷鍵角標！）
@@ -5235,15 +5235,17 @@ window.Game = (function () {
     });
 
     if (Network.isOnline() && humanVoters.length > 0 && !devBotEnabled) {
-      const onlineRes = await collectOnlineCryptoVotes(humanVoters, {
-        title: `🌳🕵️ ${p.name} 抱完發財樹準備溜走・你要舉報嗎？`,
-        badge: `🔍 你不知道 ${p.name} 有沒有偷順聚寶盆的錢！`,
-        desc: `• <strong>🚔 舉報偷錢</strong>：抓對了平分 <strong>+600 正義獎金</strong>並把對方送去關；<strong>但若對方清白，你會收到【⚖️ 聚富第法院傳票（誣告案）】！</strong><br>• <strong>🍉 吃瓜群眾</strong>：純看戲，不賺不賠最安全！`,
-        options: [
-          { value: 'report', label: '🚔 舉報他偷摸聚寶盆！', cls: 'btn-danger' },
-          { value: 'watch',  label: '🍉 吃瓜群眾・看戲不舉報', cls: 'btn-outline' }
-        ],
-        defaultChoice: 'watch'
+      const onlineRes = await new Promise((resVotes) => {
+        collectOnlineCryptoVotes(p, humanVoters, voteMap, (finalVotes) => resVotes(finalVotes), {
+          title: `🌳🕵️ ${p.name} 抱完發財樹準備溜走・你要舉報嗎？`,
+          badge: `🔍 你不知道 ${p.name} 有沒有偷順聚寶盆的錢！`,
+          prompt: `• <strong>🚔 舉報偷錢</strong>：抓對了平分 <strong>+600 正義獎金</strong>並把對方送去關；<strong>但若對方清白，你會收到【⚖️ 聚富第法院傳票（誣告案）】！</strong><br>• <strong>🍉 吃瓜群眾</strong>：純看戲，不賺不賠最安全！`,
+          options: [
+            { value: 'report', label: '🚔 舉報他偷摸聚寶盆！', cls: 'btn-danger' },
+            { value: 'watch',  label: '🍉 吃瓜群眾・看戲不舉報', cls: 'btn-outline' }
+          ],
+          defaultChoice: 'watch'
+        });
       });
       Object.assign(voteMap, onlineRes || {});
     } else if (!devBotEnabled) {
@@ -5278,8 +5280,8 @@ window.Game = (function () {
       Board3D.updateVaultCounter(state.vault);
       pushBroadcast('🚔', `${p.name} 抱樹偷摸聚寶盆當場人贓俱獲！`, `遭 ${reporters.map(r => r.name).join('、')} 舉報！贓款全數退回聚寶盆、送進小黑屋 1 回（出獄返 #${savedPreHugPos}），舉報者各領 +${fmt(bountyEach)}！`, 'loss');
       addLog(`🚔 ${p.name} 偷摸聚寶盆遭 ${reporters.map(r => r.name).join('、')} 抓包！退錢並關小黑屋 1 回（出獄返原格 #${savedPreHugPos}）！`);
-      sendToJail(p, true, 1);
       p.preJailPos = savedPreHugPos;
+      await sendToJail(p, true, 1);
       renderHUD(); syncCloud();
       setTimeout(() => { if (state && !state.finished && mySession === gameSessionId) endTurn(); }, 950);
       return;
@@ -13288,7 +13290,7 @@ window.Game = (function () {
     syncCloud();
   }
 
-  async function sendToJail(p, skipDefenseAsk = false) {
+  async function sendToJail(p, skipDefenseAsk = false, turns = 2) {
     const curDJail = getPlayerDeity(p.id);
     if (curDJail && curDJail.type === 'chrono_goddess') {
       SFX.fanfare();
@@ -13321,7 +13323,7 @@ window.Game = (function () {
     if (p.stats) p.stats.jailVisits = (p.stats.jailVisits || 0) + 1;
     Board3D.shakeCamera(0.65, 0.3);
     p.pos = jailIdx;
-    p.inJail = 2;
+    p.inJail = Math.max(1, Number(turns) || 2);
     emitActionLive({ type: 'jail_enter', playerId: p.id, playerName: p.name });
     await Board3D.animateEnterJail(p.id);
     Board3D.syncPlayers(state.players);
